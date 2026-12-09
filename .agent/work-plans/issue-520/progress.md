@@ -476,4 +476,37 @@ Cold read by Codex alone, on the PR's title, URL and diff (no earlier entries or
 - [x] (suggestion) The GraphQL check accepts `nodes: [{}]` or `hasNextPage: null` and can answer exit 3; validate `merged`, `mergedAt`, `baseRefName` and a boolean `hasNextPage` as exit 4 (downgraded: GitHub's schema makes these non-null) — `.agent/scripts/_resolve_work_plans_dir.sh:893`
 - [x] (suggestion) `issue_repo.sh` (which may call `gh repo view`) runs before the default-branch read, so a gh outage stops with exit 4 even when the default branch has the file; this is the documented fork-safety trade in design.md, but plan step 1's "gh only when the default branch lacks the file" reads otherwise: align the plan wording or the order (downgraded: documented, fails loud, no wrong data) — `.agent/scripts/_resolve_work_plans_dir.sh:802`
 - [x] (suggestion) `--into` is checked only for an existing copy; a symlinked `<into>/.agent` would be written through. Require an empty directory (downgraded: the caller makes it with mktemp -d) — `.agent/scripts/_resolve_work_plans_dir.sh:982`
-- [ ] (suggestion) "no default read goes through the fallback" is a grep of dispatch_phase.sh plus a direct records_file call; run `dispatch_phase.sh next` on the no-folder fixture and assert `review-issue` with no fetch or gh call, as plan step 6 lists — `.agent/scripts/tests/test_records_ref_fallback.sh:401`
+- [x] (suggestion) "no default read goes through the fallback" is a grep of dispatch_phase.sh plus a direct records_file call; run `dispatch_phase.sh next` on the no-folder fixture and assert `review-issue` with no fetch or gh call, as plan step 6 lists — `.agent/scripts/tests/test_records_ref_fallback.sh:401` (deferred: part 2 routes next through the fallback; the next-on-a-fixture test belongs with it)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-09 15:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #744 at `fc83a179`
+**Addressed**: Local Review at `16e58650` (2026-12-09 14:53 -05:00)
+**Commits**: f93b84eb, 850d4917, ca9635cb, baa34bbb, fc83a179
+
+### Actions
+- [x] (must-fix) A failed `git ls-tree` is now exit 4 with the reason, never "file not there" (exit 3); tested directly (missing object answers 4, a readable tree without the file 1) and end to end (ls-tree failing in a lookup: exit 4, nothing copied) — `.agent/scripts/_resolve_work_plans_dir.sh` `_wpd_rrf_has_file`
+- [x] (suggestion) `GIT_NO_REPLACE_OBJECTS=1` on the cat-file, ls-tree and show reads; tested with a local `git replace` of the file's blob: the copy holds the commit's own content — `.agent/scripts/_resolve_work_plans_dir.sh` `_wpd_rrf_copy`
+- [x] (suggestion) GitHub's answer needs each node's `merged` (boolean), `baseRefName` (string), `mergedAt` (string or null), `repository.nameWithOwner` (string) and a boolean `hasNextPage`, else exit 4; tested with `nodes:[{}]`, `hasNextPage` null and "false", and `merged` as a string — `.agent/scripts/_resolve_work_plans_dir.sh` GraphQL check
+- [x] (suggestion) `issue_repo.sh` order: plan step 1 now says it is asked before any ref is read (the fork-safety choice design.md records), so a gh outage is exit 4 even when the default branch has the file; order unchanged — `.agent/work-plans/issue-520/plan.md`
+- [x] (suggestion) `--into` must be an empty folder (refused 1 otherwise, before origin is asked); a failed write now removes the folders it made, so a retry into the same folder works; tested with an `.agent` symbolic link (nothing written through), another file, and a stubbed failing chmod (folder empty again, retry succeeds); header comments in both scripts updated — `.agent/scripts/_resolve_work_plans_dir.sh`, `.agent/scripts/records_ref_file.sh`
+- [x] (suggestion) `dispatch_phase.sh next` on the no-folder fixture — `.agent/scripts/tests/test_records_ref_fallback.sh` (deferred: part 2 routes next through the fallback; the next-on-a-fixture test belongs with it)
+
+### Suites run
+- test_records_ref_fallback.sh: === Results: 125 passed, 0 failed ===
+- test_resolve_work_plans_dir.sh: === Results: 113 passed, 0 failed ===
+- test_records_write_gate.sh: test_records_write_gate: 68 passed, 0 failed
+- test_records_sandbox.sh: test_records_sandbox: 144 passed, 0 failed
+- test_dispatch_phase.sh: test_dispatch_phase: 244 passed, 0 failed
+- test_project_file.sh: === Results: 954 passed, 0 failed ===
+- test_package_issue_loop.sh: test_package_issue_loop: 238 passed, 0 failed
+- test_merge_pr_skill.sh: test_merge_pr_skill: 138 passed, 0 failed
+- test_merge_pr.sh: === Results: 187 passed, 0 failed ===
+- test_merge_pr_gate.sh: test_merge_pr_gate: 259 passed, 0 failed
+- test_cross_model_review.sh: === Results: 891 passed, 0 failed ===
+- test_worktree_create.sh: PASS: 120, FAIL: 0
+- test_ros2_colcon.sh: === Results: 1924 passed, 0 failed, 0 skipped ===
+records_ref_file.sh has no suite of its own beyond test_records_ref_fallback.sh (its only change is a header comment).
