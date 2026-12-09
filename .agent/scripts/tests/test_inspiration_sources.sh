@@ -723,6 +723,30 @@ for bad in 'repo: a/$(touch x)' 'repo: a/`touch x`' 'repo: a/../b' 'repo: juston
     run register --registry "$NV" --name v --entry-file "$T/v.yml" --confirmed v
     check "register refuses '$bad', nothing written" "$([[ $RC -eq 2 ]] && cmp -s "$NV" "$T/before"; echo $?)" "rc=$RC"
 done
+# A list under a field that holds one value is refused, whatever its items:
+# each item would otherwise reach a command unchecked.
+for case_ in 'account|filter|- beta;rm' 'account|filter|- a b c' 'website|repo|- a b c' 'website|repo|- beta;rm' \
+    'account|host|- bad host' 'account|account|- $(id)' 'website|url|- https://example.org/$(id)'; do
+    IFS='|' read -r kind_ field_ item_ <<< "$case_"
+    case "$kind_" in
+        account) printf '%s\n' 'kind: account' 'host: example.org' 'account: a' > "$T/v.yml" ;;
+        website) printf '%s\n' 'kind: website' 'url: https://example.org/v' > "$T/v.yml" ;;
+    esac
+    # The list's field must not repeat a scalar already written above.
+    grep -v "^$field_:" "$T/v.yml" > "$T/v2.yml" || true
+    printf '%s\n' "$field_:" "  $item_" 'description: d' >> "$T/v2.yml"
+    run register --registry "$NV" --name v --entry-file "$T/v2.yml" --confirmed v
+    check "register refuses a $field_ list ($item_), nothing written" \
+        "$([[ $RC -eq 2 ]] && cmp -s "$NV" "$T/before"; echo $?)" "rc=$RC $ERR"
+done
+check "the refusal names the field as one value, not a list" \
+    "$(grep -qF 'is one value, not a list' <<< "$ERR"; echo $?)" "$ERR"
+# A list under a list field (interest_areas) is still taken.
+printf '%s\n' 'kind: website' 'url: https://example.org/ia' 'description: d' 'interest_areas:' '  - a b c' '  - beta;rm' > "$T/ia.yml"
+cp "$NV" "$T/nv_keep"
+run register --registry "$NV" --name ia --entry-file "$T/ia.yml" --confirmed ia
+check "register takes free text under interest_areas" "$([[ $RC -eq 0 ]] && grep -qF "      - 'beta;rm'" "$NV"; echo $?)" "rc=$RC $ERR"
+cp "$T/nv_keep" "$NV"
 printf '%s\n' 'kind: website' 'url: https://example.org/n' 'description: d' > "$T/n.yml"
 for bad in yes Null ON off true 01 9lives .hidden -dash 'a b'; do
     run register --registry "$NV" --name "$bad" --entry-file "$T/n.yml" --confirmed "$bad"

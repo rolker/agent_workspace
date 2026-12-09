@@ -390,8 +390,10 @@ registry_ids() {  # <registry>
 }
 
 # Read an entry file. mode=check validates it against its kind and prints
-# `ok`; mode=values prints `<key><TAB><value>` for each scalar field, its
-# quotes taken off; mode=emit prints its lines for the registry, indented,
+# `ok`, and refuses a list under a field that holds one value (kind, type,
+# description, host, repo, account, url, filter); mode=values prints
+# `<key><TAB><value>` for each scalar field and each list item, its quotes
+# taken off, so an item passes its field's allowlist as a value does; mode=emit prints its lines for the registry, indented,
 # with every value and list item a single-quoted YAML scalar (`'` doubled),
 # which has no escapes: text such as `Review: loops`, ` # `, a backslash or
 # a leading `*` or `&` stays the plain string it was meant to be. A value
@@ -433,7 +435,9 @@ ENTRY_AWK='
         if (listkey == "") { err("a list item under no empty key"); next }
         it = $0; sub(/^[[:space:]]+-[[:space:]]+/, "", it); sub(/[[:space:]]+$/, "", it)
         if (!shape(it, "the item")) next
+        listed[listkey] = 1
         if (mode == "emit") print "      - " q(it)
+        if (mode == "values") print listkey "\t" unq(it)
         next
     }
     { err("not a field (key: value), a list item (  - item) or a comment") }
@@ -441,6 +445,8 @@ ENTRY_AWK='
         if (bad) exit 2
         if (mode == "emit") exit 0
         if (mode == "values") { for (k in val) if (val[k] != "") print k "\t" val[k]; exit 0 }
+        n = split("kind type description host repo account url filter", one, " ")
+        for (i = 1; i <= n; i++) if (one[i] in listed) { print "field " one[i] " is one value, not a list" > "/dev/stderr"; exit 2 }
         kind = ("kind" in val) ? val["kind"] : "repository"
         if (kind != "repository" && kind != "account" && kind != "website") { print "kind must be repository, account or website" > "/dev/stderr"; exit 2 }
         need["repository"] = "type repo"; need["account"] = "host account"; need["website"] = "url"
@@ -859,7 +865,9 @@ cmd_register() {
     local fields k v
     fields="$(awk -v mode=check "$ENTRY_AWK" "$entry")" || die "the entry in $entry does not fit its kind; nothing written"
     [[ "$fields" == ok ]] || die "the entry in $entry could not be read"
-    # The fields the skill pastes into commands pass their allowlists.
+    # The fields the skill pastes into commands pass their allowlists, and
+    # so does every list item under one of them (check refused such a list;
+    # this is the second line of defence).
     fields="$(awk -v mode=values "$ENTRY_AWK" "$entry")" || die "the entry in $entry could not be read"
     while IFS=$'\t' read -r k v; do
         case "$k" in
