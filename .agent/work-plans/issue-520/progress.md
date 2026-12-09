@@ -636,3 +636,13 @@ Part 2 answers the second review's findings and part 1's deferrals at code level
 - [ ] Split part 2 into 2a (steps 8-10, 16, `next` fixture tests and fallback read) and 2b (steps 11-13, 17).
 - [ ] Say what `merge_pr.sh` Step 1 (roadmap) does on a backport PR, with a test.
 - [ ] Remove the answered SSH-alias question; fix the "~1164" reference.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 15:44 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (part-2 plan review needs-work; second host revise in a row, so the next plan answer is the owner's)
+**After**: plan
+**Decision**: revise
+
+Revise per the Plan Review at fc85c337: drop the patch-id merge gate from part 2 (merge_pr.sh enforces the gate only for workspace PRs, which have no CI, and a project PR's gate is report-only, so it changes no merge today); keep backport.sh recording the source PR, its commits and their patch-ids in the ## Backport entry as evidence for a later gate, and name that follow-up (tied to project gate enforcement, issue 265) without opening it. The owner's roadmap line ("CI as its check, the owner's merge recorded") is still met: merge_pr.sh waits for CI and the merge is a Checkpoint. Split part 2 into 2a (records_dir and next routing, run-issue reading the fallback, next fixture tests; no route change for an ordinary branch) and 2b (worktree --backport, backport.sh, the ## Backport entry, acceptance test), docs split to match. Say that merge_pr.sh Step 1's roadmap update is skipped on a backport PR, with a test. Refresh the merge_pr.sh line citations. Drop the SSH-alias question (no project clone on this machine uses an alias). The three host decisions (folder, branch form, squash/rebase to normal review) stand.
