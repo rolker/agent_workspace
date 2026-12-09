@@ -872,3 +872,13 @@ Scope: only `.agent/scripts/tests/` and the issue-393 plan and progress change. 
 - [ ] (suggestion, codex) `_rs_need_ws` accepts any folder that has `.agent/projects.local`; require the path to be under `$RS_ROOT` — `.agent/scripts/tests/_records_sandbox.sh:89`
 - [ ] (suggestion, codex) The `cp` exemption skips the whole line, so `cp a b && bash "$SCRIPT_DIR/../progress_append.sh"` passes. Exempt only the cp command's own words and add synthetic cases (no current suite has such a line) — `.agent/scripts/tests/test_records_sandbox.sh:213`
 - [ ] (suggestion, codex) Check `scan_text`'s exit status so an awk read failure is not reported as a pass — `.agent/scripts/tests/test_records_sandbox.sh:293`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 09:00 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: the review approved, but one suggestion is a deletion risk: if mktemp -d fails on a bash that treats cd "" as a no-op, the EXIT trap could remove the current directory; address is a host token at publish)
+**After**: publish
+**Decision**: address
+
+Fix all five suggestions before the push, each with a test where it is code: the helper exits when mktemp -d fails and the trap uses ${RS_ROOT:?} and removes only a path under the sandbox's own temporary parent; the helper unsets GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and GIT_COMMON_DIR; _rs_need_ws requires a path under RS_ROOT; the guard's cp exemption covers only the copy, not the whole line; scan_text's exit status is checked.
