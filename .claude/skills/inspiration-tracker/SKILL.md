@@ -225,7 +225,10 @@ if [ -d "$CLONE_DIR/.git" ]; then
         echo "STOP: $CLONE_DIR is a clone of '${HAVE:-no origin}', not $REPO" >&2
         exit 1
     fi
-    git -C "$CLONE_DIR" fetch origin
+    # fetch does not move the clone's HEAD: reset it to the fetched
+    # default branch, so the survey and UPSTREAM_SHA are of upstream's tip.
+    git -C "$CLONE_DIR" fetch --depth=1 origin HEAD &&
+        git -C "$CLONE_DIR" reset --hard --quiet FETCH_HEAD || exit 1
 else
     git clone --depth=1 "https://github.com/$REPO.git" "$CLONE_DIR"
 fi
