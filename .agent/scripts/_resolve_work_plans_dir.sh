@@ -665,15 +665,22 @@ _WPD_REF_MARKER=".agent/records-ref"
 
 # The root of a copy made by records_ref_file for issue <N> that encloses
 # <dir> (a directory in no git checkout): the nearest directory at or above
-# it holding the marker, whose issue field is <N>. Prints it, or returns 1.
+# it holding the marker, whose issue field is <N>, when <dir> is that root
+# itself or its .agent/work-plans/issue-<N> or below. Prints it, or
+# returns 1.
 _wpd_ref_copy_root() {
-    local p issue="${2:-}" line
-    p=$(cd "${1:-}" 2>/dev/null && pwd -P) || return 1
+    local p d issue="${2:-}" line
+    d=$(cd -- "${1:-}" 2>/dev/null && pwd -P) || return 1
+    p="$d"
     while :; do
         if [ -f "$p/$_WPD_REF_MARKER" ]; then
             line=$(head -n1 "$p/$_WPD_REF_MARKER" 2>/dev/null) || return 1
+            # Only the issue's own records folder under the copy's root.
             case " $line " in
-                *" issue=$issue "*) echo "$p"; return 0 ;;
+                *" issue=$issue "*)
+                    case "$d/" in
+                        "$p/" | "$p/.agent/work-plans/issue-$issue/"*) echo "$p"; return 0 ;;
+                    esac ;;
             esac
             return 1
         fi

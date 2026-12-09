@@ -411,6 +411,10 @@ cp "$COPY" "$OTHER/.agent/work-plans/issue-10/progress.md"
 echo "issue=11 ref=origin/main commit=0" > "$OTHER/.agent/records-ref"
 RC=0; (cd "$PKG/sib" && source "$HELPER" && records_path "$OTHER/.agent/work-plans/issue-10/progress.md" >/dev/null 2>&1) || RC=$?
 check "a marker for another issue does not let the read through" [ "$RC" = 1 ]
+mkdir -p "$D/nested/.agent/work-plans/issue-10"
+echo stray > "$D/nested/.agent/work-plans/issue-10/progress.md"
+RC=0; (cd "$PKG/sib" && source "$HELPER" && records_path "$D/nested/.agent/work-plans/issue-10/progress.md" >/dev/null 2>&1) || RC=$?
+check "records nested elsewhere under the copy's root are refused from the package worktree" [ "$RC" = 1 ]
 
 # review_progress.sh sources: the path shape keeps coverage checks working.
 echo "TEST: review_progress.sh sources reads the copy's path shape"
