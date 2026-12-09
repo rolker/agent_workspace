@@ -219,3 +219,11 @@ The revision answers every earlier finding and fits the host decisions. Four new
 **Decision**: revise
 
 Revise per the second Plan Review's four must-fix: the Serves line names a real README goal; history depth for repositories off GitHub, with a first-survey fallback, and copies filed by host; the GitLab probe uses /api/v4/projects?per_page=1 and the listing tries the group path after a user-path 404; suggestions placed in an existing digest (or the private folder), marked and settled through Pending Review (yes goes through the add flow, no to Skipped), and when a public suggestion line is committed.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-09 14:19 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-730/plan.md` at `86cd063a`
+
+Revision answering the second Plan Review (four must-fix). Serves names Quality of the work and Flexibility. Non-GitHub repositories fetch full history (blob-filtered clone), fall back to a first survey when the last-checked commit is unreachable, and are filed under a host-keyed clone path (new clone-dir subcommand, tested). GitLab is probed with /api/v4/projects?per_page=1 and a user-path 404 retries as a group before stopping. Suggestions go to the checked source's digest Pending Review (or the private suggestions.md), marked [suggested source]; yes goes through the add flow (Roadmapped), no goes to Skipped; a public line is committed by step 9's commit, or its own commit if the run stops first. One open question remains: other hosts followed as a website page.
