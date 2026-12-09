@@ -562,3 +562,21 @@ Checked: c3d83a8 compares physical paths (`ppath` from `pwd -P`, taken before `p
 
 ### Suites
 test_resolve_work_plans_dir 107/0, test_ros2_colcon 1924/0, test_project_file 954/0, test_skill_paths 298/0, test_design_anchors 82/0, test_adapter 267/0, test_cross_model_review 891/0, test_dispatch_phase 244/0, test_issue_review_entry 6/0, test_merge_pr_gate 259/0, test_merge_pr 187/0, test_merge_pr_skill 138/0, test_package_issue_loop 238/0, test_project_documents 204/0, test_project_integration_audit 286/0, test_project_registry 431/0, test_records_write_gate 68/0, test_register_project 456/0, test_user_tier_guard 72/0, test_validate_workspace_stale 126/0, test_worktree_create (121 PASS, FAIL: 0).
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-08 22:39 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #735 at `9c3144f7`
+**Depth**: Deep (reason: whole diff +1829/-10 over 13 files with governance paths; fix-round re-review of 57b8afe1, 2204b479, bf4a7ccd, 2d77a4c0, 1936fcbf by the lead; no cold read and no cross-model or Claude adversarial pass, per handoff: nothing in the fix diff warranted one)
+**Must-fix**: 0 | **Suggestions**: 4
+
+Checked: records_owner/registry_resolve_session_dir (path match, longest wins, before worktrees=) supports 57b8afe1's claim for instance paths; design.md is 1738 lines, matching the last change-log row, and the round-4 paragraph is +1 line as stated; adapter_repos read for 1936fcbf. Tests run, each alone: test_resolve_work_plans_dir.sh 107/0, test_project_file.sh 954/0, test_ros2_colcon.sh 1924/0; shellcheck --severity=warning clean on the four changed scripts.
+
+### Findings
+- [ ] (suggestion) records_owner matches registered paths before worktrees=, so an instance's worktrees= folder inside the parent's path (possible only for a parent under the workspace root) is named the parent; the 57b8afe1 comment holds for instance paths only. Pre-existing; narrow the comment or have the registry refuse that layout — `.agent/scripts/_resolve_work_plans_dir.sh:803`
+- [ ] (suggestion) the list hint keys on the adapter's "holds several distros" text; the end-to-end test with the real adapter guards it, so this is adequate; a distinct adapter exit status or marker would be sturdier if a second adapter ever refuses that way — `.agent/scripts/project_setting.sh:332`
+- [ ] (suggestion) bf4a7ccd has no test; the failgit shim (test line ~499) could pin it. With git failing, records_owner now prints `none <top>` rather than refusing; records_home_root's answer is the same top either way — `.agent/scripts/_resolve_work_plans_dir.sh:658`
+- [ ] (suggestion) the onboard-project parenthetical ties plain folders to the bootstrap route, but adapter_repos lists any src folder where `git rev-parse --git-dir` succeeds (a layer inside a git repository, either route); also compare physical paths in the top check — `.claude/skills/onboard-project/SKILL.md:650`
