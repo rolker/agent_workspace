@@ -169,7 +169,8 @@ rather than a refusal.
 
 ## Serves
 
-Research and inspiration (README workspace goals), `docs/design.md#research-and-inspiration`.
+README workspace goals: Quality of the work (agents learn from what the field considers good
+practice) and Flexibility (no lock-in to one vendor: sources on any git host, not only GitHub); `docs/design.md#research-and-inspiration`.
 
 ## Design Picture
 
