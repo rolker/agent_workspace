@@ -646,3 +646,11 @@ Part 2 answers the second review's findings and part 1's deferrals at code level
 **Decision**: revise
 
 Revise per the Plan Review at fc85c337: drop the patch-id merge gate from part 2 (merge_pr.sh enforces the gate only for workspace PRs, which have no CI, and a project PR's gate is report-only, so it changes no merge today); keep backport.sh recording the source PR, its commits and their patch-ids in the ## Backport entry as evidence for a later gate, and name that follow-up (tied to project gate enforcement, issue 265) without opening it. The owner's roadmap line ("CI as its check, the owner's merge recorded") is still met: merge_pr.sh waits for CI and the merge is a Checkpoint. Split part 2 into 2a (records_dir and next routing, run-issue reading the fallback, next fixture tests; no route change for an ordinary branch) and 2b (worktree --backport, backport.sh, the ## Backport entry, acceptance test), docs split to match. Say that merge_pr.sh Step 1's roadmap update is skipped on a backport PR, with a test. Refresh the merge_pr.sh line citations. Drop the SSH-alias question (no project clone on this machine uses an alias). The three host decisions (folder, branch form, squash/rebase to normal review) stand.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-09 15:46 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `d9f1c8b9`
+
+Revised per the Plan Review at fc85c337 and the host checkpoint. Part 2 is split: 2a (records_dir per backport branch with every writer following, merge_pr.sh's hand-built record paths via records_dir, marker repo=, NOT_FOUND exit 3, run-issue reads the fallback before next, next --read-from answering backport, next tested on fixtures; ordinary branches unchanged) and 2b (worktree --backport, backport.sh, the ## Backport entry with source PR, commits and patch-ids, merge_pr.sh skipping Step 1's roadmap update on a backport PR and requiring CI that ran when no review stands in, acceptance test), each its own pull request; 2b closes the issue. The patch-id merge gate is dropped and named as a follow-up tied to issue 265, not opened. SSH-alias question dropped; merge_pr.sh citations refreshed.
