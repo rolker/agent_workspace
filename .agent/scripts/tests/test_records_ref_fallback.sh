@@ -518,6 +518,19 @@ PATH="$LTD/bin:$PATH" run_rrf "$D" 10 progress
 check "ls-tree failing in a lookup: exit 4, not 3" [ "$RC" = 4 ]
 check "ls-tree failing in a lookup: nothing copied" [ ! -e "$D/.agent" ]
 
+echo "TEST: a local replace ref does not change the copy"
+ORIGBLOB=$(git -C "$WK" rev-parse "refs/remotes/origin/main:.agent/work-plans/issue-10/progress.md")
+FAKEBLOB=$(printf 'replaced locally\n' | git -C "$WK" hash-object -w --stdin)
+git -C "$WK" replace "$ORIGBLOB" "$FAKEBLOB"
+check "fixture: git show reads the replacement" \
+    [ "$(git -C "$WK" show "$ORIGBLOB")" = "replaced locally" ]
+D=$(newdir)
+run_rrf "$D" 10 progress
+git -C "$WK" replace -d "$ORIGBLOB" >/dev/null
+check "with a replace ref: exit 0" [ "$RC" = 0 ]
+check "with a replace ref: the copy holds the commit's own content" \
+    [ "$(cat "$D/.agent/work-plans/issue-10/progress.md")" = "# Issue 10 timeline on main" ]
+
 echo "TEST: a failed write leaves no half copy"
 if [ "$(id -u)" != 0 ]; then
     D=$(newdir)

@@ -965,7 +965,7 @@ _wpd_rrf_fetch() {
         echo "ERROR: records_ref_file: fetching branch '$branch' from origin ($url) failed: $why. Issue #${issue}'s $kind.md was not looked up on origin/$branch." >&2
         return 1
     fi
-    if ! git -C "$top" cat-file -e "$sha^{commit}" 2>/dev/null; then
+    if ! GIT_NO_REPLACE_OBJECTS=1 git -C "$top" cat-file -e "$sha^{commit}" 2>/dev/null; then
         echo "ERROR: records_ref_file: origin's branch '$branch' moved while it was read (commit $sha is no longer on it); try again." >&2
         return 1
     fi
@@ -985,8 +985,11 @@ _wpd_rrf_copy() {
     # Each file is written beside its place and moved there whole, the
     # copy before the marker the records gate trusts, so a failure leaves
     # no half-written copy for a retry to refuse as "already holds a copy".
+    # The object reads here and in _wpd_rrf_fetch and _wpd_rrf_has_file set
+    # GIT_NO_REPLACE_OBJECTS=1: a local refs/replace/* ref must not swap in
+    # content that is not in the commit the marker names.
     local tmp="$dest.part.$$" mtmp="$into/$_WPD_REF_MARKER.part.$$"
-    if ! git -C "$top" show "$sha:$rel" > "$tmp" \
+    if ! GIT_NO_REPLACE_OBJECTS=1 git -C "$top" show "$sha:$rel" > "$tmp" \
         || ! printf 'issue=%s ref=origin/%s commit=%s\n' "$issue" "$ref" "$sha" > "$mtmp" \
         || ! chmod 0444 "$tmp" "$mtmp" \
         || ! mv -f "$tmp" "$dest" \
@@ -1006,9 +1009,9 @@ _wpd_rrf_copy() {
 # would end in exit 3, the answer for a file confirmed absent.
 _wpd_rrf_has_file() {
     local entry mode err rc=0
-    entry=$(git -C "$1" ls-tree "$2" -- "$3" 2>/dev/null) || rc=$?
+    entry=$(GIT_NO_REPLACE_OBJECTS=1 git -C "$1" ls-tree "$2" -- "$3" 2>/dev/null) || rc=$?
     if [ "$rc" -ne 0 ]; then
-        err=$(git -C "$1" ls-tree "$2" -- "$3" 2>&1 >/dev/null) || true
+        err=$(GIT_NO_REPLACE_OBJECTS=1 git -C "$1" ls-tree "$2" -- "$3" 2>&1 >/dev/null) || true
         echo "ERROR: records_ref_file: the tree of origin/$4 at $2 could not be read (git ls-tree exit $rc${err:+: ${err%%$'\n'*}}), so whether it holds $3 is unknown." >&2
         return 4
     fi
