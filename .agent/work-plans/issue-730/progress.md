@@ -97,3 +97,51 @@ Direction for the plan: do not narrow "forge means any git host" to GitHub only 
 **Plan**: `.agent/work-plans/issue-730/plan.md` at `2149af0c`
 
 Written against the tracker as PR 741 (issue 728) leaves it; implementation starts only after PR 741 merges and this branch merges main. Adds `kind: repository|account|website` entries, a tested `inspiration_sources.sh` (known-list comparison, last-visit lookup, suggestions that write to no list, a register that needs the owner's yes), and a suggestion step. Account listing: GitHub, GitLab and Gitea/Forgejo hosts; any other host is followed as a website (no refusal). Public website summaries live in the source's digest in `<records>`. Open questions for the owner: further hosts, forks/archived default, committed suggestions place.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-09 14:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #730 — Inspiration tracker: forge accounts, websites and suggested sources
+**Plan**: `.agent/work-plans/issue-730/plan.md` at `2149af0c`
+**Branch**: `feature/issue-730`
+
+Reviewed against the tracker as PR 741 leaves it (`origin/feature/issue-728`), and against the host's decisions (hosts and website route; forks and archived excluded by default; no committed public suggestions file).
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One skill rewrite, one script with its test, design and knowledge docs: one PR. |
+| Issue alignment | Needs work | Covers all eight issue-review actions and the checkpoint's direction (named hosts, website route instead of refusal). Approach 4 and Open Questions 2-3 still carry the two choices the host has since decided the other way (findings 1, 2). A repository picked from a non-GitHub account has no working route (finding 3). Serves: "Research and inspiration (README workspace goals), `docs/design.md#research-and-inspiration`" — checked, goal and anchor exist. |
+| File targeting | Needs work | `script_reference.md` is generated (`generate_script_reference.sh --write`, checked by `test_generate_script_reference.sh`), not hand-edited (finding 6). Otherwise right. |
+| Consequences | Good | Registry schema, private folder, design Now/Target, change log and line-count note all covered. |
+| Principle alignment | Needs work | "Test what breaks": the fork/archived default is untested (finding 2), Gitea paging missing (finding 4). "Enforce what matters": `register --confirmed` is a speed bump, not proof of a yes (finding 7, watch). |
+| ADR compliance | Good | 0017, 0016, 0003, 0018 handled as the issue review asked. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Issue alignment]** Public suggestions: Approach 4 sends them to a committed `<records>/inspiration_suggestions.md`, and `suggest` refuses a digest as target. The host decided no committed suggestions file: public ones are shown in the run summary and kept in the digest's Pending Review; private ones in `<folder>/suggestions.md`. Rework `suggest` so it can append to a digest's Pending Review (and to `<folder>/suggestions.md`) but still never to a registry or the private list (`<folder>`'s list file from `private_folder.sh`); change the test from "digest byte-identical" to "only Pending Review gains the line, registry and private list byte-identical"; drop Open Question 3; update step 11a and step 12 text and the design bullet accordingly.
+2. **[Issue alignment / Test what breaks]** Forks and archived repositories: the host decided they are excluded by default, with `filter` able to include them. The listing is "one repository name per line", so the script cannot see fork/archived status. Give the listing a fork and archived column (each host's jq/JSON field: GitHub `fork`/`archived`, GitLab `forked_from_project`/`archived`, Gitea `fork`/`archived`), have `new-repos` drop them unless the entry's `filter` includes them, define that `filter` syntax in Registry fields, and test both cases. Drop Open Question 2.
+3. **[Issue alignment]** "The chosen repositories of an account go through the existing repository flow as their own entries": that flow is GitHub-only (step 2 clones `https://github.com/$REPO.git` and its origin check strips only `github.com`; step 5 is `gh issue/pr/api`; step 11 validates with `gh repo view`). A repository picked from a GitLab or Gitea/Forgejo account therefore cannot be followed. Say what happens: either a repository entry gains a `host` (clone URL from it, origin check against host and path, step 5 skipped or replaced off GitHub) or such a repository is followed through its account's listing only, told to the owner. Either is fine; the plan must pick one.
+4. **[Principle alignment]** Paging: the Gitea/Forgejo row has no paging (its API returns a limited page, `limit`/`page`), and the GitLab row says paging without the header to follow. An incomplete listing makes repositories appear "new" later when ordering shifts. State the paging loop for both rows (or `per_page`/`limit` with a stop on a short page).
+5. **[File targeting]** GitLab row's curl line names `gitlab.com` instead of `<host>` (the planner's known flaw); the "probe for an unknown host is one request" is two (`/api/v4/version`, then `/api/v1/version`). Fix both lines.
+6. **[File targeting]** `.agent/knowledge/script_reference.md` is generated from the `# Summary:` header: regenerate with `generate_script_reference.sh --write` rather than editing; and check whether `suites_for_files.sh` needs a `scans:`/mapping line so `run_script_tests.sh --files` selects the new suite for SKILL.md edits.
+7. **[Principle alignment, watch]** `register --confirmed <name>` is supplied by the same agent that supplies `--name`, so it guards against an accidental append, not an unasked one. Say so in the plan's self-check and keep the real rule in step 11 (a dispatched or unattended run never calls `register`). Also note that a private `register` must be paired with `private_folder.sh add source`, as step 11 does today.
+
+### Summary
+
+Sound structure: entry kinds, the tested script and the suggestion step answer every issue-review action, and the website route for unlistable hosts follows the checkpoint direction. It needs revising to the host's two decisions on suggestions and forks/archived, a stated route for non-GitHub repositories picked from an account, and the listing/paging fixes before implementation (which waits for PR 741 anyway).
+
+### Recommended Actions
+
+- [ ] Rework `suggest` and step 11a for public suggestions in the digest's Pending Review and the run summary, no committed suggestions file; update the test and drop Open Question 3.
+- [ ] Carry fork/archived status in the listing, exclude by default, define `filter` to include them, test it; drop Open Question 2.
+- [ ] State the route for a non-GitHub repository chosen from an account.
+- [ ] Add paging for the GitLab and Gitea/Forgejo listings.
+- [ ] Fix the GitLab curl host to `<host>` and the probe count.
+- [ ] Regenerate `script_reference.md` with its generator; check the suite mapping.
+- [ ] State in the self-check what `register --confirmed` does and does not guarantee; pair private `register` with `private_folder.sh add source`.
