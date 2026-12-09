@@ -745,3 +745,60 @@ Owner answered "Revise once more, split": fix the second plan review's four must
 **Plan**: `.agent/work-plans/issue-393/plan.md` at `f825d517`
 
 Revised after the fifth plan review and the owner's "Revise once more, split". Part 1 (#733) done. Part 2, the next pull request, is tests only: a sourced tests/_records_sandbox.sh, 13 suites moved onto it and 3 switched, a new test_records_sandbox.sh, no assertion changed. Part 3 splits the records check into a file rule (combination, outside path default, 1a; codes 0/2; exit 3 gone) and a disk rule project_records_usable (the workspace-repo refusal, 1b-1e, and new 1f: outside location_path inside the workspace, its worktree base or any registered root); 1d takes records_home_root's refusal as its own, 1e reads other instances raw through project_file_entries, skipping unparsable files, never running their checks. Per caller: get file rule only; list notes a disk refusal; check exits 2 or 4; set and register_project.sh --set (with $TYPE and $PROJECT_ROOT) run the file rule where the refusal was, refuse 1e/1f and warn on 1b-1d; dashboard and registration_verify fail/warn; the audit reports records-refused or records-not-usable instead of || true. review-plan step 1, sitrep 390, triage-reviews 171 and merge_pr.sh take the path from records_file. records_owner's broken-registry message says workspace records are blocked too and names make validate, tested in test_resolve_work_plans_dir.sh. Every changed assertion is named (test_project_file.sh 358-359, 511, 517, 544-564, 1489; test_register_project.sh 371; test_project_integration_audit.sh 390-391).
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-09 08:27 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #393 — Records lookup: one place that says where a project's work plans and timelines live
+**Plan**: `.agent/work-plans/issue-393/plan.md` at `f825d517`
+**Branch**: `feature/issue-393`
+
+Sixth review: the plan split into Part 2 (test sandbox, no behaviour change) and Part 3 (honour the settings), checked against main at e26f1901 (origin/main).
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | The owner's split is taken: Part 2 tests only, Part 3 the behaviour change, Part 1 done (#733). Several repositories to #737, the merge gate to #727. |
+| Issue alignment | Good | Serves: "Light touch on projects and Flexibility, under `docs/design.md#worktrees` (Target)" (checked). The fifth review's four must-fixes: 1 taken (register_project.sh with `$TYPE`/`$PROJECT_ROOT`, both exist at 624-724/816-829; audit `|| true` gone; `set` calls the file rule; every listed assertion named); 2 taken (file rule / disk rule, per caller, 1d on a home refusal, 1e raw read without recursion); 3 taken for the three skills named, but the same pattern remains elsewhere (finding 2); 4 taken as 1f. Broken-registry message and its test: taken. The checkpoint's split: taken. |
+| File targeting | Needs work | `run-issue` 409/698/1068 and `address-findings` 97 still build the progress path by hand (finding 2). Part 2 leaves out `test_script_tests_hook_scope.sh` (finding 1). |
+| Consequences | Needs work | Findings 1-3. |
+| Principle alignment | Needs work | "Enforce what matters": the Part 2 guard misses the scripts one of its own suites runs in place (finding 1). "A change includes its consequences": findings 2 and 3. |
+| ADR compliance | Good | ADR-0025 with the ADR-0008 addendum on 0013; 0014, 0016, 0017, 0011/0012 as before. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Part 2 against main
+
+Suites that call a records script through the real scripts folder today (`$SCRIPT_DIR/../<script>`): `test_progress_append.sh`, `test_plan_correlation.sh`, `test_address_findings.sh`, `test_review_code_convergence.sh`, `test_triage_reviews_integration.sh`, `test_resolve_work_plans_dir.sh` (sources the helper in place), `test_cross_model_review.sh` (8 calls of `cross_model_review.sh`, which sources the resolver at 722), `test_dispatch_phase.sh` (8 `"$DP"` calls at 55-153 beside its `mk_sandbox`). The other suites in the list already copy the scripts into a `mktemp` sandbox (`test_records_write_gate.sh` 55, `test_merge_pr.sh` 175, `test_merge_pr_gate.sh`, `test_package_issue_loop.sh` 144, `test_worktree_create.sh` 41, `test_project_integration_audit.sh` 126, `test_merge_pr_skill.sh` 112, `test_issue_review_entry.sh` 36). So the 16 cover every suite that matters (no in-place caller is missing: `test_ros2_colcon.sh`, `test_project_file.sh`, `test_project_registry.sh`, `test_register_project.sh` and `test_user_tier_guard.sh` already work in copies or refuse before any records call), but the plan's split into "in place" and "own sandbox" is wrong for 7 of them (suggestion 4).
+
+### Findings
+
+1. **[Consequences, Part 2] The guard misses scripts its suites run, and `test_script_tests_hook_scope.sh` is not named.** (a) `test_records_sandbox.sh` checks for `progress_append.sh`, `review_progress.sh`, `dispatch_phase.sh`, `merge_pr.sh`, `_resolve_work_plans_dir.sh` through the real folder. `test_cross_model_review.sh` runs `cross_model_review.sh` in place (it sources the resolver), and `worktree_create.sh` calls `records_file` (700); neither is in the list, so the guard passes while a moved suite still runs the lookup on the real registry. After Part 3, `project_setting.sh`, `register_project.sh`, `dashboard.sh`, `registration_verify.sh` and `project_integration_audit.sh` reach the registry through the disk rule too. Fix: name every script that reaches `records_owner` or the records rules (or match any `.agent/scripts/*` run through the real folder), and scan every `test_*.sh`, not only the moved ones, so a later suite cannot add an in-place call. (b) `test_script_tests_hook_scope.sh` fails a `ROOT_READERS` entry whose suite no longer derives a real root (360: "stale allowlist entry"); moving the `REAL_ROOT` derivation into `_records_sandbox.sh` does that to any moved suite whose only real-root read was the scripts copy (candidates with entries today: `test_dispatch_phase.sh`, `test_merge_pr.sh`, `test_merge_pr_gate.sh`, `test_merge_pr_skill.sh`, `test_package_issue_loop.sh`, `test_project_integration_audit.sh`), and changes the declared prefixes of the rest. Its scan (169) reads only `test_*.sh`/`test_*.py`, so the helper's own real-root read would be outside the scope check. Fix: add `test_script_tests_hook_scope.sh` to Part 2 (widen the scan to the helper, give it a `ROOT_READERS` entry, update the moved suites' entries) and say its count changes. Why it matters: the guard is the only check that Part 3's suites never read the developer's `projects.local`; as written it is blind to one of its own suites, and the scope suite turns Part 2's CI red.
+2. **[File targeting, Part 3] More readers build the progress path by hand.** `run-issue` 409 (`BEFORE`, compared with `--check-exit` at 463), 698 (deferred boxes) and 1068 (cold read) set `PF="$D/.agent/work-plans/issue-<N>/progress.md"` from `dispatch_phase.sh where`; `address-findings` 97 passes `--progress "$(git rev-parse --show-toplevel)/.agent/work-plans/issue-<N>/progress.md"`. `dispatch_phase.sh` itself already uses `records_file` (554, 705, 980). With outside or (project, untracked) records, `BEFORE` reads 0 from a missing file while `--check-exit` counts the real one, so the host's exit-contract check misreads every phase after the first; the cold-read guard stops with "no progress.md"; `address-findings` reads an empty timeline. Fix: move these onto `records_file` (or have `where` print the records file), add them to step 9 and to the `test_skill_paths.sh` check. Why it matters: the acceptance run (plan, append, `review-plan`, dispatch `next`) passes while `run-issue`, the loop that drives it, fails on the second phase.
+3. **[Consequences, Part 3] `set` and registration do not say what they do with the workspace-repository refusal.** Step 2 moves `_records_repo_workspace_reason` rc 0 (records repository that is the workspace, a copy of it by marker, or has the workspace's remote) into the disk rule; step 3 says `set` refuses 1e/1f and stores 1b-1d with a warning, and names neither for this refusal. 1f covers a path inside the workspace checkout, not a separate clone of the workspace or one whose remote is the workspace's. Fix: state that `set` and `register_project.sh --set` refuse it (exit 1, nothing written), as for 1e/1f, and test it via `set`. Why it matters: it is the owner's 2026-10-13 refusal (a project's records reaching the workspace); left unstated, `set` may store it with at most a warning.
+
+### Suggestions
+
+4. Part 2's wording: say which suites run in place and which already sandbox (above), so the implementer knows the six already-sandboxed ones change only in setup; `rs_make` should copy `.agent/project_types/` too (or take an option), as `test_dispatch_phase.sh`, `test_package_issue_loop.sh`, `test_worktree_create.sh` and `test_project_integration_audit.sh` copy it today, or their switched sandboxes lose it.
+5. 1f against a parent root: a parent root (`project` type, may not be a git repository) contains its instances (`/home/me/shore_tools/jazzy` in the registry example), so an instance's default layout `<clone>-records` lies inside the parent root and 1f would refuse it. Only reachable for a `single_project` instance under a parent (1a refuses other types); say 1f compares against registered roots' git checkouts, or exempts parent roots, and test the default layout.
+6. `triage-reviews` 171: `--progress "$(records_file ...)"` passes an empty path when the lookup refuses, and `sources` reads a missing file as an empty timeline. Capture `PF` first and stop on a refusal; the same for the blocks in finding 2.
+7. `check` exit 4: no script reads `check`'s exit code today (callers are people and the messages at `dashboard.sh` 206, `registration_verify.sh` 136, `private_folder.sh` 163, `background_checks.sh` 308); say so in step 3 so "its callers" is settled.
+8. `project_records_default` taking the clone changes its signature; its callers are `_project_registry.sh` 1313 and 2846 and `onboard-project` 505-506. Name them in step 1 or 11.
+
+### Part 2 now
+
+Part 2 does not depend on Part 3's open points and can proceed now, with finding 1 taken at implementation (it is local to `.agent/scripts/tests/`). Part 3's findings 2 and 3 do not touch it.
+
+### Summary
+
+The fifth review's must-fixes and the owner's split are taken; Part 3's file/disk split, caller rows, 1d, 1e and 1f are sound. Not ready: the Part 2 guard misses scripts its own suites run and the hook-scope suite is not named; `run-issue` and `address-findings` still build the progress path by hand; `set` does not say what it does with the workspace-repository refusal.
+
+### Recommended Actions
+
+- [ ] Finding 1: widen the guard's script list and scope to every suite; add `test_script_tests_hook_scope.sh` to Part 2.
+- [ ] Finding 2: move `run-issue` 409/698/1068 and `address-findings` 97 onto the lookup, with a `test_skill_paths.sh` check.
+- [ ] Finding 3: `set` and registration refuse the workspace-repository case; test it.
+- [ ] Suggestions 4-8 as the planner sees fit.
