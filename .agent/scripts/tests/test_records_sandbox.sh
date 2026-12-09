@@ -21,7 +21,8 @@
 #   2. no suite (every test_*.sh and test_*.py here, and every helper here)
 #      names a records script through the real scripts folder, except to
 #      copy it (`cp`; only the copy command is exempt, not a run later on
-#      the same line). The records scripts are the list below and every
+#      the same line, and not a cp that holds a command substitution or
+#      that a `)` closes before more words). The records scripts are the list below and every
 #      script in .agent/scripts that calls a records lookup function
 #      (records_root, records_dir, records_file, records_owner,
 #      records_home_root, records_path, resolve_work_plans_dir), so a new
@@ -30,13 +31,16 @@
 #   4. the scan itself, on synthetic lines.
 #
 # The scan reads text, as test_script_tests_hook_scope.sh does: a line
-# whose first non-blank character is `#` is a comment; single-quoted spans
-# are literal text and are dropped before matching (a `'` inside double
-# quotes on the same line can make it drop too much); the real scripts
-# folder is `../` from this directory, `$(cd "<dir>/.." && pwd)`,
-# $RS_REAL_ROOT or $RS_REAL_SCRIPTS, or any variable assigned from one of
-# those (or from `dirname "$(dirname ...`). A path built at runtime with no
-# such text is not seen.
+# whose first non-blank character is `#` is a comment; a single-quoted
+# string outside double quotes that stands as a word of its own is literal
+# text and is dropped before matching (one glued to an unquoted character,
+# `"$D"/'../x.sh'`, keeps its text as part of the path); double quotes do
+# not split a path; the real scripts folder is `../` from this directory,
+# `$(cd "<dir>/.." && pwd)`, $RS_REAL_ROOT or $RS_REAL_SCRIPTS, or any
+# variable assigned from one of those (or from `dirname "$(dirname ...`).
+# Known limits: a path built at runtime with no such text (a name held in
+# a variable, or a path spread over lines) is not seen, and a records
+# script's name written in a single-quoted word of its own is read as text.
 #
 # Hermetic: reads this directory and .agent/scripts; writes only under its
 # own $RS_ROOT.
@@ -305,6 +309,33 @@ scan_text() {
             }
             return index(s, "${" v "}") > 0
         }
+        # strip_sq: drop each single-quoted string that stands as a word of
+        # its own (quoted text, such as a message), but only outside a
+        # double-quoted string, where an apostrophe is just a character.
+        # A piece glued to an unquoted character of a word (`"$D"/'../x.sh'`)
+        # is part of a path: its quotes go and its text stays. One glued only
+        # to a double quote (the '"'"' idiom) is still quoted text.
+        function strip_sq(s,   out, i, j, n, c, dq, prev, nxt, piece) {
+            n = length(s); dq = 0; out = ""
+            for (i = 1; i <= n; i++) {
+                c = substr(s, i, 1)
+                if (c == "\\" && i < n) { out = out c substr(s, i + 1, 1); i++; continue }
+                if (c == "\"") dq = !dq
+                else if (c == "\047" && !dq) {
+                    j = index(substr(s, i + 1), "\047")
+                    if (j == 0) { out = out substr(s, i); break }
+                    piece = substr(s, i + 1, j - 1)
+                    prev = (i > 1) ? substr(s, i - 1, 1) : ""
+                    nxt = substr(s, i + j + 1, 1)
+                    if ((prev != "" && prev !~ /[[:space:]=("]/) || (nxt != "" && nxt !~ /[[:space:];|&)"]/))
+                        out = out piece
+                    i += j
+                    continue
+                }
+                out = out c
+            }
+            return out
+        }
         function real_rhs(s,   v) {
             if (s ~ /[.][.]\//) return 1
             if (s ~ /[.][.]"?[[:space:]]*&&[[:space:]]*pwd\)/) return 1
@@ -325,7 +356,7 @@ scan_text() {
         /^[[:space:]]*#/ { next }
         {
             l = $0
-            gsub(/\047[^\047]*\047/, "", l)
+            l = strip_sq(l)
             if (match(l, /^[[:space:]]*((local|export|readonly)[[:space:]]+|declare[[:space:]]+(-[A-Za-z]+[[:space:]]+)?)?[A-Za-z_][A-Za-z0-9_]*=/)) {
                 a = substr(l, RSTART, RLENGTH)
                 sub(/=$/, "", a)
@@ -335,13 +366,24 @@ scan_text() {
             # A copy (`cp`) is exempt, and only the copy: the line is cut
             # into commands at ; & | (&& and || included) and each command
             # that is a cp is dropped, so a run on the same line is seen.
-            # `$(cd "<dir>/.." && pwd)` is kept whole as `..@PWD)`.
+            # A cp command that holds a command substitution (`$(` or a
+            # backquote) in its words, or that a `)` closes before more
+            # words (`x=$(cp a b) bash ...`), is kept: it can run something.
+            # `$(cd "<dir>/.." && pwd)` is kept whole as `..@PWD)` and is not
+            # such a run.
             gsub(/[.][.]"?[[:space:]]*&&[[:space:]]*pwd[)]/, "..@PWD)", l)
             n = split(l, seg, /[;&|]/)
             l = ""
-            for (k = 1; k <= n; k++)
-                if (seg[k] !~ /^[[:space:]]*(([A-Za-z_][A-Za-z0-9_]*="?)?[$]?[(][[:space:]]*|([{]|!|if|then|else|elif|do|while|until)[[:space:]]+)*cp[[:space:]]/)
-                    l = l " ; " seg[k]
+            for (k = 1; k <= n; k++) {
+                if (match(seg[k], /^[[:space:]]*(([A-Za-z_][A-Za-z0-9_]*="?)?[$]?[(][[:space:]]*|([{]|!|if|then|else|elif|do|while|until)[[:space:]]+)*cp[[:space:]]/)) {
+                    rest = substr(seg[k], RLENGTH + 1)
+                    gsub(/[$][(]cd[[:space:]][^()]*@PWD[)]/, "", rest)
+                    if (rest !~ /[$][(]|`|[)]"?[[:space:]]+[^[:space:]]/) continue
+                }
+                l = l " ; " seg[k]
+            }
+            # Double quotes do not split a word: `"$D"/x.sh` is `$D/x.sh`.
+            gsub(/"/, "", l)
             hit = 0
             if (l ~ ("[.][.]/" path tail)) hit = 1
             else if (l ~ ("[.][.]@PWD[)]/" tail)) hit = 1
@@ -376,6 +418,14 @@ printf '%s\n' \
     'cp "$SCRIPT_DIR/../merge_pr.sh" "$sb/"; bash "$RS_REAL_SCRIPTS/merge_pr.sh"' \
     'if cp x y; then source "$RS_REAL_ROOT/.agent/scripts/_resolve_work_plans_dir.sh"; fi' \
     'cp a b || bash "${SCRIPT_DIR}/../dispatch_phase.sh" | tee log' \
+    'fail "can'"'"'t"; bash "$SCRIPT_DIR/../progress_append.sh" || fail "won'"'"'t run"' \
+    'echo "it'"'"'s"; source "$RS_REAL_SCRIPTS/_resolve_work_plans_dir.sh"; echo "that'"'"'s it"' \
+    'msg="don'"'"'t \"stop\" here"; bash "${SCRIPT_DIR}/../merge_pr.sh" --pr 1; msg="won'"'"'t"' \
+    'cp "$(bash "$SCRIPT_DIR/../progress_append.sh")" x' \
+    'x=$(cp a b) bash "$SCRIPT_DIR/../progress_append.sh"' \
+    'cp `bash "$RS_REAL_SCRIPTS/merge_pr.sh"` x' \
+    'bash "$SCRIPT_DIR"/'"'"'../progress_append.sh'"'"'' \
+    'bash "$RS_REAL_SCRIPTS"/'"'"'dispatch_phase.sh'"'"' next' \
     > "$SYN/flagged.sh"
 # clean: comments, copies, sandbox copies, quoted text, other scripts
 printf '%s\n' \
@@ -384,7 +434,7 @@ printf '%s\n' \
     'cp "$RS_REAL_SCRIPTS/dispatch_phase.sh" "$sb/.agent/scripts/"' \
     'bash "$RS_WS/.agent/scripts/progress_append.sh"' \
     'bash "$sb/.agent/scripts/merge_pr.sh" --pr 1' \
-    "echo 'run \$SCRIPT_DIR/../dispatch_phase.sh by hand'" \
+    'echo '"'"'run $SCRIPT_DIR/../dispatch_phase.sh by hand'"'"'' \
     'bash "$SCRIPT_DIR/../_bookkeeping.sh" --review' \
     'bash "$SCRIPT_DIR/../merge_pr_helper.sh"' \
     'RS_REAL_ROOTS=x; bash "$RS_REAL_ROOTS/progress_append.sh"' \
@@ -392,10 +442,12 @@ printf '%s\n' \
     'mkdir -p d; cp "$RS_REAL_SCRIPTS/progress_append.sh" d/ && chmod +x d/progress_append.sh' \
     'if cp "$SCRIPT_DIR/../review_progress.sh" "$sb/"; then echo ok; fi' \
     'x="$(cp "$RS_REAL_SCRIPTS/dispatch_phase.sh" "$sb/" 2>&1)"' \
+    'cp "$(cd "$SCRIPT_DIR/.." && pwd)/merge_pr.sh" "$sb/"' \
+    'echo "it'"'"'s" '"'"'run $SCRIPT_DIR/../dispatch_phase.sh'"'"' "that'"'"'s all"' \
     > "$SYN/clean.sh"
 raw="$(scan_text "$NAMES_FILE" "$SYN/flagged.sh")" || fail "scan: scan_text failed on flagged.sh"
 got="$(sed -E 's/^[^:]*:([0-9]+):.*/\1/' <<< "$raw" | tr '\n' ' ')"
-want="1 2 3 4 5 7 9 11 12 13 14 15 "
+want="1 2 3 4 5 7 9 11 12 13 14 15 16 17 18 19 20 21 22 23 "
 [[ "$got" == "$want" ]] && pass "scan: flags every real-folder call (lines $want)" \
     || fail "scan: flagged lines '$got', expected '$want'"
 got="$(scan_text "$NAMES_FILE" "$SYN/clean.sh")"; rc=$?
