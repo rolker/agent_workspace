@@ -227,3 +227,56 @@ Revise per the second Plan Review's four must-fix: the Serves line names a real 
 **Plan**: `.agent/work-plans/issue-730/plan.md` at `86cd063a`
 
 Revision answering the second Plan Review (four must-fix). Serves names Quality of the work and Flexibility. Non-GitHub repositories fetch full history (blob-filtered clone), fall back to a first survey when the last-checked commit is unreachable, and are filed under a host-keyed clone path (new clone-dir subcommand, tested). GitLab is probed with /api/v4/projects?per_page=1 and a user-path 404 retries as a group before stopping. Suggestions go to the checked source's digest Pending Review (or the private suggestions.md), marked [suggested source]; yes goes through the add flow (Roadmapped), no goes to Skipped; a public line is committed by step 9's commit, or its own commit if the run stops first. One open question remains: other hosts followed as a website page.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-09 14:22 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #730 — Inspiration tracker: forge accounts, websites and suggested sources
+**Plan**: `.agent/work-plans/issue-730/plan.md` at `86cd063a`
+**Branch**: `feature/issue-730`
+
+Third review. Checked against the tracker as PR 741 leaves it (`origin/feature/issue-728`, steps 2, 6, 7, 9, 11, 12 and the Guidelines) and the host decisions on the timeline's Checkpoints, which stand.
+
+### Earlier findings (second Plan Review)
+
+1. Serves line goals: **not answered**. The plan's `## Serves` still reads "Research and inspiration (README workspace goals), `docs/design.md#research-and-inspiration`", unchanged by `86cd063a` (`git diff 9701a0da 86cd063a` has no Serves hunk). The Plan Authored entry says it names Quality of the work and Flexibility; the file does not.
+2. History depth and host-filed clones: answered. Blob-filtered full clone off GitHub, normal fetch after, first-survey fallback when the last-checked commit is unreachable, guideline reworded, `inspiration/<host>/<owner>/<repo>/` via a tested `clone-dir`; GitHub entries keep 728's path and flow.
+3. GitLab probe and group retry: answered. Probe is `/api/v4/projects?per_page=1`; a user-path 404 retries once as `groups/<account>/projects`; GitHub and Gitea need no retry, as stated.
+4. Where suggestions go and how they settle: answered. The checked source's digest Pending Review (summary only when no source was checked), private ones to `<folder>/suggestions.md`; a `[suggested source]` marker so step 7 offers add/no instead of Roadmap/Skip/Defer; yes through step 11 to Roadmapped, no to Skipped, undecided stays; committed by step 9's commit or its own through the Committing block.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Unchanged: one skill, one script and test, design and knowledge docs. |
+| Issue alignment | Needs work | Serves, as in the plan: "Research and inspiration (README workspace goals), `docs/design.md#research-and-inspiration`". Design anchor exists (`docs/design.md` line 1342); "Research and inspiration" is not a README goal section (Quality of the work; Trust, control and information; Flexibility; Modular; Light touch on projects; Easy to use; The long view). Finding 1. |
+| File targeting | Good | `clone-dir` lands in the script and test already listed. |
+| Consequences | Good | Host-keyed clone path, history depth and the guideline carried through; see suggestion 2 for the digest header. |
+| Principle alignment | Good | Probe now uses a public endpoint; suggestions cannot reach a list. |
+| ADR compliance | Good | 0017, 0016, 0018, 0003 as before. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+Must-fix:
+
+1. **[Issue alignment / Serves]** The Serves line was not revised. Replace "Research and inspiration (README workspace goals)" with the README goal section(s) the work serves, by name (the revision's own summary says Quality of the work and Flexibility), keeping `docs/design.md#research-and-inspiration`. A one-line edit; nothing else in the plan depends on it.
+
+Suggestions (implementation can settle these; no change to the plan's shape):
+
+2. **[Consequences]** A non-GitHub repository's digest header: 728's template is `Repo: <owner>/<repo> @ <sha>`. Carry the host there (for example `Repo: <host>/<owner>/<repo> @ <sha>`) so the digest names the source unambiguously and the unreachable-commit check reads the right SHA.
+3. **[Issue alignment]** Step order for suggestions: the plan numbers the step 11a but runs it after step 7's checkpoint and before step 9. Place it in the skill text where it runs (between 7 and 9, so its lines are in Pending Review when step 7's prompt is shown), or say step 7's prompt covers them.
+4. **[Issue alignment]** Private suggestions: `<folder>/suggestions.md` has no Skipped section, so a "no" there has nowhere to go and 11a's no-repeat check does not see it. Give the file the same Pending Review / Skipped split, or mark the line declined in place. 11a's dedupe should also skip sources already in the public registry or the private list.
+5. **[File targeting]** GitLab listing: for a group, `.path` alone does not give the repository's `owner/repo` (subgroup paths, and the picked entry's `repo`). Carry `path_with_namespace` (or build `<account>/<path>`) when a picked repository becomes its `kind: repository` entry.
+
+### Summary
+
+Three of the second review's four must-fix are answered fully and the revision introduced no new defect that would make the implementation wrong. The Serves line was left as it was, although the Plan Authored entry says it changed; that one-line edit is the only thing before the plan is ready (implementation waits for PR 741 regardless).
+
+### Recommended Actions
+
+- [ ] Name the README goal section(s) in `## Serves` (Quality of the work, Flexibility), keeping the design anchor.
+- [ ] (Optional, at implementation) suggestions 2-5.
