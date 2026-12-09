@@ -658,3 +658,13 @@ The plan matches main and carries F1-F5. It is not ready: the untracked plan id 
 - [ ] Name a test for steps 3, 5, 6 and 9, list the suites moved to the sandbox helper, and use `test_merge_pr_gate.sh` for step 7.
 - [ ] State and test the outcomes for a missing or non-git `location_path`, already-tracked records under (project, untracked), and a `location_path` shared by two projects.
 - [ ] Step 10: change the "chosen when #393 is built" text, and add `#sessions-and-roots` and `#review-loop-and-timeline`.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 06:29 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: four must-fix findings in the plan review; revise is a host token at plan), with the owner's scope answer below
+**After**: plan
+**Decision**: revise
+
+Owner's answer on scope: "Accept, open a follow-up": a project of several repositories keeps its records in each repository (the default) for this part; any other records setting there is refused, citing #737 (opened for per-repository outside records). Revise the plan to take the review's four must-fixes: the ADR for a content-hash plan key (scoped exception plus an ADR-0008 addendum on ADR-0013, and the "never a blob SHA" text in plan-task and plan-sha's header); a named test for every step (steps 3, 5, 6, 9; F2's list of the suites moved to the sandbox helper; the merge gate's tests in test_merge_pr_gate.sh); a stated outcome and test for the four uncovered cases (location_path missing on disk; (outside, repo) whose location_path is not a checkout's top; switching to (project, untracked) while the home repository already tracks .agent/work-plans/; two projects sharing one location_path); and step 10's design text (849-851, project_records_default's comment, #sessions-and-roots, #review-loop-and-timeline). Put the multi-repository rule in _project_records_check_entries keyed on the registry type, as the review says. Two host revise answers in a row at plan: the next plan answer is the owner's.
