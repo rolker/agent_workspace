@@ -1122,8 +1122,10 @@ Status: `decided`
   root's (a root that is not a git repository, or a `home_repo` naming another), its `origin` is asked
   too (issue 728): a `research` or `inspiration-tracker` pull request found there is merged as a skill
   pull request and cleaned up in that checkout, with the project's `ci_wait`; any other pull request
-  there is refused, naming `--repo`, which merges it as a package pull request as before. A home lookup
-  that refuses is shown only when no repository has the pull request open.
+  there is refused, naming `--repo`, which merges it as a package pull request as before; `--repo`
+  naming the home repository still merges such a skill's pull request as the project's. A home lookup
+  that refuses, or a home repository `gh` cannot ask, is shown only when no repository has the pull
+  request open (the latter as a warning when one does).
 - After the merge, the head branch is deleted on `origin` the same way for every pull request
   (`delete_remote_branch`): a branch already gone (GitHub's auto-delete) counts as deleted, and any
   other failure prints git's error naming the branch and ends with "cleanup incomplete"; it was
