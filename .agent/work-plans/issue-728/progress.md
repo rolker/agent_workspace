@@ -143,3 +143,47 @@ Revise per the Plan Review: both must-fix items (worktree_create.sh and merge_pr
 **Plan**: `.agent/work-plans/issue-728/plan.md` at `e8b2b960`
 
 Revision answering the latest Plan Review. worktree_create.sh now names each place that reads the home checkout (ROOT_NOT_GIT test, origin/GH_REPO_SLUG, skill+project block and REPO_LINES, worktree add, exclusion); merge_pr.sh resolves PJ_REPO_ROOT through records_home_root for a non-git root, with a test_merge_pr_skill.sh case. Skills run check_private_sources.sh before a project-repo commit (tested); design text keeps the "another repository" clause in Target and rewrites the Now research bullet; worktree_enter/remove stated unchanged; Serves names README.md#quality-of-the-work; AGENTS.md change adds no line. Host decision recorded: a project's tracker list and digests live in .agents/workspace-context/ in the home repository (open to owner veto).
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-09 12:25 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #728 — Research and inspiration-tracker run for projects as well as the workspace
+**Plan**: `.agent/work-plans/issue-728/plan.md` at `e8b2b960`
+**Branch**: `feature/issue-728`
+
+Second review, after the revision. Every finding of the first Plan Review is answered; the items below are new or residual and can be settled during implementation.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR; the split fallback is kept. 730 pieces stay out. |
+| Issue alignment | Good | All six Issue Review Actions map to steps. Serves: "`README.md#quality-of-the-work` (agents learn from what is already there); design sections `docs/design.md#research-and-inspiration` and `docs/design.md#worktrees`". Host decision on the tracker location is recorded as decided, open to veto. |
+| File targeting | Needs work | Earlier finding 1 answered: the `ROOT_NOT_GIT` test (worktree_create.sh 727-731), origin read (744-750) and skill+project block (909-918) are named. Missed: `PROJECT_GH_SLUG` (786-790), which is what the skill draft PR targets (1600), and `research/SKILL.md` 279-295 (finding 2). `wt_ensure_exclusion` should stay on the root (finding 3). Earlier finding 5 answered (enter/remove unchanged; checked: `worktree_enter.sh` 266-274 finds skill worktrees by `REPO_SLUG`, which stays `$PROJECT_NAME`). |
+| Consequences | Needs work | Earlier finding 2 answered: `PJ_REPO_ROOT` becomes `records_home_root` for a non-git root before the `.git`/`PJ_REMOTE` read (merge_pr.sh 414/434), which feeds the lookup (567), skill classification (629-648) and cleanup (2812). New: the substitution is not limited to skill PRs (finding 1). Earlier finding 4 answered (Now research bullet rewritten, "another repository" clause kept in Target). |
+| Principle alignment | Good | Earlier finding 3 answered: both skills run `check_private_sources.sh` on staged files before a project-repo commit, tested; design.md ~1385 updated to say so. Commit message not covered (finding 4). |
+| ADR compliance | Good | ADR-0017 (design + register row), ADR-0013, ADR-0016 addressed. AGENTS.md is at 200 lines (checked); the plan keeps the change to one line. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Consequences]** should-fix — Step 3 swaps `PJ_REPO_ROOT` for the home checkout for every PR of a non-git root, not only skill PRs. Auto-detection (merge_pr.sh 567-608) will then find a package worktree's owning PR in the home repository without `--repo` and set `WORKTREE_TYPE=project`; the gate (1020), roadmap worktree lookup (885), cleanup (`worktree_remove.sh --issue --type project`, 2852) and the home checkout's `pull --ff-only` (2888) then run on it. Package detection is by manifest scan (688-760), so it may still be caught, but the plan's "keeps its present behaviour" is unverified. Add a `test_merge_pr_skill.sh` (or package-merge test) case: an issue PR in a non-git root's home repository, no `--repo`, is still merged as a package PR (or refused naming `--repo`), and state which.
+2. **[File targeting]** should-fix — `research/SKILL.md` Worktree setup, Project scope (279-295) says a project digest needs a project issue and that `worktree_create.sh` rejects `--skill research --type project`. Both become false; rewrite it with step 4 (the plan names only 208-222). Check line ~364's "has no issue" wording too.
+3. **[File targeting]** should-fix — `PROJECT_GH_SLUG` (worktree_create.sh 786-790) is read from `$PROJECT_DIR`'s origin and is the slug `create_draft_pr` uses for a project skill worktree (1600). Name it among the `$SKILL_HOME` reads and assert it in the non-git-root test; `GH_REPO_SLUG` alone does not cover the draft PR.
+4. **[File targeting]** minor — Step 2 says `wt_ensure_exclusion` takes the home repository. It takes `<root> <name>` and excludes the worktree folder in the root's own git, which is where `wt_project_base` puts the worktree; it should stay as is (a no-op for a non-git root). List it as unchanged.
+5. **[Principle alignment]** minor — A project repository has no `check-private-sources-msg` hook, so the commit message is unchecked. Have the skills also run `check_private_sources.sh --text <message file>` before committing, or say the message is rule-only.
+
+### Summary
+
+The revision answers both earlier must-fix items at the code level, and the should-fix and minor items. No new must-fix: the remaining gaps are a merge_pr scope check that needs one test, two missed references (`PROJECT_GH_SLUG`, research's Project scope worktree text) and a wrong note on `wt_ensure_exclusion`. Ready to implement with these taken in.
+
+### Recommended Actions
+
+- [ ] Test (and state) what a non-skill PR in a non-git root's home repository does after the `PJ_REPO_ROOT` substitution
+- [ ] Rewrite research SKILL.md Worktree setup, Project scope (279-295)
+- [ ] Read `PROJECT_GH_SLUG` from `$SKILL_HOME` for the two skills and assert it in the test
+- [ ] Leave `wt_ensure_exclusion` on the root; list it unchanged
+- [ ] Check the commit message with `--text`, or state it is rule-only
