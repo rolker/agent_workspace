@@ -109,3 +109,11 @@ What the source shows (checked in this worktree):
 **Decision**: proceed
 
 Decided by the host, open to the owner's veto: the backport's entries are written only on the backport branch, in a progress.md holding only backport entries, with the merged timeline read from the ref as context (the review's option 1). Delivery in two parts on this timeline: (1) the read-only fallback in the records lookup, (2) the backport operation with its own route in next and its gate entry.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-09 14:40 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `f96c2f56`
+
+Two parts on this timeline. Part 1 (steps 1-7): read-only records fallback (fetch, default branch then merged-PR base, loud on unreachable origin, write guard unchanged), changing no run-issue behaviour. Part 2 (steps 8-14): `backport.sh`, a `## Backport` entry (ADR-0013 addendum), its own `next` route, and a merge-gate acceptance only on a one-to-one match with the source PR's merged commits plus CI. Entries live only on the backport branch (host-decided, open to the owner's veto); the add/add conflict is settled by the fixture test. Design sections review-loop-and-timeline and merge-gate update with each part.
