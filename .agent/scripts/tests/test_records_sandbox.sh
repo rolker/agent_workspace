@@ -11,7 +11,9 @@
 #   1. the sandbox rs_make builds is a workspace of its own: records_owner
 #      in it answers `workspace`, a registry error written in it is seen
 #      there, and a project registered only in it resolves; rs_settings and
-#      rs_worktree do what the helper says; the trap removes $RS_ROOT;
+#      rs_worktree do what the helper says; the trap removes $RS_ROOT, a
+#      failed or empty `mktemp -d` stops the suite, and the trap removes
+#      nothing outside the temporary parent;
 #   2. no suite (every test_*.sh and test_*.py here, and every helper here)
 #      names a records script through the real scripts folder, except to
 #      copy it (`cp`). The records scripts are the list below and every
@@ -147,6 +149,56 @@ echo "TEST: the trap removes \$RS_ROOT"
 child_root="$(bash -c 'source "$1/_records_sandbox.sh"; rs_make >/dev/null; printf "%s\n" "$RS_ROOT"' _ "$SCRIPT_DIR")"
 [[ -n "$child_root" && ! -e "$child_root" ]] && pass "a suite's \$RS_ROOT is gone when it exits" \
     || fail "\$RS_ROOT left behind: $child_root"
+
+echo "TEST: a failed mktemp -d stops the suite and removes nothing"
+# Stand-ins for mktemp: one fails, one prints nothing and succeeds, one
+# prints `.` (the current directory). Each runs in a folder holding a marker
+# file, with TMPDIR set elsewhere, so a helper that took the current
+# directory as RS_ROOT would remove the marker in its trap.
+FAKEBIN="$RS_ROOT/fakebin"
+FAKETMP="$RS_ROOT/faketmp"
+mkdir -p "$FAKEBIN" "$FAKETMP"
+for mode in fail empty dot; do
+    case "$mode" in
+        fail)  body='exit 1' ;;
+        empty) body='exit 0' ;;
+        dot)   body='echo .' ;;
+    esac
+    printf '#!/usr/bin/env bash\n%s\n' "$body" > "$FAKEBIN/mktemp"
+    chmod +x "$FAKEBIN/mktemp"
+    cwd="$RS_ROOT/cwd-$mode"
+    mkdir -p "$cwd"
+    : > "$cwd/marker"
+    out="$(cd "$cwd" && PATH="$FAKEBIN:$PATH" TMPDIR="$FAKETMP" \
+        bash -c 'source "$1/_records_sandbox.sh"; echo reached' _ "$SCRIPT_DIR" 2>&1)"; rc=$?
+    if [[ "$rc" -eq 1 && "$out" == *"mktemp -d gave no new folder"* && "$out" != *reached* \
+            && -f "$cwd/marker" ]]; then
+        pass "mktemp stand-in ($mode): the suite stops and the current directory is untouched"
+    else
+        fail "mktemp stand-in ($mode) (rc=$rc out=$out marker=$([[ -f "$cwd/marker" ]] && echo kept || echo GONE))"
+    fi
+done
+rm -f "$FAKEBIN/mktemp"
+
+echo "TEST: the trap removes only a folder below the temporary parent"
+keep="$RS_ROOT/keep-me"
+mkdir -p "$keep"
+: > "$keep/marker"
+TMPDIR="$FAKETMP" bash -c 'source "$1/_records_sandbox.sh"; RS_ROOT="$2"' _ "$SCRIPT_DIR" "$keep"
+[[ -f "$keep/marker" ]] && pass "trap: an RS_ROOT moved outside the temporary parent is not removed" \
+    || fail "trap removed $keep, which is outside the temporary parent"
+: > "$FAKETMP/marker"
+mkdir -p "$FAKETMP/sub"
+for bad in "$FAKETMP" "$FAKETMP/sub/.." ""; do
+    TMPDIR="$FAKETMP" bash -c 'source "$1/_records_sandbox.sh"; RS_ROOT="$2"' _ "$SCRIPT_DIR" "$bad" 2>/dev/null
+    [[ -f "$FAKETMP/marker" && -d "$FAKETMP/sub" ]] \
+        && pass "trap: RS_ROOT set to '${bad#"$RS_ROOT"/}' removes nothing" \
+        || fail "trap with RS_ROOT='$bad' removed the temporary parent's contents"
+done
+rm -rf "$FAKETMP/sub" "$FAKETMP/marker"
+leftover="$(TMPDIR="$FAKETMP" bash -c 'source "$1/_records_sandbox.sh"; printf "%s\n" "$RS_ROOT"' _ "$SCRIPT_DIR")"
+[[ "$leftover" == "$(cd "$FAKETMP" && pwd -P)"/* && ! -e "$leftover" ]] \
+    && pass "trap: RS_ROOT is made under \$TMPDIR and removed at exit" || fail "trap under TMPDIR (root=$leftover)"
 
 # ------------------------------------------------------------------ scan ---
 # The records scripts: the plan's list, and every script that calls a

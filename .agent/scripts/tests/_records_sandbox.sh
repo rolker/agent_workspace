@@ -26,7 +26,10 @@
 #                    single EXIT trap set here (issue #297: a trap set inside
 #                    `$()` never fires in the suite). A suite makes its own
 #                    temporary directories under it (`mktemp -d -p
-#                    "$RS_ROOT"`) and sets no EXIT trap of its own.
+#                    "$RS_ROOT"`) and sets no EXIT trap of its own. The
+#                    suite stops (exit 1) when `mktemp -d` gives no new
+#                    folder under $TMPDIR (else /tmp), and the trap removes
+#                    $RS_ROOT only while it is still below that folder.
 #
 # Functions (each prints nothing but its result; returns non-zero with a
 # message on stderr when it cannot do what it says):
@@ -52,8 +55,30 @@
 
 RS_REAL_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 RS_REAL_SCRIPTS="$RS_REAL_ROOT/.agent/scripts"
-RS_ROOT="$(cd "$(mktemp -d)" && pwd -P)"
-trap 'rm -rf "$RS_ROOT"' EXIT
+
+# _rs_under <path> <parent>: <path> is strictly below <parent> and has no
+# `..` part.
+_rs_under() {
+    [[ -n "${1:-}" && -n "${2:-}" && "$1" == "$2"/* && "/$1/" != *"/../"* ]]
+}
+
+# RS_ROOT is made, and later removed, only under the temporary parent that
+# `mktemp -d` uses ($TMPDIR, else /tmp), resolved once here. A failed or
+# empty `mktemp -d` stops the suite: on a bash that takes `cd ""` as a no-op
+# the old one-liner made RS_ROOT the current directory, which the trap then
+# removed.
+_RS_TMP_PARENT="$(cd "${TMPDIR:-/tmp}" 2>/dev/null && pwd -P)" || _RS_TMP_PARENT=""
+_rs_tmp="$(mktemp -d)" || _rs_tmp=""
+RS_ROOT=""
+if [[ -n "$_rs_tmp" && -d "$_rs_tmp" ]]; then
+    RS_ROOT="$(cd "$_rs_tmp" && pwd -P)" || RS_ROOT=""
+fi
+if ! _rs_under "$RS_ROOT" "$_RS_TMP_PARENT"; then
+    echo "_records_sandbox.sh: mktemp -d gave no new folder under '${_RS_TMP_PARENT:-${TMPDIR:-/tmp}}' (got '${_rs_tmp}'); stopping" >&2
+    exit 1
+fi
+unset _rs_tmp
+trap '_rs_under "${RS_ROOT:-}" "$_RS_TMP_PARENT" && rm -rf "${RS_ROOT:?}"' EXIT
 
 rs_make() {  # [<dir>]
     local ws common venv
