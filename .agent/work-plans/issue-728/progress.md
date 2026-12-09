@@ -74,3 +74,11 @@ issue: 728
 **Decision**: proceed
 
 Read the Issue Review entry (verdict ready to plan, six open Actions). The AGENTS.md line 140 change was approved by the owner on 2026-12-09 ("yes" to reopening 728 and running it, including the AGENTS.md change to that rule).
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-09 12:40 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-728/plan.md` at `c6601482`
+
+Single PR: let research and inspiration-tracker take a project worktree in the project's home repository (types per skill and root in `_worktree_helpers.sh`, `worktree_create.sh`, `merge_pr.sh`), rewrite the research Project digest and the tracker for project sessions, add an end-of-run summary to both (private-drawn text never committed), and update AGENTS.md (owner-approved), start-task and design.md. Tests cover worktree creation, skill-PR classification and a project-only commit acceptance case. Open question: tracker registry location in a project (assumed `.agents/workspace-context/` of the home repository).
