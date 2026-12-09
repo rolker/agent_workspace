@@ -471,3 +471,23 @@ No suggestion was left.
 - `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 321 passed, 0 failed`
 
 `grep -lwF inspiration_sources.sh .agent/scripts/tests/test_*.sh` names only `test_inspiration_sources.sh`. The suite now also declares `# covers:` for `private_research.md` and `docs/design.md`, which it reads. Every commit used `SKIP=validate-script-tests`; every other hook ran and passed.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-09 15:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-730 at `47abc2fc`
+**Base**: origin/main
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 2
+**Round**: 3 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Scope: round 2's 7 must-fix and the fix diff `41dae075..9ec9c369`; the merge from main touched none of the branch's files but `docs/design.md` (main's own lines). Cross-model: skipped (round-3 convergence check, per handoff). Static: shellcheck clean on `inspiration_sources.sh`; the suite's 58 warnings are all SC2319, the pattern other suites use.
+
+Each must-fix is fixed by its fix: (1) ENTRY_AWK re-writes every value single-quoted, refuses a backslash in a double-quoted value and any control character, PyYAML round trip tested; (2) `valid_host/repo/account/url/filter/name` at `register`, `suggest` and `clone-dir`, `check-url` before step 11.2, every registry-field paste in SKILL.md single-quoted (no allowlisted class admits `'`); (3) one rule in `private_research.md` (Searching), SKILL.md 7a and design.md refer to it, `searchable` applies it (is-private 0/3/1+registry/2), tested per case; (4) `file_urls` reads a suggestion line's URL whole and trims prose URLs only, both sides through `norm_url`; (5) `last-visit` exits 1 on a missing digest, SKILL.md 6a says so; (6) steps 7 and 9 settle a source added as private as "added"/"followed" with no name; (7) step 6a and `private_research.md`: a private website only through `curl`. No new defect found in the fix diff (traps, `cp -p`, cross-digest dedupe, register link check, readlink refusal read and checked).
+
+### Findings
+- [ ] (suggestion) `searchable` matches a private topic only as a whole term (`is-private` compares the full line; `scan` covers sources only), so a term holding a private topic inside a longer phrase passes; check topics as a substring of each term as well — `.agent/scripts/inspiration_sources.sh` cmd_searchable
+- [ ] (suggestion) `suggest` now takes https only, but step 7a does not say so or what to do on its exit 2 (an http:// search result is refused); say it in 7a — `.claude/skills/inspiration-tracker/SKILL.md` step 7a
