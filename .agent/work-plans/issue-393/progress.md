@@ -909,3 +909,26 @@ Tests only: no file outside `.agent/scripts/tests/` changed, apart from this pro
 - test_progress_append.sh: 23/0, test_issue_review_entry.sh: 6/0, test_merge_pr_gate.sh: 259/0, test_resolve_work_plans_dir.sh: 113/0 (all unchanged)
 
 Commits used SKIP=validate-script-tests; the other hooks passed. Not run: the full suite pass, which is left to CI.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-09 09:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-393 at `0a6b2e22`
+**Base**: main
+**Depth**: Standard (reason: whole-diff classification, 21 files, tests only; fix round 2 reviewed by the lead, no cold read per handoff)
+**Must-fix**: 1 | **Suggestions**: 2
+**Round**: 2 | **Ship**: continue — round 2: must-fix rising (0 -> 1); the one must-fix is mechanical, a narrow round-3 check on it is enough
+
+Scope: the five fixes 83999975, 98f08209, 5ca8fbde, a510302b, ca6f5954. Cross-model: skipped (no cold read per handoff). shellcheck --severity=warning clean on both changed files.
+
+Checked and sound: the trap. Sourced with TMPDIR set to a folder with a trailing slash, to a symlink (with and without a slash), unset, empty, missing and relative: RS_ROOT is made under the resolved (pwd -P) parent and removed at exit; a missing or relative TMPDIR stops the suite with nothing removed. `_rs_need_ws` resolves with pwd -P and requires a path strictly below RS_ROOT (also pwd -P); a symlink that points out is refused. The git-variable unset runs before any rs_make. scan_text's status: a missing or empty names file gives 2, an unreadable suite file fails that suite. The command split catches a run after `;`, `&&`, `||`, `|` and `&`, and a `;` or `|` inside a double-quoted cp argument does not hide it.
+
+Flake: test_cross_model_review.sh run on its own 6 times on this branch (891 passed, 0 failed each, about 125 s), 4 times on a detached origin/main (e26f1901, the branch's merge base; 891/0 each), and 2 more times on the branch with every CPU kept busy (891/0 each). The 890/1 failure did not recur in 12 runs, so the failing case is still unknown; nothing points at the sandbox. The suite's only changes are the sandbox setup and reading function bodies from the sandbox copy, and the case timing is unchanged.
+
+### Findings
+- [ ] (must-fix) The guard strips single-quoted text without tracking double quotes, so apostrophes in double-quoted messages hide a run between them: `fail "can't"; bash "$SCRIPT_DIR/../progress_append.sh" || fail "won't run"` is not flagged (checked against the extracted scan_text). Strip '...' only outside "...", and add that line to the flagged synthetic cases. No current suite hides a hit this way: a run without the strip adds hits only in lines that are deliberately single-quoted (test_records_sandbox.sh's synthetic lines, test_skill_paths.sh's wording pins) — `.agent/scripts/tests/test_records_sandbox.sh:323`
+- [ ] (suggestion) The helper unsets 4 git variables. run_script_tests.sh also unsets GIT_OBJECT_DIRECTORY, GIT_ALTERNATE_OBJECT_DIRECTORIES and GIT_PREFIX. An inherited GIT_OBJECT_DIRECTORY would send rs_make's init commit into the host's object store, so use the runner's list — `.agent/scripts/tests/_records_sandbox.sh:90`
+- [ ] (suggestion) Contrived evasions remain. A run nested inside the cp command (`cp "$(bash "$SCRIPT_DIR/../progress_append.sh")" x`, `x=$(cp a b) bash "$SCRIPT_DIR/../progress_append.sh"`) is dropped with the copy, and a path built from single-quoted pieces (`"$SCRIPT_DIR"/'../progress_append.sh'`) is stripped. Note them as known limits in the scan_text comment, or treat a cp segment that holds `$(` as a run — `.agent/scripts/tests/test_records_sandbox.sh:335`
