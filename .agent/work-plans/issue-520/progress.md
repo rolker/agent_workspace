@@ -364,10 +364,45 @@ Part 1 only (part 2 deliberately absent, not flagged). Round-1 fixes checked aga
 ### Findings
 - [x] (must-fix) issue_repo.sh exit 5 skips the fork check: exit 5 happens exactly when gh must disambiguate (a fork origin with an upstream remote, or a package worktree whose header repository differs from origin's slug), and the default branch of that possibly-fork origin is then read and returned with exit 0; the suite pins it (`test_records_ref_fallback.sh:305-316`, origin plus upstream other/lib, gh down, exit 0). Return 4 on irc=5 before any fetch, update that test, the design bullet and the header (Gemini, Codex) — `.agent/scripts/_resolve_work_plans_dir.sh:795`
 - [x] (must-fix) The function's header still describes the round-1 design: "every branch fetched", `gh pr list --search` with closingIssuesReferences, "gh pr list fails" for exit 4; it omits exit 4 for a further page and exit 1 for a fork origin or a package-worktree --into (Claude adversarial, Gemini, Codex) — `.agent/scripts/_resolve_work_plans_dir.sh:104-129`
-- [ ] (suggestion) A pull-request number or a nonexistent issue makes gh api graphql exit 1 with a NOT_FOUND error on stdout, reported as exit 4 "GitHub could not be asked"; parse stdout on a gh failure and give a definite answer (exit 1 or 3) for NOT_FOUND on the issue; skip null nodes (inaccessible cross-repository PRs) the same way (Claude adversarial, Gemini) — `.agent/scripts/_resolve_work_plans_dir.sh:847-870`
+- [x] (suggestion) A pull-request number or a nonexistent issue makes gh api graphql exit 1 with a NOT_FOUND error on stdout, reported as exit 4 "GitHub could not be asked"; parse stdout on a gh failure and give a definite answer (exit 1 or 3) for NOT_FOUND on the issue; skip null nodes (inaccessible cross-repository PRs) the same way (Claude adversarial, Gemini) — `.agent/scripts/_resolve_work_plans_dir.sh:847-870` (deferred: NOT_FOUND parsing changes the exit contract for a rare input (exit 4 is loud and names the gh error); left for the backport route part, which is its first caller)
 - [x] (suggestion) issue_repo.sh's `gh repo view` now runs before the default-branch read with no timeout, so a default-branch hit can hang on GitHub; bound it like the GraphQL call (Codex) — `.agent/scripts/_resolve_work_plans_dir.sh:785`
 - [x] (suggestion) `_wpd_rrf_has_file` accepts a symlink entry (mode 120000 is a blob), copying the link target as the file; check the tree entry's mode with ls-tree (Gemini, Codex) — `.agent/scripts/_resolve_work_plans_dir.sh:977`
-- [ ] (suggestion) Every cat-file failure reads as "no file": a partial clone whose lazy blob fetch fails gives exit 3, not 4 (Codex) — `.agent/scripts/_resolve_work_plans_dir.sh:977`
-- [ ] (suggestion) In a package worktree an SSH-alias origin of the right repository (issue_repo.sh exit 0 through gh, extract_gh_slug empty) is refused as "may be a fork's"; accept it or name the alias in the message (Claude adversarial) — `.agent/scripts/_resolve_work_plans_dir.sh:791`
-- [ ] (suggestion) The marker binds only the issue number: a copy for acme/lib#10 passes the read guard from a package worktree for acme/other#10; consider recording and checking the repository (Codex) — `.agent/scripts/_resolve_work_plans_dir.sh:334`
-- [ ] (suggestion) The no-folder `next` regression (plan step 6) is still a grep of dispatch_phase.sh; run `next` on a fixture and assert row 4 with no remote call (Gemini, Codex; left in round 1 with a reason) — `.agent/scripts/tests/test_records_ref_fallback.sh:388`
+- [x] (suggestion) Every cat-file failure reads as "no file": a partial clone whose lazy blob fetch fails gives exit 3, not 4 (Codex) — `.agent/scripts/_resolve_work_plans_dir.sh:977` (deferred: a partial clone's failed lazy fetch is rare and the ls-tree read now fails only on a missing tree; not worth a new path in the last pass)
+- [x] (suggestion) In a package worktree an SSH-alias origin of the right repository (issue_repo.sh exit 0 through gh, extract_gh_slug empty) is refused as "may be a fork's"; accept it or name the alias in the message (Claude adversarial) — `.agent/scripts/_resolve_work_plans_dir.sh:791` (deferred: refusing an SSH-alias origin is the safe side (exit 1 names origin and the repository); accepting aliases needs alias resolution beyond this part)
+- [x] (suggestion) The marker binds only the issue number: a copy for acme/lib#10 passes the read guard from a package worktree for acme/other#10; consider recording and checking the repository (Codex) — `.agent/scripts/_resolve_work_plans_dir.sh:334` (deferred: binding the marker to the repository changes the marker format and the guard; follow-up with the backport route, which is the caller that reads copies from package worktrees)
+- [x] (suggestion) The no-folder `next` regression (plan step 6) is still a grep of dispatch_phase.sh; run `next` on a fixture and assert row 4 with no remote call (Gemini, Codex; left in round 1 with a reason) — `.agent/scripts/tests/test_records_ref_fallback.sh:388` (deferred: already left in round 1 with a reason: a fixture-run of next needs the dispatch_phase.sh fixture harness, out of scope for this part)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-09 14:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-520 at `122035bb`
+**Addressed**: Local Review (Pre-Push) at `ec96a378` (2026-12-09 14:41 -05:00)
+**Commits**: 428f5173, c9a97069, 122035bb
+
+### Actions
+- [x] (must-fix) issue_repo.sh exit 5 now returns 4 before any fetch ("origin may be a fork's"); the suite's exit-5 case now expects 4, nothing copied, nothing fetched; design bullet updated; header in c9a97069 — `.agent/scripts/_resolve_work_plans_dir.sh:795`
+- [x] (must-fix) Function header rewritten for the current design (issue_repo.sh first, ls-remote then named-branch fetch, gh api graphql closedByPullRequestsReferences, exit 4 for a further page or gh not naming the repository, exit 1 for a fork origin or bad --into) — `.agent/scripts/_resolve_work_plans_dir.sh:104-129`
+- [x] (suggestion) NOT_FOUND / null nodes from gh api graphql — `.agent/scripts/_resolve_work_plans_dir.sh:847-870` (deferred: changes the exit contract for a rare input; exit 4 is loud and names the gh error; left for the backport route, its first caller)
+- [x] (suggestion) issue_repo.sh now runs under `timeout -k 5 $(wt_fetch_limit)`; a hang maps to exit 4 "timed out", tested with a sleeping gh stub (commit 428f5173) — `.agent/scripts/_resolve_work_plans_dir.sh:785`
+- [x] (suggestion) `_wpd_rrf_has_file` reads the tree entry's mode with ls-tree: a symbolic link or submodule at the records path is refused (exit 1, mode named), not copied; new suite case; records_ref_file.sh exit-1 doc updated — `.agent/scripts/_resolve_work_plans_dir.sh:977`
+- [x] (suggestion) partial-clone lazy blob fetch — `.agent/scripts/_resolve_work_plans_dir.sh:977` (deferred: the file check now reads only the tree via ls-tree, so a failed lazy blob fetch surfaces in the copy step as exit 1 with a message, not exit 3; no further path added in the last pass)
+- [x] (suggestion) SSH-alias origin refused in a package worktree — `.agent/scripts/_resolve_work_plans_dir.sh:791` (deferred: refusing is the safe side and the message names origin and the repository; alias resolution is beyond this part)
+- [x] (suggestion) marker binds only the issue number — `.agent/scripts/_resolve_work_plans_dir.sh:334` (deferred: changes the marker format and guard; belongs with the backport route, the caller that reads copies from package worktrees)
+- [x] (suggestion) fixture-run of `next` for the no-folder regression — `.agent/scripts/tests/test_records_ref_fallback.sh:388` (deferred: left in round 1 with the same reason; needs the dispatch_phase.sh fixture harness, out of scope for this part)
+
+### Suites (each run on its own)
+- test_records_ref_fallback.sh: Results: 108 passed, 0 failed
+- test_resolve_work_plans_dir.sh: Results: 113 passed, 0 failed
+- test_cross_model_review.sh: Results: 891 passed, 0 failed
+- test_merge_pr_gate.sh: 259 passed, 0 failed
+- test_dispatch_phase.sh: 244 passed, 0 failed
+- test_merge_pr.sh: Results: 187 passed, 0 failed
+- test_merge_pr_skill.sh: 138 passed, 0 failed
+- test_package_issue_loop.sh: 238 passed, 0 failed
+- test_project_file.sh: Results: 954 passed, 0 failed
+- test_records_sandbox.sh: 144 passed, 0 failed
+- test_records_write_gate.sh: 68 passed, 0 failed
+- test_worktree_create.sh: PASS: 120, FAIL: 0
+- test_ros2_colcon.sh: Results: 1924 passed, 0 failed, 0 skipped
