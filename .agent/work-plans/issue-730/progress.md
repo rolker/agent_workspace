@@ -519,3 +519,26 @@ Address round 3's two suggestions before publishing: searchable checks each priv
 - `bash .agent/scripts/tests/test_inspiration_sources.sh`: `test_inspiration_sources: 196 passed, 0 failed`
 - `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 321 passed, 0 failed`
 - `bash .agent/scripts/tests/test_private_folder.sh` (run because `private_folder.sh` changed, beyond the two suites the handoff named): `test_private_folder: 147 passed, 0 failed`
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-09 15:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-730 at `2651570a`
+**Base**: main
+**Depth**: Standard (reason: round 4 convergence check per handoff)
+**Must-fix**: 1 | **Suggestions**: 2
+**Round**: 4 | **Ship**: continue — round 4: must-fix rising (0 -> 1); the one must-fix is mechanical
+
+Scope: the diff since the round-3 review at 47abc2fc, commits b40a7e65 (`searchable` substring check, `private_folder.sh is-private --within`) and 0ccd41c5 (SKILL.md step 7a https note). Cross-model: skipped (round-4 convergence check, per handoff). Static: shellcheck --severity=warning clean on `private_folder.sh`.
+
+Checked and sound: `--within` prints nothing on any path (exit code only; usage text and the list-line warnings name no entry); the entry is quoted inside the pattern, so a `*`/`?`/`[` in a topic is matched literally; an empty `topic`/`source` line is dropped by `read_list` (with a warning naming only the line number), so it cannot make every term private; a private entry wins over a public one in either order; without `--within` every existing path is unchanged (the only change is that a name spelled exactly `--within` is now a flag). SKILL.md's https note matches `valid_url` and the test refusing `http://example.com/x` with exit 2, nothing written. Probed in a sandbox with topic `secret plans`, source `hush`, topic `Ärger Über`.
+
+Suites run one at a time, all passing: test_private_folder 147/0, test_inspiration_sources 196/0, test_check_private_sources 46/0, test_gh_create_pr 131/0, test_gh_create_issue 98/0, test_precommit_hook_path 30/0, test_user_tier_guard 72/0, test_skill_paths 321/0.
+
+### Findings
+- [ ] (must-fix) `--within` is bypassed by separator variants: with topic `secret plans`, the terms `secret  plans` (two spaces), `secret<TAB>plans`, `secret-plans`, `secret_plans`, `secretplans` and `secret<NBSP>plans` all exit 1 (probed), and a topic stored with inner runs of blanks (`spaced   topic`) misses `spaced topic`. Compare both sides with every non-alphanumeric character removed (letters lowercased) so any separator, or none, still matches (fail closed); add those cases to the tests and say so in `private_research.md` and the usage comment — `.agent/scripts/private_folder.sh:560`
+- [ ] (suggestion) The case fold and any normalisation depend on the locale: under `LC_ALL=C` `Ärger Über` does not match `ärger über`, and a decomposed (NFD) `Ä` never matches a composed one. Either state that the check assumes a UTF-8 locale and composed text, or fold through a tool that normalises — `.agent/scripts/private_folder.sh:553-560`
+- [ ] (suggestion) The edited sentence in `private_research.md` runs to about 130 characters on one line, unlike the wrapped lines around it; rewrap — `.agent/knowledge/private_research.md:95-96`
