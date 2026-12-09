@@ -713,3 +713,24 @@ Suites at the head, each on its own: test_inspiration_sources 224 passed, 0 fail
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-09 16:24 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Reviews-read**: none
+
+**PR**: #746 at `a7f4c025`
+**Sources**: 3 (Local Review (Pre-Push) @ `2a2d5cf`, superseded by the earlier Integrated Review and closed by f6e45f7a; Local Review (Codex cold read) @ `b19b3e40`, all findings ticked after fixes d0e6cc93..8e28f754; Local Review (convergence check) @ `70db29ed`, covers `a7f4c025` via bookkeeping, approved with 0 findings; CI rollup: no checks)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No pull-request reviews or conversation comments (no Copilot review requested; none expected). The workspace runs no CI on pull requests; no check-run on the head. The `sources` helper returns no open local findings at the head. The convergence check ran the new checks against the pre-fix code (193 passed, 31 failed there; 224 passed, 0 failed at the head), so they test the fixes. The cold read's 4 must-fix are fixed. The three deferred suggestions are classified below and not reopened.
+
+### Findings
+
+### False positives
+- (Local Review @ b19b3e40, deferred, not a defect to fix now) Concurrent `register` on one registry can lose an entry — public registries are per skill worktree and each write is one owner yes at a time; only two simultaneous private adds could race. Recorded host decision with reason; accepted limitation, not reopened.
+- (Local Review @ b19b3e40, deferred, not a defect to fix now) Non-GitHub clone dirs nest by path — GitLab forbids a project and subgroup sharing a path, and any clash fails loudly at clone, so no silent failure. Not reopened.
+- (Local Review @ b19b3e40, deferred, not a defect to fix now) `norm_url` case folding dedupes case-only distinct pages — only an optional suggestion is withheld and `add <url>` still works; no data lost. Not reopened.
+- (Local Review (Pre-Push) @ 2a2d5cf, stale entry) Its two open suggestions were fixed in f6e45f7a and ruled in the Integrated Review at `ee04c47`; the helper lists the entry as stale only because code changed since.
