@@ -730,6 +730,36 @@ rc=0; out="$(run_merge "$sb" --no-roadmap-update 2>&1)" || rc=$?
 check "exit 0 (rc=$rc)" test "$rc" -eq 0
 check "merged" grep -qF -- "pr merge $PR -R $remote" "$sb/gh_calls.log"
 
+echo "TEST: a malformed project settings file stops a workspace PR only as a refused home lookup, naming --type workspace, which merges it"
+sb="$(make_sandbox)"; remote="${sb}.remote.git"
+make_home_proj "$sb"
+printf 'home_repo=famhome\nci_wait=sometimes\n' > "$sb/.agent/projects.d/fam"
+wt="$sb/worktrees/workspace/skill-workspace-research-20261115-101010-123456789"
+add_worktree "$sb" "$wt" "$SKILL_BR" push
+write_pr_fixture "$sb" "$remote" "$SKILL_BR"
+rc=0; out="$(run_merge "$sb" --no-roadmap-update 2>&1)" || rc=$?
+check "exit 1, not the settings stop's 2 (rc=$rc)" test "$rc" -eq 1
+check "says the home repository could not be asked" grep -q "could not be asked" <<<"$out"
+check "shows the settings error" grep -q "is invalid (run: project_setting.sh check fam)" <<<"$out"
+check "names --type workspace" grep -q "Pass --type workspace" <<<"$out"
+check "nothing merged" bash -c "! grep -q '^pr merge' '$sb/gh_calls.log' 2>/dev/null"
+rc=0; out="$(run_merge "$sb" --type workspace --no-roadmap-update 2>&1)" || rc=$?
+check "--type workspace: exit 0 (rc=$rc)" test "$rc" -eq 0
+check "--type workspace: merged" grep -qF -- "pr merge $PR -R $remote" "$sb/gh_calls.log"
+check "--type workspace: the workspace worktree removed" test ! -e "$wt"
+
+echo "TEST: a malformed project settings file stops a PR of the root's own repository with exit 2 (its merge reads that file)"
+sb="$(make_sandbox)"
+make_git_root_with_home "$sb"
+pj_remote="$sb/projects/fam.premote.git"
+printf 'home_repo=famhome\nci_wait=sometimes\n' > "$sb/.agent/projects.d/fam"
+write_pr_fixture "$sb" "$pj_remote" feature/issue-9
+rc=0; out="$(run_merge "$sb" --no-roadmap-update --report-only 2>&1)" || rc=$?
+check "exit 2 (rc=$rc)" test "$rc" -eq 2
+check "shows the settings error" grep -q "is invalid (run: project_setting.sh check fam)" <<<"$out"
+check "nothing pushed or merged" grep -q "Nothing was pushed or merged." <<<"$out"
+check "nothing merged" bash -c "! grep -q '^pr merge' '$sb/gh_calls.log' 2>/dev/null"
+
 echo "TEST: a home clone whose origin is the root's own: a research PR is found once and its worktree removed from the home clone"
 sb="$(make_sandbox)"
 make_repo_with_origin "$sb/projects/fam" premote

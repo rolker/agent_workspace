@@ -476,6 +476,7 @@ PJ_HOME_ROOT=""
 PJ_HOME_REMOTE=""
 PJ_HOME_ERR=""
 PJ_HOME_NONE=false
+PJ_HOME_MALFORMED=false
 PJ_HOME_SAME=false
 PR_FROM_HOME=false
 # same_remote <url> <url>: the two name one repository (equal URLs, or
@@ -507,13 +508,14 @@ resolve_project_home() {
     errf="$(mktemp)"
     home="$(records_home_root "$from" 2>"$errf")" || rc=$?
     if [[ $rc -eq 2 ]]; then
-        # A malformed settings file (or registry) stops the merge whatever
-        # repository the PR is in, as a malformed registry does above: the
-        # home cannot be told, and the merge would read the same file.
-        cat "$errf" >&2
-        rm -f "$errf"
-        echo "  Nothing was pushed or merged." >&2
-        exit 2
+        # A malformed settings file (or registry): the home cannot be told.
+        # Kept as a refused lookup (PJ_HOME_MALFORMED), not a stop here: a
+        # workspace PR's merge never reads the project's settings, so it is
+        # stopped only as any refused home lookup stops it (the home was not
+        # asked; --type workspace is the way around it). A PR of the root's
+        # own repository stops on it with exit 2, below: its merge reads the
+        # same file (ci_wait).
+        PJ_HOME_MALFORMED=true
     fi
     if [[ $rc -eq 0 ]] && [[ -n "$home" ]]; then
         if [[ "$(cd "$home" 2>/dev/null && pwd -P)" != "$rootp" ]]; then
@@ -666,6 +668,12 @@ if [[ -n "$REPO_ARG" ]]; then
                     REPO_KIND="project"
                     PJ_REPO_ROOT="$_rh_root"
                     PJ_PROJECT_ROOT="$_rh_root"
+                elif [[ "$PJ_HOME_MALFORMED" == true ]]; then
+                    # --repo names the repository, so the merge goes on;
+                    # whether it is the project's home cannot be told.
+                    sed 's/^/WARNING: /' <<< "$PJ_HOME_ERR" >&2
+                    echo "  The project's home repository could not be told, so $REPO_ARG's PR is merged" >&2
+                    echo "  as a package pull request (its worktree is cleaned up only through a .worktree-repos manifest)." >&2
                 fi
             fi
             unset _rh_root
@@ -765,9 +773,19 @@ else
         unset _hm_errf _hm_rc
     elif [[ -z "$WORKTREE_TYPE" || "$WORKTREE_TYPE" == "project" ]] && [[ -n "$PJ_HOME_ERR" ]] \
         && [[ "$PJ_HOME_NONE" != true ]] && { $WS_HIT || $PJ_HIT; }; then
+        if $PJ_HIT && [[ "$PJ_HOME_MALFORMED" == true ]]; then
+            # A malformed settings file (or registry) and a PR of the
+            # root's own repository, whose merge reads that file: the file
+            # is the error to fix.
+            cat <<< "$PJ_HOME_ERR" >&2
+            $WS_HIT && echo "  (PR #${PR_NUMBER} is open in the workspace too: --type workspace merges that one.)" >&2
+            echo "  Nothing was pushed or merged." >&2
+            exit 2
+        fi
         # The home lookup refused (a root of several distros asked from
-        # the root itself, an adapter failure) or the home has no origin:
-        # the home was never asked, the same gap as a gh failure there.
+        # the root itself, an adapter failure, a malformed settings file)
+        # or the home has no origin: the home was never asked, the same gap
+        # as a gh failure there.
         stop_home_not_asked "(not resolved)"
     fi
 
