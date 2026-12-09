@@ -978,6 +978,18 @@ sessions walk the same order by hand, one `SKILL.md` at a time
   `proceed` is offered only for a plan unchanged since its review that names a part not yet delivered.
   `--pr merged` (row 1, `done`) is given only by hand. The last part's `Closes #N` closes the issue on
   the default branch; elsewhere the owner closes it; the loop never does (`run-issue/SKILL.md` step 13).
+- **A timeline can be read from another ref, on request** (issue 520, first part). A branch with no
+  records folder of its own, such as a second branch a merged fix must also reach, can read the issue's
+  timeline through `records_ref_file` (`_resolve_work_plans_dir.sh`; the command `records_ref_file.sh`).
+  It answers the checkout's own file when there is one. Otherwise it fetches origin and copies the file,
+  read-only, from `origin/<default branch>`, or from the base of the issue's newest merged pull request
+  (asked of `gh` with the repository `issue_repo.sh` names, confirmed by the pull request's closing
+  references), into a folder the caller makes and removes. No file on any ref is a normal answer (exit
+  3), and so is a checkout that names no GitHub repository after the default branch was searched; origin
+  or GitHub not answering is a loud stop (exit 4), never "no records". The records gate refuses a write
+  to the copy and allows a read of it from a package worktree. It is available, not routed: `next`, the
+  handoff and `--check-exit` still read only the branch's own `progress.md`, and nothing in the loop
+  calls it until the backport route, the issue's second part, lands.
 - **Each phase but `publish` and `merge` runs in a fresh sub-agent**, except that a repeat of a phase in
   the same drive may resume the earlier agent (`run-issue/SKILL.md` 4a), and a failed phase the owner
   hands to the host runs in the host (`mode=inline`, step 5). The host does the push and the merge
@@ -1682,6 +1694,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-08 | Worktrees | The home lookup's unset rule (issue 726, review round 2): a root registered at a linked worktree with `home_repo` unset is refused like a `home_repo` naming a linked worktree, since the home is a repository's main checkout; a `single_project` root there, or at a folder that is not a repository's top, is told to register its repository's main checkout, not to set `home_repo`. Worktrees grows by 1 line | #726 | 1730 |
 | 2026-12-08 | Worktrees | The home lookup from a parent root's own folder (issue 726, review round 3): `records_home_root` runs the default instance's `adapter repos` with `--from` that instance's root, not the parent's folder. Worktrees grows by 1 line | #726 | 1736 |
 | 2026-12-08 | Worktrees | The home lookup from a parent root's `worktrees=` folder (issue 726, review round 4): it belongs to the parent root, so `records_home_root` runs the default instance's `adapter repos` with `--from` that instance's root, as from the parent's own folder; the adapter's guard does not refuse a `worktrees=` folder under the workspace, so the sentence saying it does is dropped. Worktrees grows by 1 line | #726 | 1738 |
+| 2026-12-09 | Review loop and timeline | A timeline can be read from another ref, on request (issue 520, first part): `records_ref_file` and `records_ref_file.sh` copy an issue's plan or progress file read-only from origin's default branch or the base of its newest merged pull request, with exit 3 (on no ref) a normal answer and exit 4 (origin or GitHub not answering) a stop; nothing in the loop calls it yet. The section grows by 12 lines to 143, past the 60-line prompt: the mechanics stay in the header of `_resolve_work_plans_dir.sh`, so no detail moves | #520 | 1751 |
 
 ## Glossary
 
