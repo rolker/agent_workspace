@@ -504,6 +504,23 @@ check "a source added as private is settled in a public digest without its name 
     "$(grep -qF 'with the date and without the private name, never "added as' "$SKILL" \
         && grep -qF 'for a source added as private, as "added" or "followed" with no' "$SKILL"; echo $?)"
 
+# Every web search goes through searchable: each step that says "search
+# the web" names it within the next lines, and the rule covers steps 1 and 11.
+UNCHECKED="$(awk '
+    { line[NR] = $0 }
+    END {
+        for (i = 1; i <= NR; i++) if (tolower(line[i]) ~ /search the web/) {
+            ok = 0
+            for (j = i; j <= i + 4 && j <= NR; j++) if (line[j] ~ /`searchable`|inspiration_sources.sh" searchable/) ok = 1
+            if (!ok) print i ": " line[i]
+        }
+    }' "$SKILL")"
+check "every \"search the web\" step in SKILL.md names searchable" "$([[ -z "$UNCHECKED" && "$(grep -ciF 'search the web' "$SKILL")" -ge 2 ]]; echo $?)" "$UNCHECKED"
+check "Searching the web covers step 1 and step 11, and asks before searching the owner's own private terms" \
+    "$(grep -qF 'in this step, in the empty-registry menu (step 1) and in the add flow' "$SKILL" \
+        && grep -qF 'Terms you chose always go through' "$SKILL" \
+        && grep -qF 'search only when he says yes to searching them anyway' "$SKILL"; echo $?)"
+
 check "step 7a: only a run the owner started searches; a dispatched run makes no search" \
     "$(grep -qF 'unattended run makes no search' "$SKILL" && ! grep -qF 'Optional, and only in a run the owner started' "$SKILL"; echo $?)"
 check "step 5a says a GitLab fork of a private upstream is listed as an original" \

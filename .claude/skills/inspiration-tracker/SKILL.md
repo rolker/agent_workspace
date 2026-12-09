@@ -255,7 +255,8 @@ blanks (the registry key).
 **No arguments**:
 - Read the registry. If empty, offer to seed it:
   - Add `ros2_agent_workspace` (fork type)
-  - Search the web for interesting projects
+  - Search the web for interesting projects (the terms go through
+    `searchable` first: Searching the web, step 7a)
   - Enter a repo URL manually
 - If registry has entries, list them, with each one's kind, and ask which to
   check. The private
@@ -800,6 +801,16 @@ WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="
 Exit 0: search with those terms. Exit 1: the entry or a term counts as
 private, so no search. Exit 2 stops this step. When in doubt, no search.
 
+Searching the web: this check comes before every web search the skill makes,
+in this step, in the empty-registry menu (step 1) and in the add flow
+(step 11), with `--name` when the search uses an entry's interest areas and
+`--terms-file` alone when it does not. Terms you chose always go through
+it, and exit 1 means no search. Terms the owner typed himself are his to
+search, as he typed them: run them through `searchable` too, and on exit 1
+tell him they count as private (a private topic or source is in them) and
+search only when he says yes to searching them anyway. Exit 2 stops the
+search either way.
+
 A URL and a reason come from the web, so they never go on a command line,
 where a `$(...)` or a backtick in them would run. Write the URL to one file
 and the reason (one line) to another with the file-writing tool, in the
@@ -975,7 +986,11 @@ registry commit is made there (step 6) and pushed by step 10.
 
 1. **Get the source**: If a URL is given, use it. Otherwise, ask:
    - Enter a repository, account or website URL (or a GitHub `owner/repo` slug)
-   - Search the web for sources (optionally with user-supplied search terms)
+   - Search the web for sources (optionally with user-supplied search terms);
+     the terms go through `searchable` first, as Searching the web (step 7a)
+     says: terms you chose are not searched on exit 1, and terms the owner
+     typed are searched as he typed them only after he says yes to the
+     warning
    - Browse search results and select
 
 2. **Classify and validate**: a URL, the owner's or a suggestion's, goes
