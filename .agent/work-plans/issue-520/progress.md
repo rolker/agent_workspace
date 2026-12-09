@@ -99,3 +99,13 @@ What the source shows (checked in this worktree):
 - [ ] Define how the fallback ref is found (origin's default branch first, then the base of the merged pull request from `gh`), and what is reported when neither has the folder.
 - [ ] Add ADR-0013 addendum text for the new entry type and update `docs/design.md#review-loop-and-timeline` and `#merge-gate` in the same pull request as the behaviour.
 - [ ] Use the marine_control#13 case as the acceptance test shape (a merged part on one branch, a second pinned branch with no records folder) in a fixture repo; no project name in script or skill text.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 13:32 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (issue-actions: the eight Actions keep the issue's scope; the split into two pull requests and where the backport's entries go are mechanism, decided and listed for the owner's veto)
+**After**: issue-actions
+**Decision**: proceed
+
+Decided by the host, open to the owner's veto: the backport's entries are written only on the backport branch, in a progress.md holding only backport entries, with the merged timeline read from the ref as context (the review's option 1). Delivery in two parts on this timeline: (1) the read-only fallback in the records lookup, (2) the backport operation with its own route in next and its gate entry.
