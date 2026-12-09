@@ -577,3 +577,21 @@ The 10 new cases fail on the old script (148 passed, 10 failed) and pass on the 
 - test_precommit_hook_path: 30 passed, 0 failed
 - test_user_tier_guard: 72 passed, 0 failed
 - test_skill_paths: 321 passed, 0 failed
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-09 16:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-730 at `2a2d5cf5`
+**Base**: main
+**Depth**: Standard (reason: round 5 convergence check per handoff; scope commit be866f51 only)
+**Must-fix**: 0 | **Suggestions**: 2
+**Round**: 5 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Scope: commit be866f51 (`is-private --within` folds both sides in `python3 -I`). Cross-model: skipped (convergence check, per handoff). Round 4's must-fix is fixed: separators (two spaces, tab, hyphen, underscore, none, NBSP) and a topic stored with inner blank runs now match, tested. Probed the fold snippet: invalid UTF-8 in text or list gives exit 0/1 with nothing printed (surrogateescape, lone surrogates fold to nothing); empty list exits 1 silently; python3 absent gives rc 127, nothing printed (stderr to /dev/null), mapped to exit 2, which `searchable` treats as stop. A NUL cannot reach the text (bash argv cannot hold one; `$(read_list)` drops NULs), so the partition cannot be split. Non-`--within` is-private and other subcommands unchanged (exact-match loop kept). shellcheck --severity=warning clean. An end-to-end run with python3 hidden from PATH was denied by the sandbox; the exit-2 path is verified at snippet level only.
+
+### Findings
+- [ ] (suggestion) Header comment still says the term check is "letter case ignored"; it now also ignores Unicode composition and separators — `.agent/scripts/inspiration_sources.sh:70-72`
+- [ ] (suggestion) No test covers python3 missing (exit 2) for `is-private --within`, and `searchable` then reports "the private list ... cannot be read", which misnames the cause — `.agent/scripts/tests/test_private_folder.sh`, `.agent/scripts/inspiration_sources.sh:781`
