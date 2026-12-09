@@ -674,3 +674,13 @@ Checked: e15f96d4..HEAD touches only the four fix commits' files plus progress.m
 - (earlier round) an unreadable registry file reads as empty; pre-existing registry behaviour, still out of scope
 - (earlier round) the registry accepting a `worktrees=` folder inside its parent's path is pre-existing; only the comment wording was in scope, and it is fixed
 - (earlier round) `_wpd_write_guard` still uses `cd "$(git rev-parse --git-common-dir)"`; older than this PR, only picks a hint word, left alone
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 06:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+The owner's answer at the findings checkpoint was "Fix the 4, then merge": the four are fixed (855359d2), the re-review approved with no findings (46748112) and the triage has no open findings, so the merge goes ahead on that answer.
