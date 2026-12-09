@@ -12,7 +12,7 @@ the owner can trust at a fraction of the time. The trial's first day, on
 GeoZui4D (issue 544, 2026-11-24), found that "the cost that made earlier
 reviews slow was the rounds after the first, not the first".
 
-It runs in this session. No phase is dispatched, and no `## Checkpoint`
+It runs in this session; only the review goes to a sub-agent. No `## Checkpoint`
 entry is written: no session writes a loop entry for a step it did not run
 (owner, 2026-12-04, issue 544).
 
@@ -63,8 +63,10 @@ question, not only the merge question.
 3. **Publish.** Push, then open the pull request with
    `.agent/scripts/gh_create_pr.sh`, `Closes #<N>`. The body's first line
    says: "Light-level trial (issue 544): one review, no plan."
-4. **One review.** Write the `review-start` line, run
-   `/review-code <pull request number>`, then write `review-end`.
+4. **One review.** Write the `review-start` line. Run
+   `/review-code <pull request number>` in a fresh sub-agent (the Agent
+   tool), so the lead reviewer is not the author. When it returns, write
+   `review-end`.
    review-code picks the depth itself. Pass `standard` when the change is
    text that states facts about code or scripts (docs, skill text) and the
    review would otherwise classify as Light: the GeoZui4D trial found that
