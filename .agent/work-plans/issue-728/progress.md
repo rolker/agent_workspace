@@ -125,3 +125,13 @@ Approach and scope are right and match the host's decision on where a project's 
 - [ ] Decide how private names are kept out of a project-repo commit (script check, or state rule-only)
 - [ ] Keep the "another of the project's repositories" clause in Target; rewrite the Now research bullet
 - [ ] List or rule out `worktree_enter.sh`/`worktree_remove.sh`; name the README goal; record the host's decision on the open question
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 12:22 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan review verdict needs-work with two must-fix findings; first host revise)
+**After**: plan
+**Decision**: revise
+
+Revise per the Plan Review: both must-fix items (worktree_create.sh and merge_pr.sh for a root that is not a git repository, with tests), the should-fix items, and the minor ones. Record the tracker location (.agents/workspace-context/ in the home repository) as decided by the host, open to the owner's veto.
