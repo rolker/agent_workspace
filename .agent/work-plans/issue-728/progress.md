@@ -367,3 +367,23 @@ Cross-model: skipped (round-3 convergence check, per handoff). Scope: the round-
 **Decision**: publish
 
 Publish: push feature/issue-728 and open the pull request with the decision summary.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-09 13:46 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #741 at `e31f58e`
+**Sources**: 2 (Local Review (Pre-Push) @ `1650f90` (covers e31f58e via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No GitHub reviews or conversation comments on the PR. No check ran on the head: `validate.yml` triggers only on push to main, schedule and workflow_dispatch, so a pull request gets no check-runs; the merge has no CI result to rest on and the suites listed in the Implementation entries are the evidence.
+
+### Findings
+- [x] (suggestion, Local Review (Pre-Push) @ 1650f90) When the PR number is open in both the workspace and the root and the home query fails, the refusal names only the workspace and suggests --type workspace — `.agent/scripts/merge_pr.sh:718-723` (valid, verified at head: the WS_HIT branch prints "workspace" even when PJ_HIT is also true; deferred as the PR body states: message-only, the merge is still refused and nothing is merged)
+
+Earlier deferred suggestions listed in the PR body (home accepted only with a `.git` directory; clone re-key notes; `find_worktree_by_skill` across distros; relative `WS_ROOT` fallback; `--repo <home>` refusal wording) were ruled on in the round-2 fix entry and are closed on the timeline; classified here as valid, deferred, none must-fix. None has a follow-up issue yet.
+
+### False positives
