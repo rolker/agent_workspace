@@ -436,6 +436,58 @@ rc=0; out="$(cd "$sb" && "$sb/.agent/scripts/worktree_remove.sh" --path "$sb/wor
 check "a workspace worktree as --type project: still refused" test "$rc" -eq 1
 check "the workspace worktree still there" test -d "$sb/worktrees/workspace/skill-w"
 
+# A root of several distros: the adapter's `repos` answers from inside a
+# distro's folder and refuses from the root itself, so the home lookup
+# answers only when asked from the distro (records_home_root).
+make_distro_proj() {  # <sb>
+    local sb="$1" d
+    mkdir -p "$sb/projects/fam" "$sb/.agent/project_types/hometype" "$sb/.agent/projects.d"
+    : > "$sb/.agent/project_types/hometype/adapter.sh"
+    for d in dA dB; do
+        make_repo_with_origin "$sb/projects/fam/$d/famhome" hremote
+    done
+    echo "fam hometype $sb/projects/fam" >> "$sb/.agent/projects.local"
+    printf 'home_repo=famhome\n' > "$sb/.agent/projects.d/fam"
+    cat > "$sb/.agent/scripts/adapter" <<'DISTROADAPTER'
+#!/usr/bin/env bash
+from=""; prev=""
+for a in "$@"; do [[ "$prev" == --from ]] && from="$a"; prev="$a"; done
+case " $* " in *" repos "*) ;; *) exit 1 ;; esac
+case "$(cd "$from" 2>/dev/null && pwd -P)/" in
+    */projects/fam/dA/*) echo "famhome:${from%%/projects/fam/*}/projects/fam/dA/famhome" ;;
+    */projects/fam/dB/*) echo "famhome:${from%%/projects/fam/*}/projects/fam/dB/famhome" ;;
+    *) echo "ERROR: this root holds several distros; run from inside one" >&2; exit 1 ;;
+esac
+DISTROADAPTER
+    chmod +x "$sb/.agent/scripts/adapter"
+    return 0
+}
+
+echo "TEST: a root of several distros: worktree_remove.sh --path --type project takes a worktree of a distro's home repository"
+sb="$(make_sandbox)"
+make_distro_proj "$sb"
+homeA="$sb/projects/fam/dA/famhome"
+add_worktree "$homeA" "$sb/projects/fam/worktrees/skill-dA" "skill/research-20261209-101010-1"
+rc=0; out="$(cd "$sb" && "$sb/.agent/scripts/worktree_remove.sh" --path "$sb/projects/fam/worktrees/skill-dA" --type project --project fam 2>&1)" || rc=$?
+check "removed from the workspace root (rc=$rc)" test "$rc" -eq 0 -a ! -e "$sb/projects/fam/worktrees/skill-dA"
+
+echo "TEST: a root of several distros: a research PR of a distro's home repository, merged from inside the distro, has its worktree removed"
+sb="$(make_sandbox)"
+make_distro_proj "$sb"
+homeA="$sb/projects/fam/dA/famhome"; hm_remote="$homeA.hremote.git"
+hbr="skill/research-20261209-101010-1"
+hwt="$sb/projects/fam/worktrees/skill-fam-research-20261209-101010-1"
+add_worktree "$homeA" "$hwt" "$hbr" push
+write_pr_fixture "$sb" "$hm_remote" "$hbr"
+rc=0; out="$(cd "$homeA" && PATH="$sb/stubbin:$PATH" GH_FIXTURES_DIR="$sb/gh_fixtures" GH_CALL_LOG="$sb/gh_calls.log" \
+    GH_MERGE_EXIT=0 MERGE_PR_CI_POLL_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=5 \
+    "$sb/.agent/scripts/merge_pr.sh" --pr "$PR" --no-wait --no-roadmap-update 2>&1)" || rc=$?
+check "exit 0 (rc=$rc)" test "$rc" -eq 0
+check "merged" grep -qF -- "pr merge $PR" "$sb/gh_calls.log"
+check "the skill worktree removed" test ! -e "$hwt"
+check "no cleanup warning" bash -c "! grep -q 'Worktree removal failed' <<<\"\$1\"" _ "$out"
+check "local branch deleted in the distro's home repository" bash -c "! git -C '$homeA' show-ref --verify --quiet 'refs/heads/$hbr'"
+
 # ======================================================== other branches ===
 echo "TEST: a branch that is neither an issue nor a skill branch is refused"
 sb="$(make_sandbox)"; remote="${sb}.remote.git"
