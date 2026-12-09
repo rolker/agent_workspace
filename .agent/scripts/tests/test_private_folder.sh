@@ -275,6 +275,17 @@ run "$WS" is-private --within "more on example open topic"
 check "is-private --within: a public entry inside longer text is no answer (1)" "$([[ $RC -eq 1 ]]; echo $?)" "rc=$RC"
 run "$WS" is-private --within "Example Open Topic"
 check "is-private --within: a whole public entry still exits 3" "$([[ $RC -eq 3 ]]; echo $?)" "rc=$RC"
+# python3 hidden: a PATH holding only symlinks to the tools the script needs.
+NOPY="$SANDBOX/nopy-bin"
+mkdir -p "$NOPY"
+for t in bash git grep sed dirname basename cat tr cut sort mkdir stat readlink realpath head tail wc mktemp env uname id awk date; do
+    tp="$(command -v "$t" 2>/dev/null)" && [[ "$tp" == /* ]] && ln -sf "$tp" "$NOPY/$t"
+done
+RC=0
+OUT="$(cd "$WS" && PATH="$NOPY" HOME="$FAKE_HOME" "$BASH" "$PF" is-private --within "tools on example topic about boats" 2>&1)" || RC=$?
+check "is-private --within without python3: exit 2" "$([[ $RC -eq 2 ]]; echo $?)" "rc=$RC out=$OUT"
+check "is-private --within without python3: one stderr line naming python3" "$([[ "$OUT" == *python3* && "$OUT" != *$'\n'* ]]; echo $?)" "out=$OUT"
+check "is-private --within without python3: no list text on either stream" "$([[ "$OUT" != *boats* && "$OUT" != *example* && "$OUT" != *sourcefork* ]]; echo $?)" "out=$OUT"
 # Any separator between a topic's words, or none, still matches.
 for sep in "  " $'\t' "-" "_" "" $'\xc2\xa0'; do
     run "$WS" is-private --within "tools on example${sep}topic${sep}about${sep}boats"

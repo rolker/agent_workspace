@@ -68,8 +68,9 @@
 #       0 private, 3 public, 1 (no answer) public only when the public
 #       registry has an entry named <name>, 2 stop. Each line of the terms
 #       file is checked with is-private --within (a private topic or source
-#       of the root's list contained anywhere in the term, letter case
-#       ignored) and the whole file with private_folder.sh scan (a private
+#       of the root's list contained anywhere in the term; case, Unicode
+#       composition and separators ignored: NFKC, casefold, non-alphanumerics
+#       removed) and the whole file with private_folder.sh scan (a private
 #       source of any root's list named as a word in it).
 #   inspiration_sources.sh check-url --url-file <file>
 #       Exit 0 when the file's one line passes the URL allowlist, 2 when not:
@@ -770,7 +771,8 @@ cmd_searchable() {
     if [[ -n "$terms" ]]; then
         need_file --terms-file "$terms"
         # Each term against the root's private topics and sources, each
-        # one contained anywhere in the term (case ignored)...
+        # one contained anywhere in the term (NFKC, casefolded, non-alphanumerics
+        # removed: case, composition and separators ignored)...
         while IFS= read -r line || [[ -n "$line" ]]; do
             line="${line%$'\r'}"
             [[ -n "${line//[[:space:]]/}" ]] || continue
@@ -778,7 +780,10 @@ cmd_searchable() {
             case "$rc" in
                 0) echo "$PROG: a search term is on the private list: no search" >&2; exit 1 ;;
                 1|3) ;;
-                *) die "the private list of $root cannot be read (is-private exit $rc): stop" ;;
+                *)  if ! command -v python3 > /dev/null 2>&1; then
+                        die "python3 is not available, so the private list of $root cannot be checked against the search terms: stop"
+                    fi
+                    die "the private list of $root cannot be read (is-private exit $rc): stop" ;;
             esac
         done < "$terms"
         # ...and against every root's private sources, named as a word.

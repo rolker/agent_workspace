@@ -388,6 +388,19 @@ check "searchable: a private topic in another letter case, inside a word, stops 
 printf '%s\n' 'hushpuppy recipes' > "$T/terms"
 runp "$WS" searchable --terms-file "$T/terms"
 check "searchable: a private source's name inside a longer word stops the search" "$([[ $RC -eq 1 ]]; echo $?)" "rc=$RC $ERR"
+# python3 hidden from PATH: the stop names python3, not an unreadable list.
+NOPY="$T/nopy-bin"
+mkdir -p "$NOPY"
+for t in bash git grep sed dirname basename cat tr cut sort mkdir stat readlink realpath head tail wc mktemp env uname id awk date; do
+    tp="$(command -v "$t" 2>/dev/null)" && [[ "$tp" == /* ]] && ln -sf "$tp" "$NOPY/$t"
+done
+printf '%s\n' 'review loops' > "$T/terms"
+RC=0
+(cd "$WS" && PATH="$NOPY" HOME="$T/home" "$BASH" "$WS/.agent/scripts/inspiration_sources.sh" searchable --terms-file "$T/terms" >"$T/out" 2>"$T/err") || RC=$?
+ERR="$(cat "$T/err")"
+check "searchable without python3: exit 2 (stop)" "$([[ $RC -eq 2 ]]; echo $?)" "rc=$RC $ERR"
+check "searchable without python3: names python3, not an unreadable list" "$([[ "$ERR" == *python3* && "$ERR" != *"cannot be read"* ]]; echo $?)" "$ERR"
+check "searchable without python3: no list text printed" "$([[ "$ERR" != *hush* && "$ERR" != *secret* && "$(cat "$T/out")" != *secret* ]]; echo $?)" "$ERR"
 printf '%s\n' 'secret sharing schemes' 'plans for review loops' > "$T/terms"
 runp "$WS" searchable --terms-file "$T/terms"
 check "searchable: terms holding no whole topic or source still pass (exit 0)" "$RC" "$ERR"

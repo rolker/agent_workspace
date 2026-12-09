@@ -589,12 +589,18 @@ case "$CMD" in
         # entry that folds to nothing is skipped. The list reaches python3
         # on stdin, never on its command line or in its environment.
         if [[ $within -eq 1 ]]; then
+            # python3 missing or failing: one line naming python3 (never any
+            # list content: the interpreter's own stderr is dropped), exit 2.
+            if ! command -v python3 > /dev/null 2>&1; then
+                echo "private_folder.sh: python3 is not available: cannot check --within" >&2
+                exit 2
+            fi
             rc=0
             printf '%s\0%s' "$1" "$entries" | python3 -I -c "$WITHIN_PY" 2>/dev/null || rc=$?
             case "$rc" in
                 0) exit 0 ;;
                 1) ;;
-                *) exit 2 ;;
+                *) echo "private_folder.sh: python3 failed (exit $rc): cannot check --within" >&2; exit 2 ;;
             esac
         fi
         answer=1

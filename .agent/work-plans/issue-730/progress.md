@@ -618,7 +618,7 @@ Scope: commit be866f51 (`is-private --within` folds both sides in `python3 -I`).
 No pull-request reviews or conversation comments (no Copilot review requested; none expected). The workspace runs no CI on pull requests; no check-run on the head. Rounds 1-4's findings are all ticked in their entries; the one deferral (Gitea/Forgejo organisations listed through `users/<org>/repos`, rounds 1-2) is a recorded host decision with its reason and is not reopened. Both round-5 suggestions verified against the head: still present, fail-closed, no must-fix.
 
 ### Findings
-- [ ] (suggestion, Local Review @ 2a2d5cf) Header comment (lines 70-72) and the in-loop comment (line 772) still say the term check is "letter case ignored"/"case ignored"; it now also folds Unicode composition and separators — `.agent/scripts/inspiration_sources.sh`
+- [x] (suggestion, Local Review @ 2a2d5cf) Header comment (lines 70-72) and the in-loop comment (line 772) still say the term check is "letter case ignored"/"case ignored"; it now also folds Unicode composition and separators — `.agent/scripts/inspiration_sources.sh`
 - [ ] (suggestion, Local Review @ 2a2d5cf) python3 missing makes `is-private --within` exit 2 silently (stderr to /dev/null, `.agent/scripts/private_folder.sh:593-597`) and `searchable` then says "the private list ... cannot be read", misnaming the cause; no test covers that path. Print a python3 message before exit 2 and add a test with python3 hidden from PATH — `.agent/scripts/tests/test_private_folder.sh`, `.agent/scripts/inspiration_sources.sh:781`
 
 ### False positives
