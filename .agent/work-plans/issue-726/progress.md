@@ -615,3 +615,24 @@ Checked: records_owner/registry_resolve_session_dir (path match, longest wins, b
 **Decision**: address
 
 Owner answered "Fix the 4, then merge": one fix pass on the four open findings of the newest Integrated Review, then a quick re-review; the owner's merge answer stands for after it unless that re-review finds a must-fix.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-09 06:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #735 at `dc7e7e16`
+**Addressed**: Integrated Review at `e15f96d4` (2026-12-08 22:55 -05:00)
+**Commits**: 32e2815b, 3ac9dd0b, fc0b16e4, dc7e7e16
+
+### Actions
+- [x] The 57b8afe1 comment now says exactly when the switch happens: a folder inside an instance's registered path never switches; an instance's `worktrees=` folder inside the parent's path is named the parent and switches, by the registry's older path-before-`worktrees=` order — `.agent/scripts/_resolve_work_plans_dir.sh:800`
+- [x] The `list` hint keeps the text match, with a comment saying why it is enough (ros2_colcon is the only type with distros, the hint is an extra line whose miss drops nothing else, test_ros2_colcon.sh pins the wording with the real adapter); the adapter's message says list depends on its words. The smaller complete change: a distinct status would need the adapter contract and records_home_root to carry it — `.agent/scripts/project_setting.sh:329`, `.agent/project_types/ros2_colcon/adapter.sh:1143`
+- [x] Test for bf4a7ccd with the `failgit` stub: from the helper's own folder records_owner gives none with the top, records_home_root that top. This bash (5.3) refuses `cd ""` itself, so the test passes without the guard here; the comment says so — `.agent/scripts/tests/test_resolve_work_plans_dir.sh:512`
+- [x] onboard-project note: plain folders are any `src` folder inside a git repository on either route; the top check compares physical paths (`pwd -P` both sides); a test pins the text and the check through a link — `.claude/skills/onboard-project/SKILL.md:650`
+
+### Checks
+Suites run, each on its own: test_resolve_work_plans_dir 113/0, test_project_file 954/0, test_skill_paths 298/0, test_adapter 267/0, test_ros2_colcon 1924/0, and every suite naming a changed file: project_integration_audit 286/0, project_documents 204/0, project_registry 431/0, user_tier_guard 72/0, validate_workspace_stale 126/0, register_project 456/0, records_write_gate 68/0, merge_pr_gate 259/0, worktree_create 120/0, issue_review_entry 6/0, cross_model_review 891/0, merge_pr 187/0, package_issue_loop 238/0, dispatch_phase 244/0, merge_pr_skill 138/0, background_checks 335/0, repos_manifest_install 73/0 (passed/failed). design.md unchanged.
+
+### Note
+`_wpd_write_guard` (`.agent/scripts/_resolve_work_plans_dir.sh:476-478`, from cf199ef2, older than this PR) still uses `cd "$(git rev-parse --git-common-dir)"`; it only picks the --type word in a refusal hint. Not changed here.
