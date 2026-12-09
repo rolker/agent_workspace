@@ -120,8 +120,9 @@
 #         commit=<sha>", mode 0444), each written whole.
 #     <into> is required and is the caller's: made by mktemp -d, in no git
 #     checkout and in no package worktree (refused otherwise), removed in
-#     the caller's own EXIT trap; this function removes nothing. An <into>
-#     that already holds a copy is refused.
+#     the caller's own EXIT trap; this function removes nothing it did
+#     not make. An <into> that is not empty (a copy already there, or an
+#     .agent that is a symbolic link) is refused.
 #     Exit 3, a normal outcome (a new issue's records are on no ref): the
 #     file is on none of the refs tried, which the message on stderr
 #     names (no merged closing pull request, its base is the default
@@ -746,8 +747,10 @@ _wpd_records_ref_file() {
         return 1
     fi
     local rel=".agent/work-plans/issue-$issue/$kind.md" local_path top
-    if [ -e "$into/$rel" ] || [ -e "$into/$_WPD_REF_MARKER" ]; then
-        echo "ERROR: records_ref_file: $into already holds a copy; pass a new folder (mktemp -d)." >&2
+    # An empty folder only: anything already there (a copy, or an .agent
+    # that is a symbolic link) could be written through or read as the copy.
+    if [ -n "$(ls -A -- "$into" 2>/dev/null)" ] || [ ! -r "$into" ]; then
+        echo "ERROR: records_ref_file: --into $into is not an empty folder (it may already hold a copy); pass a new folder (mktemp -d)." >&2
         return 1
     fi
 
@@ -985,7 +988,8 @@ _wpd_rrf_fetch() {
 
 # Write the copy at <into>/<rel> from commit <sha> of origin/<ref>,
 # read-only, with the marker at <into>, and print "origin/<ref><TAB><copy>".
-# Refuses an <into> that already holds one.
+# Refuses an <into> that already holds one (checked empty up front; this
+# check stays for a folder filled since).
 _wpd_rrf_copy() {
     local top="$1" ref="$2" sha="$3" rel="$4" issue="$5" into="$6" dest
     dest="$into/$rel"
@@ -995,8 +999,9 @@ _wpd_rrf_copy() {
     fi
     mkdir -p "$(dirname "$dest")" || return 1
     # Each file is written beside its place and moved there whole, the
-    # copy before the marker the records gate trusts, so a failure leaves
-    # no half-written copy for a retry to refuse as "already holds a copy".
+    # copy before the marker the records gate trusts, and a failure removes
+    # what it made, so <into> is empty again and a retry into it is not
+    # refused.
     # The object reads here and in _wpd_rrf_fetch and _wpd_rrf_has_file set
     # GIT_NO_REPLACE_OBJECTS=1: a local refs/replace/* ref must not swap in
     # content that is not in the commit the marker names.
@@ -1007,6 +1012,8 @@ _wpd_rrf_copy() {
         || ! mv -f "$tmp" "$dest" \
         || ! mv -f "$mtmp" "$into/$_WPD_REF_MARKER"; then
         rm -f "$tmp" "$mtmp" "$dest"
+        # <into> was empty, so the folders mkdir made are this call's.
+        rmdir "$(dirname "$dest")" "$into/.agent/work-plans" "$into/.agent" 2>/dev/null
         echo "ERROR: records_ref_file: writing the copy of $rel at $sha into $into failed." >&2
         return 1
     fi

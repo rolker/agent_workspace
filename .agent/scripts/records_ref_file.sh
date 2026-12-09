@@ -10,8 +10,8 @@
 # review loop calls it by default.
 #
 # The kind defaults to progress. <dir> is the caller's: it makes it with
-# `mktemp -d` (in no git checkout), passes it here, and removes it in its
-# own EXIT trap. A copy lives as long as that folder.
+# `mktemp -d` (in no git checkout, empty), passes it here, and removes it
+# in its own EXIT trap. A copy lives as long as that folder.
 #
 # stdout, on exit 0, is one line "<source><TAB><path>":
 #   local<TAB><path>            this checkout has the file; nothing fetched

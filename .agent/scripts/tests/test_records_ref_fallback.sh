@@ -536,20 +536,30 @@ check "with a replace ref: the copy holds the commit's own content" \
     [ "$(cat "$D/.agent/work-plans/issue-10/progress.md")" = "# Issue 10 timeline on main" ]
 
 echo "TEST: a failed write leaves no half copy"
-if [ "$(id -u)" != 0 ]; then
-    D=$(newdir)
-    mkdir -p "$D/.agent/work-plans/issue-10"
-    chmod 0555 "$D/.agent/work-plans/issue-10"
-    run_rrf "$D" 10 progress
-    chmod 0755 "$D/.agent/work-plans/issue-10"
-    check "the write fails: exit 1" [ "$RC" = 1 ]
-    check "the write fails: no copy, no marker, no part file left" \
-        bash -c '[ -z "$(ls -A "$1/.agent/work-plans/issue-10")" ] && [ ! -e "$1/.agent/records-ref" ] && ! ls "$1/.agent" | grep -q part' _ "$D"
-    run_rrf "$D" 10 progress
-    check "a retry into the same folder succeeds" [ "$RC:${OUT%%$'\t'*}" = "0:origin/main" ]
-else
-    echo "  SKIP: a read-only folder does not stop root"
-fi
+# chmod failing stops the write after both part files exist.
+FWB=$(newdir)
+printf '#!/bin/sh\necho "chmod: stubbed failure" >&2\nexit 1\n' > "$FWB/chmod"
+/bin/chmod +x "$FWB/chmod"
+D=$(newdir)
+PATH="$FWB:$PATH" run_rrf "$D" 10 progress
+check "the write fails: exit 1" [ "$RC" = 1 ]
+check "the write fails: says the write failed" grep -q "writing the copy of" <<<"$ERR"
+check "the write fails: the folder is empty again (no copy, marker, part file or folder)" [ -z "$(ls -A "$D")" ]
+run_rrf "$D" 10 progress
+check "a retry into the same folder succeeds" [ "$RC:${OUT%%$'\t'*}" = "0:origin/main" ]
+
+echo "TEST: --into must be empty"
+D=$(newdir)
+LINKED=$(newdir)
+ln -s "$LINKED" "$D/.agent"
+run_rrf "$D" 10 progress
+check "an .agent symbolic link in --into: refused (1)" [ "$RC" = 1 ]
+check "an .agent symbolic link in --into: says the folder is not empty" grep -q "is not an empty folder" <<<"$ERR"
+check "an .agent symbolic link in --into: nothing written through it" [ -z "$(ls -A "$LINKED")" ]
+D=$(newdir)
+echo x > "$D/other"
+run_rrf "$D" 10 progress
+check "any other file in --into: refused (1)" [ "$RC" = 1 ]
 
 echo "TEST: no credentials in messages"
 D=$(newdir)
