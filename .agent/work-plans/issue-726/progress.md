@@ -636,3 +636,18 @@ Suites run, each on its own: test_resolve_work_plans_dir 113/0, test_project_fil
 
 ### Note
 `_wpd_write_guard` (`.agent/scripts/_resolve_work_plans_dir.sh:476-478`, from cf199ef2, older than this PR) still uses `cd "$(git rev-parse --git-common-dir)"`; it only picks the --type word in a refusal hint. Not changed here.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-09 06:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #735 at `855359d2`
+**Depth**: Deep (reason: whole-diff size; scoped per handoff to a quick re-review of the four fix commits 32e2815b, 3ac9dd0b, fc0b16e4, dc7e7e16 since e15f96d4; no cold read, no specialists dispatched)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Checked: e15f96d4..HEAD touches only the four fix commits' files plus progress.md (38efa1d9, 2c9d6820, 855359d2 are progress-only). The records_home_root comment matches registry_resolve_session_dir (registered paths first, longest wins, then worktrees=). The list-hint comment holds: test_ros2_colcon.sh asserts the "holds several distros" text and list's hint. The onboard-project note matches adapter_repos (any folder in a layer's src that git -C sees inside a repository, route-independent) and the physical-path top check is pinned by a test. test_resolve_work_plans_dir.sh: 113 passed, 0 failed.
+
+### Findings
+- [ ] No issues found. LGTM.
