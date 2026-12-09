@@ -67,8 +67,7 @@ is expected after a design change and is not an error. For each ADR in
   for `superseded in practice`, what the code does instead. Do not edit
   the register. After
   the report, ask the user whether to open a small PR that applies the
-  listed cells through the normal issue and worktree flow; that PR adds the
-  `docs/design.md` change-log row like any other change
+  listed cells through the normal issue and worktree flow
 
 ### 3. Script headers
 
