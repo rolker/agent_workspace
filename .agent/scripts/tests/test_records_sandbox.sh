@@ -14,7 +14,8 @@
 #      rs_worktree do what the helper says; the trap removes $RS_ROOT, a
 #      failed or empty `mktemp -d` stops the suite, and the trap removes
 #      nothing outside the temporary parent; the helper drops
-#      inherited GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and GIT_COMMON_DIR;
+#      inherited GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE, GIT_COMMON_DIR,
+#      GIT_OBJECT_DIRECTORY, GIT_ALTERNATE_OBJECT_DIRECTORIES and GIT_PREFIX;
 #      rs_register, rs_settings and rs_worktree refuse a folder outside
 #      $RS_ROOT, the real root included;
 #   2. no suite (every test_*.sh and test_*.py here, and every helper here)
@@ -207,23 +208,27 @@ leftover="$(TMPDIR="$FAKETMP" bash -c 'source "$1/_records_sandbox.sh"; printf "
 echo "TEST: the helper drops an inherited git repository"
 HOST="$RS_ROOT/host-repo"
 git init -q -b main "$HOST"
-git -C "$HOST" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+git -C "$HOST" -c user.name=t -c user.email=t@t commit -q --allow-empty -m host
+host_objects="$(find "$HOST/.git/objects" -type f | sort | cksum)"
 out="$(GIT_DIR="$HOST/.git" GIT_WORK_TREE="$HOST" GIT_INDEX_FILE="$HOST/.git/index" GIT_COMMON_DIR="$HOST/.git" \
+    GIT_OBJECT_DIRECTORY="$HOST/.git/objects" GIT_ALTERNATE_OBJECT_DIRECTORIES="$HOST/.git/objects" GIT_PREFIX=sub/ \
     bash -c 'source "$1/_records_sandbox.sh"
-        printf "vars:%s|%s|%s|%s\n" "${GIT_DIR-unset}" "${GIT_WORK_TREE-unset}" "${GIT_INDEX_FILE-unset}" "${GIT_COMMON_DIR-unset}"
+        printf "vars:%s|%s|%s|%s|%s|%s|%s\n" "${GIT_DIR-unset}" "${GIT_WORK_TREE-unset}" "${GIT_INDEX_FILE-unset}" \
+            "${GIT_COMMON_DIR-unset}" "${GIT_OBJECT_DIRECTORY-unset}" "${GIT_ALTERNATE_OBJECT_DIRECTORIES-unset}" "${GIT_PREFIX-unset}"
         ws="$(rs_make)" || exit 3
         wt="$(rs_worktree "$ws" 7)" || exit 4
         printf "top:%s\n" "$(git -C "$ws" rev-parse --show-toplevel)"
         printf "ws:%s\n" "$ws"' _ "$SCRIPT_DIR" 2>&1)"; rc=$?
 ws_line="$(grep '^ws:' <<< "$out")"
-[[ "$rc" -eq 0 && "$out" == *"vars:unset|unset|unset|unset"* ]] \
-    && pass "GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and GIT_COMMON_DIR are unset" \
+[[ "$rc" -eq 0 && "$out" == *"vars:unset|unset|unset|unset|unset|unset|unset"* ]] \
+    && pass "GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE, GIT_COMMON_DIR, GIT_OBJECT_DIRECTORY, GIT_ALTERNATE_OBJECT_DIRECTORIES and GIT_PREFIX are unset" \
     || fail "inherited git variables (rc=$rc out=$out)"
 [[ -n "$ws_line" && "$out" == *"top:${ws_line#ws:}"* ]] \
     && pass "rs_make with inherited git variables builds its own repository" || fail "rs_make's repository (out=$out)"
 [[ "$(git -C "$HOST" rev-list --count HEAD)" == 1 && -z "$(git -C "$HOST" branch --list feature/issue-7)" \
-        && -z "$(git -C "$HOST" worktree list | sed 1d)" ]] \
-    && pass "the inherited repository gets no commit, branch or worktree" \
+        && -z "$(git -C "$HOST" worktree list | sed 1d)" \
+        && "$(find "$HOST/.git/objects" -type f | sort | cksum)" == "$host_objects" ]] \
+    && pass "the inherited repository gets no commit, branch, worktree or object" \
     || fail "the inherited repository was changed: $(git -C "$HOST" log --oneline | head -3)"
 
 echo "TEST: the registry helpers refuse a folder outside \$RS_ROOT"

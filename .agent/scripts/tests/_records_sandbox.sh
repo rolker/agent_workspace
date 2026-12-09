@@ -86,8 +86,11 @@ trap '_rs_under "${RS_ROOT:-}" "$_RS_TMP_PARENT" && rm -rf "${RS_ROOT:?}"' EXIT
 
 # A suite run straight from a git hook inherits the caller's repository
 # through these; the copied scripts and every `git -C` here would then act on
-# it. run_script_tests.sh unsets them too; a suite run on its own needs this.
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
+# it (an inherited GIT_OBJECT_DIRECTORY would put rs_make's init commit in the
+# caller's object store). This is run_script_tests.sh's list; a suite run on
+# its own needs it too.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR \
+      GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_PREFIX
 
 rs_make() {  # [<dir>]
     local ws common venv
