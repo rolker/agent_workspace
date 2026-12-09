@@ -195,7 +195,13 @@ norm_url() {
 # website by its url.
 registry_ids() {  # <registry>
     awk '
-        function val(s) { sub(/^[^:]*:[[:space:]]*/, "", s); gsub(/^["\x27]|["\x27][[:space:]]*$/, "", s); sub(/[[:space:]]+#.*$/, "", s); sub(/[[:space:]]+$/, "", s); return s }
+        # The value: its inline comment dropped first, then its quotes.
+        function val(s) {
+            sub(/^[^:]*:[[:space:]]*/, "", s); sub(/[[:space:]]+#.*$/, "", s); sub(/[[:space:]]+$/, "", s)
+            if (s ~ /^\x27.*\x27$/) { s = substr(s, 2, length(s) - 2); gsub(/\x27\x27/, "\x27", s) }
+            else if (s ~ /^".*"$/) s = substr(s, 2, length(s) - 2)
+            return s
+        }
         function flush() {
             if (!inentry) return
             h = (host == "" ? "github.com" : host)
@@ -316,7 +322,8 @@ cmd_new_repos() {
             # shellcheck disable=SC2053  # the glob is meant to match
             if [[ "$base" == $g ]]; then hit=true; break; fi
         done
-        [[ "$hit" == true ]] && printf '%s\n' "$name"
+        # A repository is printed once, even when overlapping pages listed it twice.
+        if [[ "$hit" == true ]]; then printf '%s\n' "$name"; seen["$name"]=1; fi
     done <<< "$rows"
     return 0
 }
@@ -496,7 +503,13 @@ cmd_suggest() {
     if [[ -e "$target" ]]; then
         found_urls="$(grep -oE 'https?://[^[:space:]]+' "$target")" || [[ $? -eq 1 ]] || die "cannot read $target"
     fi
-    have="$(while IFS= read -r u; do if [[ -n "$u" ]]; then norm_url "$u"; fi; done <<< "$found_urls")"
+    # A URL in running text ends before a closing bracket or a sentence's
+    # punctuation: `(see https://example.com/x).` names https://example.com/x.
+    local tail_re='[])>.,;:!?"'\'']$'
+    have="$(while IFS= read -r u; do
+        while [[ "$u" =~ $tail_re ]]; do u="${u%?}"; done
+        if [[ -n "$u" ]]; then norm_url "$u"; fi
+    done <<< "$found_urls")"
     if grep -qxF -- "$nurl" <<< "$have"; then
         echo "$PROG: $target already has $url (suggested or decided before); nothing written" >&2
         exit 4
@@ -534,7 +547,8 @@ cmd_clone_dir() {
     done
     host="${host,,}"
     [[ "$host" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+)?$ ]] || die "--host '$host' is not a host name"
-    [[ "$repo" =~ ^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)+$ ]] || die "--repo '$repo' is not <owner>/<repo>"
+    # The owner may start with `~` (sourcehut: ~user/repo).
+    [[ "$repo" =~ ^~?[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)+$ ]] || die "--repo '$repo' is not <owner>/<repo>"
     local seg
     IFS=/ read -ra segs <<< "$repo"
     for seg in "${segs[@]}"; do

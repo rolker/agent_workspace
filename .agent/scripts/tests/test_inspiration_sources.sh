@@ -96,6 +96,9 @@ check "a later record-known adds only the new ones, with their date" \
     "$(grep -qxF -- '- acct/gamma (first seen 2026-12-09)' "$D" && [[ "$(grep -c 'acct/alpha' "$D")" -eq 1 ]]; echo $?)"
 check "record-known leaves the rest of the digest as it was" \
     "$(diff <(outside "$D" '## Known Repositories') <(outside "$T/before" '## Known Repositories') >/dev/null; echo $?)"
+printf 'acct/twice\tfalse\tfalse\nacct/twice\tfalse\tfalse\n' > "$T/twice.tsv"
+run new-repos --digest "$D" --listing "$T/twice.tsv"
+check "a repository listed twice (overlapping pages) is printed once" "$([[ $RC -eq 0 && "$OUT" == acct/twice ]]; echo $?)" "rc=$RC out=$OUT"
 printf 'group/sub/tool\tfalse\tfalse\n' > "$T/gl.tsv"
 run new-repos --digest "$D" --listing "$T/gl.tsv" --filter 'tool'
 check "a nested group path (path_with_namespace) is read and globbed by its last part" \
@@ -310,6 +313,16 @@ run record-known --digest "$CK" --listing "$T/ck.tsv" --date 2026-12-09
 check "a Known Repositories heading with trailing blanks is found: no second one is written" \
     "$([[ $RC -eq 0 && "$(grep -c '^## Known Repositories' "$CK")" -eq 1 ]] && grep -qxF -- '- acct/new (first seen 2026-12-09)' "$CK"; echo $?)" "rc=$RC $(cat "$CK")"
 
+PU="$T/inspiration_punct_digest.md"
+printf '%s\n' '# Inspiration Digest: punct' '' '## Pending Review' '' '- an item (see https://example.com/paren).' > "$PU"
+cp "$PU" "$T/before"
+run suggest --file "$PU" --url https://example.com/paren --reason again
+check "a URL followed by ')' and '.' in the text is found as already there" "$([[ $RC -eq 4 ]] && cmp -s "$PU" "$T/before"; echo $?)" "rc=$RC"
+QC="$T/qc/inspiration_registry.yml"; mkdir -p "$T/qc"
+printf '%s\n' 'projects:' '  qc:' '    kind: website' '    url: "https://example.com/qc" # a note' '    description: d' > "$QC"
+run suggest --file "$PU" --url https://example.com/qc --reason dup --known "$QC"
+check "a quoted registry url with an inline comment is found as tracked" "$([[ $RC -eq 4 ]] && cmp -s "$PU" "$T/before"; echo $?)" "rc=$RC"
+
 echo "TEST: the skill passes web text in files"
 SKILL="$SCRIPT_DIR/../../../.claude/skills/inspiration-tracker/SKILL.md"
 check "SKILL.md never passes --url or --reason on a command line" \
@@ -329,6 +342,10 @@ run clone-dir --host GitLab.com --repo a/b
 gl="$OUT"
 check "another host is filed under its name" "$([[ "$gl" == inspiration/gitlab.com/a/b ]]; echo $?)" "$gl"
 check "a GitLab a/b and a GitHub a/b never share a folder" "$([[ "$gl" != inspiration/a/b ]]; echo $?)"
+run clone-dir --host git.sr.ht --repo '~someone/tool'
+check "a sourcehut ~owner/repo is taken" "$([[ $RC -eq 0 && "$OUT" == 'inspiration/git.sr.ht/~someone/tool' ]]; echo $?)" "rc=$RC $OUT"
+run clone-dir --host git.sr.ht --repo 'some~one/tool'
+check "a '~' inside the owner is refused" "$([[ $RC -eq 2 ]]; echo $?)"
 run clone-dir --host codeberg.org --repo a/../b
 check "a '..' segment is refused" "$([[ $RC -eq 2 ]]; echo $?)"
 run clone-dir --host 'bad host' --repo a/b
