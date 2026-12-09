@@ -727,3 +727,13 @@ All four earlier must-fixes are taken, and ADR-0025 and refusals 1a-1e are sound
 - [ ] Finding 3: move `review-plan` step 1, `sitrep` 390 and `triage-reviews` 171 onto the lookup, with a test.
 - [ ] Finding 4: refuse (outside, untracked) inside the workspace or another registered root, or say why not.
 - [ ] Fail-closed: refusal text names `make validate` and that workspace records are blocked too; test it.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 08:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: plan
+**Decision**: revise
+
+Owner answered "Revise once more, split": fix the second plan review's four must-fixes (registration and the audit on the shared rule, with every exit-3 caller and failing assertion named; the disk-state refusals 1b-1e move out of the file check into the lookup, and the plan says what 1d does when the home lookup refuses and how 1e reads other projects without recursing; review-plan, sitrep and triage-reviews take the records path from the lookup; untracked outside records refused inside the workspace), make the broken-registry message say workspace records are blocked too and name make validate, with a test. Split: the test-sandbox move (F2, about 16 suites, no behaviour change) becomes its own pull request first; this issue's next pull request carries only the behaviour change. Then a third plan review; the plan answer after it is the owner's.
