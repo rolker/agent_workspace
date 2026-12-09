@@ -329,6 +329,14 @@ case "$CMD" in
             # From the root of several distros the adapter refuses whatever
             # home_repo says, so the line above says nothing about the name:
             # point to the check from inside one distro's folder.
+            # The match is on the ros2_colcon adapter's refusal text, not a
+            # status of its own, and that is enough: ros2_colcon is the only
+            # project type with distros, so no other adapter refuses this
+            # way; the hint is an extra line, and a miss only drops it (the
+            # line above still says why); and test_ros2_colcon.sh runs list
+            # with the real adapter on a root of two distros, so a change to
+            # that wording fails there. A distinct exit status would need the
+            # adapter contract (ADR-0011) and records_home_root to carry it.
             if grep -q 'holds several distros' <<< "$_ERRS"; then
                 echo "# home_repo: list resolves from the root, which holds several distros, so this line cannot resolve here; check from inside one distro's folder (as onboard-project does): (source .agent/scripts/_resolve_work_plans_dir.sh && cd $_PDIR/<distro> && records_home_root)"
             fi

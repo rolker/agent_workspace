@@ -1140,6 +1140,8 @@ _rc_tool_distro_select() {
             return 0
         fi
         list="$(printf '%s, ' "${distros[@]}")"
+        # project_setting.sh list matches "holds several distros" to add
+        # its hint (test_ros2_colcon.sh pins it): keep those words.
         echo "ERROR: $root holds several distros (${list%, }), and the call comes from ${from:-an unknown directory}, which is in none of them; the directory a call comes from chooses the distro" >&2
         echo "Run the command from inside $root/<distro>/ (a call to .agent/scripts/adapter itself may instead give its own --from $root/<distro> before the verb)" >&2
         if [ -n "$_RC_WT_NODISTRO" ]; then
