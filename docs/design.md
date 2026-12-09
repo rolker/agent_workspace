@@ -730,7 +730,8 @@ Status: `decided`
   [Registry and adapters](#registry-and-adapters), Table 1).
   `worktree_remove.sh` finds the worktree by `--issue` or `--skill` (the newest of that name), or takes
   its path with `--path`, which accepts only a linked single-repository worktree's top folder (never a
-  package worktree's entry) of the repository `--type` names;
+  package worktree's entry) of the repository `--type` names (for `--type project`, the project root's
+  own repository, which must be the top of one, or its home repository);
   `merge_pr.sh` removes a skill pull request's worktree that way, the one git reports on its head
   branch (issue 478).
 - A workspace worktree is a worktree of the workspace repository, under `worktrees/workspace/`. A
@@ -740,6 +741,12 @@ Status: `decided`
   `worktrees/workspace`, so a workspace worktree never counts as a project's). Only a registered
   project has worktrees: an unregistered name is refused, and the `worktrees/project/<repo>/`,
   `.workspace-worktrees/` and `project/worktrees/` locations are no longer searched (#265 part 4).
+  A `research` or `inspiration-tracker` skill worktree of a project (issue 728) is a worktree of the
+  project's home repository (`records_home_root`, Target below), still under the root's `worktrees/`
+  and named by the project, so a root that is not a git repository can have one when `home_repo` is
+  set; a refused lookup stops `worktree_create.sh` before anything is made. Its origin, slug and draft
+  pull request are the home repository's. An `onboard-project` skill worktree stays a worktree of the
+  root's own repository.
   A project root need not be a git repository (a plain directory holding clones); each repository a
   worktree is made of must be the top of its own git repository (not a directory inside an enclosing
   one), and `worktree_create.sh` checks that before it makes anything, so a
@@ -1111,7 +1118,12 @@ Status: `decided`
   branch (`worktree_remove.sh --path`), never the newest of that skill's name (#374). A branch that is
   neither an issue branch nor a skill branch is refused. The pull request's repository must be the checkout's
   `origin`: a project checkout with no `origin` is refused early, and one whose `origin` is another
-  repository finds no open pull request.
+  repository finds no open pull request. When a project's home repository is another checkout than its
+  root's (a root that is not a git repository, or a `home_repo` naming another), its `origin` is asked
+  too (issue 728): a `research` or `inspiration-tracker` pull request found there is merged as a skill
+  pull request and cleaned up in that checkout, with the project's `ci_wait`; any other pull request
+  there is refused, naming `--repo`, which merges it as a package pull request as before. A home lookup
+  that refuses is shown only when no repository has the pull request open.
 - After the merge, the head branch is deleted on `origin` the same way for every pull request
   (`delete_remote_branch`): a branch already gone (GitHub's auto-delete) counts as deleted, and any
   other failure prints git's error naming the branch and ends with "cleanup incomplete"; it was
@@ -1348,16 +1360,28 @@ Status: `decided`
 Two skills look at work outside the workspace and keep what they find in digests that agents read
 later.
 
+- **One set of skills for every root** (issue 728). `research` and `inspiration-tracker` both run in
+  a workspace session and in a project session, and each writes to its own root's places: public
+  entries to the workspace repository, or to the project's home repository; private entries to the
+  root's private folder (below). Each uses a skill worktree of that repository, no issue needed:
+  `--skill <name> --type workspace`, or `--type project` for a project, whose worktree is of its home
+  repository ([Worktrees](#worktrees)). A project with no home repository (the lookup refuses, naming
+  `home_repo`) gets no public write.
 - `research` surveys a topic and adds an entry to a digest. The workspace digest is
-  `.agent/knowledge/research_digest.md`, written in a `--skill research` worktree. A project's digest
-  is `.agents/workspace-context/research_digest.md` in the project's own repository, written through a
-  project worktree. A project whose root is not a git repository has no digest: the entry is shown and
-  goes to the inbox instead. A project session writes to its project's digest by default
-  (`.claude/skills/research/SKILL.md`, Scope and Project digest).
-- `inspiration-tracker` follows external git repositories listed in
-  `.agent/knowledge/inspiration_registry.yml`. A fork is compared file by file and any other repository
-  is surveyed, with one digest per repository kept beside the list. It runs for the workspace only, in
-  a `--skill inspiration-tracker` worktree (`.claude/skills/inspiration-tracker/SKILL.md`).
+  `.agent/knowledge/research_digest.md`; a project's is `.agents/workspace-context/research_digest.md`
+  in the project's home repository. When the home lookup refuses, the entry is shown and goes to the
+  inbox instead, and the owner is told the setting. A project session writes to its project's digest by
+  default (`.claude/skills/research/SKILL.md`, Scope and Project digest).
+- `inspiration-tracker` follows external git repositories listed in the root's registry,
+  `inspiration_registry.yml`, with one digest per repository kept beside it: in
+  `.agent/knowledge/` for the workspace, in `.agents/workspace-context/` of the home repository for a
+  project (decided by the run's host on issue 728, open to the owner's veto). A repository sharing the
+  root's layout (a fork) is compared file by file; any other is surveyed
+  (`.claude/skills/inspiration-tracker/SKILL.md`).
+- **The owner gets summaries.** Agents read the digests. A run the owner starts, of either skill, ends
+  with a summary for him, and he gets one whenever he asks: what is new and what it means for the
+  root's work, not a list of sources. A summary that draws on a private item stays in the conversation
+  or the private folder and is never committed or put in a pull request, an issue or a comment.
 - What both skills commit is public in the repository it is committed to. Private items go to the
   root's private folder instead (below), which is in no repository of the workspace or a project.
 - **A private folder per root.** Research and inspiration items can be private; the owner decides
@@ -1382,8 +1406,12 @@ later.
   the owner first, naming the private item it uses, and made only on his yes for that text. A private
   source is never named in public text: the `check-private-sources` hook refuses a workspace commit,
   `gh_create_pr.sh` a pull request and `gh_create_issue.sh` an issue, that names a source on any
-  root's list on this machine (`check_private_sources.sh`). Topics, and commits in a project's repository, rely on the rule alone.
-- The sit-rep reads the workspace digest's entry dates to say when research is due (`sitrep_root.sh`).
+  root's list on this machine (`check_private_sources.sh`). No hook runs in a project's repository:
+  there `research` and `inspiration-tracker` run `check_private_sources.sh` themselves on the files
+  they stage and, with `--text`, on the commit message, and commit nothing on a finding (issue 728).
+  Topics, and every other commit in a project's repository, rely on the rule alone.
+- The sit-rep reads the workspace digest's entry dates to say when research is due (`sitrep_root.sh`);
+  it does not read a project's digest in its home repository yet.
 
 **Target**
 
@@ -1391,17 +1419,13 @@ Status: `decided, not built`
 
 The owner decided this on #723 (2026-12-08); the reasons are in that issue's comments.
 
-- **One set of skills for every root.** `research` and `inspiration-tracker` both run in a workspace
-  session and in a project session. Each writes to its own root's places:
-  - public entries go to the workspace repository, or to the project's home repository, or to another
-    of the project's repositories when the item is about that one;
-  - private entries go to the root's private folder (Now, above).
+- **A project's other repositories.** A public entry about one of a project's repositories may go to
+  that repository instead of the home repository. Not built: today every public entry of a project goes
+  to its home repository (Now, above).
 
   A project's home repository is its `home_repo` setting, the repository's folder name as `adapter
   repos` lists it, or, unset, the root's own checkout when the root is a git repository and
-  not a linked worktree; `records_home_root` resolves it (#726, see [Worktrees](#worktrees), Target). Until the research
-  skill writes there (#728), a project whose root is not a git repository keeps no public digest. Comparing files applies
-  only to a tracked repository that shares the root's layout (a fork); every other source is surveyed.
+  not a linked worktree; `records_home_root` resolves it (#726, see [Worktrees](#worktrees), Target).
 - **Public text about others' work is diplomatic.** It describes what their work does and what can be
   learned from it, never competition or criticism (#378 carries this for the tracker's public digests).
 - **Sources beyond git repositories.** A tracked source is a git repository, an account on a forge
@@ -1412,9 +1436,6 @@ The owner decided this on #723 (2026-12-08); the reasons are in that issue's com
 - **New sources are suggested, never added unasked.** A run may look for sources related to the root's
   work and lists each one it finds as a suggestion; nothing joins a tracked list without the owner's
   yes.
-- **Agents read the digests; the owner gets summaries.** A summary for the owner is written when he asks
-  for one and at the end of each run he starts, saying what is new and what it means for the root's
-  work, not listing sources.
 
 ## Decision register
 
@@ -1682,6 +1703,7 @@ makes untrue in the same change (ADR-0017).
 | 2026-12-08 | Worktrees | The home lookup's unset rule (issue 726, review round 2): a root registered at a linked worktree with `home_repo` unset is refused like a `home_repo` naming a linked worktree, since the home is a repository's main checkout; a `single_project` root there, or at a folder that is not a repository's top, is told to register its repository's main checkout, not to set `home_repo`. Worktrees grows by 1 line | #726 | 1730 |
 | 2026-12-08 | Worktrees | The home lookup from a parent root's own folder (issue 726, review round 3): `records_home_root` runs the default instance's `adapter repos` with `--from` that instance's root, not the parent's folder. Worktrees grows by 1 line | #726 | 1736 |
 | 2026-12-08 | Worktrees | The home lookup from a parent root's `worktrees=` folder (issue 726, review round 4): it belongs to the parent root, so `records_home_root` runs the default instance's `adapter repos` with `--from` that instance's root, as from the parent's own folder; the adapter's guard does not refuse a `worktrees=` folder under the workspace, so the sentence saying it does is dropped. Worktrees grows by 1 line | #726 | 1738 |
+| 2026-12-09 | Worktrees, Merge gate, Research and inspiration | Research and inspiration-tracker run for every root (issue 728): "one set of skills for every root" and the owner's summaries move from Target to Now, the clause about a project's other repositories staying in Target; the Now `research` bullet no longer sends a root that is not a git repository to the inbox (only a refused home lookup does), and the tracker's bullet gives its records place per root (the host's decision, open to the owner's veto); the private-sources bullet names the skills' own check before a project-repository commit; the sit-rep line says it reads no project digest yet. Worktrees: a project's research or inspiration-tracker skill worktree is of its home repository, and `worktree_remove.sh --path` takes one. Merge gate: `merge_pr.sh` asks the home repository's origin too and merges only those skills' pull requests from it. Worktrees grows by 7 lines, Merge gate by 5 and Research and inspiration by 9, all three already past the 60-line prompt: the mechanics stay in the headers of `worktree_create.sh` and `merge_pr.sh` | #728 | 1760 |
 
 ## Glossary
 
