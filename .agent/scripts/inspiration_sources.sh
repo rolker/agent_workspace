@@ -49,19 +49,40 @@
 #       section, Skipped included) or a --known registry already tracks it.
 #       --url-file and --reason-file read the URL and the reason from a file
 #       (one line each): text found on the web never goes on a command line.
+#       The URL must pass the URL allowlist below.
+#   inspiration_sources.sh check-url --url-file <file>
+#       Exit 0 when the file's one line passes the URL allowlist, 2 when not:
+#       the check before the skill pastes a URL into a command.
 #   inspiration_sources.sh clone-dir --host <host> --repo <owner/repo>
 #       Print the clone's path under the scratchpad: `inspiration/<owner/repo>`
 #       for github.com, `inspiration/<host>/<owner/repo>` for any other host.
 #   inspiration_sources.sh register --registry <file> --name <name> --entry-file <file> --confirmed <name>
 #       The one writer of a registry entry. Refuses unless --confirmed equals
 #       --name (the owner's yes for that source), a name the registry holds,
-#       and an entry whose fields do not fit its kind. The entry file holds
-#       the entry's fields, unindented (`kind: website`, `url: ...`), with
-#       list items as `  - item` lines under an empty key; block and flow
-#       values are refused. They are appended under `projects:` (the file
-#       is created when missing), each value and item a quoted YAML scalar.
-#       This only stops an accidental append: the rule that a source joins
-#       a list only on the owner's yes is the skill's (step 11).
+#       and an entry whose fields do not fit its kind or their allowlists.
+#       The entry file holds the entry's fields, unindented (`kind: website`,
+#       `url: ...`), with list items as `  - item` lines under an empty key;
+#       block and flow values, a double-quoted value with a backslash and
+#       any control character are refused. They are appended under
+#       `projects:` (the file is created when missing), each value and item
+#       a single-quoted YAML scalar. This only stops an accidental append:
+#       the rule that a source joins a list only on the owner's yes is
+#       the skill's (step 11).
+#
+# The allowlists (register and suggest refuse any other value):
+#   host     a DNS name, optionally :port
+#   repo     owner/name, GitLab subgroups a/b/c, sourcehut ~owner/name;
+#            segments of letters, digits, . _ - and none `.` or `..`
+#   account  one such segment
+#   url      https:// only, a DNS host, then letters, digits and
+#            - . _ ~ : / ? # [ ] @ ! & ( ) * + , ; = % (no blank, quote,
+#            backtick, $, backslash or control character)
+#   filter   letters, digits, . _ - * ? [ ] and blanks
+#   name     a letter, then letters, digits, . _ -; not yes, no, true,
+#            false, null, on, off, y or n (YAML would read the key as a
+#            boolean or null)
+#   A value that passes is safe to paste into a command; the skill
+#   single-quotes it anyway.
 #
 # Exit: 0 done, 1 none found (last-visit), 2 a usage error or a refusal,
 #       4 already suggested or tracked (suggest), 10 baseline (new-repos).
@@ -88,6 +109,57 @@ need_file() {  # <flag> <path>
 
 check_date() {  # <date>
     [[ "$1" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || die "--date must be YYYY-MM-DD, not '$1'"
+}
+
+# --- the field allowlists ----------------------------------------------------
+# Every host, repository path, account, URL, filter and name that `register`
+# or `suggest` takes passes one of these, and these are the only checks: a
+# value that passes holds no blank, quote, backtick, `$`, `\` or control
+# character, so the skill may paste it into a command (single-quoted anyway).
+# The checks run in the C locale, so a letter range means ASCII letters only.
+
+SEG='[A-Za-z0-9._-]+'
+LABEL='[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?'
+HOST_RE="^${LABEL}(\\.${LABEL})*(:[0-9]{1,5})?\$"
+# What may follow a URL's host: RFC 3986's characters, less the quote.
+URL_TAIL_RE='^([/?#][]A-Za-z0-9._~:/?#@!&()*+,;=%[-]*)?$'
+FILTER_RE='^[]A-Za-z0-9._*?[ -]*$'
+
+valid_host() {  # <host>: a DNS name, an optional :port
+    local LC_ALL=C
+    [[ "$1" =~ $HOST_RE ]]
+}
+no_dot_segments() {  # <path>: no `.` or `..` segment
+    local seg segs
+    IFS=/ read -ra segs <<< "$1"
+    for seg in "${segs[@]}"; do [[ "$seg" != . && "$seg" != .. ]] || return 1; done
+}
+valid_repo() {  # <owner/repo>, GitLab subgroups a/b/c, sourcehut ~owner/repo
+    local LC_ALL=C
+    [[ "$1" =~ ^~?${SEG}(/${SEG})+$ ]] && no_dot_segments "$1"
+}
+valid_account() {  # <account>: one segment
+    local LC_ALL=C
+    [[ "$1" =~ ^${SEG}$ ]] && no_dot_segments "$1"
+}
+valid_url() {  # <url>: https only, a DNS host, then RFC 3986 characters less the quote
+    local LC_ALL=C rest host
+    [[ "$1" == https://* ]] || return 1
+    rest="${1#https://}"; host="${rest%%[/?#]*}"
+    valid_host "$host" && [[ "${rest:${#host}}" =~ $URL_TAIL_RE ]]
+}
+valid_filter() {  # <tokens>: name globs and words, no shell character but * ? [ ]
+    local LC_ALL=C
+    [[ "$1" =~ $FILTER_RE ]]
+}
+# A registry key: a letter first, then letters, digits, `.`, `_` and `-`, and
+# no word YAML reads as a boolean or null (a number cannot start with a
+# letter), so the key stays the string it was meant to be and two names
+# never load as one key.
+valid_name() {  # <name>
+    local LC_ALL=C
+    [[ "$1" =~ ^[A-Za-z][A-Za-z0-9._-]*$ ]] || return 1
+    case "${1,,}" in y|n|yes|no|true|false|null|on|off) return 1 ;; esac
 }
 
 # Run <command...> into a temporary file beside <file> and move it over
@@ -190,15 +262,39 @@ norm_url() {
     printf '%s\n' "$u"
 }
 
+# awk: the key of a registry entry line (`  <name>:`), with an inline
+# comment, a quoted key and a CR read as YAML reads them; "" for any other
+# line. Shared by the duplicate-name check and registry_ids.
+# shellcheck disable=SC2016  # awk code, not shell
+KEY_AWK_FN='
+    function entry_key(l,   k) {
+        sub(/\r$/, "", l)
+        if (l !~ /^  [^ #]/) return ""
+        l = substr(l, 3); sub(/[[:space:]]+#.*$/, "", l); sub(/[[:space:]]+$/, "", l)
+        if (l !~ /:$/) return ""
+        k = substr(l, 1, length(l) - 1); sub(/[[:space:]]+$/, "", k)
+        if (k ~ /^\047([^\047]|\047\047)*\047$/) { k = substr(k, 2, length(k) - 2); gsub(/\047\047/, "\047", k); return k }
+        if (k ~ /^"[^"\\]*"$/) return substr(k, 2, length(k) - 2)
+        if (k ~ /[:\047"]/) return ""
+        return k
+    }
+'
+
+# Print the names (keys) of a registry's entries, one per line.
+registry_keys() {  # <registry>
+    awk "$KEY_AWK_FN"'{ k = entry_key($0); if (k != "") print k }' "$1"
+}
+
 # Print the identifiers a registry tracks, one per line, normalised: a
 # repository as <host>/<owner/repo>, an account as <host>/<account>, a
 # website by its url.
 registry_ids() {  # <registry>
-    awk '
+    awk "$KEY_AWK_FN"'
         # The value: its inline comment dropped first, then its quotes.
         function val(s) {
+            sub(/\r$/, "", s)
             sub(/^[^:]*:[[:space:]]*/, "", s); sub(/[[:space:]]+#.*$/, "", s); sub(/[[:space:]]+$/, "", s)
-            if (s ~ /^\x27.*\x27$/) { s = substr(s, 2, length(s) - 2); gsub(/\x27\x27/, "\x27", s) }
+            if (s ~ /^\047.*\047$/) { s = substr(s, 2, length(s) - 2); gsub(/\047\047/, "\047", s) }
             else if (s ~ /^".*"$/) s = substr(s, 2, length(s) - 2)
             return s
         }
@@ -210,7 +306,7 @@ registry_ids() {  # <registry>
             if (account != "") print h "/" account
             inentry = 0; host = repo = account = url = ""
         }
-        /^  [^ #][^:]*:[[:space:]]*$/ { flush(); inentry = 1; next }
+        entry_key($0) != "" { flush(); inentry = 1; next }
         /^[^ #]/ { flush(); next }
         inentry && /^    host:/ { host = val($0) }
         inentry && /^    repo:/ { repo = val($0) }
@@ -221,26 +317,33 @@ registry_ids() {  # <registry>
 }
 
 # Read an entry file. mode=check validates it against its kind and prints
-# `ok`; mode=emit prints its lines for the registry, indented, with every
-# value and list item a quoted YAML scalar (a value already quoted is kept
-# as written), so text such as `Review: loops`, ` # ` or a leading `*` or
-# `&` stays the plain string it was meant to be. Block (`|`, `>`) and flow
-# (`[`, `{`) values are refused: write a list as `- item` lines.
+# `ok`; mode=values prints `<key><TAB><value>` for each scalar field, its
+# quotes taken off; mode=emit prints its lines for the registry, indented,
+# with every value and list item a single-quoted YAML scalar (`'` doubled),
+# which has no escapes: text such as `Review: loops`, ` # `, a backslash or
+# a leading `*` or `&` stays the plain string it was meant to be. A value
+# given single-quoted is read as YAML reads it; one given double-quoted is
+# taken only with no backslash in it (then it holds no escape, and is
+# written again single-quoted). A control character (a tab or a CR too) is
+# refused anywhere. Block (`|`, `>`) and flow (`[`, `{`) values are
+# refused: write a list as `- item` lines.
 # shellcheck disable=SC2016  # awk code, not shell
 ENTRY_AWK='
-    function quoted(v) { return v ~ /^\047([^\047]|\047\047)*\047$/ || v ~ /^"([^"\\]|\\.)*"$/ }
+    function quoted(v) { return v ~ /^\047([^\047]|\047\047)*\047$/ || v ~ /^"[^"\\]*"$/ }
     function unq(v) {
         if (v ~ /^\047([^\047]|\047\047)*\047$/) { v = substr(v, 2, length(v) - 2); gsub(/\047\047/, "\047", v); return v }
-        if (v ~ /^"([^"\\]|\\.)*"$/) return substr(v, 2, length(v) - 2)
+        if (v ~ /^"[^"\\]*"$/) return substr(v, 2, length(v) - 2)
         return v
     }
-    function q(v) { if (quoted(v)) return v; gsub(/\047/, "\047\047", v); return "\047" v "\047" }
+    function q(v) { v = unq(v); gsub(/\047/, "\047\047", v); return "\047" v "\047" }
     function err(m) { print "entry line " NR ": " m > "/dev/stderr"; bad = 1 }
     function shape(v, what) {
+        if (v ~ /^"/ && index(v, "\\")) { err(what " is double-quoted with a backslash; write it single-quoted or plain"); return 0 }
         if (!quoted(v) && v ~ /^[|>[{]/) { err(what " is a block or flow value; write a list as `- item` lines"); return 0 }
         if (!quoted(v) && v ~ /^["\047]/) { err(what " has an unbalanced quote"); return 0 }
         return 1
     }
+    /[[:cntrl:]]/ { err("a control character (a tab or a CR too)"); next }
     /^[[:space:]]*$/ { next }
     /^[[:space:]]*#/ { if (mode == "emit") print "    " $0; next }
     /^[a-z_]+:([[:space:]]|$)/ {
@@ -264,6 +367,7 @@ ENTRY_AWK='
     END {
         if (bad) exit 2
         if (mode == "emit") exit 0
+        if (mode == "values") { for (k in val) if (val[k] != "") print k "\t" val[k]; exit 0 }
         kind = ("kind" in val) ? val["kind"] : "repository"
         if (kind != "repository" && kind != "account" && kind != "website") { print "kind must be repository, account or website" > "/dev/stderr"; exit 2 }
         need["repository"] = "type repo"; need["account"] = "host account"; need["website"] = "url"
@@ -451,7 +555,7 @@ cmd_suggest() {
         reason="$(cat -- "$reason_file")"
     fi
     [[ -n "$target" ]] || die "--file is required"
-    [[ "$url" =~ ^https?://[^[:space:]]+$ ]] || die "--url must be one http(s) URL with no blanks"
+    valid_url "$url" || die "--url must be one https URL of plain URL characters (no blank, quote, backtick, \$ or backslash)"
     [[ -n "$reason" && "$reason" != *$'\n'* && ${#reason} -le 300 ]] || die "--reason must be one line of at most 300 characters"
     [[ -n "$date" ]] || date="$(date +%F)"
     check_date "$date"
@@ -536,6 +640,19 @@ cmd_suggest() {
     replace_with "$target" add_to_section "$target" "## Pending Review" "$text"
 }
 
+cmd_check_url() {
+    local url_file="" url
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --url-file) url_file="${2-}"; shift 2 || die "--url-file needs a value" ;;
+            *) die "check-url: unknown argument '$1'" ;;
+        esac
+    done
+    need_file --url-file "$url_file"
+    url="$(cat -- "$url_file")"
+    valid_url "$url" || die "refused: not one https URL of plain URL characters (no blank, quote, backtick, \$ or backslash)"
+}
+
 cmd_clone_dir() {
     local host="" repo=""
     while [[ $# -gt 0 ]]; do
@@ -546,14 +663,9 @@ cmd_clone_dir() {
         esac
     done
     host="${host,,}"
-    [[ "$host" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+)?$ ]] || die "--host '$host' is not a host name"
-    # The owner may start with `~` (sourcehut: ~user/repo).
-    [[ "$repo" =~ ^~?[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)+$ ]] || die "--repo '$repo' is not <owner>/<repo>"
-    local seg
-    IFS=/ read -ra segs <<< "$repo"
-    for seg in "${segs[@]}"; do
-        [[ "$seg" != . && "$seg" != .. ]] || die "--repo '$repo' has a '.' or '..' segment"
-    done
+    valid_host "$host" || die "--host '$host' is not a host name"
+    # The owner may start with `~` (sourcehut: ~user/repo); no `.` or `..` segment.
+    valid_repo "$repo" || die "--repo '$repo' is not <owner>/<repo> (no '.' or '..' segment)"
     if [[ "$host" == github.com ]]; then
         printf 'inspiration/%s\n' "$repo"
     else
@@ -573,16 +685,27 @@ cmd_register() {
         esac
     done
     [[ "$confirmed_set" == true ]] || die "refused: no --confirmed; a source joins a registry only on the owner's yes for it"
-    [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]] || die "--name must be one word (letters, digits, . _ -)"
+    valid_name "$name" || die "--name must be one word: a letter, then letters, digits, . _ - (and not yes, no, true, false, null, on or off)"
     [[ "$confirmed" == "$name" ]] || die "refused: --confirmed '$confirmed' is not --name '$name'"
     [[ -n "$registry" ]] || die "--registry is required"
     [[ "$(basename -- "$registry")" == inspiration_registry.yml ]] || die "refused: $registry is not an inspiration_registry.yml"
     need_file --entry-file "$entry"
     # The entry's fields: unindented `key: value` or `key:` lines, list
     # items (`  - item`) under an empty key, and comment lines.
-    local fields
+    local fields k v
     fields="$(awk -v mode=check "$ENTRY_AWK" "$entry")" || die "the entry in $entry does not fit its kind; nothing written"
     [[ "$fields" == ok ]] || die "the entry in $entry could not be read"
+    # The fields the skill pastes into commands pass their allowlists.
+    fields="$(awk -v mode=values "$ENTRY_AWK" "$entry")" || die "the entry in $entry could not be read"
+    while IFS=$'\t' read -r k v; do
+        case "$k" in
+            host) valid_host "$v" || die "refused: host '$v' is not a host name; nothing written" ;;
+            repo) valid_repo "$v" || die "refused: repo '$v' is not <owner>/<repo> of letters, digits, . _ -; nothing written" ;;
+            account) valid_account "$v" || die "refused: account '$v' is not one word of letters, digits, . _ -; nothing written" ;;
+            url) valid_url "$v" || die "refused: url '$v' is not an https URL of plain URL characters; nothing written" ;;
+            filter) valid_filter "$v" || die "refused: filter '$v' holds a character other than letters, digits, . _ - * ? [ ] and blanks; nothing written" ;;
+        esac
+    done <<< "$fields"
     # Whether the registry exists is decided once, here: every later step
     # follows this answer, so nothing can see a file a step below creates.
     local exists=false
@@ -593,7 +716,9 @@ cmd_register() {
         if awk '/^projects:[[:space:]]*$/ { p = 1; next } p && /^[^ #]/ { found = 1 } END { exit !found }' "$registry"; then
             die "refused: $registry has a top-level key after projects:; append by hand"
         fi
-        if grep -qE "^  ${name//./\\.}:[[:space:]]*$" "$registry"; then
+        local keys
+        keys="$(registry_keys "$registry")" || die "cannot read $registry"
+        if grep -qxF -- "$name" <<< "$keys"; then
             die "refused: $registry already has an entry named $name"
         fi
     else
@@ -641,8 +766,9 @@ case "$sub" in
     last-visit) cmd_last_visit "$@" ;;
     record-visit) cmd_record_visit "$@" ;;
     suggest) cmd_suggest "$@" ;;
+    check-url) cmd_check_url "$@" ;;
     clone-dir) cmd_clone_dir "$@" ;;
     register) cmd_register "$@" ;;
     -h|--help) usage ;;
-    *) die "unknown subcommand '$sub' (new-repos, record-known, last-visit, record-visit, suggest, clone-dir, register)" ;;
+    *) die "unknown subcommand '$sub' (new-repos, record-known, last-visit, record-visit, suggest, check-url, clone-dir, register)" ;;
 esac

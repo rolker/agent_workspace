@@ -390,10 +390,11 @@ QR="$T/quote/inspiration_registry.yml"; mkdir -p "$T/quote"
 printf '%s\n' 'kind: website' 'url: https://example.org/q' "description: Review: loops # it's *bold*" \
     'interest_areas:' '  - &anchor item' '  - "already: quoted"' > "$T/q.yml"
 run register --registry "$QR" --name q --entry-file "$T/q.yml" --confirmed q
-check "values with ': ', ' #', a quote or a leading & are written as quoted scalars" \
+check "values with ': ', ' #', a quote or a leading & are written as single-quoted scalars" \
     "$([[ $RC -eq 0 ]] && grep -qxF "    description: 'Review: loops # it''s *bold*'" "$QR" \
-        && grep -qxF "      - '&anchor item'" "$QR" && grep -qxF '      - "already: quoted"' "$QR" \
+        && grep -qxF "      - '&anchor item'" "$QR" && grep -qxF "      - 'already: quoted'" "$QR" \
         && grep -qxF "    url: 'https://example.org/q'" "$QR"; echo $?)" "$ERR $(cat "$QR" 2>/dev/null)"
+check "no value is written double-quoted" "$(! grep -qE ': "|- "' "$QR"; echo $?)" "$(cat "$QR")"
 if python3 -c 'import yaml' 2>/dev/null; then
     check "the registry parses back to the strings given" \
         "$(python3 -c 'import sys, yaml
@@ -412,6 +413,107 @@ for bad in 'interest_areas: [a, b]' 'description: |' 'description: "unbalanced' 
 done
 run register --registry "$T/other.yml" --name site --entry-file "$T/site.yml" --confirmed site
 check "a file not named inspiration_registry.yml is refused" "$([[ $RC -eq 2 && ! -e "$T/other.yml" ]]; echo $?)"
+
+echo "TEST: register writes YAML with no escapes"
+# A double-quoted value is YAML with escapes: `\q` is an error and `\x61`
+# reads as `a`, while dedupe reads the text as written. Only a
+# double-quoted value with no backslash is taken; a control character
+# never is.
+for bad in 'description: "a \q b"' 'description: "\x61"' $'description: a\tb' $'description: a b\r' $'interest_areas:\n  - a\x01b'; do
+    printf '%s\n' 'kind: website' 'url: https://example.org/b' > "$T/b.yml"
+    printf '%s\n' "$bad" >> "$T/b.yml"
+    [[ "$bad" == interest_areas:* ]] && printf '%s\n' 'description: d' >> "$T/b.yml"
+    run register --registry "$QR" --name b --entry-file "$T/b.yml" --confirmed b
+    check "an entry line $(printf '%q' "$bad") is refused, nothing written" "$([[ $RC -eq 2 ]] && cmp -s "$QR" "$T/before"; echo $?)" "rc=$RC"
+done
+RT="$T/rt/inspiration_registry.yml"; mkdir -p "$T/rt"
+printf '%s\n' 'kind: website' 'url: https://en.example.org/wiki/Foo_(bar)?a=1&b=2#x' \
+    "description: It's a \"test\" with a \\ backslash: # and more" \
+    'interest_areas:' '  - "double, no escape"' "  - 'single ''inner'''" '  - plain: colon' > "$T/rt1.yml"
+printf '%s\n' 'kind: repository' 'type: inspiration' 'host: codeberg.org' 'repo: ~some.one/tool_x' \
+    "description: '\\x61 stays four characters'" > "$T/rt2.yml"
+printf '%s\n' 'kind: account' 'host: gitlab.example.org:8443' 'account: some-group' 'filter: agent-* include-forks' \
+    'description: "An account"' > "$T/rt3.yml"
+rc_all=0
+for i in 1 2 3; do
+    run register --registry "$RT" --name "rt$i" --entry-file "$T/rt$i.yml" --confirmed "rt$i"
+    [[ $RC -eq 0 ]] || { rc_all=1; echo "    rt$i: $ERR"; }
+done
+check "entries with quotes, backslashes and URL punctuation are taken" "$rc_all"
+if python3 -c 'import yaml' 2>/dev/null; then
+    check "the written registry round-trips through PyYAML to the strings given" \
+        "$(python3 -c 'import sys, yaml
+p = yaml.safe_load(open(sys.argv[1]))["projects"]
+want = {
+    "rt1": {"kind": "website", "url": "https://en.example.org/wiki/Foo_(bar)?a=1&b=2#x",
+            "description": "It'"'"'s a \"test\" with a \\ backslash: # and more",
+            "interest_areas": ["double, no escape", "single '"'"'inner'"'"'", "plain: colon"]},
+    "rt2": {"kind": "repository", "type": "inspiration", "host": "codeberg.org", "repo": "~some.one/tool_x",
+            "description": "\\x61 stays four characters"},
+    "rt3": {"kind": "account", "host": "gitlab.example.org:8443", "account": "some-group",
+            "filter": "agent-* include-forks", "description": "An account"},
+}
+sys.exit(0 if p == want else print(p) or 1)' "$RT"; echo $?)"
+    # What dedupe reads of each identifier is what PyYAML reads: each value
+    # PyYAML gives is found as already tracked.
+    rc_all=0
+    while IFS= read -r u; do
+        printf '%s\n' "$u" > "$T/rt_url"
+        run suggest --file "$T/inspiration_acct_digest.md" --url-file "$T/rt_url" --reason dup --known "$RT"
+        [[ $RC -eq 4 ]] || { rc_all=1; echo "    $u: rc=$RC $ERR"; }
+    done < <(python3 -c 'import sys, yaml
+p = yaml.safe_load(open(sys.argv[1]))["projects"]
+print(p["rt1"]["url"])
+print("https://" + p["rt2"]["host"] + "/" + p["rt2"]["repo"])
+print("https://" + p["rt3"]["host"] + "/" + p["rt3"]["account"])' "$RT")
+    check "dedupe reads each identifier as PyYAML does" "$rc_all"
+else
+    echo "  SKIP: PyYAML is not installed; the round-trip checks did not run"
+fi
+
+echo "TEST: the field allowlists"
+# Every field the skill pastes into a command passes an allowlist first.
+NV="$T/nv/inspiration_registry.yml"; mkdir -p "$T/nv"
+printf '%s\n' 'projects:' '  one:' "    url: 'https://example.org/one'" > "$NV"
+cp "$NV" "$T/before"
+for bad in 'repo: a/$(touch x)' 'repo: a/`touch x`' 'repo: a/../b' 'repo: justone' 'url: file:///etc/passwd' \
+    'url: http://example.org/' 'url: https://example.org/$(id)' "url: 'https://example.org/a''b'" 'url: https://user@example.org/' \
+    'host: bad host' 'host: -bad.example' 'account: a/b' 'account: $(id)' 'filter: x; touch y' 'filter: $HOME'; do
+    case "$bad" in
+        repo:*) printf '%s\n' 'kind: repository' 'type: inspiration' "$bad" 'description: d' > "$T/v.yml" ;;
+        url:*) printf '%s\n' 'kind: website' "$bad" 'description: d' > "$T/v.yml" ;;
+        host:*) printf '%s\n' 'kind: account' "$bad" 'account: a' 'description: d' > "$T/v.yml" ;;
+        account:*) printf '%s\n' 'kind: account' 'host: example.org' "$bad" 'description: d' > "$T/v.yml" ;;
+        filter:*) printf '%s\n' 'kind: account' 'host: example.org' 'account: a' "$bad" 'description: d' > "$T/v.yml" ;;
+    esac
+    run register --registry "$NV" --name v --entry-file "$T/v.yml" --confirmed v
+    check "register refuses '$bad', nothing written" "$([[ $RC -eq 2 ]] && cmp -s "$NV" "$T/before"; echo $?)" "rc=$RC"
+done
+printf '%s\n' 'kind: website' 'url: https://example.org/n' 'description: d' > "$T/n.yml"
+for bad in yes Null ON off true 01 9lives .hidden -dash 'a b'; do
+    run register --registry "$NV" --name "$bad" --entry-file "$T/n.yml" --confirmed "$bad"
+    check "register refuses the name '$bad'" "$([[ $RC -eq 2 ]] && cmp -s "$NV" "$T/before"; echo $?)" "rc=$RC"
+done
+printf '%s\n' 'projects:' '  dup:  # a note' "    url: 'https://example.org/dup'" "  'quoted':" "    url: 'https://example.org/quoted'" > "$NV"
+cp "$NV" "$T/before"
+for n in dup quoted; do
+    run register --registry "$NV" --name "$n" --entry-file "$T/n.yml" --confirmed "$n"
+    check "a key '$n' written with a comment or quotes is found as taken" "$([[ $RC -eq 2 ]] && cmp -s "$NV" "$T/before"; echo $?)" "rc=$RC"
+done
+run suggest --file "$T/inspiration_acct_digest.md" --url https://example.org/dup --reason r --known "$NV"
+check "an entry whose key line has a comment is read by dedupe" "$([[ $RC -eq 4 ]]; echo $?)" "rc=$RC"
+cp "$T/inspiration_acct_digest.md" "$T/before"
+for bad in 'https://example.com/$(id)' 'https://example.com/`id`' 'https://example.com/a$HOME' 'http://example.com/x' \
+    'file:///etc/passwd' "https://example.com/a'b" 'https://example.com/a"b' 'https://example.com/a\b'; do
+    printf '%s\n' "$bad" > "$T/bad_url"
+    run suggest --file "$T/inspiration_acct_digest.md" --url-file "$T/bad_url" --reason r
+    check "suggest refuses the URL $bad, nothing written" "$([[ $RC -eq 2 ]] && cmp -s "$T/inspiration_acct_digest.md" "$T/before"; echo $?)" "rc=$RC"
+    run check-url --url-file "$T/bad_url"
+    check "check-url refuses $bad" "$([[ $RC -eq 2 ]]; echo $?)" "rc=$RC"
+done
+printf '%s\n' 'https://en.example.org/wiki/Foo_(bar)?a=1&b=2#top' > "$T/good_url"
+run check-url --url-file "$T/good_url"
+check "check-url takes an https URL with brackets, a query and a fragment" "$RC" "$ERR"
 
 echo ""
 echo "test_inspiration_sources: $PASS passed, $FAIL failed"

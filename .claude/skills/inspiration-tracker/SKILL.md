@@ -189,7 +189,19 @@ projects:
 - `interest_areas` (optional)
 
 The registry is written only through
-`"$WS_ROOT/.agent/scripts/inspiration_sources.sh" register` (step 11).
+`"$WS_ROOT/.agent/scripts/inspiration_sources.sh" register` (step 11). It
+refuses a `host` that is not a DNS name, a `repo` or `account` with any
+character but letters, digits, `.`, `_` and `-` (a sourcehut owner may start
+with `~`), a `url` that is not `https://` or holds a blank, quote, backtick,
+`$`, backslash or control character, a `filter` with any shell character
+but `*`, `?`, `[` and `]`, and a name that is not a letter followed by
+letters, digits, `.`, `_` and `-`, or that YAML reads as a boolean or null
+(`yes`, `no`, `on`, `off`, `true`, `false`, `null`); the script's header
+lists the allowlists. A value it took is safe to paste into a command, and
+the steps below paste each one single-quoted anyway. Each value is written as
+a single-quoted YAML scalar, so it has no escapes and reads back as given. A
+hand-edited entry has had no such check: read its fields before a run pastes
+them.
 
 **Fork-only fields**:
 - `domain_patterns`: list of strings — filenames matching these are auto-tagged
@@ -292,7 +304,7 @@ surveyed from it. The origin is read with `extract_gh_slug`, which takes the
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
 source "$WS_ROOT/.agent/scripts/_issue_helpers.sh"   # extract_gh_slug
 MAIN_ROOT=$(git -C "$WS_ROOT" worktree list --porcelain | head -1 | sed 's/^worktree //')
-REPO="<repo>"   # the entry's owner/repo
+REPO='<repo>'   # the entry's owner/repo, which passed register's allowlist
 CLONE_DIR="$MAIN_ROOT/.agent/scratchpad/inspiration/$REPO"
 if [ -d "$CLONE_DIR/.git" ]; then
     HAVE=$(extract_gh_slug "$(git -C "$CLONE_DIR" remote get-url origin 2>/dev/null)")
@@ -322,7 +334,7 @@ read history from; later runs fetch the default branch with its history:
 ```bash
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
 MAIN_ROOT=$(git -C "$WS_ROOT" worktree list --porcelain | head -1 | sed 's/^worktree //')
-HOST="<host>"; REPO="<repo>"   # the entry's host and owner/repo
+HOST='<host>'; REPO='<repo>'   # the entry's host and owner/repo, which passed register's allowlists
 URL="https://$HOST/$REPO.git"
 REL=$("$WS_ROOT/.agent/scripts/inspiration_sources.sh" clone-dir --host "$HOST" --repo "$REPO") || exit 1
 CLONE_DIR="$MAIN_ROOT/.agent/scratchpad/$REL"
@@ -424,7 +436,8 @@ start, so here it means the host has changed or is down; stop and tell the
 owner.
 
 ```bash
-H="<host>"; A="<account>"
+H='<host>'; A='<account>'   # the entry's, which passed register's allowlists
+H="${H,,}"   # a host name's letter case does not matter
 LIST="$(mktemp)"; PAGE="$(mktemp)"
 fetch() {  # <url>: the body to $PAGE; 4 on a 404, 1 on any other failure
     local code
@@ -493,10 +506,11 @@ folder for a private source):
 ```bash
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
 "$WS_ROOT/.agent/scripts/inspiration_sources.sh" new-repos \
-    --digest "<digest>" --listing "<listing>" --filter "<the entry's filter>"
+    --digest "<digest>" --listing "<listing>" --filter '<filter>'
 ```
 
-It prints each repository of the listing not yet known, filtered as the
+`<filter>` is the entry's `filter`, which passed register's allowlist, pasted
+single-quoted. It prints each repository of the listing not yet known, filtered as the
 entry's `filter` says, and exits 10 when the digest does not exist yet or has
 no Known Repositories (the first check: a baseline, nothing is new; say how
 many repositories were found). Each new repository is a finding for step 7,
@@ -919,15 +933,25 @@ registry commit is made there (step 6) and pushed by step 10.
    - Search the web for sources (optionally with user-supplied search terms)
    - Browse search results and select
 
-2. **Classify and validate**: work out the kind from the URL, tell the owner
-   which it is, and check it answers:
+2. **Classify and validate**: a URL, the owner's or a suggestion's, goes
+   into a command only after it passes the URL allowlist (the one `register`
+   and `suggest` apply). Write it to a scratch file with the file-writing
+   tool and check it; a URL it refuses is not used:
+
+   ```bash
+   WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
+   "$WS_ROOT/.agent/scripts/inspiration_sources.sh" check-url --url-file "<url file>"
+   ```
+
+   A URL that passed is pasted below single-quoted. Then work out the kind
+   from the URL, tell the owner which it is, and check it answers:
    - `https://github.com/<owner>/<repo>` (or a slug): a repository on GitHub;
-     check it with `gh repo view -R <owner>/<repo>`.
+     check it with `gh repo view -R '<owner>/<repo>'`.
    - `https://github.com/<account>`: an account on GitHub; check it by
      listing it once (step 5a).
    - A URL on any other host whose path ends in a repository: a repository
      with `host: <host>` and `repo: <path>`; check it with
-     `git ls-remote "https://<host>/<path>.git" HEAD`, not `gh`.
+     `git ls-remote 'https://<host>/<path>.git' HEAD`, not `gh`.
    - A URL on another host that names an account (a user or a group page):
      probe the host as step 5a does. A GitLab, Gitea or Forgejo host gives an
      account entry, checked by listing it once. Any other host (sourcehut, a
@@ -970,7 +994,7 @@ registry commit is made there (step 6) and pushed by step 10.
    WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
    "$WS_ROOT/.agent/scripts/inspiration_sources.sh" register \
        --registry "<worktree path>/<records>/inspiration_registry.yml" \
-       --name "<name>" --entry-file "<entry file>" --confirmed "<name>" && rm -f "<entry file>"
+       --name '<name>' --entry-file "<entry file>" --confirmed '<name>' && rm -f "<entry file>"
    ```
 
    It creates the registry with a `projects:` key when the root has none yet,
