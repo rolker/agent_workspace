@@ -485,6 +485,17 @@ run_rrf "$D" 40 progress
 check "a folder at the path on the default branch: not found (3)" [ "$RC" = 3 ]
 check "a folder at the path: nothing copied" [ ! -e "$D/.agent" ]
 
+echo "TEST: a symbolic link at the records path is refused, not followed"
+mkdir -p "$SEED/.agent/work-plans/issue-41"
+ln -s ../../../code.txt "$SEED/.agent/work-plans/issue-41/progress.md"
+git -C "$SEED" add -A && git -C "$SEED" commit -q -m "issue 41: a link named progress.md"
+git -C "$SEED" push -q origin main 2>/dev/null
+D=$(newdir)
+run_rrf "$D" 41 progress
+check "a link at the path on the default branch: refused (1)" [ "$RC" = 1 ]
+check "a link at the path: says it is not a regular file" grep -q "is not a regular file (mode 120000" <<<"$ERR"
+check "a link at the path: nothing copied" [ ! -e "$D/.agent" ]
+
 echo "TEST: a failed write leaves no half copy"
 if [ "$(id -u)" != 0 ]; then
     D=$(newdir)

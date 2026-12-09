@@ -137,8 +137,9 @@
 #     is not read as complete). A caller that routes takes 3 as "no
 #     records" and 4 as a stop, never as "no records". Exit 1: usage, a
 #     bad --into, <from-dir> in no git checkout, the records gate refusing
-#     <from-dir>, issue_repo.sh refusing the checkout, or an origin that
-#     is not the issue's repository (a fork).
+#     <from-dir>, issue_repo.sh refusing the checkout, an origin that
+#     is not the issue's repository (a fork), or the file on a ref being a
+#     symbolic link or a submodule rather than a regular file.
 #     The copy's path shape keeps the readers' path-derived issue checks
 #     (review_progress.sh sources), and issue_checkout_guard accepts it
 #     from a package worktree by its marker; records_path --write refuses
@@ -841,10 +842,12 @@ _wpd_records_ref_file() {
     fi
     _wpd_rrf_fetch "$top" "$def" "$defsha" "$url" "$issue" "$kind" || return 4
     local -a tried=("origin/$def")
-    if _wpd_rrf_has_file "$top" "$defsha" "$rel"; then
-        _wpd_rrf_copy "$top" "$def" "$defsha" "$rel" "$issue" "$into"
-        return
-    fi
+    local hf=0
+    _wpd_rrf_has_file "$top" "$defsha" "$rel" "$def" || hf=$?
+    case "$hf" in
+        0) _wpd_rrf_copy "$top" "$def" "$defsha" "$rel" "$issue" "$into"; return ;;
+        2) return 1 ;;
+    esac
 
     # 3. The base of issue <N>'s merged pull request, asked of GitHub with
     # the repository issue_repo.sh named. No GitHub repository: only the
@@ -936,10 +939,12 @@ if best:
         return 3
     fi
     _wpd_rrf_fetch "$top" "$base" "$basesha" "$url" "$issue" "$kind" || return 4
-    if _wpd_rrf_has_file "$top" "$basesha" "$rel"; then
-        _wpd_rrf_copy "$top" "$base" "$basesha" "$rel" "$issue" "$into"
-        return
-    fi
+    hf=0
+    _wpd_rrf_has_file "$top" "$basesha" "$rel" "$base" || hf=$?
+    case "$hf" in
+        0) _wpd_rrf_copy "$top" "$base" "$basesha" "$rel" "$issue" "$into"; return ;;
+        2) return 1 ;;
+    esac
     echo "records_ref_file: issue #${issue}'s $kind.md is not on ${tried[*]}." >&2
     return 3
 }
@@ -991,9 +996,21 @@ _wpd_rrf_copy() {
     printf 'origin/%s\t%s\n' "$ref" "$dest"
 }
 
-# True when <rel> is a file (a blob, not a folder) at commit <sha>.
+# Whether <rel> is a regular file at commit <sha> of origin/<ref>, by its
+# tree entry's mode: 0 a file (100644 or 100755), 1 none (or a folder),
+# 2 a symbolic link (120000) or a submodule, refused with the reason on
+# stderr rather than copied as the file its target names.
 _wpd_rrf_has_file() {
-    [ "$(git -C "$1" cat-file -t "$2:$3" 2>/dev/null)" = blob ]
+    local entry mode
+    entry=$(git -C "$1" ls-tree "$2" -- "$3" 2>/dev/null) || entry=""
+    [ -n "$entry" ] || return 1
+    mode="${entry%% *}"
+    case "$mode" in
+        100644|100755) return 0 ;;
+        040000) return 1 ;;
+    esac
+    echo "ERROR: records_ref_file: $3 on origin/$4 is not a regular file (mode $mode, a symbolic link or a submodule), so it was not copied." >&2
+    return 2
 }
 
 # The workspace checkout these scripts belong to, found the way the adapter
