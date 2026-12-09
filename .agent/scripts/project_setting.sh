@@ -43,6 +43,12 @@
 # blanks (quote the argument: `set <name> "background_checks=a b"`), or
 # 'none'.
 #
+# private_folder (issue 729) names the project's private research folder:
+# an absolute or ~/ path (a relative one is refused); unset, it is
+# ~/.local/share/agent_workspace/private/<name>/ (private_folder.sh). A
+# parent root's is the private_folder= field of its registry line: `get`
+# prints it, `set` and `unset` refuse and say where it goes.
+#
 # pytest_timeout and test_layer_timeout (issue 643, ros2_colcon only) take a
 # positive whole number of seconds, at most 31536000 (365 days), or
 # 'none': the limit of one pytest test
@@ -222,6 +228,14 @@ case "$CMD" in
             if parent_has_file; then
                 parent_invalid "$(parent_instances)"
                 exit 2
+            fi
+            # A parent's own private folder (issue 729) is a field of its
+            # registry line, not a settings-file key.
+            if [ "$1" = private_folder ]; then
+                _RC=0
+                registry_field "$MAIN_ROOT" "$NAME" private_folder || _RC=$?
+                [ "$_RC" -eq 1 ] && echo "(private_folder is not set on the line of '$NAME' in $(registry_file "$MAIN_ROOT"))" >&2
+                exit "$_RC"
             fi
             _inst="$(parent_instances)"
             echo "($1 is not set: '$NAME' is a parent root; settings belong to its instances (${_inst:-none registered}))" >&2

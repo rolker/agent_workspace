@@ -70,6 +70,11 @@
 .agent/scripts/registration_verify.sh
 .agent/scripts/project_setting.sh
 
+# The private research folder (issue 729): /research and /inspiration-tracker
+# call it in project sessions too. path and add call registry_require_root
+# before they create anything; is-private and scan only read.
+.agent/scripts/private_folder.sh
+
 # Inert helpers: sourced by the above, never invoked for effect.
 .agent/scripts/set_git_identity_env.sh
 .agent/scripts/_issue_helpers.sh

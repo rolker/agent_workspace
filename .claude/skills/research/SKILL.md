@@ -145,6 +145,44 @@ names the project's repo, not the workspace's).
      `-R ""` fall back to the cwd's repo; the exit status is the wrapper's, so a
      failure is reported as one.
 
+## Private research
+
+An entry can be private; the owner decides which. The rule is in
+`$WS_ROOT/.agent/knowledge/private_research.md`: read it before the first
+private entry of a session. Each root has its own list and folder, so first
+resolve the target root, the root whose digest the entry is for (see Scope):
+the session's `root=` when that is the scope, `$WS_ROOT` for `--scope
+workspace` from a project session, and the project's registered folder for
+`--scope project` from a workspace session. Then, before drafting any entry,
+ask whether its topic is private, passing that root to every
+`private_folder.sh` call (`is-private`, `add` and `path`) as `--dir`:
+
+```bash
+WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
+"$WS_ROOT/.agent/scripts/private_folder.sh" is-private --dir "<target root>" "<topic>"
+```
+
+- Exit 0: the topic is private.
+- Exit 3: the owner answered public before; it is public, do not ask again.
+- Exit 1: it is on no list. Ask the owner once whether it is private or
+  public, and record the answer so it is not asked again:
+  `"$WS_ROOT/.agent/scripts/private_folder.sh" add --dir "<target root>" topic "<topic>"`
+  when private, `... add --dir "<target root>" public "<topic>"` when public. With no one to ask (a
+  dispatched phase, an unattended run), it is private, and nothing is
+  recorded.
+- Exit 2: the script says why (an unusable setting, a refused folder, a
+  list it cannot read); stop and report it.
+
+A private entry goes to `<folder>/research_digest.md`, in the Digest Format
+below, where `<folder>` is what `private_folder.sh path --dir "<target root>"`
+prints. Nothing in a
+repository changes, so it needs no worktree, issue, branch or pull request:
+Adding research and Ingesting a URL write it there and skip their worktree,
+commit, push and PR steps. A public entry, issue or PR that draws on a private
+item is shown to the owner first, naming that item, and written only on his
+yes for that text; a private source is never named in public text. The
+private digest is read, and refreshed, only when the owner asks for it.
+
 ## Digests
 
 Two digests, each git-tracked so they're shared across agents and sessions:
@@ -283,7 +321,10 @@ say it in generic terms or leave it out.
 
 ### Adding research (`/research <topic>`)
 
-1. Resolve the scope (see Scope). Two cases write no digest and set up no
+1. Resolve the scope (see Scope), then check whether the topic is private
+   for that scope's root (see Private research). A private entry runs steps
+   2 to 4 against `<folder>/research_digest.md`, step 5 writes it there, and
+   steps 6 to 8 do not apply. For a public entry, two cases write no digest and set up no
    worktree: a workspace-digest write from a project session, and a project
    digest whose root is not a git repository (see Project digest). In both,
    follow Project rules now, run steps 2 to 4 (step 4 against
@@ -342,7 +383,10 @@ say it in generic terms or leave it out.
 2. Extract key takeaways relevant to the workspace or project
 3. Decide the scope before anything is set up: `--scope` when given;
    otherwise from the content, the session root's digest when it fits there,
-   the other root's when it is clearly about that root, and ask when unclear
+   the other root's when it is clearly about that root, and ask when unclear.
+   Then check whether the content's topic is private for that scope's root
+   (see Private research): a private entry runs step 5 on
+   `<folder>/research_digest.md`, and steps 4 and 6 do not apply
 4. Apply that scope as Adding research step 1 does: a workspace-digest write
    from a project session hands back (see Scope) and stops here, and so does
    a project digest whose root is not a git repository (see Project digest).

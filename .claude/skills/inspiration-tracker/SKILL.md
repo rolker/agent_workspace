@@ -67,6 +67,36 @@ projects:
 - `interest_areas`: list of topics/patterns to focus on during surveys and
   changelog reviews
 
+## Private sources
+
+A tracked source can be private; the owner decides which. The rule is in
+`.agent/knowledge/private_research.md`: read it before the first private
+source of a session. A private source is listed in the root's private folder,
+never in the public registry, so even which sources are tracked privately
+stays private:
+
+```bash
+WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
+"$WS_ROOT/.agent/scripts/private_folder.sh" path                  # the folder
+"$WS_ROOT/.agent/scripts/private_folder.sh" is-private "<name>"   # 0 private, 3 public, 1 no entry, 2 stop
+"$WS_ROOT/.agent/scripts/private_folder.sh" add source "<name>"   # record a private source
+```
+
+For a private source, `<folder>/inspiration_registry.yml` (the public
+registry's schema) holds its entry, `<folder>/clones/<name>/` its clone and
+`<folder>/inspiration_<name>_digest.md` its digest. Nothing in a repository
+changes, so a run for a private source creates no worktree and makes no
+commit, push or pull request (steps 3, the commits of 7 and 9, and 10 do not
+apply). A source on no list is asked about once (private or public), and a
+private answer recorded with `add source`; with no one to ask (a dispatched
+phase, an unattended run), it is private. A roadmap line, issue or comment
+that draws on a private source is shown to the owner first and written only
+on his yes for that text, and never names the source; the commit hook,
+`gh_create_pr.sh` and `gh_create_issue.sh` refuse a text that names it. A
+public source's answer is recorded by its entry in the public registry. Exit
+2 from `is-private` (a list it cannot read, say) stops the run. `<name>` is one word with no
+blanks (the registry key).
+
 ## Steps
 
 ### 1. Entry point
@@ -76,9 +106,15 @@ projects:
   - Add `ros2_agent_workspace` (fork type)
   - Search the web for interesting projects
   - Enter a repo URL manually
-- If registry has entries, list them and ask which to check.
+- If registry has entries, list them and ask which to check. The private
+  registry (`<folder>/inspiration_registry.yml`) is read, and its sources
+  listed, only when the owner asks for private sources (see Private sources).
 
-**`<name>`**: Look up in registry and proceed to step 2.
+**`<name>`**: Run `private_folder.sh is-private "<name>"` first (see
+Private sources). On 0 (private), look it up in the private registry
+(`<folder>/inspiration_registry.yml`) and follow Private sources from step 2;
+on 2, stop. Otherwise look it up in the public registry and proceed to
+step 2.
 
 **`add`**: Jump to the interactive add flow (step 11).
 
@@ -86,7 +122,8 @@ projects:
 
 ### 2. Ensure local copy
 
-All clones live in the **main tree's** scratchpad at
+A private source's clone lives at `<folder>/clones/<name>/` instead (see
+Private sources); every other clone lives in the **main tree's** scratchpad at
 `<MAIN_ROOT>/.agent/scratchpad/inspiration/<name>/` (gitignored). Using the
 main tree instead of the worktree means clones persist across skill worktree
 lifecycles, avoiding re-cloning on every run.
@@ -116,7 +153,8 @@ If a skill worktree already exists (from a previous incomplete run), enter it.
 
 ### 4. Load digest state
 
-Read `.agent/knowledge/inspiration_<name>_digest.md` (if it exists) to check
+Read `.agent/knowledge/inspiration_<name>_digest.md` (for a private source,
+`<folder>/inspiration_<name>_digest.md`; if it exists) to check
 which items have already been reviewed and what decisions were made (ported,
 skipped, deferred). The digest also records the last-checked commit SHA,
 needed for changelog mode in step 6.
@@ -236,7 +274,8 @@ Repo: <owner>/<repo> @ <commit-sha>
 - `feature` — revisit later (YYYY-MM-DD)
 ```
 
-Commit the digest in the skill worktree:
+For a private source the digest is `<folder>/inspiration_<name>_digest.md`
+and is not committed. Otherwise commit the digest in the skill worktree:
 
 ```bash
 git add .agent/knowledge/inspiration_<name>_digest.md
@@ -266,6 +305,14 @@ issues are created later when work is ready to begin, typically during a
 
 - **<title>** — <brief description>. Source: <repo> — <file or pattern>
 ```
+
+**Add to roadmap, for a private source**: no `docs/roadmap.md` entry is made
+(the run has no worktree, and that template names the source). The item goes
+in a private note instead, `<folder>/roadmap_notes.md`, in the template above;
+the note is not committed. A public roadmap line that draws on it is a public
+write of its own (see Private sources): its text is shown to the owner first,
+names no private source, and is written only on his yes for that text, in a
+worktree of its own. The commit hook refuses a line that names a listed source.
 
 **Skip/Defer**: Record in digest only.
 
@@ -318,7 +365,10 @@ When invoked with `add` or `add <url>`:
 
 2. **Validate**: Check the repo exists via `gh repo view -R <repo>`.
 
-3. **Choose type**: Ask fork or inspiration.
+3. **Choose type**: Ask fork or inspiration. Ask too whether the source is
+   private, unless `private_folder.sh is-private <name>` already says so; a
+   private source skips step 5, and step 6 appends it to
+   `<folder>/inspiration_registry.yml` with no commit (see Private sources).
 
 4. **Configure type-specific fields**:
    - Fork: ask which categories to compare, any domain patterns to filter
@@ -338,7 +388,9 @@ When invoked with `add` or `add <url>`:
 7. **Optionally run first check**: Offer to immediately check the newly added
    project (reuses the skill worktree created in step 5). If the user declines,
    push the branch and create a PR for the registry commit (per main workflow
-   step 10).
+   step 10). A private source has no worktree, commit or PR: its first check,
+   if taken, writes to the private folder only, and declining it leaves
+   nothing to push.
 
 ## Guidelines
 

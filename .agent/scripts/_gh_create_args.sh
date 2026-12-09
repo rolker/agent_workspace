@@ -26,6 +26,7 @@
 # rather than going out with a body the wrapper did not see.
 #
 # gh_create_parse <issue|pr> <arg>... sets, in the caller's scope:
+#   GH_KIND             the <issue|pr> given
 #   GH_ARGS             the argv for gh: every value-taking flag spelled
 #                       `--<long> VALUE` (two words), boolean shorthands
 #                       split one per word, the wrapper-only flags
@@ -40,6 +41,10 @@
 #                       counting the pr wrapper's --body-stdin)
 #   GH_BODY_STDIN       true when --body-stdin was given (pr only)
 #   GH_TITLE_INDEX      index of the last --title value, or -1
+#   GH_RECOVER_INDEX    index of the last --recover value, or -1
+#   GH_HEAD_INDEX       index of the last --head / -H value (pr), or -1;
+#                       a word "--head" given as another flag's value
+#                       does not set it
 #   GH_BODY_FROM_GH     the flags given that make gh write the body
 #                       itself, which the wrapper cannot sign: --template /
 #                       -T and --recover (both commands), --fill / -f,
@@ -50,11 +55,15 @@
 # gh_body_copy <mktemp template> reads the body file at
 # GH_BODY_FILE_INDEX (stdin for "-") once into a temp copy made with
 # `mktemp -t`, so under TMPDIR, sets GH_BODY_COPY to it and points the
-# argument at it. Any readable path is read, a pipe, a FIFO or a process
+# argument at it. It copies the --recover file at GH_RECOVER_INDEX the
+# same way into GH_RECOVER_COPY, so the text gh_private_check reads is
+# the text gh loads (gh never reopens the file the caller named). Any readable path is read, a pipe, a FIFO or a process
 # substitution included, and every later check reads the copy, so a body
 # that can be read only once is still seen whole. A body file that cannot
-# be read returns 2 with the error on stderr. The caller owns removal: set
-# `trap 'rm -f "${GH_BODY_COPY:-}"' EXIT` before calling it.
+# be read returns 2 with the error on stderr, as does a --recover file. The
+# caller owns removal: set
+# `trap 'rm -f "${GH_BODY_COPY:-}" "${GH_RECOVER_COPY:-}"' EXIT` before
+# calling it.
 # Limit: gh resolves a relative path in a --body-file (an image or link
 # such as `](./img.png)`, which --attach uploads) against that file's
 # directory first, then the current directory. gh is given the copy, under
@@ -66,6 +75,19 @@
 #
 # gh_body_is_signed <marker> is true when the body gh will get (the inline
 # value or the copy) already contains <marker>.
+#
+# gh_private_check <label> returns 2, with the reason on stderr, when the
+# text the command sends names a private source of a private list on this
+# machine, or the lists cannot be read (issue 729,
+# .agent/knowledge/private_research.md): every argument (title, labels, a
+# --head branch name), for a pull request with no --head the current
+# branch's name (gh pushes it and shows it on the PR), the body copy, and
+# the string values of the --recover copy (gh's JSON of a failed run,
+# decoded so an escaped newline does not hide a name). A --recover file
+# that cannot be read as JSON, or any --recover file when jq is missing,
+# is refused too. Read-only; with no private list on this machine it passes. Call it
+# after gh_body_copy. A body gh writes itself (--fill, --template, or the
+# editor when no body is given) is not seen.
 #
 # gh_refuse_unsigned_fill <PR|issue> is true, with the reason on stderr,
 # when --no-signature was not given and either --recover was (gh loads the
@@ -141,9 +163,11 @@ _gh_take() {  # <long name> <value>
         body)      GH_BODY_INDEX=$idx ;;
         body-file) GH_BODY_FILE_INDEX=$idx ;;
         title)     GH_TITLE_INDEX=$idx ;;
+        head)      GH_HEAD_INDEX=$idx ;;
+        recover)   GH_RECOVER_INDEX=$idx; _gh_note_body_from_gh --recover ;;
         label)     GH_LABELS+=("$2") ;;
         repo)      GH_REPO="$2" ;;
-        template|recover) _gh_note_body_from_gh "--$1" ;;
+        template)  _gh_note_body_from_gh --template ;;
     esac
     return 0
 }
@@ -159,6 +183,7 @@ _gh_note_body_from_gh() {  # <flag>
 gh_create_parse() {  # <issue|pr> <arg>...
     local kind="$1"
     shift
+    GH_KIND="$kind"
     GH_ARGS=()
     GH_LABELS=()
     GH_REPO=""
@@ -168,6 +193,8 @@ gh_create_parse() {  # <issue|pr> <arg>...
     GH_BODY_FILE_GIVEN=false
     GH_BODY_STDIN=false
     GH_TITLE_INDEX=-1
+    GH_RECOVER_INDEX=-1
+    GH_HEAD_INDEX=-1
     GH_BODY_FROM_GH=()
 
     local arg name value rest c long
@@ -262,6 +289,15 @@ gh_create_parse() {  # <issue|pr> <arg>...
 }
 
 gh_body_copy() {  # <mktemp template>
+    if [ "$GH_RECOVER_INDEX" -ge 0 ]; then
+        local rsrc="${GH_ARGS[$GH_RECOVER_INDEX]}"
+        GH_RECOVER_COPY=$(mktemp -t gh_recover.XXXXXX.json) || return 2
+        if [ -d "$rsrc" ] || ! cat -- "$rsrc" > "$GH_RECOVER_COPY" 2>/dev/null; then
+            echo "❌ Error: cannot read the --recover file '$rsrc'" >&2
+            return 2
+        fi
+        GH_ARGS[$GH_RECOVER_INDEX]="$GH_RECOVER_COPY"
+    fi
     [ "$GH_BODY_FILE_INDEX" -ge 0 ] || return 0
     local src="${GH_ARGS[$GH_BODY_FILE_INDEX]}"
     GH_BODY_COPY=$(mktemp -t "$1")
@@ -279,6 +315,51 @@ gh_body_copy() {  # <mktemp template>
         echo "⚠️  --body-file '$src' has relative paths (\`](./\` or \`](../\`). gh is given a copy of it under TMPDIR, so they resolve against the current directory ($PWD), not the file's directory ($(cd "$(dirname -- "$src")" 2>/dev/null && pwd || dirname -- "$src"))." >&2
     fi
     return 0
+}
+
+gh_private_check() {  # <label>
+    # Each write to the scanned text is checked: a short write (a full
+    # TMPDIR) would scan less than gh is given, so it fails closed. A
+    # newline follows the body copy: a body with no final newline would
+    # otherwise run into the text after it (the branch name), and a
+    # private name at its end would lose its right boundary.
+    local text rc=0 recover branch decoded
+    text=$(mktemp -t gh_private.XXXXXX) || return 2
+    if ! printf '%s\n' "${GH_ARGS[@]}" > "$text" \
+        || { [ -n "${GH_BODY_COPY:-}" ] && ! { cat -- "$GH_BODY_COPY" && printf '\n'; } >> "$text"; }; then
+        rc=3
+    fi
+    # A pull request with no --head is made from the current branch,
+    # which gh pushes and shows on the PR: its name is checked too.
+    # GH_HEAD_INDEX is set by the parser, so a value that reads
+    # "--head" (a title, say) is not taken for the flag.
+    if [ "$rc" -eq 0 ] && [ "$GH_KIND" = pr ] && [ "$GH_HEAD_INDEX" -lt 0 ]; then
+        branch=$(git branch --show-current 2>/dev/null) || branch=""
+        if [ -n "$branch" ] && ! printf '%s\n' "$branch" >> "$text"; then
+            rc=3
+        fi
+    fi
+    if [ "$rc" -eq 0 ] && [ "$GH_RECOVER_INDEX" -ge 0 ]; then
+        recover="${GH_ARGS[$GH_RECOVER_INDEX]}"
+        if ! command -v jq >/dev/null 2>&1; then
+            echo "❌ Error: jq is not installed, so the --recover file '$recover' cannot be checked for private sources" >&2
+            rc=2
+        elif ! decoded=$(jq -r '.. | strings' < "$recover" 2>/dev/null); then
+            echo "❌ Error: cannot read the --recover file '$recover' as JSON, so its text cannot be checked for private sources" >&2
+            rc=2
+        elif ! printf '%s\n' "$decoded" >> "$text"; then
+            rc=3
+        fi
+    fi
+    if [ "$rc" -eq 3 ]; then
+        echo "❌ Error: could not write the text to check for private sources ($text; is TMPDIR full?), so it was not checked" >&2
+        rc=2
+    fi
+    if [ "$rc" -eq 0 ] && ! bash "$(dirname "${BASH_SOURCE[0]}")/check_private_sources.sh" --text "$text" "$1"; then
+        rc=2
+    fi
+    rm -f "$text"
+    return "$rc"
 }
 
 # True (status 0), with the reason on stderr, when the command would go

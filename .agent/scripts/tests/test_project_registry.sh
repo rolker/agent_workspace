@@ -1195,7 +1195,7 @@ test_registry_fields_rejected() {
     done
     echo "a single_project $sb/a colour=red" > "$sb/.agent/projects.local"
     out="$(reg "$sb" registry_entries "$sb" 2>&1)" || true
-    assert_contains "unknown field names the known keys" "known: parent worktrees role distro default_instance" "$out"
+    assert_contains "unknown field names the known keys" "known: parent worktrees role distro default_instance private_folder" "$out"
     # '=' is forbidden in paths (a third token with '=' is a field), so this
     # is rejected as an unknown field rather than silently misparsed.
     echo "eq single_project /srv/project=blue" > "$sb/.agent/projects.local"
@@ -1263,6 +1263,24 @@ test_registry_parent_rules() {
     printf 'p project %s/p default_instance=other\nother single_project %s/o\n' "$sb" "$sb" > "$sb/.agent/projects.local"
     rc=0; out="$(reg "$sb" registry_entries "$sb" 2>&1)" || rc=$?
     assert_contains "default_instance must be an instance" "default_instance 'other' is not an instance of 'p'" "$out"
+    # private_folder= (issue 729): a parent root's per-machine private
+    # folder, on parent lines only; absolute or ~/, kept as written. The
+    # Python parser (lib/workspace.py) agrees.
+    local pyreg='import sys; sys.path.insert(0, sys.argv[1]); import workspace; e, err = workspace.read_projects_registry(sys.argv[2]); print([x["fields"].get("private_folder") for x in e]); print("\n".join(err))'
+    printf 'fam project %s/fam private_folder=~/fam-private\n' "$sb" > "$sb/.agent/projects.local"
+    # shellcheck disable=SC2088  # a literal "~/" value is what is tested
+    assert_eq "parent private_folder kept as written" "~/fam-private" "$(reg "$sb" registry_field "$sb" fam private_folder 2>&1)"
+    assert_contains "python: parent private_folder accepted" "['~/fam-private']" "$(python3 -c "$pyreg" "$REAL_ROOT/.agent/scripts/lib" "$sb")"
+    printf 'fam project %s/fam private_folder=rel/dir\n' "$sb" > "$sb/.agent/projects.local"
+    rc=0; out="$(reg "$sb" registry_entries "$sb" 2>&1)" || rc=$?
+    assert_eq "relative private_folder → rc 2" "2" "$rc"
+    assert_contains "names the rule" "private_folder 'rel/dir' for 'fam' must be an absolute path or start with ~/" "$out"
+    assert_contains "python: relative private_folder rejected" "must be an absolute path or start with ~/" "$(python3 -c "$pyreg" "$REAL_ROOT/.agent/scripts/lib" "$sb")"
+    printf 'solo single_project %s/solo private_folder=/srv/x\n' "$sb" > "$sb/.agent/projects.local"
+    rc=0; out="$(reg "$sb" registry_entries "$sb" 2>&1)" || rc=$?
+    assert_eq "private_folder on a non-parent → rc 2" "2" "$rc"
+    assert_contains "points a project to its settings file" "private_folder is only valid on a 'project' line ('solo' is 'single_project'; set it with: project_setting.sh set solo private_folder=<path>)" "$out"
+    assert_contains "python: private_folder on a non-parent rejected" "private_folder is only valid on a 'project' line" "$(python3 -c "$pyreg" "$REAL_ROOT/.agent/scripts/lib" "$sb")"
     printf 'outer project %s/o\ninner project %s/o/i parent=outer\nleaf single_project %s/o/i/l parent=inner\n' "$sb" "$sb" "$sb" > "$sb/.agent/projects.local"
     rc=0; out="$(reg "$sb" registry_entries "$sb" 2>&1)" || rc=$?
     assert_eq "nested parent → rc 2" "2" "$rc"

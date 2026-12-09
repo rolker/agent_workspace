@@ -11,6 +11,12 @@
 #      longer exists.
 #   3. worktree_create.sh: warns at creation time when the shared hook is
 #      broken, naming the repair command.
+# Issue 729 adds the commit-msg hook: the workspace config installs it
+# (default_install_hook_types), only check-private-sources-msg runs at its stage
+# (default_stages), and validate_workspace.py checks it as it checks
+# pre-commit and reports it missing next to an installed pre-commit hook.
+# The pre-commit checks are skipped, and say so, without pre-commit (the
+# real commit-msg run uses the existing pre-commit cache).
 # Hermetic: mktemp -d sandboxes only.
 # Run: bash .agent/scripts/tests/test_precommit_hook_path.sh
 
@@ -118,6 +124,122 @@ chmod +x "$sb/.venv/bin/python3"
 write_hook "$sb" "/bin/sh"
 rc=0; out="$(cd "$wt" && python3 "$wt/.agent/scripts/validate_workspace.py" 2>&1)" || rc=$?
 [[ "$rc" -ne 0 && "$out" == *"wrong path"* ]] && pass "an existing but foreign interpreter is still flagged as the wrong path" || fail "wrong path (out=${out:0:200})"
+
+# ---- layer 2b: the commit-msg hook (issue 729) ----
+echo "TEST: validate_workspace.py checks the commit-msg hook too, and reports it missing next to a pre-commit hook"
+write_msg_hook() {  # <sb> <install_python>
+    printf '#!/usr/bin/env bash\n# start templated\nINSTALL_PYTHON=%s\nARGS=(hook-impl --hook-type=commit-msg)\n# end templated\nexit 0\n' "$2" > "$1/.git/hooks/commit-msg"
+    chmod +x "$1/.git/hooks/commit-msg"
+}
+write_hook "$sb" "$sb/.venv/bin/python3"
+rm -f "$sb/.git/hooks/commit-msg"
+rc=0; out="$(cd "$wt" && python3 "$wt/.agent/scripts/validate_workspace.py" 2>&1)" || rc=$?
+[[ "$rc" -ne 0 && "$out" == *"commit-msg hook not installed"*"make repair"* ]] \
+    && pass "pre-commit installed, commit-msg missing: reported with the repair command" || fail "missing commit-msg (rc=$rc out=${out:0:300})"
+write_msg_hook "$sb" "$sb/worktrees/workspace/issue-workspace-99/.venv/bin/python3"
+rc=0; out="$(cd "$wt" && python3 "$wt/.agent/scripts/validate_workspace.py" 2>&1)" || rc=$?
+[[ "$rc" -ne 0 && "$out" == *"commit-msg hook points to a Python that no longer exists"* ]] \
+    && pass "a stale commit-msg interpreter is reported" || fail "stale commit-msg (rc=$rc out=${out:0:300})"
+write_msg_hook "$sb" "/bin/sh"
+rc=0; out="$(cd "$wt" && python3 "$wt/.agent/scripts/validate_workspace.py" 2>&1)" || rc=$?
+[[ "$rc" -ne 0 && "$out" == *"commit-msg hook points to wrong path"* ]] \
+    && pass "a foreign commit-msg interpreter is reported" || fail "foreign commit-msg (out=${out:0:300})"
+write_msg_hook "$sb" "$sb/.venv/bin/python3"
+rc=0; out="$(cd "$wt" && python3 "$wt/.agent/scripts/validate_workspace.py" --verbose 2>&1)" || rc=$?
+[[ "$out" == *"pre-commit hook: OK"* && "$out" == *"commit-msg hook: OK"* && "$out" != *"commit-msg hook not installed"* ]] \
+    && pass "both hooks pinned to the main venv: both OK" || fail "both ok (out=${out:0:300})"
+rm -f "$sb/.git/hooks/commit-msg" "$sb/.git/hooks/pre-commit"
+rc=0; out="$(cd "$wt" && python3 "$wt/.agent/scripts/validate_workspace.py" 2>&1)" || rc=$?
+[[ "$out" != *"hook not installed"* && "$out" != *"hook points"* ]] \
+    && pass "no hook at all (CI, a fresh clone): no hook issue" || fail "no hooks (out=${out:0:300})"
+
+echo "TEST: the workspace config installs the commit-msg hook, and only check-private-sources-msg runs at that stage"
+PC="$(cd "$REAL_ROOT" && git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"
+PC="${PC%/.git}/.venv/bin/pre-commit"
+[[ -x "$PC" ]] || PC="$(command -v pre-commit || true)"
+if [[ -z "$PC" ]]; then
+    echo "  SKIP: no pre-commit installed (make setup), so the install and stage checks did not run"
+else
+    sb4="$(mktemp -d -p "$SANDBOX")"
+    git -C "$sb4" init --quiet -b feature/issue-1
+    cp "$REAL_ROOT/.pre-commit-config.yaml" "$sb4/"
+    mkdir -p "$sb4/.agent/scripts"
+    for f in check_private_sources.sh private_folder.sh session_root.sh _project_registry.sh _settings.sh; do
+        cp "$REAL_ROOT/.agent/scripts/$f" "$sb4/.agent/scripts/"
+    done
+    rc=0; out="$(cd "$sb4" && "$PC" install 2>&1)" || rc=$?
+    [[ "$rc" -eq 0 && -x "$sb4/.git/hooks/pre-commit" && -x "$sb4/.git/hooks/commit-msg" ]] \
+        && pass "pre-commit install (as make setup and make repair run it) writes hooks/pre-commit and hooks/commit-msg" \
+        || fail "install (rc=$rc out=${out:0:300}; hooks: $(ls "$sb4/.git/hooks" | tr '\n' ' '))"
+    # The stage each hook runs at, read from the config as pre-commit reads it.
+    PC_PY="$(dirname "$PC")/python3"
+    [[ -x "$PC_PY" ]] || PC_PY="python3"
+    stages="$("$PC_PY" - "$sb4/.pre-commit-config.yaml" <<'PYEOF' 2>&1
+import sys, yaml
+cfg = yaml.safe_load(open(sys.argv[1]))
+default = cfg.get("default_stages", ["pre-commit", "commit-msg", "pre-push", "manual"])
+for repo in cfg["repos"]:
+    for hook in repo["hooks"]:
+        if "commit-msg" in hook.get("stages", default):
+            print(hook["id"])
+PYEOF
+)"
+    [[ "$stages" == "check-private-sources-msg" ]] && pass "only check-private-sources-msg is on the commit-msg stage" \
+        || fail "commit-msg stage hooks: $stages"
+    # A real commit-msg run of the sandbox's hook, with a private list in a
+    # sandbox HOME (the pre-commit cache stays where it is, so nothing is
+    # fetched that make lint has not already fetched).
+    PCH="${PRE_COMMIT_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/pre-commit}"
+    H4="$sb4/home"; mkdir -p "$H4/.local/share/agent_workspace/private/workspace"
+    printf 'source example-source\n' > "$H4/.local/share/agent_workspace/private/workspace/private_list"
+    printf 'about example-source\n' > "$sb4/.git/COMMIT_EDITMSG"
+    rc=0; out="$(cd "$sb4" && HOME="$H4" PRE_COMMIT_HOME="$PCH" timeout 300 "$PC" run --hook-stage commit-msg --commit-msg-filename .git/COMMIT_EDITMSG 2>&1)" || rc=$?
+    ran="$(grep -cE '\.{3,}(Passed|Failed|Skipped)|\(no files to check\)' <<< "$out")"
+    if [[ "$rc" -eq 1 && "$out" == *"Check no private source is in the commit message"*"Failed"* && "$ran" -eq 1 && "$out" == *"commit message line 1"* ]]; then
+        pass "pre-commit run --hook-stage commit-msg: only check-private-sources-msg runs, and it refuses the message"
+    elif [[ "$out" == *"An unexpected error has occurred"* || "$out" == *"CalledProcessError"* ]]; then
+        echo "  SKIP: pre-commit could not prepare the config's repositories here (no cache, no network): ${out:0:200}"
+    else
+        fail "commit-msg run (rc=$rc ran=$ran out=${out:0:500})"
+    fi
+    # The pre-commit stage lists the index itself: a commit that stages
+    # only a symbolic link (pre-commit's types would tag it `symlink` and
+    # pass it to no `file` hook) is still checked, by its path and by its
+    # target text.
+    git -C "$sb4" -c user.name=t -c user.email=t@example.invalid add -A >/dev/null 2>&1
+    git -C "$sb4" -c user.name=t -c user.email=t@example.invalid commit --quiet --no-verify -m base >/dev/null 2>&1
+    run_pc_link() {  # <link name> <target>: stage only that link, run the hook
+        git -C "$sb4" rm --quiet --cached -r --ignore-unmatch notes >/dev/null 2>&1
+        rm -rf "$sb4/notes"; mkdir -p "$sb4/notes"
+        ln -s "$2" "$sb4/notes/$1"
+        git -C "$sb4" add notes
+        rc=0; out="$(cd "$sb4" && HOME="$H4" PRE_COMMIT_HOME="$PCH" timeout 300 "$PC" run check-private-sources 2>&1)" || rc=$?
+    }
+    run_pc_link example-source_digest.md elsewhere.md
+    if [[ "$rc" -eq 1 && "$out" == *"Check no private source is committed"*"Failed"* && "$out" == *"the path of staged file 1"* && "$out" != *xample-*ource* ]]; then
+        pass "pre-commit run: a commit staging only a symbolic link named after a private source is refused"
+    elif [[ "$out" == *"An unexpected error has occurred"* || "$out" == *"CalledProcessError"* ]]; then
+        echo "  SKIP: pre-commit could not prepare the config's repositories here (no cache, no network): ${out:0:200}"
+    else
+        fail "symlink path through pre-commit (rc=$rc out=${out:0:500})"
+    fi
+    run_pc_link plain.md ../example-source/notes.md
+    if [[ "$rc" -eq 1 && "$out" == *"Failed"* && "$out" == *"notes/plain.md:1"* && "$out" != *xample-*ource* ]]; then
+        pass "pre-commit run: a staged symbolic link whose target names a private source is refused"
+    elif [[ "$out" == *"An unexpected error has occurred"* || "$out" == *"CalledProcessError"* ]]; then
+        echo "  SKIP: pre-commit could not prepare the config's repositories here (no cache, no network): ${out:0:200}"
+    else
+        fail "symlink target through pre-commit (rc=$rc out=${out:0:500})"
+    fi
+    run_pc_link plain.md clean.md
+    if [[ "$rc" -eq 0 && "$out" == *"Check no private source is committed"*"Passed"* ]]; then
+        pass "pre-commit run: a clean staged symbolic link passes"
+    elif [[ "$out" == *"An unexpected error has occurred"* || "$out" == *"CalledProcessError"* ]]; then
+        echo "  SKIP: pre-commit could not prepare the config's repositories here (no cache, no network): ${out:0:200}"
+    else
+        fail "clean symlink through pre-commit (rc=$rc out=${out:0:500})"
+    fi
+fi
 
 # ---- layer 3: worktree_create.sh warns at creation ----
 echo "TEST: worktree_create.sh warns when the shared hook's interpreter is gone, and stays silent when it is fine"

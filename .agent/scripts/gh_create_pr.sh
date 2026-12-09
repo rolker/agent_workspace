@@ -63,6 +63,10 @@
 #         - repo-safety mismatch (gh would target the wrong remote)
 #         - AGENT_NAME / AGENT_MODEL unset when a body is provided and
 #           --no-signature was not passed
+#         - the title, the body, another argument or a --recover file's
+#           text names a private source of a private list on this machine,
+#           or the lists (or the --recover file) cannot be read
+#           (gh_private_check in _gh_create_args.sh; issue 729)
 #   3 - Missing dependencies (gh, jq)
 
 if [[ "${BASH_SOURCE[0]}" != "${0}" ]]; then
@@ -184,7 +188,8 @@ fi
 # never modified. The signature check and the footer both use the copy.
 # gh runs as a child (never `exec`) so the EXIT trap always removes it.
 GH_BODY_COPY=""
-trap 'rm -f "${GH_BODY_COPY:-}"' EXIT
+GH_RECOVER_COPY=""
+trap 'rm -f "${GH_BODY_COPY:-}" "${GH_RECOVER_COPY:-}"' EXIT
 gh_body_copy gh_pr_body.XXXXXX.md || exit 2
 
 # --- AI signature injection --------------------------------------------------
@@ -224,6 +229,17 @@ if needs_signature; then
     else
         printf '%s' "$SIG_BLOCK" >> "$GH_BODY_COPY"
     fi
+fi
+
+# --- Private sources (issue 729) ---------------------------------------------
+# The PR's title, body (as it goes out, the signature added), every other
+# argument (a --head branch name, say), the current branch's name when no
+# --head is given (gh pushes it) and a --recover file's text must not name
+# a private source (.agent/knowledge/private_research.md). Read-only; with
+# no private list on this machine it passes.
+if ! gh_private_check "the pull request's title, body or arguments"; then
+    echo "❌ Error: not creating the pull request (above)" >&2
+    exit 2
 fi
 
 # The wrapper-only --no-signature and --body-stdin never reached GH_ARGS.

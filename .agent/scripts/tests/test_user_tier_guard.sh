@@ -175,6 +175,7 @@ probe_args() {  # <manifest path> -- prints the argv for a real invocation
         *build.sh|*test.sh)     echo "" ;;
         */adapter)              echo "build" ;;
         *project_setting.sh)    echo "set demo build=make" ;;
+        *private_folder.sh)     echo "add topic example-topic" ;;
         *) return 1 ;;
     esac
 }

@@ -21,7 +21,14 @@ _REGISTRY_DISTRO_RE = re.compile(r"^[a-z0-9_]+$")
 # Pseudo-type of a parent root (issue #265): groups instances, has no adapter.
 REGISTRY_PARENT_TYPE = "project"
 # Trailing key=value fields accepted on a registry line (issue #265).
-REGISTRY_FIELD_KEYS = ("parent", "worktrees", "role", "distro", "default_instance")
+REGISTRY_FIELD_KEYS = (
+    "parent",
+    "worktrees",
+    "role",
+    "distro",
+    "default_instance",
+    "private_folder",
+)
 # The pointer user-facing messages give when no project is registered
 # (issue #295): the registration script and its argument. Assembled from two
 # literals on purpose: run_script_tests.sh's suite selection
@@ -236,6 +243,12 @@ def read_projects_registry(root=None):
                 if not Path(value).is_absolute():
                     value = str(root / value)
                 value = os.path.normpath(value)
+            if key == "private_folder" and not (value.startswith("/") or value.startswith("~/")):
+                bad = (
+                    f"{registry}:{lineno}: private_folder '{value}' for '{name}' must be "
+                    "an absolute path or start with ~/"
+                )
+                break
             fields[key] = value
         if bad:
             errors.append(bad)
@@ -318,6 +331,13 @@ def read_projects_registry(root=None):
                     f"'{ref['type']}', not '{REGISTRY_PARENT_TYPE}'"
                 )
                 continue
+        if "private_folder" in fields and ptype != REGISTRY_PARENT_TYPE:
+            errors.append(
+                f"{registry}:{lineno}: private_folder is only valid on a "
+                f"'{REGISTRY_PARENT_TYPE}' line ('{name}' is '{ptype}'; set it with: "
+                f"project_setting.sh set {name} private_folder=<path>)"
+            )
+            continue
         dflt = fields.get("default_instance")
         if dflt is not None:
             if ptype != REGISTRY_PARENT_TYPE:

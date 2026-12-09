@@ -277,12 +277,13 @@ def validate_workspace(verbose=False):
     elif verbose:
         print("  venv: not installed (run make setup)")
 
-    # Check the pre-commit hook for a stale interpreter path. The hook lives
-    # in the MAIN checkout's .git/hooks (shared by every worktree), so ask git
-    # for the common dir rather than assuming .git is a directory here
-    # (issue #272: from a worktree, .git is a file and the old check said
-    # "not installed" while the shared hook was silently broken).
-    hook_file = None
+    # Check the git hooks pre-commit installs (pre-commit and commit-msg,
+    # .pre-commit-config.yaml's default_install_hook_types; issue 729) for
+    # a stale interpreter path. They live in the MAIN checkout's .git/hooks
+    # (shared by every worktree), so ask git for the common dir rather than
+    # assuming .git is a directory here (issue #272: from a worktree, .git
+    # is a file and the old check said "not installed" while the shared hook
+    # was silently broken).
     try:
         common = subprocess.run(
             ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
@@ -291,41 +292,53 @@ def validate_workspace(verbose=False):
             text=True,
             check=True,
         ).stdout.strip()
-        hook_file = Path(common) / "hooks" / "pre-commit"
+        hooks_dir = Path(common) / "hooks"
         hook_root = Path(common).parent
     except (subprocess.CalledProcessError, FileNotFoundError):
-        hook_file = workspace_root / ".git" / "hooks" / "pre-commit"
+        hooks_dir = workspace_root / ".git" / "hooks"
         hook_root = workspace_root
-    if hook_file.exists():
+    expected_hook = str(hook_root / ".venv" / "bin" / "python3")
+    pre_commit_installed = (hooks_dir / "pre-commit").exists()
+    for hook_name in ("pre-commit", "commit-msg"):
+        hook_file = hooks_dir / hook_name
+        if not hook_file.exists():
+            # A machine set up before the commit-msg hook was added has only
+            # pre-commit; no hook at all (CI, a fresh clone) is not an issue.
+            if hook_name == "commit-msg" and pre_commit_installed:
+                issues.append(
+                    "commit-msg hook not installed (the commit-message check for "
+                    "private sources never runs)"
+                )
+                issues.append("  Run: make repair")
+            elif verbose:
+                print(f"  {hook_name} hook: not installed (run make setup)")
+            continue
         try:
             hook_content = hook_file.read_text()
-            for line in hook_content.split("\n"):
-                if line.startswith("INSTALL_PYTHON="):
-                    hook_python = line.split("=", 1)[1].strip().strip("'\"")
-                    expected_hook = str(hook_root / ".venv" / "bin" / "python3")
-                    # The hook itself tests `-x`, so mirror that: a present but
-                    # non-executable interpreter still falls through to PATH.
-                    if not os.access(hook_python, os.X_OK) or not Path(hook_python).is_file():
-                        issues.append(
-                            "pre-commit hook points to a Python that no longer exists: "
-                            f"{hook_python}"
-                        )
-                        issues.append(
-                            "  Every commit in every worktree fails with '`pre-commit` not found'"
-                        )
-                        issues.append(f"  Expected: {expected_hook}")
-                        issues.append("  Run: make repair")
-                    elif hook_python != expected_hook:
-                        issues.append(f"pre-commit hook points to wrong path: {hook_python}")
-                        issues.append(f"  Expected: {expected_hook}")
-                        issues.append("  Run: make repair")
-                    elif verbose:
-                        print("  pre-commit hook: OK")
-                    break
         except OSError:
-            pass
-    elif verbose:
-        print("  pre-commit hook: not installed (run make setup)")
+            continue
+        for line in hook_content.split("\n"):
+            if line.startswith("INSTALL_PYTHON="):
+                hook_python = line.split("=", 1)[1].strip().strip("'\"")
+                # The hook itself tests `-x`, so mirror that: a present but
+                # non-executable interpreter still falls through to PATH.
+                if not os.access(hook_python, os.X_OK) or not Path(hook_python).is_file():
+                    issues.append(
+                        f"{hook_name} hook points to a Python that no longer exists: "
+                        f"{hook_python}"
+                    )
+                    issues.append(
+                        "  Every commit in every worktree fails with '`pre-commit` not found'"
+                    )
+                    issues.append(f"  Expected: {expected_hook}")
+                    issues.append("  Run: make repair")
+                elif hook_python != expected_hook:
+                    issues.append(f"{hook_name} hook points to wrong path: {hook_python}")
+                    issues.append(f"  Expected: {expected_hook}")
+                    issues.append("  Run: make repair")
+                elif verbose:
+                    print(f"  {hook_name} hook: OK")
+                break
 
     print("=" * 60)
     print("Workspace Validation Results")

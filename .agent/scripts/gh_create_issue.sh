@@ -70,6 +70,10 @@
 #         - repo-safety mismatch (gh would target the wrong remote)
 #         - AGENT_NAME / AGENT_MODEL unset when a body is provided and
 #           --no-signature was not passed
+#         - the title, the body, another argument or a --recover file's
+#           text names a private source of a private list on this machine,
+#           or the lists (or the --recover file) cannot be read
+#           (gh_private_check in _gh_create_args.sh; issue 729)
 #   3 - Missing dependencies
 #
 # GITBUG_CREATE=1, with git-bug installed, creates the issue through git-bug
@@ -159,7 +163,8 @@ gh_refuse_unsigned_fill issue && exit 2
 # injection below reads and appends to the copy. gh runs as a child (never
 # `exec`) so the EXIT trap always fires.
 GH_BODY_COPY=""
-trap 'rm -f "${GH_BODY_COPY:-}"' EXIT
+GH_RECOVER_COPY=""
+trap 'rm -f "${GH_BODY_COPY:-}" "${GH_RECOVER_COPY:-}"' EXIT
 gh_body_copy gh_issue_body.XXXXXX.md || exit 2
 
 # --- AI signature: decide, and hard-fail before any gh call -------------------
@@ -243,7 +248,11 @@ if [ -z "$GH_REPO" ]; then
     fi
 fi
 
-# Auto-inject parent issue reference when $WORKTREE_ISSUE is set
+# Auto-inject parent issue reference when $WORKTREE_ISSUE is set. The
+# note saying what was done waits in PARENT_NOTE until the private-source
+# check below has passed: it quotes the reference, which goes out in the
+# body, so it is printed only once that body is cleared.
+PARENT_NOTE=""
 if [ -n "$REPO_ROOT" ] && [ -n "${WORKTREE_ISSUE:-}" ]; then
     # Determine the correct issue reference format (cross-repo vs same-repo)
     PARENT_REF="#${WORKTREE_ISSUE}"
@@ -275,13 +284,13 @@ if [ -n "$REPO_ROOT" ] && [ -n "${WORKTREE_ISSUE:-}" ]; then
             GH_ARGS[$GH_BODY_INDEX]="${GH_ARGS[$GH_BODY_INDEX]}
 
 Part of ${PARENT_REF}"
-            echo "ℹ️  Auto-added parent reference: Part of ${PARENT_REF}"
+            PARENT_NOTE="ℹ️  Auto-added parent reference: Part of ${PARENT_REF}"
         elif [ -n "$GH_BODY_COPY" ]; then
             # Append to the temp copy; the caller's file is never modified
             printf '\n\nPart of %s\n' "$PARENT_REF" >> "$GH_BODY_COPY"
-            echo "ℹ️  Auto-added parent reference: Part of ${PARENT_REF}"
+            PARENT_NOTE="ℹ️  Auto-added parent reference: Part of ${PARENT_REF}"
         else
-            echo "⚠️  No --body or --body-file provided; cannot auto-inject parent reference (Part of ${PARENT_REF})"
+            PARENT_NOTE="⚠️  No --body or --body-file provided; cannot auto-inject parent reference (Part of ${PARENT_REF})"
         fi
     fi
 elif [ -n "${WORKTREE_ISSUE:-}" ]; then
@@ -310,16 +319,16 @@ elif [ -n "${WORKTREE_ISSUE:-}" ]; then
                 GH_ARGS[GH_BODY_INDEX]="${GH_ARGS[$GH_BODY_INDEX]}
 
 Part of ${_OUT_REF}"
-                echo "ℹ️  Auto-added parent reference: Part of ${_OUT_REF}"
+                PARENT_NOTE="ℹ️  Auto-added parent reference: Part of ${_OUT_REF}"
             elif [ -n "$GH_BODY_COPY" ]; then
                 printf '\n\nPart of %s\n' "$_OUT_REF" >> "$GH_BODY_COPY"
-                echo "ℹ️  Auto-added parent reference: Part of ${_OUT_REF}"
+                PARENT_NOTE="ℹ️  Auto-added parent reference: Part of ${_OUT_REF}"
             else
-                echo "⚠️  No --body or --body-file provided; cannot auto-inject parent reference (Part of ${_OUT_REF})"
+                PARENT_NOTE="⚠️  No --body or --body-file provided; cannot auto-inject parent reference (Part of ${_OUT_REF})"
             fi
         fi
     elif [[ "$WORKTREE_ISSUE" =~ ^[0-9]+$ ]]; then
-        echo "⚠️  Parent issue #${WORKTREE_ISSUE}: no parent reference added, as its repository is not known outside a git repository; write \"Part of owner/repo#${WORKTREE_ISSUE}\" in the body to add one"
+        PARENT_NOTE="⚠️  Parent issue #${WORKTREE_ISSUE}: no parent reference added, as its repository is not known outside a git repository; write \"Part of owner/repo#${WORKTREE_ISSUE}\" in the body to add one"
     fi
 fi
 
@@ -336,6 +345,18 @@ if [ "$SIGN_BODY" = true ]; then
         printf '%s' "$SIG_BLOCK" >> "$GH_BODY_COPY"
     fi
 fi
+
+# --- Private sources (issue 729) ---------------------------------------------
+# The issue's title, body (as it goes out: the parent reference and the
+# signature added), every other argument and a --recover file's text must
+# not name a private source (.agent/knowledge/private_research.md), on the
+# gh and the git-bug path alike. Read-only; with no private list on this
+# machine it passes.
+if ! gh_private_check "the issue's title, body or arguments"; then
+    echo "❌ Error: not creating the issue (above)" >&2
+    exit 2
+fi
+[ -z "$PARENT_NOTE" ] || echo "$PARENT_NOTE"
 
 # Optional: create via git-bug + push (offline-capable, opt-in via GITBUG_CREATE=1)
 # Placed before label validation so it's reachable with or without labels.
