@@ -552,3 +552,28 @@ Suites run one at a time, all passing: test_private_folder 147/0, test_inspirati
 **Decision**: address
 
 Fix is-private --within so separators and case cannot hide a private topic: compare both sides after Unicode NFKC normalisation and case folding that do not depend on the locale, with every non-alphanumeric character removed (errs toward private). Tests for double space, tab, hyphen, underscore, no separator, non-breaking space, a topic stored with extra inner spaces, LC_ALL=C with non-ASCII letters, decomposed vs composed accents. Rewrap the private_research.md sentence.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-09 16:03 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-730 at `be866f51`
+**Addressed**: Local Review (Pre-Push) at `2651570a` (2026-12-09 15:58 -05:00)
+**Commits**: be866f51
+
+### Actions
+- [x] (must-fix) `--within` folds both sides and removes every non-alphanumeric character, so two spaces, a tab, hyphen, underscore, no separator, a non-breaking space and a topic stored with inner runs of blanks all match; a topic folding to nothing is skipped; still prints nothing — `.agent/scripts/private_folder.sh` (WITHIN_PY, is-private)
+- [x] (suggestion) Folding is NFKC + Unicode casefold in `python3 -I`, bytes read as UTF-8 whatever the locale, the list on stdin; exit 2 when python3 cannot run. Tests: `LC_ALL=C` with `Ärger Über`, decomposed vs composed accents both ways — `.agent/scripts/private_folder.sh`, `.agent/scripts/tests/test_private_folder.sh`
+- [x] (suggestion) Rewrapped the sentence and described the folding; usage comment updated — `.agent/knowledge/private_research.md:95-101`
+
+### Tests
+The 10 new cases fail on the old script (148 passed, 10 failed) and pass on the new; the public term with no topic exits 1 on both.
+- test_private_folder: 158 passed, 0 failed
+- test_inspiration_sources: 196 passed, 0 failed
+- test_check_private_sources: 46 passed, 0 failed
+- test_gh_create_pr: PASS: 131, FAIL: 0
+- test_gh_create_issue: PASS: 98, FAIL: 0
+- test_precommit_hook_path: 30 passed, 0 failed
+- test_user_tier_guard: 72 passed, 0 failed
+- test_skill_paths: 321 passed, 0 failed
