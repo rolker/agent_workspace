@@ -542,3 +542,13 @@ Suites run one at a time, all passing: test_private_folder 147/0, test_inspirati
 - [ ] (must-fix) `--within` is bypassed by separator variants: with topic `secret plans`, the terms `secret  plans` (two spaces), `secret<TAB>plans`, `secret-plans`, `secret_plans`, `secretplans` and `secret<NBSP>plans` all exit 1 (probed), and a topic stored with inner runs of blanks (`spaced   topic`) misses `spaced topic`. Compare both sides with every non-alphanumeric character removed (letters lowercased) so any separator, or none, still matches (fail closed); add those cases to the tests and say so in `private_research.md` and the usage comment — `.agent/scripts/private_folder.sh:560`
 - [ ] (suggestion) The case fold and any normalisation depend on the locale: under `LC_ALL=C` `Ärger Über` does not match `ärger über`, and a decomposed (NFD) `Ä` never matches a composed one. Either state that the check assumes a UTF-8 locale and composed text, or fold through a tool that normalises — `.agent/scripts/private_folder.sh:553-560`
 - [ ] (suggestion) The edited sentence in `private_research.md` runs to about 130 characters on one line, unlike the wrapped lines around it; rewrap — `.agent/knowledge/private_research.md:95-96`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 15:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 4: one mechanical must-fix in the privacy substring check added at the host's own address; first host address at rounds)
+**After**: rounds
+**Decision**: address
+
+Fix is-private --within so separators and case cannot hide a private topic: compare both sides after Unicode NFKC normalisation and case folding that do not depend on the locale, with every non-alphanumeric character removed (errs toward private). Tests for double space, tab, hyphen, underscore, no separator, non-breaking space, a topic stored with extra inner spaces, LC_ALL=C with non-ASCII letters, decomposed vs composed accents. Rewrap the private_research.md sentence.
