@@ -653,8 +653,10 @@ _wpd_records_owner() {
     fi
     top=$(git -C "$abs" rev-parse --show-toplevel 2>/dev/null) || top=""
     if [ -n "$top" ]; then
-        common=$(cd "$abs" && cd "$(git rev-parse --git-common-dir 2>/dev/null)" 2>/dev/null && pwd -P) || common=""
-        scommon=$(cd "$_WPD_SCRIPT_DIR" && cd "$(git rev-parse --git-common-dir 2>/dev/null)" 2>/dev/null && pwd -P) || scommon=""
+        # An empty answer (git failed) is no common dir, never `cd ""`,
+        # which succeeds and stays put.
+        common=$(cd "$abs" && c=$(git rev-parse --git-common-dir 2>/dev/null) && [ -n "$c" ] && cd "$c" 2>/dev/null && pwd -P) || common=""
+        scommon=$(cd "$_WPD_SCRIPT_DIR" && c=$(git rev-parse --git-common-dir 2>/dev/null) && [ -n "$c" ] && cd "$c" 2>/dev/null && pwd -P) || scommon=""
         if [ -n "$common" ] && [ "$common" = "$scommon" ]; then
             printf 'workspace\t%s\n' "$top"
             return 0
