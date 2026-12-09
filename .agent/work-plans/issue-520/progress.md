@@ -164,3 +164,13 @@ The split, the host decisions and part 1's failure modes are mostly sound, but p
 - [ ] Decide the backport file name (per base) now and list it for the owner's veto with the add/add reason.
 - [ ] Name the backport branch pattern and how the worktree, `next` and the gate find it.
 - [ ] Specify the copy's location, path shape and cleanup, and the merged-PR selection rule.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 13:35 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan review verdict revise with four must-fix findings; first host revise)
+**After**: plan
+**Decision**: revise
+
+Revise per the Plan Review: all four must-fix and the three should-fix findings. Host decision on finding 4, open to the owner's veto: the backport's entries go in a file named per base (for example backport-<base>.md) in the issue's folder on the backport branch, not in a progress.md, so a later merge between the branches cannot conflict.
