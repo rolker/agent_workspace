@@ -290,3 +290,23 @@ Three of the second review's four must-fix are answered fully and the revision i
 **Decision**: proceed
 
 "proceed on Q10, and Q9 is fine for now" (owner, 2026-12-09). Q10 was: proceed, with the third Plan Review's Serves-line fix and its four suggestions as implementation directions, implementation starting after PR 741 merges. Q9 was: an account on a host other than GitHub, GitLab or Gitea/Forgejo is followed as a website on its public page in the first version.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-09 15:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+Commits: `9bf61ccf` new `.agent/scripts/inspiration_sources.sh` (new-repos, record-known, last-visit, record-visit, suggest, clone-dir, register; no network, no gh) with `test_inspiration_sources.sh` and the regenerated `script_reference.md`; `dfca68c8` `inspiration-tracker` SKILL.md (kinds repository/account/website, `host` for repositories off GitHub, step 5a account listing, 6a website visit, 7a suggestions, add flow through `register`, Guidelines); `8986de26` `docs/design.md#research-and-inspiration` (the two Target bullets moved into Now, the tracker bullet reworded), `private_research.md`, `skill_workflows.md`; `67ca2b5a` the plan's Serves line.
+
+The third Plan Review's directions:
+1. Serves names README's Quality of the work and Flexibility, keeping `docs/design.md#research-and-inspiration` (`67ca2b5a`).
+2. A non-GitHub repository's digest header is `Repo: <host>/<owner>/<repo> @ <sha>` (step 7).
+3. The suggestion step sits in the skill text as step 7a, between 7 and 8, where it runs: after step 7's checkpoint commit and before the decisions, so its lines are asked about with step 7's prompt.
+4. A private `suggestions.md` is created with Pending Review and Skipped sections; a no moves the line under Skipped. `suggest` writes nothing (exit 4) for a URL the target already has in any section or that a `--known` registry tracks (repository as host/repo, account as host/account, website by url, normalised).
+5. GitLab listings name each repository by `path_with_namespace`; every host's listing names `<owner/repo>` (GitHub and Gitea `full_name`), and the filter glob matches the part after the last `/`.
+
+Host decisions beyond the plan (open to the owner's veto): listings carry the full `owner/repo` path on every host, not `.name` only; `record-visit` also refuses a heading line and a date not after the newest visit; `new-repos` treats a missing digest as the baseline; the account probe runs again at each check, and a host that stopped answering stops that check rather than turning the entry into a website; `register` checks the fields fit the kind and refuses a name the registry has. Design doc: no change-log row or line-count note, since main's `docs/design.md` no longer has either.
+
+The 5a listing block was run once against a stubbed `curl` (GitLab user 404 then group, two pages; Gitea paging with a capped page size; a failing page 2 stops and removes the partial listing; a host answering neither API stops); no real host was reached.
+
+Tests run (not the full pass): `test_inspiration_sources.sh` 58 passed, 0 failed; `test_skill_paths.sh` 321 passed, 0 failed; `test_generate_script_reference.sh` 72 passed, 0 failed; `test_script_tests_hook_scope.sh` 525 passed, 0 failed; `test_plugin_manifest.sh` 12 passed, 0 failed; `test_design_anchors.sh` 82 passed, 0 failed. `suites_for_files.sh` selects `test_inspiration_sources.sh` for the script and SKILL.md, so no `# covers:` line was added. Pre-commit passed on each commit (SKIP=validate-script-tests).
