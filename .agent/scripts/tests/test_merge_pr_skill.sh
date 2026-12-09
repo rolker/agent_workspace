@@ -527,6 +527,27 @@ rc=0; out="$(run_merge "$sb" --repo "$pj_remote" --no-roadmap-update 2>&1)" || r
 check "--repo <the root's own> for a research branch while the home is another: still refused" test "$rc" -eq 1
 check "nothing merged" bash -c "! grep -q '^pr merge' '$sb/gh_calls.log' 2>/dev/null"
 
+echo "TEST: without --repo, a research PR in the root's own repository while the home is another: refused, nothing merged"
+sb="$(make_sandbox)"
+make_git_root_with_home "$sb"
+pj_remote="$sb/projects/fam.premote.git"
+hbr="skill/research-20261209-101010-1"
+add_worktree "$sb/projects/fam" "$sb/projects/fam/worktrees/skill-root-r" "$hbr" push
+write_pr_fixture "$sb" "$pj_remote" "$hbr"
+rc=0; out="$(run_merge "$sb" --no-roadmap-update 2>&1)" || rc=$?
+check "exit 1 (rc=$rc)" test "$rc" -eq 1
+check "says such worktrees are made only in the home" grep -q "made only in its home repository" <<<"$out"
+check "names the home" grep -qF "The project's home repository: $sb/projects/fam/famhome" <<<"$out"
+check "nothing merged" bash -c "! grep -q '^pr merge' '$sb/gh_calls.log' 2>/dev/null"
+check "the worktree kept" test -d "$sb/projects/fam/worktrees/skill-root-r"
+echo "TEST: without --repo, a research PR in the root's own repository while the home lookup refused: refused, showing why"
+printf '#!/usr/bin/env bash\necho "ERROR: repos failed" >&2\nexit 1\n' > "$sb/.agent/scripts/adapter"
+: > "$sb/gh_calls.log"
+rc=0; out="$(run_merge "$sb" --no-roadmap-update 2>&1)" || rc=$?
+check "exit 1 (rc=$rc)" test "$rc" -eq 1
+check "says the home could not be resolved" grep -q "could not be resolved" <<<"$out"
+check "nothing merged" bash -c "! grep -q '^pr merge' '$sb/gh_calls.log' 2>/dev/null"
+
 echo "TEST: a git root with no origin: a research PR of its home repository is still found and merged"
 sb="$(make_sandbox)"
 make_git_root_with_home "$sb"
@@ -550,7 +571,7 @@ rc=0; out="$(run_merge "$sb" --no-roadmap-update 2>&1)" || rc=$?
 check "exit 1" test "$rc" -eq 1
 check "names the missing origin" grep -q "has no 'origin' remote configured" <<<"$out"
 
-echo "TEST: a home repository gh cannot ask does not stop a workspace skill PR's merge"
+echo "TEST: a home repository gh cannot ask stops a workspace PR of the number (issue #173), and --type workspace merges it"
 sb="$(make_sandbox)"; remote="${sb}.remote.git"
 make_home_proj "$sb"
 hm_remote="$sb/projects/fam/famhome.hremote.git"
@@ -559,16 +580,34 @@ wt="$sb/worktrees/workspace/skill-workspace-research-20261115-101010-123456789"
 add_worktree "$sb" "$wt" "$SKILL_BR" push
 write_pr_fixture "$sb" "$remote" "$SKILL_BR"
 rc=0; out="$(run_merge "$sb" --no-roadmap-update 2>&1)" || rc=$?
-check "exit 0 (rc=$rc)" test "$rc" -eq 0
-check "warns the home repository was not asked" grep -q "The project's home repository (.*) could not be asked" <<<"$out"
-check "merged" grep -qF -- "pr merge $PR -R $remote" "$sb/gh_calls.log"
-check "the workspace worktree removed" test ! -e "$wt"
+check "exit 1 (rc=$rc)" test "$rc" -eq 1
+check "says the home repository could not be asked" grep -q "could not be asked" <<<"$out"
+check "shows gh's error" grep -q "Bad credentials" <<<"$out"
+check "names --type workspace" grep -q "Pass --type workspace" <<<"$out"
+check "nothing merged" bash -c "! grep -q '^pr merge' '$sb/gh_calls.log' 2>/dev/null"
+check "the workspace worktree kept" test -d "$wt"
+rc=0; out="$(run_merge "$sb" --type workspace --no-roadmap-update 2>&1)" || rc=$?
+check "--type workspace: exit 0 (rc=$rc)" test "$rc" -eq 0
+check "--type workspace: merged" grep -qF -- "pr merge $PR -R $remote" "$sb/gh_calls.log"
+check "--type workspace: the workspace worktree removed" test ! -e "$wt"
 : > "$sb/gh_calls.log"
 write_pr_fixture "$sb" "$remote" feature/issue-1
 rm -f "$sb/gh_fixtures/pr_view_$(printf '%s' "$remote" | tr '/' '_')_${PR}.json"
 rc=0; out="$(run_merge "$sb" --no-roadmap-update 2>&1)" || rc=$?
 check "found nowhere: exit 1" test "$rc" -eq 1
 check "found nowhere: shows gh's error for the home repository" grep -q "Bad credentials" <<<"$out"
+
+echo "TEST: a home repository gh cannot ask stops a PR of the number in the root's own repository, naming --repo"
+sb="$(make_sandbox)"
+make_git_root_with_home "$sb"
+hm_remote="$sb/projects/fam/famhome.hremote.git"; pj_remote="$sb/projects/fam.premote.git"
+: > "$sb/gh_fixtures/fail_$(printf '%s' "$hm_remote" | tr '/' '_')"
+write_pr_fixture "$sb" "$pj_remote" feature/issue-9
+rc=0; out="$(run_merge "$sb" --no-roadmap-update --report-only 2>&1)" || rc=$?
+check "exit 1 (rc=$rc)" test "$rc" -eq 1
+check "says the home repository could not be asked" grep -q "could not be asked" <<<"$out"
+check "names --repo and the package-PR cleanup" grep -q "merged as a package pull request" <<<"$out"
+check "nothing merged" bash -c "! grep -q '^pr merge' '$sb/gh_calls.log' 2>/dev/null"
 
 echo "TEST: a home clone whose origin is the root's own: a research PR is found once and its worktree removed from the home clone"
 sb="$(make_sandbox)"
