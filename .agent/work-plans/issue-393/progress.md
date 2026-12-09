@@ -604,3 +604,57 @@ Refresh the plan for the second pull request: honour location, tracking and loca
 **Plan**: `.agent/work-plans/issue-393/plan.md` at `b9cd92a3`
 
 Revised for the second pull request (pull request 1, #733, marked done). records_root reads the records settings through #726's records_owner (no ownership helper of its own) and project_records_check; (project, untracked) records go to records_home_root's checkout, outside ones to location_path; registry, settings and home refusals refuse, and a non-default combination in a package worktree is refused. The write rule keeps _wpd_checkout_is_issue on the caller's checkout when the records root is elsewhere (F1); committers act per tracking, tracking=repo commits with the exported identity (F4) after check_private_sources.sh (#729's hook does not run in a records clone); merge_pr.sh takes its path from the lookup and refuses non-default records citing #727; the settings are honoured (refusal, exit 3 and the constant removed); records-two-places checks the home checkout and its worktrees by file list (F5); suites run sandbox copies of the scripts (F2). Open for the owner: what to do with a non-default combination on a multi-repository instance.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-09 06:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #393 — Records lookup: one place that says where a project's work plans and timelines live
+**Plan**: `.agent/work-plans/issue-393/plan.md` at `b9cd92a3`
+**Branch**: `feature/issue-393`
+
+Fourth review: the plan revised for the second pull request, checked against main at e26f1901 (#726 and #729 merged).
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Needs work | Mechanisms 1 and 3 and the one rule, as the owner split it. Large: about 10 scripts, 7 skills, 2 docs and, through F2, most of the 29 suites that run the records scripts. Two pull requests is the owner's choice; no split asked. |
+| Issue alignment | Good | Serves: "Light touch on projects and Flexibility, under `docs/design.md#worktrees` (Target)". Both goals exist (README 62, 80), `## Worktrees` at 721. Review-issue items: split done (#726 home, #727 gate). F1 step 2, F2 tests para, F3 context, F4 step 3, F5 step 8: all present. |
+| File targeting | Needs work | Code claims hold: `records_root` 563-580, `records_owner` 624, `records_home_root` 718, refusal 3125-3131, exit 3 2869-2872, constant 950, merge_pr 1105/1304-1316/1386-1396/1515-1538, audit 903-908, `wt_ensure_exclusion` call 1039. Wrong or missing: design line 324 is in `#sessions-and-roots`, not `#registry-and-adapters`; `#review-loop-and-timeline` (1043) not named; `test_records_owner` is a function in `test_resolve_work_plans_dir.sh`, not a suite; the merge gate's cases are in `test_merge_pr_gate.sh`, not `test_merge_pr.sh`. |
+| Consequences | Concern | Missing or unusable B and shared B are not handled (finding 3). |
+| Principle alignment | Needs work | Test what breaks: several steps name no test (finding 2). Keep one current design: finding 4. |
+| ADR compliance | Concern | The untracked `plan-sha` is a blob hash, which ADR-0013 forbids (finding 1). 0014, 0016, 0017 named correctly. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[ADR compliance]** ADR-0013 (lines 106 and 130) defines the Plan Authored / Plan Review key as the plan-commit SHA, "not the file's blob SHA". Step 4's untracked `plan-sha` (`git hash-object`) is exactly a blob SHA, and the plan's ADR row says only "`**Plan**` stays a hex id". Resolution: record the untracked key as a new ADR (a scoped exception to 0013, with a cross-reference addendum on 0013 under ADR-0008), list it in Files to Change, and update the `plan-task` text "never a blob SHA" (357) and `review_progress.sh`'s `plan-sha` header. The mechanism itself works: `git hash-object --no-filters` runs outside any repository (checked).
+2. **[Principle alignment]** Steps without a named test: step 3 `review_progress.sh persist`/`check` under untracked and repo (only `test_progress_append.sh` named); step 5 the calls from `worktree_create.sh` and `project_setting.sh set` (`test_worktree_create.sh`, `test_project_file.sh`); step 6 `dashboard.sh` and `registration_verify.sh` (no suite checks their "not yet honoured" text today, so nothing fails if one is missed) and `project_setting.sh check`/list output; step 9 the override winning over a non-default setting (`test_cross_model_review.sh`). F2: list the suites moved onto the sandbox helper (29 suites run these scripts today), not "every suite". Name `test_merge_pr_gate.sh` for step 7.
+3. **[Consequences]** The plan does not say what happens when B is missing or unusable: `location_path` absent on disk (create it for untracked? refuse?), `(outside, repo)` whose `location_path` is not a git checkout's top (`project_records_check` only notes "unverifiable until cloned"); switching to (project, untracked) when the home repository already tracks `.agent/work-plans/` (the exclude line does not untrack, so untracked appends dirty tracked files on the default branch); and two projects whose `location_path` is the same folder, where issue numbers collide just as in the multi-repository case. Resolution: state each outcome in step 1 or 6 (refusals in `_project_records_check_entries`, so set, check and the lookup agree) and test each.
+4. **[Principle alignment]** Keep one current design: the design (849-851) and `project_records_default`'s comment (1267-1273) say the default and layout are "chosen when #393 is built". The plan keeps them provisional (sound: owner, 2026-10-13, "not settled") but step 10 does not change that text, which would then be stale. Step 10 must also name `#sessions-and-roots` (324: "only (project, project) is stored until #393") and `#review-loop-and-timeline` (1043, the lookup "Proposed").
+
+Suggestions (not must-fix):
+- Records_owner refuses on a registry parse error before it checks for the workspace, so after this change a broken `projects.local` blocks every workspace timeline write as well. Fail-closed is defensible; say so in the plan and test it.
+- When records_owner names a parent root, map it to its default instance (as `records_home_root` does) before `project_records_check`: settings belong to instances.
+- `tracking=repo`: run `check_private_sources.sh` with the clone as the current directory (it reads git from the cwd), check the commit message too, and run `--text` on the entry before appending, so a refusal leaves no uncommitted entry behind.
+
+### On the host's veto list
+
+- `project_setting.sh set` refusing a non-default combination on an instance of a multi-repository project: carry it. Put the rule in `_project_records_check_entries`, keyed on the registry (an instance whose type is not `single_project`), so set, check, dashboard, registration_verify, the audit and the lookup share one rule and a hand-written one is reported refused. Keep the `.worktree-repos` test as a second guard. Open the per-repository follow-up issue now and cite it in the refusal, as #727 is cited. The owner should know this keeps project11 on (project, project).
+- Untracked `plan-sha` as a content hash: sound, but needs the ADR (finding 1).
+- `tracking=repo` running `check_private_sources.sh` first: sound (a records clone can be public; #729's hook runs only on workspace commits). See the suggestion above.
+- Default combination and `<clone>-records` layout provisional: sound, given the change to the text in finding 4.
+
+### Summary
+
+The plan matches main and carries F1-F5. It is not ready: the untracked plan id needs an ADR, four steps name no test, missing or shared records folders have no stated outcome, and the design text about #393 choosing the defaults would go stale.
+
+### Recommended Actions
+
+- [ ] Record the untracked plan id as a scoped-exception ADR to ADR-0013 (with an ADR-0008 addendum on 0013), and update `plan-task` and `plan-sha` texts.
+- [ ] Name a test for steps 3, 5, 6 and 9, list the suites moved to the sandbox helper, and use `test_merge_pr_gate.sh` for step 7.
+- [ ] State and test the outcomes for a missing or non-git `location_path`, already-tracked records under (project, untracked), and a `location_path` shared by two projects.
+- [ ] Step 10: change the "chosen when #393 is built" text, and add `#sessions-and-roots` and `#review-loop-and-timeline`.
