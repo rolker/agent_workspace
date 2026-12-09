@@ -433,3 +433,27 @@ Cross-model: skipped (round-3 convergence check, per handoff). Checked: issue_re
 **Decision**: publish
 
 Publish part 1 (the read-only records fallback) as its own pull request; part 2 follows on the same issue (step 13).
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-09 14:51 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #744 at `16e58650`
+**Sources**: 2 (Local Review (Pre-Push) @ `4e6d5504` round 3, approved, covers head via bookkeeping; CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No pull-request reviews or conversation comments on the PR (no Copilot review requested, as usual), and no check-runs on the head (the workspace runs no CI on pull requests). `review_progress.sh sources` returned no open local findings and no dropped entries: rounds 1 and 2's must-fix items are all ticked in their fix entries and round 3 approved with 0 findings. PR body says "Part of #520" (part 1 of 2) and carries a `## Decision summary`.
+
+### Findings
+- [x] (deferred, Local Review R2, suggestion) gh api graphql NOT_FOUND / null nodes reported as exit 4 rather than a definite answer — `.agent/scripts/_resolve_work_plans_dir.sh`. Deferral accepted: exit 4 is loud and names the gh error, no silent wrong answer; belongs with part 2's first caller.
+- [x] (addressed in part, Local Review R2, suggestion) partial-clone lazy blob fetch read as "no file" — `.agent/scripts/_resolve_work_plans_dir.sh`. The ls-tree check reads only the tree, so a failed blob fetch now fails the copy step with exit 1 and a message, not a false exit 3.
+- [x] (deferred, Local Review R2, suggestion) SSH-alias origin refused in a package worktree — `.agent/scripts/_resolve_work_plans_dir.sh`. Deferral accepted: refusal is the safe side and the message names origin and the repository.
+- [x] (deferred, Local Review R2, suggestion) records-ref marker binds only the issue number, not the repository — `.agent/scripts/_resolve_work_plans_dir.sh`. Deferral accepted for part 1: no caller reads copies from package worktrees until part 2; part 2 must take it up when it adds that caller.
+- [x] (deferred, Local Review R1/R2, suggestion) fixture-run of `next` for the no-folder regression instead of a grep — `.agent/scripts/tests/test_records_ref_fallback.sh`. Deferral accepted: dispatch_phase.sh does not call records_ref_file in part 1 and test_dispatch_phase.sh already covers row 4; revisit when part 2 routes `next` through the fallback.
+
+### False positives
+- (Gemini, R1) `set -e` trips on a failing non-last command of an && list — errexit ignores it there, dismissed in R1 with that reason.
+- (Gemini, R1) records_home_root mismatch — records_root is the toplevel of <from-dir>, the same `top`, dismissed in R1.
