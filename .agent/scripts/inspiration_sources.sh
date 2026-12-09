@@ -1,0 +1,515 @@
+#!/usr/bin/env bash
+# .agent/scripts/inspiration_sources.sh
+# Summary: The inspiration tracker's file work for accounts, websites and suggested sources: new repositories, visits, suggestions, clone paths and the confirmed registry append (issue 730)
+#
+# The inspiration-tracker skill (.claude/skills/inspiration-tracker/SKILL.md)
+# does the network reads and the judgment; this script does the parts a
+# test can check. It makes no network call and runs no gh.
+#
+# Usage:
+#   inspiration_sources.sh new-repos --digest <file> --listing <file> [--filter <tokens>]
+#       Print, one per line, the repositories of the listing that the
+#       digest's `## Known Repositories` section does not hold. The listing
+#       has one line per repository: `<owner/repo><TAB><fork><TAB><archived>`,
+#       fork and archived each `true` or `false`. <tokens> is the entry's
+#       filter, space-separated: name globs (matched against the part after
+#       the last `/`; none means `*`, several mean any) and the words
+#       `include-forks` and `include-archived`. Forks and archived
+#       repositories are left out unless the matching word is there.
+#       Exit 10, printing nothing, when the digest does not exist yet or has
+#       no Known Repositories section (the first check: a baseline, nothing
+#       is new).
+#   inspiration_sources.sh record-known --digest <file> --listing <file> --date <YYYY-MM-DD>
+#       Add every repository of the listing (forks and archived ones too)
+#       not yet in Known Repositories as `- <owner/repo> (first seen <date>)`,
+#       creating the section (before `## Pending Review`, else at the end)
+#       when missing. A second run with the same listing changes nothing.
+#   inspiration_sources.sh last-visit --digest <file>
+#       Print the newest `### YYYY-MM-DD` entry of the `## Visits` section
+#       (its date line, then its text). Exit 1 when there is none.
+#   inspiration_sources.sh record-visit --digest <file> --date <YYYY-MM-DD> --summary-file <file>
+#       Append one dated entry to `## Visits` (created as for record-known).
+#       Refuses an empty summary, one over 1200 characters, one with a line
+#       starting `>` (a quote), a code fence or a heading, and a date the
+#       digest already has or one older than its newest visit, so a digest
+#       never becomes a copy of page text and stays newest last.
+#   inspiration_sources.sh suggest --file <target> --url <url> --reason <text>
+#                                  [--date <YYYY-MM-DD>] [--known <registry>]...
+#       Append `- [suggested source] <url> -- <reason> (suggested <date>)`
+#       under the target's `## Pending Review` heading, changing nothing else
+#       in it. The target is a source's digest (`inspiration_<name>_digest.md`,
+#       which must have that heading) or a private `suggestions.md` (created
+#       with Pending Review and Skipped sections when missing). Refuses any
+#       other target, and above all a registry (`inspiration_registry.yml`)
+#       or a private list (`private_list`), by name or through a link.
+#       Exit 4, writing nothing, when the target already has the URL (in any
+#       section, Skipped included) or a --known registry already tracks it.
+#   inspiration_sources.sh clone-dir --host <host> --repo <owner/repo>
+#       Print the clone's path under the scratchpad: `inspiration/<owner/repo>`
+#       for github.com, `inspiration/<host>/<owner/repo>` for any other host.
+#   inspiration_sources.sh register --registry <file> --name <name> --entry-file <file> --confirmed <name>
+#       The one writer of a registry entry. Refuses unless --confirmed equals
+#       --name (the owner's yes for that source), a name the registry holds,
+#       and an entry whose fields do not fit its kind. The entry file holds
+#       the entry's fields, unindented (`kind: website`, `url: ...`); they
+#       are appended under `projects:` (the file is created when missing).
+#       This only stops an accidental append: the rule that a source joins
+#       a list only on the owner's yes is the skill's (step 11).
+#
+# Exit: 0 done, 1 none found (last-visit), 2 a usage error or a refusal,
+#       4 already suggested or tracked (suggest), 10 baseline (new-repos).
+#
+# Run the tests: bash .agent/scripts/tests/test_inspiration_sources.sh
+
+set -euo pipefail
+
+PROG="inspiration_sources.sh"
+die() { echo "$PROG: $*" >&2; exit 2; }
+
+usage() {
+    sed -n '9,50p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    exit 2
+}
+
+# --- helpers ---------------------------------------------------------------
+
+need_file() {  # <flag> <path>
+    [[ -n "$2" ]] || die "$1 is required"
+    [[ -f "$2" && -r "$2" ]] || die "$1: cannot read $2"
+}
+
+check_date() {  # <date>
+    [[ "$1" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || die "--date must be YYYY-MM-DD, not '$1'"
+}
+
+# Write stdin over <file> through a temporary file beside it, so a failed
+# write leaves the file as it was.
+replace_file() {  # <file>
+    local f="$1" tmp
+    tmp="$(mktemp "$(dirname "$f")/.inspiration_sources.XXXXXX")"
+    if ! cat > "$tmp"; then rm -f "$tmp"; die "cannot write $f"; fi
+    if [[ -e "$f" ]]; then chmod --reference="$f" "$tmp" 2>/dev/null || true; fi
+    mv -f "$tmp" "$f"
+}
+
+# Validate a listing; print its lines (owner/repo TAB fork TAB archived).
+read_listing() {  # <file>
+    awk -F'\t' '
+        /^[[:space:]]*$/ { next }
+        NF != 3 || $1 !~ /^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)+$/ ||
+        ($2 != "true" && $2 != "false") || ($3 != "true" && $3 != "false") {
+            printf "listing line %d is not <owner/repo><TAB>true|false<TAB>true|false\n", NR > "/dev/stderr"
+            bad = 1; exit
+        }
+        { print }
+        END { exit bad ? 2 : 0 }
+    ' "$1" || die "the listing $1 is malformed; nothing compared or recorded"
+}
+
+# Print the names in the digest's Known Repositories section; exit 1 when
+# the digest has no such section.
+known_names() {  # <digest>
+    awk '
+        /^## / { insec = ($0 ~ /^## Known Repositories[[:space:]]*$/); if (insec) found = 1; next }
+        insec && /^- / {
+            n = substr($0, 3); sub(/ \(first seen [^)]*\)[[:space:]]*$/, "", n)
+            sub(/[[:space:]]+$/, "", n); print n
+        }
+        END { exit found ? 0 : 1 }
+    ' "$1"
+}
+
+# Insert text (from a file) at the end of section <heading>; when the file
+# has no such section, add it before `## Pending Review`, else at the end.
+# <sep> 1 puts a blank line between the section's last line and the text.
+add_to_section() {  # <file> <heading> <text-file> [<sep>]
+    local f="$1" heading="$2" text="$3" sep="${4:-0}"
+    awk -v heading="$heading" -v textfile="$text" -v sep="$sep" '
+        function p(s) { print s; lastp = s; printed = 1 }
+        function emit_text(   line) {
+            if (lastp == heading || (sep && lastp != "")) p("")
+            while ((getline line < textfile) > 0) p(line)
+            close(textfile)
+        }
+        function flush_blanks() { while (blanks > 0) { p(""); blanks-- } }
+        BEGIN { has = 0 }
+        { lines[NR] = $0 }
+        $0 == heading { has = 1 }
+        END {
+            insec = 0; done = 0; blanks = 0; printed = 0
+            for (i = 1; i <= NR; i++) {
+                l = lines[i]
+                if (has && !done && insec && l ~ /^## /) {
+                    emit_text(); p(""); blanks = 0; done = 1; insec = 0
+                }
+                if (!has && !done && l ~ /^## Pending Review[[:space:]]*$/) {
+                    flush_blanks(); p(heading); emit_text(); p(""); done = 1
+                }
+                if (insec) {
+                    if (l ~ /^[[:space:]]*$/) { blanks++; continue }
+                    flush_blanks()
+                }
+                p(l)
+                if (has && !done && l == heading) { insec = 1 }
+            }
+            if (!done) {
+                if (has) emit_text()
+                else {
+                    if (printed && lastp !~ /^[[:space:]]*$/) p("")
+                    p(heading); emit_text()
+                }
+            }
+        }
+    ' "$f"
+}
+
+# A URL or registry value as one comparable form: no scheme, no `www.`, no
+# trailing slash or `.git`, lower case.
+norm_url() {
+    local u="${1,,}"
+    u="${u#http://}"; u="${u#https://}"; u="${u#www.}"
+    while [[ "$u" == */ ]]; do u="${u%/}"; done
+    u="${u%.git}"
+    printf '%s\n' "$u"
+}
+
+# Print the identifiers a registry tracks, one per line, normalised: a
+# repository as <host>/<owner/repo>, an account as <host>/<account>, a
+# website by its url.
+registry_ids() {  # <registry>
+    awk '
+        function val(s) { sub(/^[^:]*:[[:space:]]*/, "", s); gsub(/^["\x27]|["\x27][[:space:]]*$/, "", s); sub(/[[:space:]]+#.*$/, "", s); sub(/[[:space:]]+$/, "", s); return s }
+        function flush() {
+            if (!inentry) return
+            h = (host == "" ? "github.com" : host)
+            if (url != "") print url
+            if (repo != "") print h "/" repo
+            if (account != "") print h "/" account
+            inentry = 0; host = repo = account = url = ""
+        }
+        /^  [^ #][^:]*:[[:space:]]*$/ { flush(); inentry = 1; next }
+        /^[^ #]/ { flush(); next }
+        inentry && /^    host:/ { host = val($0) }
+        inentry && /^    repo:/ { repo = val($0) }
+        inentry && /^    account:/ { account = val($0) }
+        inentry && /^    url:/ { url = val($0) }
+        END { flush() }
+    ' "$1" | while IFS= read -r id; do norm_url "$id"; done
+}
+
+# --- subcommands -------------------------------------------------------------
+
+cmd_new_repos() {
+    local digest="" listing="" filter="" tok
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --digest) digest="${2-}"; shift 2 || die "--digest needs a value" ;;
+            --listing) listing="${2-}"; shift 2 || die "--listing needs a value" ;;
+            --filter) filter="${2-}"; shift 2 || die "--filter needs a value" ;;
+            *) die "new-repos: unknown argument '$1'" ;;
+        esac
+    done
+    [[ -n "$digest" ]] || die "--digest is required"
+    need_file --listing "$listing"
+    local forks=false archived=false globs=()
+    for tok in $filter; do
+        case "$tok" in
+            include-forks) forks=true ;;
+            include-archived) archived=true ;;
+            include-*) die "unknown filter word '$tok' (include-forks, include-archived)" ;;
+            *) globs+=("$tok") ;;
+        esac
+    done
+    [[ ${#globs[@]} -gt 0 ]] || globs=('*')
+    local rows known
+    rows="$(read_listing "$listing")"
+    [[ ! -e "$digest" ]] || need_file --digest "$digest"
+    if [[ ! -e "$digest" ]] || ! known="$(known_names "$digest")"; then
+        echo "$PROG: $digest has no Known Repositories yet: first check, a baseline" >&2
+        exit 10
+    fi
+    local name fork arch base g hit
+    declare -A seen=()
+    while IFS= read -r name; do [[ -n "$name" ]] && seen["$name"]=1; done <<< "$known"
+    while IFS=$'\t' read -r name fork arch; do
+        [[ -n "$name" ]] || continue
+        [[ -z "${seen[$name]+x}" ]] || continue
+        [[ "$fork" == false || "$forks" == true ]] || continue
+        [[ "$arch" == false || "$archived" == true ]] || continue
+        base="${name##*/}"; hit=false
+        for g in "${globs[@]}"; do
+            # shellcheck disable=SC2053  # the glob is meant to match
+            if [[ "$base" == $g ]]; then hit=true; break; fi
+        done
+        [[ "$hit" == true ]] && printf '%s\n' "$name"
+    done <<< "$rows"
+    return 0
+}
+
+cmd_record_known() {
+    local digest="" listing="" date=""
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --digest) digest="${2-}"; shift 2 || die "--digest needs a value" ;;
+            --listing) listing="${2-}"; shift 2 || die "--listing needs a value" ;;
+            --date) date="${2-}"; shift 2 || die "--date needs a value" ;;
+            *) die "record-known: unknown argument '$1'" ;;
+        esac
+    done
+    need_file --digest "$digest"
+    need_file --listing "$listing"
+    check_date "$date"
+    local rows known="" name rest text
+    rows="$(read_listing "$listing")"
+    known="$(known_names "$digest")" || true
+    declare -A seen=()
+    while IFS= read -r name; do [[ -n "$name" ]] && seen["$name"]=1; done <<< "$known"
+    text="$(mktemp)"
+    # shellcheck disable=SC2064
+    trap "rm -f '$text'" EXIT
+    while IFS=$'\t' read -r name rest; do
+        [[ -n "$name" && -z "${seen[$name]+x}" ]] || continue
+        seen["$name"]=1
+        printf -- '- %s (first seen %s)\n' "$name" "$date" >> "$text"
+    done <<< "$rows"
+    if [[ ! -s "$text" ]] && known_names "$digest" >/dev/null; then
+        return 0   # nothing new, section present: nothing changes
+    fi
+    add_to_section "$digest" "## Known Repositories" "$text" | replace_file "$digest"
+}
+
+cmd_last_visit() {
+    local digest=""
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --digest) digest="${2-}"; shift 2 || die "--digest needs a value" ;;
+            *) die "last-visit: unknown argument '$1'" ;;
+        esac
+    done
+    need_file --digest "$digest"
+    awk '
+        /^## / { insec = ($0 ~ /^## Visits[[:space:]]*$/); cur = ""; next }
+        !insec { next }
+        /^### [0-9]{4}-[0-9]{2}-[0-9]{2}[[:space:]]*$/ {
+            cur = $2; n++; dates[n] = cur; body[cur] = ""; next
+        }
+        cur != "" { body[cur] = body[cur] $0 "\n" }
+        END {
+            if (n == 0) exit 1
+            best = dates[1]
+            for (i = 2; i <= n; i++) if (dates[i] >= best) best = dates[i]
+            t = body[best]; sub(/^\n+/, "", t); sub(/\n+$/, "", t)
+            print "### " best; print t
+        }
+    ' "$digest" || { echo "$PROG: $digest has no recorded visit" >&2; exit 1; }
+}
+
+cmd_record_visit() {
+    local digest="" date="" summary=""
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --digest) digest="${2-}"; shift 2 || die "--digest needs a value" ;;
+            --date) date="${2-}"; shift 2 || die "--date needs a value" ;;
+            --summary-file) summary="${2-}"; shift 2 || die "--summary-file needs a value" ;;
+            *) die "record-visit: unknown argument '$1'" ;;
+        esac
+    done
+    need_file --digest "$digest"
+    need_file --summary-file "$summary"
+    check_date "$date"
+    local chars
+    chars="$(tr -d '\n' < "$summary" | wc -m)"
+    [[ "$(tr -d '[:space:]' < "$summary" | wc -c)" -gt 0 ]] || die "the summary is empty"
+    [[ "$chars" -le 1200 ]] || die "the summary is $chars characters, over 1200: write a few plain sentences, not page text"
+    if grep -qE '^[[:space:]]*>' "$summary"; then die "the summary has a quoted line ('>'): summarise, never quote"; fi
+    if grep -qE '^[[:space:]]*(```|~~~)' "$summary"; then die "the summary has a code fence: summarise, never copy"; fi
+    if grep -qE '^[[:space:]]*#' "$summary"; then die "the summary has a heading line: plain sentences only"; fi
+    local newest
+    newest="$(awk '
+        /^## / { insec = ($0 ~ /^## Visits[[:space:]]*$/); next }
+        insec && /^### [0-9]{4}-[0-9]{2}-[0-9]{2}[[:space:]]*$/ { if ($2 > m) m = $2 }
+        END { print m }
+    ' "$digest")"
+    if [[ -n "$newest" && ! "$date" > "$newest" ]]; then
+        die "the digest already has a visit on $newest; a new visit must be dated after it"
+    fi
+    local text
+    text="$(mktemp)"
+    # shellcheck disable=SC2064
+    trap "rm -f '$text'" EXIT
+    { printf '### %s\n\n' "$date"; sed -e '/./,$!d' "$summary" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}'; } > "$text"
+    add_to_section "$digest" "## Visits" "$text" 1 | replace_file "$digest"
+}
+
+cmd_suggest() {
+    local target="" url="" reason="" date="" known=() k
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --file) target="${2-}"; shift 2 || die "--file needs a value" ;;
+            --url) url="${2-}"; shift 2 || die "--url needs a value" ;;
+            --reason) reason="${2-}"; shift 2 || die "--reason needs a value" ;;
+            --date) date="${2-}"; shift 2 || die "--date needs a value" ;;
+            --known) known+=("${2-}"); shift 2 || die "--known needs a value" ;;
+            *) die "suggest: unknown argument '$1'" ;;
+        esac
+    done
+    [[ -n "$target" ]] || die "--file is required"
+    [[ "$url" =~ ^https?://[^[:space:]]+$ ]] || die "--url must be one http(s) URL with no blanks"
+    [[ -n "$reason" && "$reason" != *$'\n'* && ${#reason} -le 300 ]] || die "--reason must be one line of at most 300 characters"
+    [[ -n "$date" ]] || date="$(date +%F)"
+    check_date "$date"
+    # The target, and where a link leads, is never a registry or a private list.
+    local base real rbase
+    base="$(basename -- "$target")"
+    real="$(readlink -f -- "$target" 2>/dev/null || printf '%s' "$target")"
+    rbase="$(basename -- "$real")"
+    for b in "$base" "$rbase"; do
+        case "$b" in
+            inspiration_registry.yml|private_list)
+                die "refused: $target is a tracked list; a suggestion never joins one (the add flow, step 11, does that on the owner's yes)" ;;
+        esac
+    done
+    local kind
+    if [[ "$base" == suggestions.md && "$rbase" == suggestions.md ]]; then
+        kind=suggestions
+    elif [[ "$base" =~ ^inspiration_[A-Za-z0-9._-]+_digest\.md$ && "$rbase" == "$base" ]]; then
+        kind=digest
+    else
+        die "refused: $target is neither a source's digest (inspiration_<name>_digest.md) nor a private suggestions.md"
+    fi
+    if [[ "$kind" == digest ]]; then
+        need_file --file "$target"
+        grep -qE '^## Pending Review[[:space:]]*$' "$target" || die "refused: $target has no '## Pending Review' heading"
+    elif [[ ! -e "$target" ]]; then
+        [[ -d "$(dirname -- "$target")" ]] || die "no folder for $target"
+        (umask 077; printf '# Suggested sources\n\n## Pending Review\n\n## Skipped\n' > "$target")
+    else
+        need_file --file "$target"
+        grep -qE '^## Pending Review[[:space:]]*$' "$target" || die "refused: $target has no '## Pending Review' heading"
+    fi
+    # Already suggested or decided here, or already tracked: nothing to add.
+    local nurl
+    nurl="$(norm_url "$url")"
+    if grep -oE 'https?://[^[:space:]]+' "$target" | while IFS= read -r u; do norm_url "$u"; done | grep -qxF -- "$nurl"; then
+        echo "$PROG: $target already has $url (suggested or decided before); nothing written" >&2
+        exit 4
+    fi
+    for k in "${known[@]+"${known[@]}"}"; do
+        [[ -e "$k" ]] || continue
+        need_file --known "$k"
+        if registry_ids "$k" | grep -qxF -- "$nurl"; then
+            echo "$PROG: $url is already tracked in a registry; nothing written" >&2
+            exit 4
+        fi
+    done
+    local text
+    text="$(mktemp)"
+    # shellcheck disable=SC2064
+    trap "rm -f '$text'" EXIT
+    printf -- '- [suggested source] %s -- %s (suggested %s)\n' "$url" "$reason" "$date" > "$text"
+    add_to_section "$target" "## Pending Review" "$text" | replace_file "$target"
+}
+
+cmd_clone_dir() {
+    local host="" repo=""
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --host) host="${2-}"; shift 2 || die "--host needs a value" ;;
+            --repo) repo="${2-}"; shift 2 || die "--repo needs a value" ;;
+            *) die "clone-dir: unknown argument '$1'" ;;
+        esac
+    done
+    host="${host,,}"
+    [[ "$host" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+)?$ ]] || die "--host '$host' is not a host name"
+    [[ "$repo" =~ ^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)+$ ]] || die "--repo '$repo' is not <owner>/<repo>"
+    local seg
+    IFS=/ read -ra segs <<< "$repo"
+    for seg in "${segs[@]}"; do
+        [[ "$seg" != . && "$seg" != .. ]] || die "--repo '$repo' has a '.' or '..' segment"
+    done
+    if [[ "$host" == github.com ]]; then
+        printf 'inspiration/%s\n' "$repo"
+    else
+        printf 'inspiration/%s/%s\n' "${host//:/_}" "$repo"
+    fi
+}
+
+cmd_register() {
+    local registry="" name="" entry="" confirmed="" confirmed_set=false
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --registry) registry="${2-}"; shift 2 || die "--registry needs a value" ;;
+            --name) name="${2-}"; shift 2 || die "--name needs a value" ;;
+            --entry-file) entry="${2-}"; shift 2 || die "--entry-file needs a value" ;;
+            --confirmed) confirmed="${2-}"; confirmed_set=true; shift 2 || die "--confirmed needs a value" ;;
+            *) die "register: unknown argument '$1'" ;;
+        esac
+    done
+    [[ "$confirmed_set" == true ]] || die "refused: no --confirmed; a source joins a registry only on the owner's yes for it"
+    [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]] || die "--name must be one word (letters, digits, . _ -)"
+    [[ "$confirmed" == "$name" ]] || die "refused: --confirmed '$confirmed' is not --name '$name'"
+    [[ -n "$registry" ]] || die "--registry is required"
+    [[ "$(basename -- "$registry")" == inspiration_registry.yml ]] || die "refused: $registry is not an inspiration_registry.yml"
+    need_file --entry-file "$entry"
+    # The entry's fields: unindented keys, list items and continuation lines indented.
+    local fields
+    fields="$(awk '
+        /^[[:space:]]*$/ { next }
+        /^[^ ]/ && !/^[a-z_]+:/ { print "entry line " NR " is not a field (key: value)" > "/dev/stderr"; bad = 1 }
+        /^[^ ]/ { k = $0; sub(/:.*/, "", k); if (k in seen) { print "entry field " k " is given twice" > "/dev/stderr"; bad = 1 } seen[k] = 1
+                  v = $0; sub(/^[^:]*:[[:space:]]*/, "", v); sub(/[[:space:]]+$/, "", v); val[k] = v }
+        END {
+            if (bad) exit 2
+            kind = ("kind" in val) ? val["kind"] : "repository"
+            if (kind != "repository" && kind != "account" && kind != "website") { print "kind must be repository, account or website" > "/dev/stderr"; exit 2 }
+            need["repository"] = "type repo"; need["account"] = "host account"; need["website"] = "url"
+            n = split(need[kind] " description", req, " ")
+            for (i = 1; i <= n; i++) if (!(req[i] in val) || val[req[i]] == "") { print "a " kind " entry needs " req[i] > "/dev/stderr"; exit 2 }
+            if (kind == "repository" && val["type"] != "fork" && val["type"] != "inspiration") { print "type must be fork or inspiration" > "/dev/stderr"; exit 2 }
+            if (kind != "repository" && ("type" in val) && val["type"] != "inspiration") { print "an " kind " entry is inspiration-style only" > "/dev/stderr"; exit 2 }
+            print "ok"
+        }
+    ' "$entry")" || die "the entry in $entry does not fit its kind; nothing written"
+    [[ "$fields" == ok ]] || die "the entry in $entry could not be read"
+    if [[ -e "$registry" ]]; then
+        need_file --registry "$registry"
+        grep -qE '^projects:[[:space:]]*$' "$registry" || die "refused: $registry has no 'projects:' key"
+        if awk '/^projects:[[:space:]]*$/ { p = 1; next } p && /^[^ #]/ { found = 1 } END { exit !found }' "$registry"; then
+            die "refused: $registry has a top-level key after projects:; append by hand"
+        fi
+        if grep -qE "^  ${name//./\\.}:[[:space:]]*$" "$registry"; then
+            die "refused: $registry already has an entry named $name"
+        fi
+    else
+        [[ -d "$(dirname -- "$registry")" ]] || die "no folder for $registry"
+    fi
+    {
+        if [[ -e "$registry" ]]; then
+            cat "$registry"
+            [[ -z "$(tail -c1 "$registry")" ]] || echo
+        else
+            echo "projects:"
+        fi
+        [[ ! -e "$registry" ]] || echo ""
+        printf '  %s:\n' "$name"
+        sed -e '/^[[:space:]]*$/d' -e 's/^/    /' "$entry"
+    } | {
+        if [[ -e "$registry" ]]; then replace_file "$registry"; else cat > "$registry"; fi
+    }
+}
+
+# --- dispatch ----------------------------------------------------------------
+
+[[ $# -gt 0 ]] || usage
+sub="$1"; shift
+case "$sub" in
+    new-repos) cmd_new_repos "$@" ;;
+    record-known) cmd_record_known "$@" ;;
+    last-visit) cmd_last_visit "$@" ;;
+    record-visit) cmd_record_visit "$@" ;;
+    suggest) cmd_suggest "$@" ;;
+    clone-dir) cmd_clone_dir "$@" ;;
+    register) cmd_register "$@" ;;
+    -h|--help) usage ;;
+    *) die "unknown subcommand '$sub' (new-repos, record-known, last-visit, record-visit, suggest, clone-dir, register)" ;;
+esac

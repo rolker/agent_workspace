@@ -1,0 +1,226 @@
+#!/usr/bin/env bash
+# .agent/scripts/tests/test_inspiration_sources.sh
+# Tests for .agent/scripts/inspiration_sources.sh (issue 730): an account's
+# new repositories against the digest's known list (glob, forks and
+# archived left out by default, baseline on the first check), the known
+# list recorded idempotently, a website's last visit and the refusals of
+# record-visit, suggestions that touch only a Pending Review section and
+# never a registry or a private list, host-keyed clone paths, and the
+# registry append that needs --confirmed.
+#
+# Hermetic: every file under one mktemp -d, no network, neutral names.
+#
+# Run: bash .agent/scripts/tests/test_inspiration_sources.sh
+
+set -uo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+S="$SCRIPT_DIR/../inspiration_sources.sh"
+PASS=0
+FAIL=0
+pass() { echo "  PASS: $1"; PASS=$((PASS + 1)); }
+fail() { echo "  FAIL: $1"; FAIL=$((FAIL + 1)); }
+check() {  # <label> <0 pass> [detail]
+    if [[ "$2" -eq 0 ]]; then pass "$1"; else fail "$1${3:+ ($3)}"; fi
+}
+run() {  # <args...>: sets OUT (stdout), ERR (stderr), RC
+    RC=0
+    OUT="$(bash "$S" "$@" 2>"$T/err")" || RC=$?
+    ERR="$(cat "$T/err")"
+}
+
+T="$(mktemp -d)"
+trap 'rm -rf "$T"' EXIT
+
+digest() {  # <file>: an account digest with no Known Repositories yet
+    printf '%s\n' '# Inspiration Digest: acct' '' 'Kind: account' 'Last checked: 2026-12-01' '' \
+        '## Pending Review' '' '- `item` -- a finding (2026-12-01)' '' '## Roadmapped' '' \
+        '## Skipped' '' '## Deferred' > "$1"
+}
+section() {  # <file> <heading>: the lines of one section, heading excluded
+    awk -v h="$2" '/^## / { s = ($0 == h); next } s' "$1"
+}
+outside() {  # <file> <heading>: every line outside one section
+    awk -v h="$2" '/^## / { s = ($0 == h) } !s' "$1"
+}
+
+echo "TEST: new-repos and record-known"
+D="$T/inspiration_acct_digest.md"; digest "$D"
+L="$T/listing.tsv"
+printf 'acct/alpha\tfalse\tfalse\nacct/beta-tool\tfalse\tfalse\nacct/forked\ttrue\tfalse\nacct/old\tfalse\ttrue\n' > "$L"
+run new-repos --digest "$T/inspiration_none_digest.md" --listing "$L"
+check "first check (no digest yet): exit 10, nothing printed" "$([[ $RC -eq 10 && -z "$OUT" ]]; echo $?)" "rc=$RC out=$OUT"
+run new-repos --digest "$D" --listing "$L"
+check "first check (no Known section): exit 10, nothing printed" "$([[ $RC -eq 10 && -z "$OUT" ]]; echo $?)" "rc=$RC out=$OUT"
+run record-known --digest "$D" --listing "$L" --date 2026-12-01
+check "record-known: exit 0" "$RC" "$ERR"
+check "record-known records forks and archived too" \
+    "$([[ "$(section "$D" '## Known Repositories' | grep -c '^- ')" -eq 4 ]]; echo $?)" "$(cat "$D")"
+check "record-known: line form" "$(grep -qxF -- '- acct/forked (first seen 2026-12-01)' "$D"; echo $?)"
+check "the section sits before Pending Review" \
+    "$([[ "$(grep -n '^## ' "$D" | head -2 | cut -d: -f2-)" == "## Known Repositories"$'\n'"## Pending Review" ]]; echo $?)"
+cp "$D" "$T/before"
+run record-known --digest "$D" --listing "$L" --date 2026-12-05
+check "record-known is idempotent" "$(cmp -s "$D" "$T/before"; echo $?)"
+run new-repos --digest "$D" --listing "$L"
+check "known repositories are not reported" "$([[ $RC -eq 0 && -z "$OUT" ]]; echo $?)" "rc=$RC out=$OUT"
+printf 'acct/gamma\tfalse\tfalse\nacct/beta-two\tfalse\tfalse\nacct/fork2\ttrue\tfalse\nacct/arch2\tfalse\ttrue\n' >> "$L"
+run new-repos --digest "$D" --listing "$L"
+check "a new repository is reported, a new fork and archived one are not" \
+    "$([[ "$OUT" == "acct/gamma"$'\n'"acct/beta-two" ]]; echo $?)" "$OUT"
+run new-repos --digest "$D" --listing "$L" --filter 'beta-*'
+check "the glob matches the name after the owner" "$([[ "$OUT" == "acct/beta-two" ]]; echo $?)" "$OUT"
+run new-repos --digest "$D" --listing "$L" --filter 'include-forks'
+check "include-forks reports the fork (not the archived one)" \
+    "$([[ "$OUT" == *acct/fork2* && "$OUT" != *acct/arch2* ]]; echo $?)" "$OUT"
+run new-repos --digest "$D" --listing "$L" --filter 'include-archived'
+check "include-archived reports the archived one (not the fork)" \
+    "$([[ "$OUT" == *acct/arch2* && "$OUT" != *acct/fork2* ]]; echo $?)" "$OUT"
+run new-repos --digest "$D" --listing "$L" --filter 'include-everything'
+check "an unknown filter word is refused" "$([[ $RC -eq 2 ]]; echo $?)"
+printf 'acct/x false false\n' > "$T/bad.tsv"
+cp "$D" "$T/before"
+run record-known --digest "$D" --listing "$T/bad.tsv" --date 2026-12-05
+check "a malformed listing is refused and records nothing" \
+    "$([[ $RC -eq 2 ]] && cmp -s "$D" "$T/before"; echo $?)" "rc=$RC"
+run record-known --digest "$D" --listing "$L" --date 2026-12-09
+check "a later record-known adds only the new ones, with their date" \
+    "$(grep -qxF -- '- acct/gamma (first seen 2026-12-09)' "$D" && [[ "$(grep -c 'acct/alpha' "$D")" -eq 1 ]]; echo $?)"
+check "record-known leaves the rest of the digest as it was" \
+    "$(diff <(outside "$D" '## Known Repositories') <(outside "$T/before" '## Known Repositories') >/dev/null; echo $?)"
+printf 'group/sub/tool\tfalse\tfalse\n' > "$T/gl.tsv"
+run new-repos --digest "$D" --listing "$T/gl.tsv" --filter 'tool'
+check "a nested group path (path_with_namespace) is read and globbed by its last part" \
+    "$([[ "$OUT" == "group/sub/tool" ]]; echo $?)" "rc=$RC out=$OUT err=$ERR"
+
+echo "TEST: last-visit and record-visit"
+W="$T/inspiration_site_digest.md"
+printf '%s\n' '# Inspiration Digest: site' '' 'Kind: website' 'URL: https://example.org/notes' \
+    '' '## Pending Review' '' '## Roadmapped' '' '## Skipped' '' '## Deferred' > "$W"
+run last-visit --digest "$W"
+check "no visit yet: exit 1" "$([[ $RC -eq 1 && -z "$OUT" ]]; echo $?)" "rc=$RC"
+printf 'The page lists two new posts on review loops.\n' > "$T/s1"
+run record-visit --digest "$W" --date 2026-11-01 --summary-file "$T/s1"
+check "record-visit: exit 0" "$RC" "$ERR"
+printf 'A release note page was added.\nIt describes a plugin model.\n' > "$T/s2"
+run record-visit --digest "$W" --date 2026-12-01 --summary-file "$T/s2"
+run last-visit --digest "$W"
+check "last-visit gives the newest of several" \
+    "$([[ "$OUT" == "### 2026-12-01"$'\n'"A release note page was added."$'\n'"It describes a plugin model." ]]; echo $?)" "$OUT"
+check "visits are newest last, a blank line between them" \
+    "$([[ "$(section "$W" '## Visits')" == $'\n### 2026-11-01\n\nThe page lists two new posts on review loops.\n\n### 2026-12-01\n\nA release note page was added.\nIt describes a plugin model.' ]]; echo $?)" "$(cat "$W")"
+cp "$W" "$T/before"
+run record-visit --digest "$W" --date 2026-12-01 --summary-file "$T/s1"
+check "a second visit on the same date is refused" "$([[ $RC -eq 2 ]] && cmp -s "$W" "$T/before"; echo $?)"
+run record-visit --digest "$W" --date 2026-11-15 --summary-file "$T/s1"
+check "a visit older than the newest is refused" "$([[ $RC -eq 2 ]] && cmp -s "$W" "$T/before"; echo $?)"
+printf 'It says:\n> quoted page text\n' > "$T/q"
+run record-visit --digest "$W" --date 2026-12-09 --summary-file "$T/q"
+check "a quoted line is refused" "$([[ $RC -eq 2 ]] && cmp -s "$W" "$T/before"; echo $?)" "$ERR"
+printf 'Code:\n```\nraw\n```\n' > "$T/f"
+run record-visit --digest "$W" --date 2026-12-09 --summary-file "$T/f"
+check "a code fence is refused" "$([[ $RC -eq 2 ]] && cmp -s "$W" "$T/before"; echo $?)" "$ERR"
+head -c 1201 /dev/zero | tr '\0' 'a' > "$T/long"
+run record-visit --digest "$W" --date 2026-12-09 --summary-file "$T/long"
+check "a summary over 1200 characters is refused" "$([[ $RC -eq 2 ]] && cmp -s "$W" "$T/before"; echo $?)" "$ERR"
+head -c 1200 /dev/zero | tr '\0' 'a' > "$T/edge"
+cp "$W" "$T/w2"
+run record-visit --digest "$T/w2" --date 2026-12-09 --summary-file "$T/edge"
+check "a summary of exactly 1200 characters is taken" "$RC" "$ERR"
+
+echo "TEST: suggest"
+R="$T/inspiration_registry.yml"
+printf '%s\n' 'projects:' '  tracked:' '    type: inspiration' '    repo: someone/tracked-repo' \
+    '    description: A tracked repository' '  notes:' '    kind: website' '    url: https://example.net/notes/' \
+    '    description: A tracked site' > "$R"
+mkdir -p "$T/private"
+P="$T/private/private_list"
+printf 'source quietname\n' > "$P"
+sum_lists() { cksum "$R" "$P"; }
+lists_before="$(sum_lists)"
+cp "$D" "$T/before"
+run suggest --file "$D" --url https://example.com/agents --reason "writes about review loops" --date 2026-12-09 --known "$R"
+check "suggest to a digest: exit 0" "$RC" "$ERR"
+check "suggest writes the marked line form" \
+    "$(section "$D" '## Pending Review' | grep -qxF -- '- [suggested source] https://example.com/agents -- writes about review loops (suggested 2026-12-09)'; echo $?)" "$(cat "$D")"
+check "suggest changes only the Pending Review section" \
+    "$(diff <(outside "$D" '## Pending Review') <(outside "$T/before" '## Pending Review') >/dev/null; echo $?)"
+check "the earlier Pending Review item stays" "$(section "$D" '## Pending Review' | grep -qF '`item`'; echo $?)"
+cp "$D" "$T/before"
+run suggest --file "$D" --url https://example.com/agents/ --reason again --known "$R"
+check "a URL the digest already has: exit 4, nothing written" "$([[ $RC -eq 4 ]] && cmp -s "$D" "$T/before"; echo $?)" "rc=$RC"
+run suggest --file "$D" --url https://github.com/someone/tracked-repo --reason dup --known "$R"
+check "a repository a registry tracks: exit 4" "$([[ $RC -eq 4 ]] && cmp -s "$D" "$T/before"; echo $?)" "rc=$RC"
+run suggest --file "$D" --url https://www.example.net/notes --reason dup --known "$R"
+check "a website a registry tracks: exit 4" "$([[ $RC -eq 4 ]] && cmp -s "$D" "$T/before"; echo $?)" "rc=$RC"
+run suggest --file "$R" --url https://example.com/x --reason r
+check "a registry as target is refused" "$([[ $RC -eq 2 ]]; echo $?)"
+run suggest --file "$P" --url https://example.com/x --reason r
+check "a private list as target is refused" "$([[ $RC -eq 2 ]]; echo $?)"
+ln -s "$R" "$T/inspiration_link_digest.md"
+run suggest --file "$T/inspiration_link_digest.md" --url https://example.com/x --reason r
+check "a link that leads to a registry is refused" "$([[ $RC -eq 2 ]]; echo $?)"
+ln -s "$P" "$T/private/suggestions.md"
+run suggest --file "$T/private/suggestions.md" --url https://example.com/x --reason r
+check "a suggestions.md that leads to a private list is refused" "$([[ $RC -eq 2 ]]; echo $?)"
+rm -f "$T/private/suggestions.md"
+check "the registry and the private list are byte-identical" "$([[ "$(sum_lists)" == "$lists_before" ]]; echo $?)"
+printf '# Inspiration Digest: bare\n\n## Skipped\n' > "$T/inspiration_bare_digest.md"
+run suggest --file "$T/inspiration_bare_digest.md" --url https://example.com/x --reason r
+check "a digest with no Pending Review is refused" "$([[ $RC -eq 2 ]]; echo $?)"
+run suggest --file "$T/notes.md" --url https://example.com/x --reason r
+check "any other file is refused" "$([[ $RC -eq 2 && ! -e "$T/notes.md" ]]; echo $?)"
+SG="$T/private/suggestions.md"
+run suggest --file "$SG" --url https://example.com/quiet --reason "a related forum" --date 2026-12-09
+check "suggest creates a private suggestions.md with Pending Review and Skipped" \
+    "$([[ $RC -eq 0 ]] && grep -qx '## Skipped' "$SG" && section "$SG" '## Pending Review' | grep -qF '[suggested source] https://example.com/quiet'; echo $?)" "$(cat "$SG" 2>/dev/null)"
+check "the new suggestions.md is not readable by others" "$([[ "$(stat -c %a "$SG")" == 600 ]]; echo $?)"
+printf '%s\n' '# Suggested sources' '' '## Pending Review' '' '## Skipped' '' \
+    '- [suggested source] https://example.com/declined -- no thanks (suggested 2026-11-01) -- no (2026-11-02)' > "$SG"
+cp "$SG" "$T/before"
+run suggest --file "$SG" --url https://example.com/declined --reason again
+check "a source declined before (in Skipped) is not suggested again" "$([[ $RC -eq 4 ]] && cmp -s "$SG" "$T/before"; echo $?)"
+run suggest --file "$SG" --url 'https://example.com/a b' --reason r
+check "a URL with a blank is refused" "$([[ $RC -eq 2 ]]; echo $?)"
+run suggest --file "$SG" --url https://example.com/y --reason $'two\nlines'
+check "a reason of two lines is refused" "$([[ $RC -eq 2 ]] && cmp -s "$SG" "$T/before"; echo $?)"
+
+echo "TEST: clone-dir"
+run clone-dir --host github.com --repo a/b
+check "github.com keeps the inspiration/<owner>/<repo> form" "$([[ "$OUT" == inspiration/a/b ]]; echo $?)" "$OUT"
+run clone-dir --host GitLab.com --repo a/b
+gl="$OUT"
+check "another host is filed under its name" "$([[ "$gl" == inspiration/gitlab.com/a/b ]]; echo $?)" "$gl"
+check "a GitLab a/b and a GitHub a/b never share a folder" "$([[ "$gl" != inspiration/a/b ]]; echo $?)"
+run clone-dir --host codeberg.org --repo a/../b
+check "a '..' segment is refused" "$([[ $RC -eq 2 ]]; echo $?)"
+run clone-dir --host 'bad host' --repo a/b
+check "a host with a blank is refused" "$([[ $RC -eq 2 ]]; echo $?)"
+
+echo "TEST: register"
+E="$T/entry.yml"
+printf '%s\n' 'kind: account' 'host: codeberg.org' 'account: someone' 'filter: include-forks' \
+    'description: An account' 'interest_areas:' '  - review loops' > "$E"
+NR_="$T/new/inspiration_registry.yml"; mkdir -p "$T/new"
+run register --registry "$NR_" --name acct --entry-file "$E"
+check "no --confirmed: refused, nothing written" "$([[ $RC -eq 2 && ! -e "$NR_" ]]; echo $?)"
+run register --registry "$NR_" --name acct --entry-file "$E" --confirmed other
+check "a wrong --confirmed: refused, nothing written" "$([[ $RC -eq 2 && ! -e "$NR_" ]]; echo $?)"
+run register --registry "$NR_" --name acct --entry-file "$E" --confirmed acct
+check "--confirmed equal to --name: appended (registry created)" \
+    "$([[ $RC -eq 0 ]] && grep -qx 'projects:' "$NR_" && grep -qx '  acct:' "$NR_" && grep -qx '      - review loops' "$NR_"; echo $?)" "$ERR"
+cp "$NR_" "$T/before"
+run register --registry "$NR_" --name acct --entry-file "$E" --confirmed acct
+check "a name the registry has is refused" "$([[ $RC -eq 2 ]] && cmp -s "$NR_" "$T/before"; echo $?)"
+printf '%s\n' 'kind: website' 'description: no url' > "$T/bad.yml"
+run register --registry "$NR_" --name site --entry-file "$T/bad.yml" --confirmed site
+check "a website entry with no url is refused" "$([[ $RC -eq 2 ]] && cmp -s "$NR_" "$T/before"; echo $?)"
+printf '%s\n' 'kind: website' 'url: https://example.org/' 'description: A site' > "$T/site.yml"
+run register --registry "$NR_" --name site --entry-file "$T/site.yml" --confirmed site
+check "a second entry is appended after the first" \
+    "$([[ $RC -eq 0 && "$(grep -c '^  [a-z]*:$' "$NR_")" -eq 2 ]] && head -c "$(stat -c %s "$T/before")" "$NR_" | cmp -s - "$T/before"; echo $?)" "$ERR"
+run register --registry "$T/other.yml" --name site --entry-file "$T/site.yml" --confirmed site
+check "a file not named inspiration_registry.yml is refused" "$([[ $RC -eq 2 && ! -e "$T/other.yml" ]]; echo $?)"
+
+echo ""
+echo "test_inspiration_sources: $PASS passed, $FAIL failed"
+[[ "$FAIL" -eq 0 ]]
