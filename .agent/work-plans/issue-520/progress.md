@@ -562,3 +562,13 @@ No pull-request reviews or conversation comments on the PR (no Copilot review re
 **Decision**: merge
 
 "Yes" (owner, 2026-12-09, to "Merge the backport-fix part 1 pull request (#744) into main?"). Part 1 of issue 520; the issue stays open for part 2.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 15:37 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (step 13: part 1 merged as PR 744; the plan's part 2 must answer the second plan review's open part-2 findings and the deferrals part 1 handed on)
+**After**: plan
+**Decision**: revise
+
+Revise part 2: every timeline writer still writes progress.md; the owner's merge is recorded as a Checkpoint. Also take up what part 1 deferred to part 2: the marker names the repository, not only the issue number; a NOT_FOUND from the closing-PR query gives a definite answer; the next-on-a-fixture test of the no-folder route.
