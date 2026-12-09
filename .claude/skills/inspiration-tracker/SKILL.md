@@ -212,15 +212,18 @@ own entries, so two roots can use one `<name>` for different repositories.
 The clone is therefore keyed by the entry's `<repo>` (`owner/repo`), never
 by `<name>`, and an existing clone is used only when its origin is that
 repository; any other stops the run, naming both, and nothing is fetched or
-surveyed from it.
+surveyed from it. The origin is read with `extract_gh_slug`, which takes the
+`owner/repo` only from a URL whose host is `github.com` itself (an origin on
+`notgithub.com` gives none, and stops the run).
 
 ```bash
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
+source "$WS_ROOT/.agent/scripts/_issue_helpers.sh"   # extract_gh_slug
 MAIN_ROOT=$(git -C "$WS_ROOT" worktree list --porcelain | head -1 | sed 's/^worktree //')
 REPO="<repo>"   # the entry's owner/repo
 CLONE_DIR="$MAIN_ROOT/.agent/scratchpad/inspiration/$REPO"
 if [ -d "$CLONE_DIR/.git" ]; then
-    HAVE=$(git -C "$CLONE_DIR" remote get-url origin 2>/dev/null | sed -E 's#^.*github\.com[:/]##; s#\.git$##')
+    HAVE=$(extract_gh_slug "$(git -C "$CLONE_DIR" remote get-url origin 2>/dev/null)")
     if [ "$HAVE" != "$REPO" ]; then
         echo "STOP: $CLONE_DIR is a clone of '${HAVE:-no origin}', not $REPO" >&2
         exit 1

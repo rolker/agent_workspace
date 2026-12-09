@@ -1367,6 +1367,33 @@ has "$TRK" "inspiration-tracker: shared public clones are keyed by the entry's r
     'CLONE_DIR="$MAIN_ROOT/.agent/scratchpad/inspiration/$REPO"' \
     'if [ "$HAVE" != "$REPO" ]; then' \
     'never by `<name>`'
+# The clone's origin is read by extract_gh_slug, whose host is anchored:
+# an unanchored strip through 'github.com[:/]' let notgithub.com/org/repo
+# pass as org/repo before the fetch and reset (#728).
+has "$TRK" "inspiration-tracker: a shared clone's origin is read with the anchored extract_gh_slug (#728)" \
+    'source "$WS_ROOT/.agent/scripts/_issue_helpers.sh" # extract_gh_slug' \
+    'HAVE=$(extract_gh_slug "$(git -C "$CLONE_DIR" remote get-url origin 2>/dev/null)")'
+if grep -nF 'github\.com[:/]' "$TRK" >/dev/null; then
+    fail "inspiration-tracker still strips an origin through an unanchored github.com[:/]"
+else
+    pass "inspiration-tracker strips no origin through an unanchored host"
+fi
+_slug_of() { (source "$WS_ROOT/.agent/scripts/_issue_helpers.sh" && extract_gh_slug "$1"); }
+for _u in https://notgithub.com/org/repo.git git@notgithub.com:org/repo.git https://github.com.evil.example/org/repo; do
+    if [ -z "$(_slug_of "$_u")" ]; then
+        pass "extract_gh_slug gives no slug for $_u"
+    else
+        fail "extract_gh_slug gives '$(_slug_of "$_u")' for $_u"
+    fi
+done
+for _u in https://github.com/org/repo.git git@github.com:org/repo.git; do
+    if [ "$(_slug_of "$_u")" = org/repo ]; then
+        pass "extract_gh_slug gives org/repo for $_u"
+    else
+        fail "extract_gh_slug gives '$(_slug_of "$_u")' for $_u"
+    fi
+done
+unset _u
 if grep -nF 'scratchpad/inspiration/<name>' "$TRK" >/dev/null; then
     fail "inspiration-tracker still keys a shared clone by <name>"
 else
