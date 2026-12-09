@@ -504,3 +504,18 @@ Re-review of the fix pass 69baad6d..5b28b83b. The three cold-read must-fix findi
 - test_project_documents.sh: test_project_documents: 204 passed, 0 failed
 - test_package_issue_loop.sh: test_package_issue_loop: 238 passed, 0 failed
 - test_skill_paths.sh: test_skill_paths: 321 passed, 0 failed
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-09 14:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #741 at `5f8c10d8`
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Narrow convergence check on the previous Local Review's two must-fix findings and the fix diff 1e09a667..5f8c10d8. Both fixed: docs/design.md:1129-1137 now states that a refused home lookup (malformed settings included), a home with no origin, or a home gh cannot ask stops the merge when the workspace or root has the number open, naming --type workspace and --repo, with no-home and the root-PR exit 2 cases (matches merge_pr.sh:774-790); wt_find_skill_worktree gives an unreadable candidate a per-path sentinel (_worktree_helpers.sh:1221-1224), so it counts as its own repository, tested (enter and remove refuse, both kept). Malformed-settings change (merge_pr.sh:509-518, 671-676, 776-784) checked for new defects: a workspace PR stops exit 1 via stop_home_not_asked and --type workspace skips resolve_project_home and merges (ci_wait read as workspace); the root's own PR stops exit 2; a --repo package PR warns and reads no project ci_wait; no hits falls to the not-found message showing the error. No new defect. Host decision (owner may veto): a workspace PR without --type still stops on a malformed settings file, failing closed. Cross-model skipped (round-3 convergence check, per handoff); no cold read. Verified: shellcheck --severity=warning on the 4 changed .sh files clean; test_merge_pr_skill 294/0, test_merge_pr_gate 259/0.
+
+### Findings
+- [ ] No issues found. LGTM.
