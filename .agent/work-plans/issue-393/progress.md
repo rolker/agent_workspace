@@ -955,3 +955,24 @@ Tests only: no file outside `.agent/scripts/tests/` changed, apart from this pro
 - The 16 moved suites, counts unchanged from the table above, all 0 failed: progress_append 23, plan_correlation 18, address_findings 24, review_code_convergence 54, triage_reviews_integration 70, records_write_gate 68, resolve_work_plans_dir 113, merge_pr 187, merge_pr_gate 259, package_issue_loop 238, worktree_create 120, cross_model_review 891, project_integration_audit 286, dispatch_phase 244, merge_pr_skill 138, issue_review_entry 6
 
 Commits used SKIP=validate-script-tests; the other hooks passed. Not run: the full suite pass (left to CI).
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-09 09:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-393 at `89fe87be`
+**Base**: main
+**Depth**: Standard (reason: round 3 convergence check per handoff; whole-diff tier Standard, tests only)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings
+
+Scope: the round-2 fixes 2e601704 (quote-aware strip, cp exemption, quoted-path joining) and 9b50e8f8 (seven git variables, changed host commit message). Cross-model: skipped (round-3 convergence check, no cold read per handoff). shellcheck --severity=warning clean on both changed files.
+
+Checked: a single-quoted `"` does not hide a run. strip_sq skips a single-quoted piece whole, so its `"` never toggles the double-quote state; eight probe lines run against the extracted scan_text were all flagged (`echo '"'; bash ...; echo '"'`, `x='"';bash ...;y='"'`, a glued `a'"'b`, `printf '%s"'`, an escaped `\"` before `'` inside double quotes, `\'` outside quotes, and the same around a cp). The cp change flags no legitimate copy: the guard over every current suite passes. The clean case's rewrite prints the same line as before (`echo 'run $SCRIPT_DIR/../dispatch_phase.sh by hand'`, compared by printing both). The git-variable test sets all seven, and the object-store cksum check is sound now that the host commit differs from rs_make's.
+
+Suites, each run on its own: test_records_sandbox.sh 143 passed, 0 failed; test_script_tests_hook_scope.sh 524 passed, 0 failed.
+
+### Findings
+- [ ] No issues found. LGTM.
