@@ -174,3 +174,11 @@ The split, the host decisions and part 1's failure modes are mostly sound, but p
 **Decision**: revise
 
 Revise per the Plan Review: all four must-fix and the three should-fix findings. Host decision on finding 4, open to the owner's veto: the backport's entries go in a file named per base (for example backport-<base>.md) in the issue's folder on the backport branch, not in a progress.md, so a later merge between the branches cannot conflict.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-09 15:10 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `78afcf75`
+
+Revision answering the plan review's seven findings. Part 1 wires no default read (the three records_file calls in dispatch_phase.sh stay); opt-in `round --from-ref` and a wrapper; exit 3 "not on any ref" is a normal outcome, exit 4 unreachable origin is loud; the copy is `mktemp -d` under TMPDIR keeping the issue-N/progress.md shape, removed by the caller's trap; merged-PR base confirmed by closingIssuesReferences, newest merged wins. Part 2: picks exclude `.agent/work-plans/issue-N/`; gate matches per pick by `git patch-id --stable` over non-records paths, a non-match takes normal review, squash/rebase-merged sources refused, acceptance refused with no CI or `ci_wait=never`; branch `feature/issue-N-backport-<base>` found by issue and branch. Host decision (owner's veto open): entries in `backport-<base>.md`, not a progress.md, so rolling merged into jazzy cannot conflict add/add.
