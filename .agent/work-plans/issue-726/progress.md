@@ -539,7 +539,7 @@ Checked: c3d83a8 compares physical paths (`ppath` from `pwd -P`, taken before `p
 - [x] (suggestion) `project_setting.sh list` resolves the home from the root itself, so on a root of several distros it always prints "not resolved: ... several distros", even with a correct `home_repo`; say so where `list` is described — `.agent/scripts/project_setting.sh:316`
 - [x] (suggestion) `common`/`scommon` use `cd "$(git rev-parse --git-common-dir)"`, which runs `cd ""` (success, stays put) when git fails; check for an empty answer first as `_wpd_is_linked_worktree` does — `.agent/scripts/_resolve_work_plans_dir.sh:655-656`
 - [x] (suggestion) An empty `lpath` from a malformed adapter line reaches `_wpd_is_git_top ""`, which inspects the current directory; skip or refuse empty paths — `.agent/scripts/_resolve_work_plans_dir.sh:812-822`
-- [ ] (suggestion) onboard-project offers every name `adapter repos` prints, plain folders included, which the home lookup then refuses; offer only checkouts that are their repository's top — `.claude/skills/onboard-project/SKILL.md:650`
+- [x] (suggestion) onboard-project offers every name `adapter repos` prints, plain folders included, which the home lookup then refuses; offer only checkouts that are their repository's top — `.claude/skills/onboard-project/SKILL.md:650`
 
 ### Out of scope (not this PR's code)
 - (codex) `_registry_main_checkout_status` uses `--path-format=absolute`, which git older than 2.31 lacks, so from a linked workspace worktree the main checkout is not found; pre-existing registry code — `.agent/scripts/_project_registry.sh:883-898`

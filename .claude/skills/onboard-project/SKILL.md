@@ -647,8 +647,13 @@ WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
 "$WS_ROOT/.agent/scripts/adapter" --project <settings-name> repos
 ```
 
-Each line is `<name>:<path>`; offer the names. A folder git does not see
-as a repository is not listed, and a root of several distros lists only
+Each line is `<name>:<path>`; offer only the names whose path is the top
+of its own git repository (`git -C <path> rev-parse --show-toplevel`
+prints `<path>` itself). On some roots `repos` also lists plain folders
+(a `ros2_colcon` root on the bootstrap route, set up from `bootstrap.yaml`
+rather than the manifest tool, lists every folder in a layer's `src`), and the home lookup refuses a name that resolves only to plain
+folders, so such a name is not offered; say which were left out and
+why. On other roots a plain folder is not listed at all, and a root of several distros lists only
 the distro of the folder the command runs from (from the root itself
 the adapter refuses: run it from inside one distro's folder). When
 `repos` fails or lists nothing (the repositories are not cloned yet),
