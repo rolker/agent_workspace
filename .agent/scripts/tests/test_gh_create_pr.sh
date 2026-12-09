@@ -6,7 +6,7 @@
 # Strategy: shim `gh` in a temporary PATH so the wrapper runs end-to-end
 # without network calls. The shimmed `gh pr create` writes its argv to a
 # known file; assertions inspect that file. `git` (rev-parse, remotes) is
-# the real binary against the real worktree.
+# the real binary against a sandbox workspace's checkout (rs_make).
 
 set -uo pipefail
 
@@ -16,19 +16,25 @@ if ! command -v jq >/dev/null 2>&1; then
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SCRIPT="${SCRIPT_DIR}/../gh_create_pr.sh"
+# The wrapper calls the records lookup (issue 728: a project's home
+# repository), so it runs from a copy in a sandbox workspace
+# (_records_sandbox.sh), never in place: in place it would read this
+# machine's registry. The tests below run from that sandbox's checkout.
+source "$SCRIPT_DIR/_records_sandbox.sh"
+
+# One sandbox for the whole run, under $RS_ROOT, whose single EXIT trap
+# (set by _records_sandbox.sh, issue #297) removes it on abort paths too.
+# No hardcoded /tmp templates anywhere in this file: every scratch file the
+# tests write is a child of $SANDBOX.
+SANDBOX="$(mktemp -d -p "$RS_ROOT")"
+WS_MAIN="$(rs_make)" || { echo "FATAL: rs_make failed" >&2; exit 1; }
+SCRIPT="$WS_MAIN/.agent/scripts/gh_create_pr.sh"
+cd "$WS_MAIN" || exit 1
 
 if [[ ! -x "$SCRIPT" ]]; then
     echo "FATAL: wrapper not found or not executable at $SCRIPT"
     exit 1
 fi
-
-# One sandbox for the whole run, created at top level (not inside $()) so
-# the trap actually fires — see issue #297. No hardcoded /tmp templates
-# anywhere in this file: `mktemp` honors TMPDIR, and every scratch file the
-# tests write is a child of $SANDBOX, so the trap covers abort paths too.
-SANDBOX="$(mktemp -d)"
-trap 'rm -rf "$SANDBOX"' EXIT
 
 # --- shims ------------------------------------------------------------------
 SHIM_DIR="$SANDBOX/shim"
@@ -574,6 +580,7 @@ cp "$SCRIPT_DIR/../gh_create_pr.sh" "$SCRIPT_DIR/../_project_registry.sh" \
     "$SCRIPT_DIR/../_gh_create_args.sh" "$SCRIPT_DIR/../check_private_sources.sh" \
     "$SCRIPT_DIR/../private_folder.sh" "$SCRIPT_DIR/../session_root.sh" \
     "$SCRIPT_DIR/../_settings.sh" "$WS295/.agent/scripts/"
+cp "$SCRIPT_DIR/../_resolve_work_plans_dir.sh" "$WS295/.agent/scripts/"
 git -C "$WS295" init -q -b main
 git -C "$WS295" remote add origin https://github.com/ws-owner/ws.git
 DEMO295="$R295/demo"
@@ -672,6 +679,43 @@ if [[ "$RC295" -eq 2 && ! -f "$ARGV_LOG" && "$OUT295" == *"gh would target 'lega
 else
     fail295 "unregistered project/ slug: rc=$RC295 out=${OUT295:0:300}"
 fi
+
+# A registered project's home repository that is not itself a registered
+# root (issue 728): a root that is not a git repository, its home
+# repository famhome under it named by home_repo, of a type whose adapter
+# is a stub answering `repos`. A worktree of famhome is accepted; a
+# scratch clone under the root is still refused.
+FAM728="$R295/fam"
+mkdir -p "$FAM728" "$WS295/.agent/project_types/hometype" "$WS295/.agent/projects.d"
+: > "$WS295/.agent/project_types/hometype/adapter.sh"
+git init -q -b main "$FAM728/famhome"
+git -C "$FAM728/famhome" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+git -C "$FAM728/famhome" remote add origin https://github.com/fam-owner/famhome.git
+git -C "$FAM728/famhome" worktree add -q -b skill/research-20261209-101010 "$FAM728/worktrees/skill-fam-research" main 2>/dev/null
+git init -q -b main "$FAM728/scratch"
+git -C "$FAM728/scratch" remote add origin https://github.com/stray-owner/stray.git
+printf 'fam hometype %s\n' "$FAM728" > "$WS295/.agent/projects.local"
+printf 'home_repo=famhome\n' > "$WS295/.agent/projects.d/fam"
+printf '#!/usr/bin/env bash\ncase " $* " in *" repos "*) echo "famhome:%s"; exit 0 ;; esac\nexit 1\n' \
+    "$FAM728/famhome" > "$WS295/.agent/scripts/adapter"
+chmod +x "$WS295/.agent/scripts/adapter"
+pass728() { echo "  PASS [728]:        $1"; PASS=$((PASS + 1)); }
+fail728() { echo "  FAIL [728]:        $1"; FAIL=$((FAIL + 1)); }
+for CWD728 in "$FAM728/worktrees/skill-fam-research" "$FAM728/famhome"; do
+    run295 "$CWD728"
+    if [[ "$RC295" -eq 0 && -f "$ARGV_LOG" ]]; then
+        pass728 "a non-git root's home repository: ${CWD728#"$R295"/} accepted (gh pr create reached)"
+    else
+        fail728 "a non-git root's home repository, ${CWD728#"$R295"/}: rc=$RC295 out=${OUT295:0:400}"
+    fi
+done
+run295 "$FAM728/scratch"
+if [[ "$RC295" -eq 2 && ! -f "$ARGV_LOG" && "$OUT295" == *"gh would target 'stray-owner/stray'"* ]]; then
+    pass728 "a scratch clone under a non-git root (no project's home): still refused"
+else
+    fail728 "a scratch clone under a non-git root: rc=$RC295 out=${OUT295:0:400}"
+fi
+rm -f "$WS295/.agent/projects.d/fam" "$WS295/.agent/scripts/adapter"
 
 echo
 echo "=== A private source is refused in the title, body or arguments (issue 729) ==="

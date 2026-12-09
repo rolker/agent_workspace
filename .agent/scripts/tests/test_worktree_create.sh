@@ -1669,6 +1669,174 @@ else
     fail "workspace --workflow, no records on the branch: rc=$RC out=${OUT:0:1500}"
 fi
 
+# Issue 728: research and inspiration-tracker take --type project, and their
+# worktree is of the project's home repository (records_home_root): the
+# root's own repository for a root that is one (home_repo unset), the
+# repository home_repo names for a root that is not a git repository. The
+# workspace repository gains no branch; the draft PR's slug (-R) is the home
+# repository's. A non-git root with home_repo unset is refused naming
+# home_repo, with nothing made.
+SB728="$SANDBOX/ws728"
+make_ws_repo "$SB728"
+cp "$REAL_ROOT/.agent/scripts/worktree_remove.sh" "$SB728/.agent/scripts/"
+GH_LOG728="$SANDBOX/gh728.log"
+make_recording_gh "$SB728/stubbin" "$GH_LOG728"
+mkdir -p "$SANDBOX/fake_remotes/github.com/acme"
+# A git root (single_project), home_repo unset.
+P728="$SANDBOX/proj728"
+gitq init -q -b main "$P728"
+gitq -C "$P728" commit -q --allow-empty -m "project init"
+make_refusing_origin "$P728" "$SANDBOX/fake_remotes/github.com/acme/alpha728.git"
+printf 'alpha728 single_project %s\n' "$P728" >> "$SB728/.agent/projects.local"
+# A root that is not a git repository, its home repository under it, named
+# by home_repo; a type of its own, whose adapter is a stub answering
+# `repos` (all the home lookup asks).
+R728="$SANDBOX/root728"
+mkdir -p "$R728" "$SB728/.agent/project_types/hometype" "$SB728/.agent/projects.d"
+: > "$SB728/.agent/project_types/hometype/adapter.sh"
+gitq init -q -b main "$R728/famhome"
+gitq -C "$R728/famhome" commit -q --allow-empty -m "home init"
+make_refusing_origin "$R728/famhome" "$SANDBOX/fake_remotes/github.com/acme/famhome728.git"
+printf 'fam728 hometype %s\n' "$R728" >> "$SB728/.agent/projects.local"
+printf 'home_repo=famhome\n' > "$SB728/.agent/projects.d/fam728"
+mv "$SB728/.agent/scripts/adapter" "$SB728/.agent/scripts/adapter.real"
+cat > "$SB728/.agent/scripts/adapter" <<ADAPTER728
+#!/usr/bin/env bash
+case " \$* " in *" repos "*) echo "famhome:$R728/famhome"; exit 0 ;; esac
+exec "$SB728/.agent/scripts/adapter.real" "\$@"
+ADAPTER728
+chmod +x "$SB728/.agent/scripts/adapter"
+common_of() { (cd "$1" && cd "$(git rev-parse --git-common-dir)" && pwd -P); }
+
+for SK728 in research inspiration-tracker; do
+    run_create "$SB728" "$SB728/.agent/scripts/worktree_create.sh" \
+        --skill "$SK728" --type project --project alpha728 --plan-file "$PLAN11"
+    WT728="$(find "$P728/worktrees" -maxdepth 1 -type d -name "skill-alpha728-$SK728-*" 2>/dev/null | head -n1)"
+    if [[ "$RC" -eq 0 && -n "$WT728" \
+          && "$(common_of "$WT728")" == "$(cd "$P728/.git" && pwd -P)" \
+          && "$(git -C "$WT728" branch --show-current)" == skill/"$SK728"-* \
+          && "$OUT" == *"--draft -R acme/alpha728 "* ]]; then
+        pass "--skill $SK728 --type project, a git root: a worktree of the root's repository, draft PR slug acme/alpha728"
+    else
+        fail "--skill $SK728 --type project, a git root: rc=$RC wt=${WT728:-none} out=${OUT:0:1500}"
+    fi
+
+    run_create "$SB728" "$SB728/.agent/scripts/worktree_create.sh" \
+        --skill "$SK728" --type project --project fam728 --plan-file "$PLAN11"
+    WT728="$(find "$R728/worktrees" -maxdepth 1 -type d -name "skill-fam728-$SK728-*" 2>/dev/null | head -n1)"
+    if [[ "$RC" -eq 0 && -n "$WT728" \
+          && "$(common_of "$WT728")" == "$(cd "$R728/famhome/.git" && pwd -P)" \
+          && "$(git -C "$WT728" branch --show-current)" == skill/"$SK728"-* \
+          && "$OUT" == *"Auto-detected repository slug: fam728"* \
+          && "$OUT" == *"--draft -R acme/famhome728 "* \
+          && "$OUT" == *"gh pr list --head skill/$SK728-"*" -R acme/famhome728"* \
+          && ! -e "$WT728/.worktree-repos" ]]; then
+        pass "--skill $SK728 --type project, a root that is not a git repository: a worktree of the home repository under the root's worktrees/, draft PR slug acme/famhome728"
+    else
+        fail "--skill $SK728 --type project, a non-git root: rc=$RC wt=${WT728:-none} out=${OUT:0:1500}"
+    fi
+    # Acceptance (issue 728): a digest committed through the worktree lands
+    # in the home repository; the workspace repository gains no commit.
+    WS_HEAD728="$(git -C "$SB728" rev-parse HEAD)"
+    if [[ -n "$WT728" ]]; then
+        mkdir -p "$WT728/.agents/workspace-context"
+        printf '# Research Digest: fam728\n' > "$WT728/.agents/workspace-context/research_digest.md"
+        gitq -C "$WT728" add .agents/workspace-context/research_digest.md
+        gitq -C "$WT728" commit -q -m "research: a topic"
+    fi
+    SKB728="$(git -C "${WT728:-$SANDBOX}" branch --show-current 2>/dev/null)"
+    if [[ -n "$WT728" && -n "$SKB728" \
+          && "$(git -C "$R728/famhome" log -1 --format=%s "refs/heads/$SKB728" 2>/dev/null)" == "research: a topic" \
+          && "$(git -C "$R728/famhome" show "refs/heads/$SKB728:.agents/workspace-context/research_digest.md" 2>/dev/null)" == "# Research Digest: fam728" \
+          && "$(git -C "$SB728" rev-parse HEAD)" == "$WS_HEAD728" ]]; then
+        pass "--skill $SK728, a non-git root: a digest committed in the worktree is in the home repository, not the workspace's"
+    else
+        fail "--skill $SK728, a non-git root: digest commit not where expected (branch ${SKB728:-none})"
+    fi
+    OUT="$(cd "$SB728" && PATH="$SB728/stubbin:$PATH" "$SB728/.agent/scripts/worktree_enter.sh" \
+        --skill "$SK728" --type project --project fam728 --print-path 2>&1)"
+    if [[ -n "$WT728" && "$OUT" == "$WT728" ]]; then
+        pass "--skill $SK728, a non-git root: worktree_enter.sh --skill finds it"
+    else
+        fail "--skill $SK728, a non-git root: worktree_enter.sh printed ${OUT:0:600} (want ${WT728:-none})"
+    fi
+    OUT="$(cd "$SB728" && PATH="$SB728/stubbin:$PATH" "$SB728/.agent/scripts/worktree_remove.sh" \
+        --skill "$SK728" --type project --project fam728 --force 2>&1)"; RC=$?
+    if [[ "$RC" -eq 0 && -n "$WT728" && ! -e "$WT728" ]]; then
+        pass "--skill $SK728, a non-git root: worktree_remove.sh --skill removes it"
+    else
+        fail "--skill $SK728, a non-git root: worktree_remove.sh rc=$RC out=${OUT:0:1000}"
+    fi
+done
+if [[ -z "$(git -C "$SB728" for-each-ref --format='%(refname)' 'refs/heads/skill/')" ]]; then
+    pass "project skill worktrees: the workspace repository gains no skill branch"
+else
+    fail "project skill worktrees: the workspace repository has $(git -C "$SB728" for-each-ref --format='%(refname:short)' 'refs/heads/skill/' | tr '\n' ' ')"
+fi
+# home_repo unset on a root that is not a git repository: refused naming
+# home_repo, before anything is made (no worktree, no branch in the home).
+rm -f "$SB728/.agent/projects.d/fam728"
+HOME_BRANCHES_BEFORE="$(git -C "$R728/famhome" for-each-ref --format='%(refname)' 'refs/heads/')"
+run_create "$SB728" "$SB728/.agent/scripts/worktree_create.sh" --skill research --type project --project fam728
+if [[ "$RC" -ne 0 && "$OUT" == *"sets no home_repo"* && "$OUT" == *"project_setting.sh set fam728 home_repo=<repo>"* \
+      && "$OUT" == *"Nothing was made."* \
+      && -z "$(find "$R728/worktrees" -mindepth 1 -maxdepth 1 2>/dev/null)" \
+      && "$(git -C "$R728/famhome" for-each-ref --format='%(refname)' 'refs/heads/')" == "$HOME_BRANCHES_BEFORE" ]]; then
+    pass "--skill research --type project, a non-git root with home_repo unset: refused naming home_repo, nothing made"
+else
+    fail "--skill research --type project, home_repo unset: rc=$RC out=${OUT:0:1500}"
+fi
+# onboard-project stays project-only, and keeps the root's own repository:
+# a non-git root is refused even with home_repo set.
+printf 'home_repo=famhome\n' > "$SB728/.agent/projects.d/fam728"
+run_create "$SB728" "$SB728/.agent/scripts/worktree_create.sh" --skill onboard-project --type workspace
+if [[ "$RC" -ne 0 && "$OUT" == *"--skill onboard-project is for --type project worktrees, not --type workspace"* ]]; then
+    pass "--skill onboard-project --type workspace: still refused"
+else
+    fail "--skill onboard-project --type workspace: rc=$RC out=${OUT:0:800}"
+fi
+run_create "$SB728" "$SB728/.agent/scripts/worktree_create.sh" --skill onboard-project --type project --project fam728
+if [[ "$RC" -ne 0 && "$OUT" == *"is not the top of one"* \
+      && -z "$(find "$R728/worktrees" -mindepth 1 -maxdepth 1 2>/dev/null)" ]]; then
+    pass "--skill onboard-project, a non-git root with home_repo set: refused (the root's own repository only)"
+else
+    fail "--skill onboard-project, a non-git root: rc=$RC out=${OUT:0:800}"
+fi
+# A git root with its own origin whose home_repo names another repository
+# (famhome, nested under it with an origin of its own): the research
+# worktree is of the home repository, not the root's, and its draft PR
+# targets the home's slug.
+G728="$SANDBOX/gitroot728"
+gitq init -q -b main "$G728"
+gitq -C "$G728" commit -q --allow-empty -m "root init"
+make_refusing_origin "$G728" "$SANDBOX/fake_remotes/github.com/acme/gitroot728.git"
+gitq init -q -b main "$G728/famhome"
+gitq -C "$G728/famhome" commit -q --allow-empty -m "home init"
+make_refusing_origin "$G728/famhome" "$SANDBOX/fake_remotes/github.com/acme/gitroothome728.git"
+printf 'famhome/\nworktrees/\n' > "$G728/.git/info/exclude"
+printf 'gfam728 hometype %s\n' "$G728" >> "$SB728/.agent/projects.local"
+printf 'home_repo=famhome\n' > "$SB728/.agent/projects.d/gfam728"
+cat > "$SB728/.agent/scripts/adapter" <<ADAPTER728G
+#!/usr/bin/env bash
+case " \$* " in
+    *" --project gfam728 "*" repos "*) echo "famhome:$G728/famhome"; exit 0 ;;
+    *" repos "*) echo "famhome:$R728/famhome"; exit 0 ;;
+esac
+exec "$SB728/.agent/scripts/adapter.real" "\$@"
+ADAPTER728G
+chmod +x "$SB728/.agent/scripts/adapter"
+run_create "$SB728" "$SB728/.agent/scripts/worktree_create.sh" \
+    --skill research --type project --project gfam728 --plan-file "$PLAN11"
+WT728="$(find "$G728/worktrees" -maxdepth 1 -type d -name "skill-gfam728-research-*" 2>/dev/null | head -n1)"
+if [[ "$RC" -eq 0 && -n "$WT728" \
+      && "$(common_of "$WT728")" == "$(cd "$G728/famhome/.git" && pwd -P)" \
+      && "$OUT" == *"--draft -R acme/gitroothome728 "* \
+      && -z "$(git -C "$G728" for-each-ref --format='%(refname)' 'refs/heads/skill/')" ]]; then
+    pass "--skill research --type project, a git root whose home_repo names another repository: a worktree of the home repository, draft PR slug acme/gitroothome728"
+else
+    fail "--skill research, a git root with another home: rc=$RC wt=${WT728:-none} out=${OUT:0:1500}"
+fi
+
 echo
 echo "=== Summary ==="
 echo "  PASS: $PASS"

@@ -264,10 +264,29 @@ WORKTREE_DIR=""
 _resolve_base_dirs "$WORKTREE_TYPE" || { return 1 2>/dev/null || exit 1; }
 
 if [ -n "$SKILL_NAME" ]; then
-    # Skill mode: search the base dir
-    if [ -n "$NEW_BASE" ] && FOUND=$(find_worktree_by_skill "$NEW_BASE" "$SKILL_NAME" "$REPO_SLUG"); then
+    # Skill mode: search the base dir. A research or inspiration-tracker
+    # project worktree is taken only from the home repository the caller's
+    # directory resolves to (wt_find_skill_worktree, issue 728): a root of
+    # several distros keeps every distro's in one worktrees folder.
+    _SK_ROOT=""
+    if [ "$WORKTREE_TYPE" = "project" ] && [ -n "$PROJECT_REPO" ]; then
+        _SK_ROOT="$(wt_resolve_project_repo_root "$ROOT_DIR" "$PROJECT_REPO" 2>/dev/null)" || _SK_ROOT=""
+    fi
+    _SK_RC=0
+    if [ -n "$NEW_BASE" ]; then
+        FOUND=$(wt_find_skill_worktree "$NEW_BASE" "$SKILL_NAME" "$REPO_SLUG" "$WORKTREE_TYPE" "$_SK_ROOT" "$PWD") || _SK_RC=$?
+    else
+        _SK_RC=1
+    fi
+    unset _SK_ROOT
+    if [ "$_SK_RC" -eq 2 ]; then
+        unset _SK_RC
+        return 1 2>/dev/null || exit 1
+    elif [ "$_SK_RC" -eq 0 ]; then
+        unset _SK_RC
         WORKTREE_DIR="$FOUND"
     else
+        unset _SK_RC
         echo "Error: No $WORKTREE_TYPE worktree found for skill '$SKILL_NAME'" >&2
         echo "" >&2
         echo "Create one with:" >&2

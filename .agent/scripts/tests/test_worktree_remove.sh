@@ -552,7 +552,10 @@ echo "TEST: the chmod leaves a mount of another filesystem's top folder alone"
 if unshare -rm true 2>/dev/null; then
     mt="$(mktemp -d -p "$SANDBOX")"
     mkdir -p "$mt/tree/a/mnt" "$mt/tree/a/ro"
-    sed -n '/^_make_dirs_writable() {/,/^}/p' "$REAL_ROOT/.agent/scripts/worktree_remove.sh" > "$mt/fn.sh"
+    # Read from a copy: worktree_remove.sh is a records script (it calls
+    # records_home_root, issue 728), named here only through a cp.
+    cp "$REAL_ROOT/.agent/scripts/worktree_remove.sh" "$mt/worktree_remove.sh"
+    sed -n '/^_make_dirs_writable() {/,/^}/p' "$mt/worktree_remove.sh" > "$mt/fn.sh"
     modes="$(unshare -rm bash -c '
         source "$1/fn.sh"
         mount -t tmpfs -o mode=555 none "$1/tree/a/mnt" || exit 1
