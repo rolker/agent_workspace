@@ -543,3 +543,22 @@ Checked: c3d83a8 compares physical paths (`ppath` from `pwd -P`, taken before `p
 
 ### Out of scope (not this PR's code)
 - (codex) `_registry_main_checkout_status` uses `--path-format=absolute`, which git older than 2.31 lacks, so from a linked workspace worktree the main checkout is not found; pre-existing registry code — `.agent/scripts/_project_registry.sh:883-898`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-08 22:33 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #735 at `1936fcbf`
+**Addressed**: Local Review at `c725c33` (2026-12-08 22:20 -05:00)
+**Commits**: 57b8afe1, 2204b479, bf4a7ccd, 2d77a4c0, 1936fcbf
+
+### Actions
+- [x] (must-fix) A call from any folder that belongs to a parent root (its path, a folder under it, or its `worktrees=` folder) now runs the adapter with `--from` the default instance's root; the false guard claim is gone from the code comment, header, test comment and design.md (new change-log row, count 1738); the `worktrees=` test now expects the instance's root and fails on the old code — `.agent/scripts/_resolve_work_plans_dir.sh`, `.agent/scripts/tests/test_resolve_work_plans_dir.sh`, `docs/design.md`
+- [x] (suggestion) `project_setting.sh list` on a root of several distros adds a line saying the home cannot resolve from the root and pointing to the check from inside a distro folder; header says so; test in test_ros2_colcon.sh — `.agent/scripts/project_setting.sh`
+- [x] (suggestion) `common`/`scommon` treat an empty `git rev-parse --git-common-dir` answer as no answer, never `cd ""` (no test: the old fallback changed an answer only for a call from the scripts folder itself) — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] (suggestion) An adapter line of the home_repo name with no path (`name:` or `name`) is refused before the git-top check, with a test — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] (suggestion) onboard-project offers only names whose path is its repository's top and says which were left out (bootstrap-route roots list plain folders) — `.claude/skills/onboard-project/SKILL.md`
+
+### Suites
+test_resolve_work_plans_dir 107/0, test_ros2_colcon 1924/0, test_project_file 954/0, test_skill_paths 298/0, test_design_anchors 82/0, test_adapter 267/0, test_cross_model_review 891/0, test_dispatch_phase 244/0, test_issue_review_entry 6/0, test_merge_pr_gate 259/0, test_merge_pr 187/0, test_merge_pr_skill 138/0, test_package_issue_loop 238/0, test_project_documents 204/0, test_project_integration_audit 286/0, test_project_registry 431/0, test_records_write_gate 68/0, test_register_project 456/0, test_user_tier_guard 72/0, test_validate_workspace_stale 126/0, test_worktree_create (121 PASS, FAIL: 0).
