@@ -49,7 +49,7 @@ chmod +x "$T/bin/gh"
 export PATH="$T/bin:$PATH"
 export GH_STUB_LOG="$T/gh.log" GH_STUB_JSON="$T/gh.json"
 : > "$GH_STUB_LOG"
-echo '[]' > "$GH_STUB_JSON"
+echo '{"data":{"repository":{"issue":{"closedByPullRequestsReferences":{"pageInfo":{"hasNextPage":false},"nodes":[]}}}}}' > "$GH_STUB_JSON"
 
 # ---- origin ----
 ORIGIN="$T/fake_remotes/github.com/acme/lib.git"
@@ -86,17 +86,21 @@ git -C "$SEED" commit -q -am "issue 20 records v2"
 git -C "$SEED" push -q origin rolling 2>/dev/null
 STALE_BEFORE=$(git -C "$WK" show refs/remotes/origin/rolling:.agent/work-plans/issue-20/progress.md)
 
-pr_json() {  # writes the stub's answer: lines "<number> <base> <mergedAt> <closes>"
-    local first=1 n b m c
+pr_json() {  # the stub's answer, GitHub's closing pull requests of the issue:
+    # lines "<number> <base> <mergedAt, or - when not merged> <owner/repo>";
+    # PR_MORE=true says GitHub has a further page
+    local first=1 n b m r merged
     {
-        printf '['
-        while read -r n b m c; do
+        printf '{"data":{"repository":{"issue":{"closedByPullRequestsReferences":{"pageInfo":{"hasNextPage":%s},"nodes":[' "${PR_MORE:-false}"
+        while read -r n b m r; do
             [ -z "$n" ] && continue
             [ "$first" = 1 ] || printf ','
             first=0
-            printf '{"number":%s,"baseRefName":"%s","mergedAt":"%s","closingIssuesReferences":[{"number":%s,"repository":{"name":"lib","owner":{"login":"acme"}}}]}' "$n" "$b" "$m" "$c"
+            merged=true
+            [ "$m" = - ] && { merged=false; m=""; }
+            printf '{"number":%s,"baseRefName":"%s","merged":%s,"mergedAt":"%s","repository":{"nameWithOwner":"%s"}}' "$n" "$b" "$merged" "$m" "$r"
         done
-        printf ']\n'
+        printf ']}}}}}\n'
     } > "$GH_STUB_JSON"
 }
 
@@ -140,36 +144,44 @@ echo "TEST: found at the newest merged pull request's base"
 D=$(newdir)
 : > "$GH_STUB_LOG"
 pr_json <<'EOF'
-5 stable 2026-01-01T00:00:00Z 20
-6 rolling 2026-02-01T00:00:00Z 20
-7 other 2026-03-01T00:00:00Z 21
+5 stable 2026-01-01T00:00:00Z acme/lib
+6 rolling 2026-02-01T00:00:00Z acme/lib
+7 other 2026-03-01T00:00:00Z acme/other
 EOF
 run_rrf "$D" 20 progress
 COPY="$D/.agent/work-plans/issue-20/progress.md"
 check "exit 0" [ "$RC" = 0 ]
-check "prints origin/rolling (newest merged PR closing 20; a newer hit closing 21 ignored)" \
+check "prints origin/rolling (newest merged PR closing 20; a newer one of another repository ignored)" \
     [ "$OUT" = "$(printf 'origin/rolling\t%s' "$COPY")" ]
 check "the clone's origin/rolling was stale (v1) before the lookup" grep -q "rolling v1" <<<"$STALE_BEFORE"
 check "the stale origin/rolling was refreshed (v2 read)" grep -q "rolling v2" "$COPY"
-check "gh asked with -R from issue_repo.sh" grep -q -- "-R github.com/acme/lib" "$GH_STUB_LOG"
-check "gh asked for merged pull requests with closingIssuesReferences" \
-    grep -q -- "--state merged.*closingIssuesReferences" "$GH_STUB_LOG"
+check "gh asked for the repository issue_repo.sh names" grep -q -- "owner=acme -f name=lib -F number=20" "$GH_STUB_LOG"
+check "gh asked the issue for its closing pull requests, not a text search" \
+    bash -c 'grep -q "api graphql.*closedByPullRequestsReferences" "$1" && ! grep -q -- "--search" "$1"' _ "$GH_STUB_LOG"
 
 D=$(newdir)
 pr_json <<'EOF'
-5 stable 2026-04-01T00:00:00Z 20
-6 rolling 2026-02-01T00:00:00Z 20
+5 stable 2026-04-01T00:00:00Z acme/lib
+6 rolling 2026-02-01T00:00:00Z acme/lib
 EOF
 run_rrf "$D" 20 progress
 check "with stable merged later, stable wins" [ "${OUT%%$'\t'*}" = "origin/stable" ]
 
 D=$(newdir)
 pr_json <<'EOF'
-7 rolling 2026-03-01T00:00:00Z 21
+7 rolling - acme/lib
 EOF
 run_rrf "$D" 20 progress
-check "a search hit not closing 20 is ignored: exit 3" [ "$RC" = 3 ]
+check "a closing pull request that was closed unmerged is ignored: exit 3" [ "$RC" = 3 ]
 check "exit 3 says no merged pull request closes it" grep -q "no merged pull request" <<<"$ERR"
+
+D=$(newdir)
+PR_MORE=true pr_json <<'EOF'
+6 rolling 2026-02-01T00:00:00Z acme/lib
+EOF
+run_rrf "$D" 20 progress
+check "GitHub has a further page of closing pull requests: exit 4, not a guess" [ "$RC" = 4 ]
+check "exit 4 says the list was not read whole" grep -q "more than 100 pull requests" <<<"$ERR"
 
 # ---- only the branches needed are fetched, by name ----
 echo "TEST: the fetch takes only the default branch and the base, by name"
@@ -177,7 +189,7 @@ SB="$T/wk-single"
 git clone -q --single-branch -b jazzy "$ORIGIN" "$SB" 2>/dev/null
 D=$(newdir)
 pr_json <<'EOF'
-6 rolling 2026-02-01T00:00:00Z 20
+6 rolling 2026-02-01T00:00:00Z acme/lib
 EOF
 RC=0
 OUT=$(cd "$SB" && source "$HELPER" && records_ref_file 20 progress --into "$D" 2>"$T/err") || RC=$?
@@ -202,7 +214,7 @@ git -C "$SEED" push -q origin --delete doomed 2>/dev/null
 check "the clone still holds a stale origin/doomed" git -C "$WK" show-ref --verify --quiet refs/remotes/origin/doomed
 D=$(newdir)
 pr_json <<'EOF'
-8 doomed 2026-02-01T00:00:00Z 30
+8 doomed 2026-02-01T00:00:00Z acme/lib
 EOF
 run_rrf "$D" 30 progress
 check "deleted base: exit 3, not a copy from the stale ref" [ "$RC" = 3 ]
@@ -226,7 +238,7 @@ check "no HEAD: nothing was fetched (no FETCH_HEAD)" [ ! -e "$WK3/.git/FETCH_HEA
 # ---- not on any ref: a normal outcome ----
 echo "TEST: not on any ref"
 D=$(newdir)
-echo '[]' > "$GH_STUB_JSON"
+pr_json </dev/null
 run_rrf "$D" 99 progress
 check "exit 3" [ "$RC" = 3 ]
 check "names the refs tried" grep -q "origin/main" <<<"$ERR"
@@ -270,13 +282,14 @@ D=$(newdir)
 echo 'not json' > "$GH_STUB_JSON"
 run_rrf "$D" 20 progress
 check "gh printing no JSON: exit 4" [ "$RC" = 4 ]
-for shape in 'null' '{"message":"API rate limit exceeded"}' '"text"'; do
+for shape in 'null' '[]' '{"message":"API rate limit exceeded"}' '"text"' '{"data":{"repository":{"issue":null}}}' \
+    '{"data":{"repository":{"issue":{"closedByPullRequestsReferences":{"pageInfo":{"hasNextPage":false},"nodes":null}}}}}'; do
     D=$(newdir)
     printf '%s\n' "$shape" > "$GH_STUB_JSON"
     run_rrf "$D" 20 progress
-    check "gh answering JSON that is not a list ($shape): exit 4, not 3" [ "$RC" = 4 ]
+    check "gh answering JSON of another shape ($shape): exit 4, not 3" [ "$RC" = 4 ]
 done
-echo '[]' > "$GH_STUB_JSON"
+pr_json </dev/null
 
 # ---- usage and --into ----
 echo "TEST: usage and --into"

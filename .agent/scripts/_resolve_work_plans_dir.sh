@@ -797,46 +797,60 @@ _wpd_records_ref_file() {
             echo "ERROR: records_ref_file: issue_repo.sh refused (exit $irc), so issue #${issue}'s merged pull request was not looked up." >&2
             return 1 ;;
     esac
-    local json="" grc=0 gerr="" base=""
+    # The pull requests GitHub records as closing issue <N> (a closing
+    # keyword or a link in the sidebar), asked of the issue itself, not
+    # found by a text search: only a merged one of this repository counts,
+    # and the newest merged wins. A list GitHub pages past its first 100 is
+    # not read as complete (exit 4).
+    local json="" grc=0 gerr="" base="" prc=0
     local -a bound=()
     command -v timeout >/dev/null 2>&1 && bound=(timeout -k 5 "$(wt_fetch_limit)")
     errf=$(mktemp) || return 1
-    json=$(GH_PROMPT_DISABLED=1 ${bound[@]+"${bound[@]}"} gh pr list -R "github.com/$repo" \
-        --state merged --search "$issue" --limit 100 \
-        --json number,baseRefName,mergedAt,closingIssuesReferences </dev/null 2>"$errf") || grc=$?
+    json=$(GH_PROMPT_DISABLED=1 ${bound[@]+"${bound[@]}"} gh api graphql --hostname github.com \
+        -f owner="${repo%%/*}" -f name="${repo#*/}" -F number="$issue" \
+        -f query='query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { issue(number: $number) { closedByPullRequestsReferences(first: 100, includeClosedPrs: true) { pageInfo { hasNextPage } nodes { number baseRefName merged mergedAt repository { nameWithOwner } } } } } }' \
+        </dev/null 2>"$errf") || grc=$?
     gerr=$(cat "$errf"); rm -f "$errf"
     if [ "$grc" -ne 0 ]; then
         gerr="${gerr%%$'\n'*}"
-        echo "ERROR: records_ref_file: issue #${issue}'s $kind.md is not on ${tried[*]}, and gh pr list for $repo failed (exit $grc${gerr:+: $gerr})." >&2
+        echo "ERROR: records_ref_file: issue #${issue}'s $kind.md is not on ${tried[*]}, and GitHub could not be asked which pull requests of $repo close issue #${issue} (gh exit $grc${gerr:+: $gerr})." >&2
         return 4
     fi
-    # A search hit counts only when its closingIssuesReferences hold issue
-    # <N> of this repository; the newest merged one wins.
-    base=$(printf '%s' "$json" | REPO="$repo" ISSUE="$issue" python3 -I -c '
+    base=$(printf '%s' "$json" | REPO="$repo" python3 -I -c '
 import json, os, sys
 repo = os.environ["REPO"].lower()
-issue = int(os.environ["ISSUE"])
 try:
-    prs = json.load(sys.stdin)
+    doc = json.load(sys.stdin)
 except ValueError:
     sys.exit(2)
-if not isinstance(prs, list):
+try:
+    refs = doc["data"]["repository"]["issue"]["closedByPullRequestsReferences"]
+    nodes = refs["nodes"]
+    more = refs["pageInfo"]["hasNextPage"]
+except (TypeError, KeyError):
     sys.exit(2)
+if not isinstance(nodes, list) or not all(isinstance(pr, dict) for pr in nodes):
+    sys.exit(2)
+if more:
+    sys.exit(5)
 best = None
-for pr in prs:
-    for ref in pr.get("closingIssuesReferences") or []:
-        r = ref.get("repository") or {}
-        name = "{}/{}".format((r.get("owner") or {}).get("login", ""), r.get("name", "")).lower()
-        if ref.get("number") == issue and (not r or name == repo):
-            if best is None or (pr.get("mergedAt") or "") > (best.get("mergedAt") or ""):
-                best = pr
-            break
-if best and best.get("baseRefName"):
+for pr in nodes:
+    name = ((pr.get("repository") or {}).get("nameWithOwner") or "").lower()
+    if pr.get("merged") is True and name == repo and pr.get("baseRefName"):
+        if best is None or (pr.get("mergedAt") or "") > (best.get("mergedAt") or ""):
+            best = pr
+if best:
     print(best["baseRefName"])
-') || {
-        echo "ERROR: records_ref_file: gh pr list for $repo gave output that is not a JSON list of pull requests." >&2
-        return 4
-    }
+') || prc=$?
+    case "$prc" in
+        0) ;;
+        5)
+            echo "ERROR: records_ref_file: issue #${issue}'s $kind.md is not on ${tried[*]}, and more than 100 pull requests of $repo are linked to issue #${issue}; the newest merged one cannot be told from the first page." >&2
+            return 4 ;;
+        *)
+            echo "ERROR: records_ref_file: GitHub's answer for issue #${issue}'s closing pull requests in $repo is not the expected JSON (no issue, or not a list of pull requests)." >&2
+            return 4 ;;
+    esac
     if [ -z "$base" ]; then
         echo "records_ref_file: issue #${issue}'s $kind.md is not on ${tried[*]}, and no merged pull request of $repo closes issue #${issue}." >&2
         return 3
