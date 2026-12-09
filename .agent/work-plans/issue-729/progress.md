@@ -700,3 +700,13 @@ No open findings. The PR has no reviews, inline comments or conversation comment
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-08 22:03 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Owner answered "Merge" on PR #736 after the decision summary (last re-review approved with no findings; triage clean; CI none; mergeable).
