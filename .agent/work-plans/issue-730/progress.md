@@ -345,3 +345,41 @@ Host decisions in the Implementation entry: full `owner/repo` on every host, rec
 - [x] (suggestion) Step 7a's block always shows the private `--known`, relying on prose to drop it; step 11 called from a private run that adds a public source has no skill worktree to reuse — `.claude/skills/inspiration-tracker/SKILL.md:742-745,882-884`
 - [x] (suggestion) Gitea/Forgejo organisations listed through `users/<org>/repos` instead of the plan's `orgs/<org>/repos`: record it among the host decisions — `.claude/skills/inspiration-tracker/SKILL.md:466` (deferred: kept users/<org>/repos: Gitea's /users/{username} route resolves any user, organisations included (services/context/user.go userAssignment, no type check; ReqContextUserVisibleToDoer branches on IsOrganization) and listUserRepos filters by OwnerID only; recorded as a host decision)
 - [x] (suggestion) Owner call: step 7a may send a private source's interest areas to a web search; the private research rule does not cover queries — `.claude/skills/inspiration-tracker/SKILL.md:734-738`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-09 15:23 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-730 at `07f2d3d7`
+**Addressed**: Local Review (Pre-Push) at `f6637e36` (2026-12-09 15:11 -05:00)
+**Commits**: 18fe6bde, 7158c47b, e41d97f5, ca2305ce, 7587cafe, 45adb3a0, 7bb02385, 617642bb, 27aec72d, 07f2d3d7
+
+Each must-fix has a test in `test_inspiration_sources.sh` that was run against the code before its fix and failed there.
+
+### Actions
+- [x] (must-fix) `--filter` globs expanded against the cwd: split with `read -a`; tests run `beta-*` and `*` from a folder holding `beta-file` — `.agent/scripts/inspiration_sources.sh` (18fe6bde)
+- [x] (must-fix) `register` race that could drop `projects:`: existence decided once; a new registry is written whole to a temp file and linked into place (`ln` fails rather than replace one made meanwhile); test: with a slowed producer the registry does not exist until written whole (the old code shows it half made) — `inspiration_sources.sh` (7158c47b)
+- [x] (must-fix) `replace_file` moved partial output over the target: `replace_with <file> <producer...>` runs the producer into the temp file and moves only on success; tests use a PATH shim that emits one line and fails, for record-known, suggest, register (existing and new registry) — `inspiration_sources.sh` (7158c47b)
+- [x] (must-fix) `producer | grep -q` under pipefail let a duplicate through: each list is read whole, then matched; tests put the match first in a 20000-line digest and registry — `inspiration_sources.sh` (e41d97f5)
+- [x] (must-fix) `register` wrote unquoted YAML: every value and list item is written as a quoted scalar (an already quoted one kept); block, flow, unbalanced and orphan lines refused; tests check the lines, parse back with PyYAML when present, and check each refusal — `inspiration_sources.sh` (ca2305ce)
+- [x] (must-fix) Step 7a put web text inside double quotes: `suggest` takes `--url-file`/`--reason-file`, and 7a has the URL and reason written with the file-writing tool; tests: a reason with `$(touch ..)` and backticks is stored literally and runs nothing, and SKILL.md has no `--url `/`--reason ` on a command line (fails on the old SKILL.md) — `inspiration_sources.sh`, `.claude/skills/inspiration-tracker/SKILL.md` (7587cafe, 7bb02385)
+- [x] (suggestion) Headings with trailing blanks or CR: `add_to_section` matches the trimmed heading; tests with a CRLF suggestions.md and a `## Known Repositories  ` heading — `inspiration_sources.sh` (45adb3a0)
+- [x] (suggestion) `suggest` target: a `suggestions.md` is taken only in the private folder of `--root` (default cwd, via `private_folder.sh path`), is created only after the dedupe, and a link is followed (its target replaced, the link kept); tests in a sandbox workspace with its own HOME — `inspiration_sources.sh` (7587cafe)
+- [x] (suggestion) `--help` cut the usage: prints from `Usage:` to before `Run the tests`; tested — `inspiration_sources.sh` (7bb02385)
+- [x] (suggestion) `# covers:` line added for inspiration-tracker/SKILL.md, backed by real reads of SKILL.md in the suite. Correction to the review rather than to the earlier entry: on this branch `suites_for_files.sh` already selected the suite for that SKILL.md (one of 70 of 77 suites, checked with the suite as it was at `f6637e36`), so the earlier Implementation entry's claim held; the review's "not selected" did not. The declaration now makes it explicit — `.agent/scripts/tests/test_inspiration_sources.sh` (7bb02385)
+- [x] (suggestion) GitLab group retry on any page's 404: only a first-page 404 returns 4; checked by hand against a fake curl (page 2 404 stops, no group call) — SKILL.md step 5a (27aec72d)
+- [x] (suggestion) Listing robustness: `--max-time` on every curl, the GitLab probe needs a JSON array, each page must be a JSON list, stop after 200 pages — SKILL.md step 5a (27aec72d)
+- [x] (suggestion) URL normalisation: trailing `)`/`.`/quote punctuation trimmed before the compare, and `registry_ids` drops the inline comment before the quotes; tested. Left: the path stays lower-cased, since GitHub and GitLab paths are case-insensitive and a missed duplicate costs more than two pages differing only in case — `inspiration_sources.sh` (617642bb)
+- [x] (suggestion) `new-repos` prints a repository listed twice once; `clone-dir` takes a sourcehut `~owner`; tested — `inspiration_sources.sh` (617642bb)
+- [x] (suggestion) Step 7a's public block no longer passes the private registry (the private block is separate, with `--root`); step 11 says a public source added from a private run gets its worktree from step 5 — SKILL.md (7587cafe)
+- [x] (suggestion) Gitea/Forgejo organisations — SKILL.md step 5a (deferred: kept `users/<name>/repos`; recorded as host decision 1 below)
+- [x] (suggestion) Private interest areas in a web search — SKILL.md step 7a, `private_research.md`, `docs/design.md` (7587cafe, 07f2d3d7; host decision 2 below)
+
+### Host decisions (open to the owner's veto)
+1. Gitea/Forgejo organisations stay on `api/v1/users/<name>/repos`, with no `orgs/` fallback. Gitea's source: the `/users/{username}` routes resolve the name with `user_model.GetUserByName` in `services/context/user.go` (`userAssignment`, no type check, and `ReqContextUserVisibleToDoer` handles `IsOrganization()`), and `listUserRepos` in `routers/api/v1/user/repo.go` filters by `OwnerID` only; `ListOrgRepos` calls the same helper with the org as a user. So the user path lists an organisation's repositories too.
+2. Step 7a never sends a private source's name, URL or interest areas, or a private topic, to a web search; suggestions for a private source come only from what the run already read. Fail closed: an entry not answered public by `is-private` (exit 3) and not in the public registry counts as private, and exit 2 stops the step. Written in SKILL.md 7a, `.agent/knowledge/private_research.md` (Searching) and `docs/design.md`.
+
+### Suites
+- `bash .agent/scripts/tests/test_inspiration_sources.sh`: `test_inspiration_sources: 96 passed, 0 failed` (the only suite naming `inspiration_sources.sh`)
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 321 passed, 0 failed`
