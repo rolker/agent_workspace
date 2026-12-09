@@ -800,8 +800,13 @@ _wpd_records_home_root() {
     errf=$(mktemp) || { echo "ERROR: records_home_root: cannot make a temporary file" >&2; return 2; }
     rc=0
     from=$abs
-    # inst differs from name only when records_owner named a parent root,
-    # which it does for no folder inside an instance (the longest match).
+    # inst differs from name only when records_owner named a parent root.
+    # A folder inside an instance's registered path never switches: paths
+    # are matched first, and the longest wins. An instance's worktrees=
+    # folder that lies inside the parent's path is named the parent, so it
+    # switches too: registry_resolve_session_dir matches registered paths
+    # before any worktrees= folder. That order is the registry's, older
+    # than this lookup.
     if [ "$inst" != "$name" ]; then
         from=$path
     fi
