@@ -956,7 +956,11 @@ if [ "$WORKTREE_TYPE" == "project" ] && [ -n "$SKILL_NAME" ]; then
     _SK_TOP="$(git -C "$PROJECT_GIT_DIR" rev-parse --show-toplevel 2>/dev/null)" || _SK_TOP=""
     _SK_TOP="$(cd "$_SK_TOP" 2>/dev/null && pwd -P)" || _SK_TOP=""
     if [ -z "$_SK_TOP" ] || [ "$_SK_TOP" != "$(cd "$PROJECT_GIT_DIR" && pwd -P)" ]; then
-        echo "Error: a skill worktree of a project is a worktree of its root's own repository, and $PROJECT_DIR is not the top of one"
+        if [ -n "$SKILL_HOME" ]; then
+            echo "Error: a --skill $SKILL_NAME worktree of a project is a worktree of its home repository, and $PROJECT_GIT_DIR is not the top of one"
+        else
+            echo "Error: a skill worktree of a project is a worktree of its root's own repository, and $PROJECT_DIR is not the top of one"
+        fi
         exit 1
     fi
     REPO_LINES="$(printf '%s\t.\t%s' "$PROJECT_GIT_DIR" "$BRANCH_NAME")"

@@ -239,6 +239,6 @@ Directions for implement, from the second Plan Review: (1) test that a package w
 - [ ] (suggestion) Steps 1 and 4 read `<records>/...` before a worktree exists but give no command for finding the home checkout of a non-git root; step 4 also lacks the `<worktree path>/` prefix (Gemini) — `.claude/skills/inspiration-tracker/SKILL.md:90,239`
 - [ ] (suggestion) Step 8's "The commit hook refuses a line that names a listed source" is untrue in a project repo; point at the Committing check (Gemini) — `.claude/skills/inspiration-tracker/SKILL.md:407`
 - [x] (suggestion) The research commit chain passes an absolute, unquoted `<digest path>` after the cd; use the quoted repo-relative path as the tracker does (Gemini) — `.claude/skills/research/SKILL.md:361-368`
-- [ ] (suggestion) The skill-block error still names $PROJECT_DIR and "its root's own repository" when the check ran on the home repository (Gemini) — `.agent/scripts/worktree_create.sh:963`
+- [x] (suggestion) The skill-block error still names $PROJECT_DIR and "its root's own repository" when the check ran on the home repository (Gemini) — `.agent/scripts/worktree_create.sh:963`
 - [x] (suggestion) Home dedup compares checkout paths only; a separate home clone with the root's own origin makes every project PR collide; compare slugs too (Gemini) — `.agent/scripts/merge_pr.sh:477`
 - [ ] (suggestion) sitrep_root.sh does not read a project digest in its home repository (stated in design.md); open the follow-up issue so it is tracked (lead) — `.agent/scripts/sitrep_root.sh`
