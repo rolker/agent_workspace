@@ -117,3 +117,50 @@ Decided by the host, open to the owner's veto: the backport's entries are writte
 **Plan**: `.agent/work-plans/issue-520/plan.md` at `f96c2f56`
 
 Two parts on this timeline. Part 1 (steps 1-7): read-only records fallback (fetch, default branch then merged-PR base, loud on unreachable origin, write guard unchanged), changing no run-issue behaviour. Part 2 (steps 8-14): `backport.sh`, a `## Backport` entry (ADR-0013 addendum), its own `next` route, and a merge-gate acceptance only on a one-to-one match with the source PR's merged commits plus CI. Entries live only on the backport branch (host-decided, open to the owner's veto); the add/add conflict is settled by the fixture test. Design sections review-loop-and-timeline and merge-gate update with each part.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-09 13:36 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #520
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `f96c2f56`
+**Branch**: `feature/issue-520`
+**Serves**: Quality of the work and Trust, control and information, under `docs/design.md#review-loop-and-timeline` and `docs/design.md#merge-gate` (goals exist in README.md#workspace-goals; both anchors exist in docs/design.md)
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Two pull requests on one timeline, as the issue review asked. |
+| Issue alignment | Needs work | All eight issue-review actions are addressed on paper; the host decisions (backport-only entries on the backport branch, two parts) are carried. Part 1's routing promise is contradicted inside the plan (finding 1). |
+| File targeting | Needs work | Part 1 names `dispatch_phase.sh` but not which of its three `records_file` calls (lines 554, 705, 980) change; part 2 omits where the backport branch is named and how `next`/the gate find its worktree (finding 5). |
+| Consequences | Needs work | Missed: the source PR's commits carry the records folder, so a whole-PR cherry-pick copies the timeline (finding 2); add/add is certain, not an open question (finding 4). |
+| Principle alignment | Needs work | "A safeguard has to earn its cost": the commit-match rule as written is satisfiable by a conflict-resolved, changed diff and by a repo with no CI (finding 3). |
+| ADR compliance | Good | 0013 addendum, 0017 design sections, 0002 worktree, 0010 no git-bug all addressed. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Issue alignment / must-fix]** Step 4 lists `dispatch_phase.sh next` line ~980 (`records_file`) as a reader that takes the fallback; step 5 says `next` keeps its answers and the fallback reaches it only via `next --progress <copy>`. If the default read at 980 falls back, part 1 changes routing (a backport branch reads a merged timeline and lands on row 3a `checkpoint:plan`), and every new issue's first `next` (no folder anywhere, row 4, the normal start) runs a fetch plus `gh` and, by step 2, exits with "neither ref has the folder" or fails offline. Settle: part 1 wires no default read; name the opt-in interface (for example `--from-ref` on `review_progress.sh round` and a helper that prints the copy for `next --progress`); and make "not on any ref" a reported, non-error outcome for callers that route, distinct from "origin unreachable".
+2. **[Consequences / must-fix]** `merge_pr.sh` merges with `--merge` (line 2542), so a source PR's commits include the records commits (plan.md, progress.md entries; many are records-only, some mixed). Step 8's `cherry-pick -x` of all merged commits copies the full timeline onto the backport branch: the rejected option 3, and it breaks the host decision that the branch's file holds only backport entries. The plan must say the picks exclude `.agent/work-plans/issue-N/` (skip records-only commits, strip records paths from mixed ones), and define the gate's one-to-one match over the non-records commits and diff.
+3. **[Principle alignment / must-fix]** Step 11's match ("git cherry / the -x trailers equal the merged commits") is not enough: a trailer survives a hand-resolved conflict, so a changed diff would pass with no review. Require per-pick patch equality (`git patch-id --stable` over non-records paths, or diff equality) and refuse otherwise, with the route that a non-matching backport takes (normal review, not `backport-ci`). Also: define or refuse a source PR merged by squash or rebase (hand merges, like PR 716's, bypass `merge_pr.sh`'s `--merge`); and since CI is the backport's only check, the acceptance must refuse when the CI wait reports "no CI configured" (line 2340) or under `ci_wait=never`, not count them as green.
+4. **[Consequences / must-fix, settle before part 2]** The add/add conflict is not an open question for a fixture to record: two branches that each add `.agent/work-plans/issue-N/progress.md` with different contents always conflict add/add when one later merges into the other (rolling into jazzy). Decide the backport file name now (per base, so two backports of one issue do not collide either, e.g. `backport-<base>.md` in the issue folder), because the ADR-0013 addendum, `progress_read.py`, the fallback trigger (the folder then exists on the backport branch while `progress.md` does not) and the gate all read that name. This changes the host's "a progress.md of backport entries only" wording, so list it for the owner's veto with the reason.
+5. **[File targeting / should-fix]** Step 8 does not name the backport branch. `feature/issue-N` may still exist as the source branch, and the gate and `next` find the worktree by issue and branch. Name the branch pattern (for example `feature/issue-N-backport-<base>`) and say how `worktree_create.sh`, `next` and `merge_pr.sh`'s worktree lookup resolve it; add that to the tests.
+6. **[Approach / should-fix]** The materialised copy: a script cannot know the Claude session scratchpad, so use `mktemp -d` under `TMPDIR`; keep the path shape `<tmp>/.agent/work-plans/issue-N/progress.md` so `review_progress.sh sources` does not drop to "unverifiable" (line 507) and path-derived issue checks still hold; say who removes it when the function only prints a path.
+7. **[Approach / should-fix]** The merged-PR-base lookup: say which PR wins when several merged PRs close N with different bases (newest merged), and confirm the match with `closingIssuesReferences` rather than the search text alone.
+8. **[Scope / note]** Part 1 alone is safe to merge once finding 1 is settled (read-only, no routing, write guard unchanged since `progress_append.sh` goes through `records_path --write` at line 101), but it has no caller in the loop until part 2; the design text should describe it as available, not as routing.
+
+### Summary
+
+The split, the host decisions and part 1's failure modes are mostly sound, but part 1's routing promise contradicts itself and would break new issues if the default read falls back, and part 2's commit-matching rule misses that the source commits carry the records folder and that trailers survive a changed diff. The add/add conflict is certain and should be settled in the plan before part 2. Revise before implementation.
+
+### Recommended Actions
+
+- [ ] Settle step 4 vs step 5: no default fallback in part 1, a named opt-in, and "not on any ref" as a non-error outcome for routing callers.
+- [ ] Exclude `.agent/work-plans/issue-N/` from the picks and define the gate's one-to-one match over non-records commits and diff.
+- [ ] Require patch-id (or diff) equality per pick, name the route for a non-matching backport, handle or refuse squash/rebase-merged sources, and refuse acceptance when no CI ran.
+- [ ] Decide the backport file name (per base) now and list it for the owner's veto with the add/add reason.
+- [ ] Name the backport branch pattern and how the worktree, `next` and the gate find it.
+- [ ] Specify the copy's location, path shape and cleanup, and the merged-PR selection rule.
