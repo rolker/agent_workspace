@@ -280,3 +280,13 @@ Three of the second review's four must-fix are answered fully and the revision i
 
 - [ ] Name the README goal section(s) in `## Serves` (Quality of the work, Flexibility), keeping the design anchor.
 - [ ] (Optional, at implementation) suggestions 2-5.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 14:24 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: plan
+**Decision**: proceed
+
+"proceed on Q10, and Q9 is fine for now" (owner, 2026-12-09). Q10 was: proceed, with the third Plan Review's Serves-line fix and its four suggestions as implementation directions, implementation starting after PR 741 merges. Q9 was: an account on a host other than GitHub, GitLab or Gitea/Forgejo is followed as a website on its public page in the first version.
