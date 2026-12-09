@@ -1127,8 +1127,14 @@ Status: `decided`
   pull request and cleaned up in that checkout, with the project's `ci_wait`; any other pull request
   there is refused, naming `--repo`, which merges it as a package pull request as before; `--repo`
   naming the home repository still merges such a skill's pull request as the project's. A home lookup
-  that refuses, or a home repository `gh` cannot ask, is shown only when no repository has the pull
-  request open (the latter as a warning when one does).
+  that refuses (a malformed settings file included), a home with no `origin`, or a home repository `gh`
+  cannot ask stops the merge when the workspace or the root's repository has a pull request of that
+  number open, since one of the same number in the home is then not ruled out: `--type workspace`
+  merges the workspace's (it does not ask the home), and `--repo` names the one to merge. A project
+  with no home at all (no `home_repo` and a root that cannot stand in) is not stopped. A malformed
+  settings file with the pull request in the root's own repository stops with exit 2 instead, since
+  that merge reads the file. When no repository has the pull request open, the refusal is shown in the
+  not-found message.
 - After the merge, the head branch is deleted on `origin` the same way for every pull request
   (`delete_remote_branch`): a branch already gone (GitHub's auto-delete) counts as deleted, and any
   other failure prints git's error naming the branch and ends with "cleanup incomplete"; it was
