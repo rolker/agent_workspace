@@ -552,3 +552,13 @@ No pull-request reviews or conversation comments on the PR (no Copilot review re
 
 ### False positives
 - (Local Review @ `16e58650`, Codex) must-fix 1, 2, 4 and 5 as must-fix — downgraded to suggestions by the lead with reasons recorded in that entry (each needs a deliberate local replace ref, a GitHub schema violation, a documented fork-safety order, or a non-mktemp `--into`); all four were fixed anyway, so nothing remains open.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 15:36 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+"Yes" (owner, 2026-12-09, to "Merge the backport-fix part 1 pull request (#744) into main?"). Part 1 of issue 520; the issue stays open for part 2.
