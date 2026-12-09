@@ -553,3 +553,13 @@ Host decision open to the owner's veto (listed, not decided here): a workspace P
 ### Findings
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 14:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+"yes, merge 741" (owner, 2026-12-09). D13 (a workspace PR without --type stops on a malformed project settings file) stands, not vetoed.
