@@ -310,3 +310,38 @@ Host decisions beyond the plan (open to the owner's veto): listings carry the fu
 The 5a listing block was run once against a stubbed `curl` (GitLab user 404 then group, two pages; Gitea paging with a capped page size; a failing page 2 stops and removes the partial listing; a host answering neither API stops); no real host was reached.
 
 Tests run (not the full pass): `test_inspiration_sources.sh` 58 passed, 0 failed; `test_skill_paths.sh` 321 passed, 0 failed; `test_generate_script_reference.sh` 72 passed, 0 failed; `test_script_tests_hook_scope.sh` 525 passed, 0 failed; `test_plugin_manifest.sh` 12 passed, 0 failed; `test_design_anchors.sh` 82 passed, 0 failed. `suites_for_files.sh` selects `test_inspiration_sources.sh` for the script and SKILL.md, so no `# covers:` line was added. Pre-commit passed on each commit (SKIP=validate-script-tests).
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-09 15:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-730 at `f6637e36`
+**Base**: main
+**Depth**: Deep (reason: new script handling untrusted remote data, ~1.7k lines across script, skill, design and knowledge docs)
+**Must-fix**: 6 | **Suggestions**: 11
+**Round**: 1 | **Ship**: continue — round 1: 6 must-fix; first round always re-reviews after fixes
+
+Specialists: static analysis (shellcheck clean on the script; the suite's SC2319 warnings are the pattern other suites use and pre-commit accepts), governance, plan drift, Claude adversarial, Gemini and Codex (both completed). `test_inspiration_sources.sh` 58 passed, 0 failed; neither the suite nor the script reaches a network host. The listing block's failure path (any failed page removes the partial listing, nothing recorded) holds on reading for GitHub, GitLab and Gitea. Dropped: Gemini's missing design change-log row (main's `docs/design.md` has none), Codex's concurrent-writer lost update (one run writes at a time).
+
+Host decisions in the Implementation entry: full `owner/repo` on every host, record-visit's extra refusals, missing digest as baseline, re-probe each check and stop rather than demote, register's kind check are sound. Two to add to that list for the owner: Gitea/Forgejo organisations are listed through `users/<org>/repos`, not the plan's `orgs/<org>/repos`; and whether a private source's interest areas may go into a web search (step 7a).
+
+### Findings
+- [ ] (must-fix) `--filter` tokens split unquoted with globbing on: `*`/`beta-*` expand against the cwd's files, so new repositories go unreported and are then recorded as known; split with globbing off and test from a folder holding a matching file — `.agent/scripts/inspiration_sources.sh:215`
+- [ ] (must-fix) `register` creating a new registry races: the pipeline's right side `cat > "$registry"` creates the file while the left side still tests `-e`, so `projects:` can be lost; decide existence once and write through a temp file — `.agent/scripts/inspiration_sources.sh:486-498`
+- [ ] (must-fix) `producer | replace_file` moves the temp file over the target even when the producer (awk, the register block) failed, so a failure clobbers the digest or registry with partial output; write the producer to the temp file and move only on its success — `.agent/scripts/inspiration_sources.sh:87-93` (callers 278, 341, 410, 497)
+- [ ] (must-fix) Dedupe uses `producer | grep -q` under pipefail: an early match closes the pipe, the while-loop producer dies of SIGPIPE, the `if` is false and an already suggested or tracked URL is appended; collect the ids first or use a non-early-exit match — `.agent/scripts/inspiration_sources.sh:393,400`
+- [ ] (must-fix) `register` writes entry values as plain YAML scalars: a description like `Review: loops`, a ` #` or a leading `*&[{` gives an invalid or different registry that is then committed; quote scalar values or refuse them — `.agent/scripts/inspiration_sources.sh:456-495`
+- [ ] (must-fix) Step 7a's template puts a URL and reason from a web search inside double quotes (`--url "<url>" --reason "<one line>"`), so `$(...)` or a backtick in them runs; pass them through files written with the file-writing tool (`--url-file`/`--reason-file`) or single quotes with `'` refused — `.claude/skills/inspiration-tracker/SKILL.md:742-745`
+- [ ] (suggestion) Headings with trailing whitespace or CRLF pass the `[[:space:]]*$` checks but miss `add_to_section`'s exact match, so a second `## Pending Review` / `## Known Repositories` is written; use one matcher (committed files are trimmed by pre-commit, private ones are not) — `.agent/scripts/inspiration_sources.sh:137,145`
+- [ ] (suggestion) `suggest` takes any file named `suggestions.md` (no check that it is in the private folder or outside a work tree), `mv` replaces a symlinked target with a regular file, and a new `suggestions.md` is created before the exit-4 dedupe — `.agent/scripts/inspiration_sources.sh:373-390`
+- [ ] (suggestion) `--help` prints lines 9-50 and cuts register's description and the exit codes; print 9-60 — `.agent/scripts/inspiration_sources.sh:70`
+- [ ] (suggestion) `suites_for_files.sh` does not select `test_inspiration_sources.sh` for SKILL.md (checked; the Implementation entry says it does); add the `# covers:` line — `.agent/scripts/tests/test_inspiration_sources.sh:3`
+- [ ] (suggestion) GitLab group retry fires on a 404 from any page, not only page 1; restrict it to the first request — `.claude/skills/inspiration-tracker/SKILL.md:463`
+- [ ] (suggestion) Listing robustness: no page cap if a host ignores `page`; the GitLab probe accepts any 200 (an HTML catch-all), so check for a JSON array and add `--max-time` — `.claude/skills/inspiration-tracker/SKILL.md:440-455`
+- [ ] (suggestion) `norm_url` lowercases paths and strips `.git` from website URLs (distinct pages deduped), the URL grep keeps trailing `)`/`.`, and `registry_ids` strips quotes before the inline comment — `.agent/scripts/inspiration_sources.sh:168-198,393`
+- [ ] (suggestion) `new-repos` prints a repository twice when pages overlap; `clone-dir` refuses sourcehut's `~user` while the add flow takes any host's repository URL — `.agent/scripts/inspiration_sources.sh:234-245,424`
+- [ ] (suggestion) Step 7a's block always shows the private `--known`, relying on prose to drop it; step 11 called from a private run that adds a public source has no skill worktree to reuse — `.claude/skills/inspiration-tracker/SKILL.md:742-745,882-884`
+- [ ] (suggestion) Gitea/Forgejo organisations listed through `users/<org>/repos` instead of the plan's `orgs/<org>/repos`: record it among the host decisions — `.claude/skills/inspiration-tracker/SKILL.md:466`
+- [ ] (suggestion) Owner call: step 7a may send a private source's interest areas to a web search; the private research rule does not cover queries — `.claude/skills/inspiration-tracker/SKILL.md:734-738`
