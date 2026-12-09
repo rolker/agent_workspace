@@ -296,6 +296,17 @@ check "a URL with a blank is refused" "$([[ $RC -eq 2 ]]; echo $?)"
 runp "$WS" suggest --file "$SG" --url https://example.com/y --reason $'two\nlines'
 check "a reason of two lines is refused" "$([[ $RC -eq 2 ]] && cmp -s "$SG" "$T/before"; echo $?)"
 
+printf '# Suggested sources\r\n\r\n## Pending Review\r\n\r\n## Skipped\r\n' > "$SG"
+runp "$WS" suggest --file "$SG" --url https://example.com/crlf --reason r
+check "a CRLF Pending Review heading is found: no second one is written" \
+    "$([[ $RC -eq 0 && "$(grep -c '^## Pending Review' "$SG")" -eq 1 ]] && grep -qF 'https://example.com/crlf' "$SG"; echo $?)" "rc=$RC $(cat -A "$SG")"
+CK="$T/inspiration_ck_digest.md"
+printf '%s\n' '# Inspiration Digest: ck' '' '## Known Repositories  ' '' '- acct/alpha (first seen 2026-12-01)' '' '## Pending Review' > "$CK"
+printf 'acct/alpha\tfalse\tfalse\nacct/new\tfalse\tfalse\n' > "$T/ck.tsv"
+run record-known --digest "$CK" --listing "$T/ck.tsv" --date 2026-12-09
+check "a Known Repositories heading with trailing blanks is found: no second one is written" \
+    "$([[ $RC -eq 0 && "$(grep -c '^## Known Repositories' "$CK")" -eq 1 ]] && grep -qxF -- '- acct/new (first seen 2026-12-09)' "$CK"; echo $?)" "rc=$RC $(cat "$CK")"
+
 echo "TEST: clone-dir"
 run clone-dir --host github.com --repo a/b
 check "github.com keeps the inspiration/<owner>/<repo> form" "$([[ "$OUT" == inspiration/a/b ]]; echo $?)" "$OUT"

@@ -136,16 +136,19 @@ known_names() {  # <digest>
 add_to_section() {  # <file> <heading> <text-file> [<sep>]
     local f="$1" heading="$2" text="$3" sep="${4:-0}"
     awk -v heading="$heading" -v textfile="$text" -v sep="$sep" '
+        # A heading is matched with its trailing blanks (and a CR) ignored,
+        # as the section checks elsewhere match it.
+        function trim(s) { sub(/[[:space:]]+$/, "", s); return s }
         function p(s) { print s; lastp = s; printed = 1 }
         function emit_text(   line) {
-            if (lastp == heading || (sep && lastp != "")) p("")
+            if (trim(lastp) == heading || (sep && trim(lastp) != "")) p("")
             while ((getline line < textfile) > 0) p(line)
             close(textfile)
         }
         function flush_blanks() { while (blanks > 0) { p(""); blanks-- } }
         BEGIN { has = 0 }
         { lines[NR] = $0 }
-        $0 == heading { has = 1 }
+        trim($0) == heading { has = 1 }
         END {
             insec = 0; done = 0; blanks = 0; printed = 0
             for (i = 1; i <= NR; i++) {
@@ -161,7 +164,7 @@ add_to_section() {  # <file> <heading> <text-file> [<sep>]
                     flush_blanks()
                 }
                 p(l)
-                if (has && !done && l == heading) { insec = 1 }
+                if (has && !done && trim(l) == heading) { insec = 1 }
             }
             if (!done) {
                 if (has) emit_text()
