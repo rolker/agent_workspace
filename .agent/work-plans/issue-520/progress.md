@@ -406,3 +406,20 @@ Part 1 only (part 2 deliberately absent, not flagged). Round-1 fixes checked aga
 - test_records_write_gate.sh: 68 passed, 0 failed
 - test_worktree_create.sh: PASS: 120, FAIL: 0
 - test_ros2_colcon.sh: Results: 1924 passed, 0 failed, 0 skipped
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-09 14:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-520 at `4e6d5504`
+**Base**: main
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings; both round-2 must-fix items fixed and tested
+
+Cross-model: skipped (round-3 convergence check, per handoff). Checked: issue_repo.sh exit 5 (and a timeout, 124/137 mapped to 5) returns 4 before any ls-remote or fetch, suite asserts exit 4, nothing copied, no FETCH_HEAD (428f5173); records_ref_file header rewritten for the current design (c9a97069); ls-tree mode check refuses 120000/160000 with exit 1, folder stays exit 3, new symlink case (122035bb). Merge 4e6d5504 takes main's dropped Change log; no conflict residue. shellcheck clean; test_records_ref_fallback.sh 108/0, test_resolve_work_plans_dir.sh 113/0 (run one at a time).
+
+### Findings
+- [ ] No issues found. LGTM.
