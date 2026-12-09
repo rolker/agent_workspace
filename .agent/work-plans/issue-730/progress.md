@@ -79,3 +79,13 @@ issue: 730
 - [ ] Write the suggestion step so nothing is appended to a registry or the private list in it: suggestions are shown (and written to the digest or a suggestions note) and an owner's yes, taken one source at a time, goes through the existing add flow (step 11), which already asks public or private. A suggestion that was drawn from a private source or private topic stays private (shown in the conversation or kept in the private folder), per the Private sources rule. A run with no one to ask (dispatched phase, unattended) lists suggestions and adds none.
 - [ ] Say what the first version does for an account on a host it cannot list, and keep the clone-origin check, which strips only `github.com`, out of the account path (an account has no clone; the repositories the owner picks to survey go through the existing repository flow).
 - [ ] Treat fetched website text as data: summarise what the page shows, quote nothing, store no page text, note the date and the URL.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 14:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (issue-actions: the eight Actions keep the issue's scope)
+**After**: issue-actions
+**Decision**: proceed
+
+Direction for the plan: do not narrow "forge means any git host" to GitHub only (the owner is moving away from GitHub-only mechanisms). Name the hosts whose account listing the first version supports, and give every other host a working route rather than a refusal where one exists (for example, following the account's public page as a website source); any remaining narrowing is listed for the owner as a question, not decided. Implementation waits until PR 741 (issue 728) merges and this branch merges main.
