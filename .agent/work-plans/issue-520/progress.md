@@ -250,3 +250,35 @@ The revision answers the first review's findings 1, 2, 3, 6 and 7 at code level,
 **Decision**: proceed
 
 Implement part 1 only (plan steps 1-7), as the first pull request, "Part of #520". Directions for part 1 from the second Plan Review: (a) issue_checkout_guard refuses to read the copy from a package worktree: allow it or say so, with a test; (b) the merged-PR lookup through gh takes -R from issue_repo.sh, with a defined result when there is no GitHub repository; (c) records_ref_file prints one output shape; (d) fix the stale plan text (Prior Art's -x trailer claim, principle names in the self-check). Part 2's must-fix (every timeline writer still writes progress.md; the owner's merge is a Checkpoint, not a Merge entry) and its worktree-lookup should-fix are left for the part 2 plan revision.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-09 13:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-520 at `21f44878`
+
+Part 1 only (plan steps 1-7); part 2 not started.
+
+- `records_ref_file <N> plan|progress --into <dir> [<from-dir>]` in `_resolve_work_plans_dir.sh`, and the wrapper `records_ref_file.sh` (kind defaults to progress). One output line `<source><TAB><path>`: `local` when the checkout has the file (nothing fetched), else `origin/<ref>` and a 0444 copy at `<into>/.agent/work-plans/issue-N/<kind>.md` with a marker `<into>/.agent/records-ref`. Lookup: ls-remote for origin's default branch, fetch of every branch (no stale ref read), origin/<default>, then the base of the newest merged PR closing N (`gh pr list -R github.com/<issue_repo.sh N>`, confirmed by closingIssuesReferences). Exit 3 on no ref (normal; also when no GitHub repository, saying only the default branch was searched, no gh call); exit 4 when origin or gh does not answer; exit 1 usage or a refusal. `--into` is the caller's (mktemp -d, in no git checkout, removed by its own trap).
+- Direction (a): `issue_checkout_guard` accepts a read of a copy marked for the same issue from a package worktree; an unmarked copy or one marked for another issue is still refused. `records_path --write` still refuses the copy (in no git checkout).
+- Direction (b): gh takes `-R` from `issue_repo.sh`; no GitHub repository gives exit 3 with the reason, gh not answering gives exit 4.
+- Direction (c): one output shape. Plan step 4's `round --from-ref` dropped: `round`, `next` and `progress_read.py` already take the copy's path (second review, note 5).
+- Direction (d): plan's Prior Art (-x trailer) and self-check principle names fixed; plan part 1 text updated to what was built.
+- `dispatch_phase.sh` and `review_progress.sh` unchanged (no default read, no routing change).
+- Docs: `docs/design.md` Review loop and timeline bullet (available, not routed) and change-log row; run-issue step 13 note; script reference regenerated. `test_records_sandbox.sh` counts `records_ref_file` as a records lookup. Roadmap line for #520 left open.
+
+Suites run (each with bash, all exit 0):
+- test_records_ref_fallback.sh (new): === Results: 54 passed, 0 failed ===
+- test_records_sandbox.sh: 144 passed, 0 failed
+- test_resolve_work_plans_dir.sh: === Results: 113 passed, 0 failed ===
+- test_skill_paths.sh: 298 passed, 0 failed
+- test_records_write_gate.sh: 68 passed, 0 failed
+- test_dispatch_phase.sh: 244 passed, 0 failed
+- test_merge_pr_gate.sh: 259 passed, 0 failed
+- test_cross_model_review.sh: === Results: 891 passed, 0 failed ===
+- test_merge_pr_skill.sh: 138 passed, 0 failed
+- test_merge_pr.sh: === Results: 187 passed, 0 failed ===
+- test_project_file.sh: === Results: 954 passed, 0 failed ===
+- test_package_issue_loop.sh: 238 passed, 0 failed
+- test_worktree_create.sh: PASS: 120, FAIL: 0
+- test_ros2_colcon.sh: === Results: 1924 passed, 0 failed, 0 skipped ===
