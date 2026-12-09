@@ -56,8 +56,10 @@
 #       The one writer of a registry entry. Refuses unless --confirmed equals
 #       --name (the owner's yes for that source), a name the registry holds,
 #       and an entry whose fields do not fit its kind. The entry file holds
-#       the entry's fields, unindented (`kind: website`, `url: ...`); they
-#       are appended under `projects:` (the file is created when missing).
+#       the entry's fields, unindented (`kind: website`, `url: ...`), with
+#       list items as `  - item` lines under an empty key; block and flow
+#       values are refused. They are appended under `projects:` (the file
+#       is created when missing), each value and item a quoted YAML scalar.
 #       This only stops an accidental append: the rule that a source joins
 #       a list only on the owner's yes is the skill's (step 11).
 #
@@ -72,7 +74,8 @@ PROG="inspiration_sources.sh"
 die() { echo "$PROG: $*" >&2; exit 2; }
 
 usage() {
-    sed -n '9,50p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    # The header from `Usage:` through the exit codes, however long it grows.
+    sed -n '/^# Usage:$/,/^# Run the tests:/p' "${BASH_SOURCE[0]}" | sed -e '$d' -e 's/^# \{0,1\}//' >&2
     exit 2
 }
 

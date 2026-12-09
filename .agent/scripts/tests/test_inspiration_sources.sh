@@ -8,7 +8,10 @@
 # never a registry or a private list, host-keyed clone paths, and the
 # registry append that needs --confirmed.
 #
-# Hermetic: every file under one mktemp -d, no network, neutral names.
+# Hermetic: every file under one mktemp -d, no network, neutral names. It
+# also reads the skill's step 7a, which must pass web text to `suggest` in
+# files, never inside quotes on a command line.
+# covers: .claude/skills/inspiration-tracker/SKILL.md
 #
 # Run: bash .agent/scripts/tests/test_inspiration_sources.sh
 
@@ -306,6 +309,18 @@ printf 'acct/alpha\tfalse\tfalse\nacct/new\tfalse\tfalse\n' > "$T/ck.tsv"
 run record-known --digest "$CK" --listing "$T/ck.tsv" --date 2026-12-09
 check "a Known Repositories heading with trailing blanks is found: no second one is written" \
     "$([[ $RC -eq 0 && "$(grep -c '^## Known Repositories' "$CK")" -eq 1 ]] && grep -qxF -- '- acct/new (first seen 2026-12-09)' "$CK"; echo $?)" "rc=$RC $(cat "$CK")"
+
+echo "TEST: the skill passes web text in files"
+SKILL="$SCRIPT_DIR/../../../.claude/skills/inspiration-tracker/SKILL.md"
+check "SKILL.md never passes --url or --reason on a command line" \
+    "$(! grep -nE -- '--(url|reason) ' "$SKILL" >/dev/null; echo $?)" "$(grep -nE -- '--(url|reason) ' "$SKILL")"
+check "SKILL.md's suggest calls use --url-file and --reason-file" \
+    "$([[ "$(grep -c -- 'suggest --file' "$SKILL")" -ge 2 && "$(grep -c -- '--url-file "<url file>" --reason-file "<reason file>"' "$SKILL")" -eq "$(grep -c -- 'suggest --file' "$SKILL")" ]]; echo $?)"
+
+echo "TEST: --help"
+run --help
+check "--help prints the whole usage: register's description and the exit codes" \
+    "$([[ $RC -eq 2 && "$ERR" == Usage:* && "$ERR" == *"the skill's (step 11)"* && "$ERR" == *"10 baseline (new-repos)"* && "$ERR" != *"Run the tests"* ]]; echo $?)"
 
 echo "TEST: clone-dir"
 run clone-dir --host github.com --repo a/b
