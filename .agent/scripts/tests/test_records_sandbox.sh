@@ -282,7 +282,9 @@ mapfile -t NAMES < <(printf '%s\n' "${STATIC[@]}" "${DYN[@]}" | sort -u)
 pass "the guard covers ${#NAMES[@]} records scripts: ${NAMES[*]}"
 
 # scan_text <names-file> <file>...: print `<file>:<line>: <text>` for each
-# line that names a records script through the real scripts folder.
+# line that names a records script through the real scripts folder. Exits
+# non-zero (awk's own status) when it cannot read a file, or 2 when the
+# names file is unreadable or empty, so a failed read is never a clean scan.
 scan_text() {
     local names="$1"
     shift
@@ -306,7 +308,11 @@ scan_text() {
             return 0
         }
         BEGIN {
-            while ((getline n < names_file) > 0) if (n != "") alt = alt (alt == "" ? "" : "|") esc(n)
+            while ((r = (getline n < names_file)) > 0) if (n != "") alt = alt (alt == "" ? "" : "|") esc(n)
+            if (r < 0 || alt == "") {
+                print "scan_text: cannot read a records script name from " names_file > "/dev/stderr"
+                exit 2
+            }
             tail = "(" alt ")([^A-Za-z0-9_.]|$)"
             path = "([^[:space:]\"]*/)?"
         }
@@ -382,13 +388,25 @@ printf '%s\n' \
     'if cp "$SCRIPT_DIR/../review_progress.sh" "$sb/"; then echo ok; fi' \
     'x="$(cp "$RS_REAL_SCRIPTS/dispatch_phase.sh" "$sb/" 2>&1)"' \
     > "$SYN/clean.sh"
-got="$(scan_text "$NAMES_FILE" "$SYN/flagged.sh" | sed -E 's/^[^:]*:([0-9]+):.*/\1/' | tr '\n' ' ')"
+raw="$(scan_text "$NAMES_FILE" "$SYN/flagged.sh")" || fail "scan: scan_text failed on flagged.sh"
+got="$(sed -E 's/^[^:]*:([0-9]+):.*/\1/' <<< "$raw" | tr '\n' ' ')"
 want="1 2 3 4 5 7 9 11 12 13 14 15 "
 [[ "$got" == "$want" ]] && pass "scan: flags every real-folder call (lines $want)" \
     || fail "scan: flagged lines '$got', expected '$want'"
-got="$(scan_text "$NAMES_FILE" "$SYN/clean.sh")"
-[[ -z "$got" ]] && pass "scan: comments, copies, sandbox copies, quoted text and other scripts are not flagged" \
+got="$(scan_text "$NAMES_FILE" "$SYN/clean.sh")"; rc=$?
+[[ "$rc" -eq 0 && -z "$got" ]] && pass "scan: comments, copies, sandbox copies, quoted text and other scripts are not flagged" \
     || fail "scan: flagged clean lines: $got"
+
+out="$(scan_text "$NAMES_FILE" "$SYN/clean.sh" "$SYN/no-such-file.sh" 2>&1)"; rc=$?
+[[ "$rc" -ne 0 ]] && pass "scan: an unreadable suite file makes scan_text fail (rc=$rc)" \
+    || fail "scan: scan_text passed with an unreadable file (out=$out)"
+out="$(scan_text "$RS_ROOT/no-such-names" "$SYN/flagged.sh" 2>&1)"; rc=$?
+[[ "$rc" -eq 2 && "$out" == *"cannot read a records script name"* ]] \
+    && pass "scan: a missing names file makes scan_text fail" || fail "scan: missing names file (rc=$rc out=$out)"
+: > "$RS_ROOT/empty-names"
+out="$(scan_text "$RS_ROOT/empty-names" "$SYN/flagged.sh" 2>&1)"; rc=$?
+[[ "$rc" -eq 2 && "$out" == *"cannot read a records script name"* ]] \
+    && pass "scan: an empty names file makes scan_text fail" || fail "scan: empty names file (rc=$rc out=$out)"
 
 echo "TEST: no suite runs a records script through the real scripts folder"
 shopt -s nullglob
@@ -411,7 +429,11 @@ RUN_RE='(^|[[:space:];&|(])(bash|sh|source|exec|[.])[[:space:]]'
 declare -A TEXT_READ_USED=()
 for f in "${SCANNED[@]}"; do
     base="$(basename "$f")"
-    hits="$(scan_text "$NAMES_FILE" "$f")"
+    hits="$(scan_text "$NAMES_FILE" "$f" 2>&1)"; rc=$?
+    if [[ "$rc" -ne 0 ]]; then
+        fail "$base: the scan could not read it (rc=$rc): $hits"
+        continue
+    fi
     left=""
     while IFS= read -r h; do
         [[ -z "$h" ]] && continue

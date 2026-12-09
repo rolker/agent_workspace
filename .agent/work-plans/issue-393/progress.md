@@ -871,7 +871,7 @@ Scope: only `.agent/scripts/tests/` and the issue-393 plan and progress change. 
 - [x] (suggestion, codex) Unset GIT_DIR/GIT_WORK_TREE/GIT_INDEX_FILE/GIT_COMMON_DIR in the helper so a suite run directly from a hook cannot reach the caller's repository; this predates the change and the runner already does it — `.agent/scripts/tests/_records_sandbox.sh:71`
 - [x] (suggestion, codex) `_rs_need_ws` accepts any folder that has `.agent/projects.local`; require the path to be under `$RS_ROOT` — `.agent/scripts/tests/_records_sandbox.sh:89`
 - [x] (suggestion, codex) The `cp` exemption skips the whole line, so `cp a b && bash "$SCRIPT_DIR/../progress_append.sh"` passes. Exempt only the cp command's own words and add synthetic cases (no current suite has such a line) — `.agent/scripts/tests/test_records_sandbox.sh:213`
-- [ ] (suggestion, codex) Check `scan_text`'s exit status so an awk read failure is not reported as a pass — `.agent/scripts/tests/test_records_sandbox.sh:293`
+- [x] (suggestion, codex) Check `scan_text`'s exit status so an awk read failure is not reported as a pass — `.agent/scripts/tests/test_records_sandbox.sh:293`
 
 ## Checkpoint
 **Status**: complete
