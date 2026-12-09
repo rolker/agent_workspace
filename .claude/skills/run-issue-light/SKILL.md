@@ -47,6 +47,28 @@ and `merged`. Write `asked` immediately before any message that waits on
 him, and `answered` as soon as his answer arrives. This applies to every
 question, not only the merge question.
 
+## Identity
+
+Shell state does not carry over between tool calls. So every command chain
+that commits, appends a progress entry, opens the pull request or comments
+on GitHub starts with the agent identity, in the worktree, using your own
+model id:
+
+```bash
+source .agent/scripts/set_git_identity_env.sh --agent claude-code "<your model id>" && <the command>
+```
+
+`progress_append.sh` and `gh_create_pr.sh` exit without it.
+
+## Failing suites
+
+A suite that fails after your change is fixed before the pull request is
+published, or after the fix pass before the merge question. A suite that
+also fails on `main`, run there unchanged, is not yours: name it, with the
+`main` result, in the progress entry and in the merge question. Pull
+requests get no CI wait here and the override skips the merge gate, so
+nothing else stops a failure.
+
 ## Steps
 
 1. **Start.** `/start-task --issue <N> --type workspace`, then the `start`
@@ -65,8 +87,14 @@ question, not only the merge question.
    says: "Light-level trial (issue 544): one review, no plan."
 4. **One review.** Write the `review-start` line. Run
    `/review-code <pull request number>` in a fresh sub-agent (the Agent
-   tool), so the lead reviewer is not the author. When it returns, write
-   `review-end`.
+   tool), so the lead reviewer is not the author. Its prompt names:
+   - the worktree path;
+   - the identity line above, with the sub-agent's own model id;
+   - `SKIP=validate-script-tests` for its progress commit;
+   - that it does not push, post to GitHub or fix anything, and reports
+     the verdict, each finding, the tier and the outside reviewers.
+
+   When it returns, write `review-end`.
    review-code picks the depth itself. Pass `standard` when the change is
    text that states facts about code or scripts (docs, skill text) and the
    review would otherwise classify as Light: the GeoZui4D trial found that
