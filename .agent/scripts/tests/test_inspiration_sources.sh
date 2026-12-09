@@ -130,11 +130,11 @@ mkdir -p "$T/reg"
 printf '%s\n' 'projects:' '  one:' '    type: inspiration' '    repo: a/one' '    description: One' > "$T/reg/inspiration_registry.yml"
 printf '%s\n' 'kind: website' 'url: https://example.org/' 'description: A site' > "$T/reg/e.yml"
 cp "$T/reg/inspiration_registry.yml" "$T/before"
-shim_run 's/^/    /' register --registry "$T/reg/inspiration_registry.yml" --name two --entry-file "$T/reg/e.yml" --confirmed two
+shim_run 'mode=emit' register --registry "$T/reg/inspiration_registry.yml" --name two --entry-file "$T/reg/e.yml" --confirmed two
 check "register: a failed producer leaves the registry byte-identical" \
     "$([[ $RC -ne 0 ]] && cmp -s "$T/reg/inspiration_registry.yml" "$T/before"; echo $?)" "rc=$RC"
 mkdir -p "$T/reg/new"
-shim_run 's/^/    /' register --registry "$T/reg/new/inspiration_registry.yml" --name two --entry-file "$T/reg/e.yml" --confirmed two
+shim_run 'mode=emit' register --registry "$T/reg/new/inspiration_registry.yml" --name two --entry-file "$T/reg/e.yml" --confirmed two
 check "register: a failed producer creates no registry" \
     "$([[ $RC -ne 0 && ! -e "$T/reg/new/inspiration_registry.yml" ]]; echo $?)" "rc=$RC"
 check "no temporary file is left beside the targets" \
@@ -271,12 +271,12 @@ run register --registry "$NR_" --name acct --entry-file "$E" --confirmed other
 check "a wrong --confirmed: refused, nothing written" "$([[ $RC -eq 2 && ! -e "$NR_" ]]; echo $?)"
 run register --registry "$NR_" --name acct --entry-file "$E" --confirmed acct
 check "--confirmed equal to --name: appended (registry created)" \
-    "$([[ $RC -eq 0 ]] && grep -qx 'projects:' "$NR_" && grep -qx '  acct:' "$NR_" && grep -qx '      - review loops' "$NR_"; echo $?)" "$ERR"
+    "$([[ $RC -eq 0 ]] && grep -qx 'projects:' "$NR_" && grep -qx '  acct:' "$NR_" && grep -qxF "      - 'review loops'" "$NR_"; echo $?)" "$ERR"
 # While a new registry is being written it does not exist yet: it appears
 # whole or not at all, so no reader (and no second step of the same
 # write) can find it half made.
 mkdir -p "$T/slow"
-(PATH="$T/bin:$PATH" SHIM_MATCH='s/^/    /' SHIM_MODE=slow \
+(PATH="$T/bin:$PATH" SHIM_MATCH='mode=emit' SHIM_MODE=slow \
     bash "$S" register --registry "$T/slow/inspiration_registry.yml" --name acct --entry-file "$E" --confirmed acct 2>/dev/null) &
 slow_pid=$!
 sleep 1
@@ -295,6 +295,30 @@ printf '%s\n' 'kind: website' 'url: https://example.org/' 'description: A site' 
 run register --registry "$NR_" --name site --entry-file "$T/site.yml" --confirmed site
 check "a second entry is appended after the first" \
     "$([[ $RC -eq 0 && "$(grep -c '^  [a-z]*:$' "$NR_")" -eq 2 ]] && head -c "$(stat -c %s "$T/before")" "$NR_" | cmp -s - "$T/before"; echo $?)" "$ERR"
+QR="$T/quote/inspiration_registry.yml"; mkdir -p "$T/quote"
+printf '%s\n' 'kind: website' 'url: https://example.org/q' "description: Review: loops # it's *bold*" \
+    'interest_areas:' '  - &anchor item' '  - "already: quoted"' > "$T/q.yml"
+run register --registry "$QR" --name q --entry-file "$T/q.yml" --confirmed q
+check "values with ': ', ' #', a quote or a leading & are written as quoted scalars" \
+    "$([[ $RC -eq 0 ]] && grep -qxF "    description: 'Review: loops # it''s *bold*'" "$QR" \
+        && grep -qxF "      - '&anchor item'" "$QR" && grep -qxF '      - "already: quoted"' "$QR" \
+        && grep -qxF "    url: 'https://example.org/q'" "$QR"; echo $?)" "$ERR $(cat "$QR" 2>/dev/null)"
+if python3 -c 'import yaml' 2>/dev/null; then
+    check "the registry parses back to the strings given" \
+        "$(python3 -c 'import sys, yaml
+e = yaml.safe_load(open(sys.argv[1]))["projects"]["q"]
+sys.exit(0 if e["description"] == "Review: loops # it'"'"'s *bold*" and e["interest_areas"] == ["&anchor item", "already: quoted"] else 1)' "$QR"; echo $?)"
+fi
+run suggest --file "$T/inspiration_acct_digest.md" --url https://example.org/q --reason dup --known "$QR"
+check "a quoted url is still found as tracked" "$([[ $RC -eq 4 ]]; echo $?)" "rc=$RC"
+cp "$QR" "$T/before"
+for bad in 'interest_areas: [a, b]' 'description: |' 'description: "unbalanced' '  - orphan item' 'Description: capital key'; do
+    printf '%s\n' 'kind: website' 'url: https://example.org/b' 'description: d2' > "$T/b.yml"
+    [[ "$bad" == description:* ]] && printf '%s\n' 'kind: website' 'url: https://example.org/b' > "$T/b.yml"
+    printf '%s\n' "$bad" >> "$T/b.yml"
+    run register --registry "$QR" --name b --entry-file "$T/b.yml" --confirmed b
+    check "an entry line '$bad' is refused, nothing written" "$([[ $RC -eq 2 ]] && cmp -s "$QR" "$T/before"; echo $?)" "rc=$RC"
+done
 run register --registry "$T/other.yml" --name site --entry-file "$T/site.yml" --confirmed site
 check "a file not named inspiration_registry.yml is refused" "$([[ $RC -eq 2 && ! -e "$T/other.yml" ]]; echo $?)"
 

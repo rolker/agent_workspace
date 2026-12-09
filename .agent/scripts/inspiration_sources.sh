@@ -203,6 +203,61 @@ registry_ids() {  # <registry>
     ' "$1" | while IFS= read -r id; do norm_url "$id"; done
 }
 
+# Read an entry file. mode=check validates it against its kind and prints
+# `ok`; mode=emit prints its lines for the registry, indented, with every
+# value and list item a quoted YAML scalar (a value already quoted is kept
+# as written), so text such as `Review: loops`, ` # ` or a leading `*` or
+# `&` stays the plain string it was meant to be. Block (`|`, `>`) and flow
+# (`[`, `{`) values are refused: write a list as `- item` lines.
+# shellcheck disable=SC2016  # awk code, not shell
+ENTRY_AWK='
+    function quoted(v) { return v ~ /^\047([^\047]|\047\047)*\047$/ || v ~ /^"([^"\\]|\\.)*"$/ }
+    function unq(v) {
+        if (v ~ /^\047([^\047]|\047\047)*\047$/) { v = substr(v, 2, length(v) - 2); gsub(/\047\047/, "\047", v); return v }
+        if (v ~ /^"([^"\\]|\\.)*"$/) return substr(v, 2, length(v) - 2)
+        return v
+    }
+    function q(v) { if (quoted(v)) return v; gsub(/\047/, "\047\047", v); return "\047" v "\047" }
+    function err(m) { print "entry line " NR ": " m > "/dev/stderr"; bad = 1 }
+    function shape(v, what) {
+        if (!quoted(v) && v ~ /^[|>[{]/) { err(what " is a block or flow value; write a list as `- item` lines"); return 0 }
+        if (!quoted(v) && v ~ /^["\047]/) { err(what " has an unbalanced quote"); return 0 }
+        return 1
+    }
+    /^[[:space:]]*$/ { next }
+    /^[[:space:]]*#/ { if (mode == "emit") print "    " $0; next }
+    /^[a-z_]+:([[:space:]]|$)/ {
+        k = $0; sub(/:.*/, "", k)
+        v = $0; sub(/^[^:]*:[[:space:]]*/, "", v); sub(/[[:space:]]+$/, "", v)
+        if (k in seen) err("field " k " is given twice")
+        seen[k] = 1
+        if (!shape(v, "field " k)) next
+        val[k] = unq(v); listkey = (v == "" ? k : "")
+        if (mode == "emit") print "    " k ":" (v == "" ? "" : " " q(v))
+        next
+    }
+    /^[[:space:]]+- / {
+        if (listkey == "") { err("a list item under no empty key"); next }
+        it = $0; sub(/^[[:space:]]+-[[:space:]]+/, "", it); sub(/[[:space:]]+$/, "", it)
+        if (!shape(it, "the item")) next
+        if (mode == "emit") print "      - " q(it)
+        next
+    }
+    { err("not a field (key: value), a list item (  - item) or a comment") }
+    END {
+        if (bad) exit 2
+        if (mode == "emit") exit 0
+        kind = ("kind" in val) ? val["kind"] : "repository"
+        if (kind != "repository" && kind != "account" && kind != "website") { print "kind must be repository, account or website" > "/dev/stderr"; exit 2 }
+        need["repository"] = "type repo"; need["account"] = "host account"; need["website"] = "url"
+        n = split(need[kind] " description", req, " ")
+        for (i = 1; i <= n; i++) if (!(req[i] in val) || val[req[i]] == "") { print "a " kind " entry needs " req[i] > "/dev/stderr"; exit 2 }
+        if (kind == "repository" && val["type"] != "fork" && val["type"] != "inspiration") { print "type must be fork or inspiration" > "/dev/stderr"; exit 2 }
+        if (kind != "repository" && ("type" in val) && val["type"] != "inspiration") { print "an " kind " entry is inspiration-style only" > "/dev/stderr"; exit 2 }
+        print "ok"
+    }
+'
+
 # --- subcommands -------------------------------------------------------------
 
 cmd_new_repos() {
@@ -467,25 +522,10 @@ cmd_register() {
     [[ -n "$registry" ]] || die "--registry is required"
     [[ "$(basename -- "$registry")" == inspiration_registry.yml ]] || die "refused: $registry is not an inspiration_registry.yml"
     need_file --entry-file "$entry"
-    # The entry's fields: unindented keys, list items and continuation lines indented.
+    # The entry's fields: unindented `key: value` or `key:` lines, list
+    # items (`  - item`) under an empty key, and comment lines.
     local fields
-    fields="$(awk '
-        /^[[:space:]]*$/ { next }
-        /^[^ ]/ && !/^[a-z_]+:/ { print "entry line " NR " is not a field (key: value)" > "/dev/stderr"; bad = 1 }
-        /^[^ ]/ { k = $0; sub(/:.*/, "", k); if (k in seen) { print "entry field " k " is given twice" > "/dev/stderr"; bad = 1 } seen[k] = 1
-                  v = $0; sub(/^[^:]*:[[:space:]]*/, "", v); sub(/[[:space:]]+$/, "", v); val[k] = v }
-        END {
-            if (bad) exit 2
-            kind = ("kind" in val) ? val["kind"] : "repository"
-            if (kind != "repository" && kind != "account" && kind != "website") { print "kind must be repository, account or website" > "/dev/stderr"; exit 2 }
-            need["repository"] = "type repo"; need["account"] = "host account"; need["website"] = "url"
-            n = split(need[kind] " description", req, " ")
-            for (i = 1; i <= n; i++) if (!(req[i] in val) || val[req[i]] == "") { print "a " kind " entry needs " req[i] > "/dev/stderr"; exit 2 }
-            if (kind == "repository" && val["type"] != "fork" && val["type"] != "inspiration") { print "type must be fork or inspiration" > "/dev/stderr"; exit 2 }
-            if (kind != "repository" && ("type" in val) && val["type"] != "inspiration") { print "an " kind " entry is inspiration-style only" > "/dev/stderr"; exit 2 }
-            print "ok"
-        }
-    ' "$entry")" || die "the entry in $entry does not fit its kind; nothing written"
+    fields="$(awk -v mode=check "$ENTRY_AWK" "$entry")" || die "the entry in $entry does not fit its kind; nothing written"
     [[ "$fields" == ok ]] || die "the entry in $entry could not be read"
     # Whether the registry exists is decided once, here: every later step
     # follows this answer, so nothing can see a file a step below creates.
@@ -532,7 +572,7 @@ registry_text() {  # <exists> <registry> <name> <entry>
         echo "projects:"
     fi
     printf '  %s:\n' "$3"
-    sed -e '/^[[:space:]]*$/d' -e 's/^/    /' "$4" || return 1
+    awk -v mode=emit "$ENTRY_AWK" "$4" || return 1
 }
 
 # --- dispatch ----------------------------------------------------------------
