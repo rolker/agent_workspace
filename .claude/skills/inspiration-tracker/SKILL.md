@@ -191,22 +191,35 @@ step 2.
 
 A private source's clone lives at `<folder>/clones/<name>/` instead (see
 Private sources); every other clone lives in the workspace main tree's
-scratchpad at `$WS_ROOT/.agent/scratchpad/inspiration/<name>/` (gitignored), for
-a project's run too: a clone is a working copy, never a record, and the
+scratchpad at `$WS_ROOT/.agent/scratchpad/inspiration/<repo>/` (gitignored),
+for a project's run too: a clone is a working copy, never a record, and the
 scratchpad is outside every project repository. Using the main tree instead of
 the worktree means clones persist across skill worktree lifecycles, avoiding
 re-cloning on every run.
 
+The scratchpad is shared by every root, and each root's registry names its
+own entries, so two roots can use one `<name>` for different repositories.
+The clone is therefore keyed by the entry's `<repo>` (`owner/repo`), never
+by `<name>`, and an existing clone is used only when its origin is that
+repository; any other stops the run, naming both, and nothing is fetched or
+surveyed from it.
+
 ```bash
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
 MAIN_ROOT=$(git -C "$WS_ROOT" worktree list --porcelain | head -1 | sed 's/^worktree //')
-CLONE_DIR="$MAIN_ROOT/.agent/scratchpad/inspiration/<name>"
+REPO="<repo>"   # the entry's owner/repo
+CLONE_DIR="$MAIN_ROOT/.agent/scratchpad/inspiration/$REPO"
 if [ -d "$CLONE_DIR/.git" ]; then
-    cd "$CLONE_DIR" && git fetch origin
+    HAVE=$(git -C "$CLONE_DIR" remote get-url origin 2>/dev/null | sed -E 's#^.*github\.com[:/]##; s#\.git$##')
+    if [ "$HAVE" != "$REPO" ]; then
+        echo "STOP: $CLONE_DIR is a clone of '${HAVE:-no origin}', not $REPO" >&2
+        exit 1
+    fi
+    git -C "$CLONE_DIR" fetch origin
 else
-    git clone --depth=1 "https://github.com/<repo>.git" "$CLONE_DIR"
+    git clone --depth=1 "https://github.com/$REPO.git" "$CLONE_DIR"
 fi
-UPSTREAM_SHA=$(cd "$CLONE_DIR" && git rev-parse HEAD)
+UPSTREAM_SHA=$(git -C "$CLONE_DIR" rev-parse HEAD)
 ```
 
 ### 3. Create skill worktree
@@ -555,8 +568,9 @@ never put in a pull request, an issue or a comment.
   (step 7) and updated after decisions (step 9). This preserves research
   even if the conversation is interrupted.
 - **Scratchpad clones use the main tree** — all public clones live in the
-  workspace main tree's `.agent/scratchpad/inspiration/<name>/` (gitignored),
-  not the worktree, for a project's run too. This avoids re-cloning on every skill worktree run. Registry
+  workspace main tree's `.agent/scratchpad/inspiration/<repo>/` (gitignored,
+  keyed by the entry's `owner/repo`, so roots that use one name for different
+  repositories never share a clone), not the worktree, for a project's run too. This avoids re-cloning on every skill worktree run. Registry
   and digests are git-tracked and portable across machines.
 - **Shallow clones for reading, GitHub API for history** — local clones use
   `--depth=1` for speed; changelog tracking uses the GitHub compare API

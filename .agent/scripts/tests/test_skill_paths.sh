@@ -1363,6 +1363,15 @@ has "$TRK" "inspiration-tracker: the PR goes through the signing wrapper" \
 has "$TRK" "inspiration-tracker: a run ends with a summary for the owner, private-drawn text never committed" \
     '### 12. End-of-run summary' \
     'It is never committed, and never put in a pull request, an issue or a comment.'
+has "$TRK" "inspiration-tracker: shared public clones are keyed by the entry's repository and checked against it (#728)" \
+    'CLONE_DIR="$MAIN_ROOT/.agent/scratchpad/inspiration/$REPO"' \
+    'if [ "$HAVE" != "$REPO" ]; then' \
+    'never by `<name>`'
+if grep -nF 'scratchpad/inspiration/<name>' "$TRK" >/dev/null; then
+    fail "inspiration-tracker still keys a shared clone by <name>"
+else
+    pass "inspiration-tracker keys no shared clone by <name>"
+fi
 if grep -nE '^[[:space:]]*gh pr create' "$TRK" >/dev/null; then
     fail "inspiration-tracker still opens its PR with a bare gh pr create"
 else
