@@ -155,3 +155,11 @@ Sound structure: entry kinds, the tested script and the suggestion step answer e
 **Decision**: revise
 
 Revise per the Plan Review, all six must-fix and the watch item. Host decisions, open to the owner's veto: (D10) new-repository reports leave out forks and archived repositories by default, an entry's filter can include them; (D11) no committed suggestions file: public suggestions in the run summary and the digest's Pending Review, private ones in the private folder's suggestions.md; (finding 3) a repository picked from a GitLab or Gitea/Forgejo account is surveyed through plain git (clone by its https URL, origin checked against the full URL, history and diffs from git), with no gh calls. Open with the owner: whether following an account on any other host as a website page is acceptable for the first version.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-09 14:16 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-730/plan.md` at `9701a0da`
+
+Revision answering the first Plan Review (six must-fix, one watch) and the host checkpoint. Forks and archived repositories are dropped from new-repository reports by default (listing carries fork/archived columns, `filter` words include them, both tested). No committed suggestions file: `suggest` writes to a digest's Pending Review or a private `suggestions.md`, never a registry or private list. A non-GitHub repository entry gains `host` and is surveyed through plain git (https clone, full-URL origin check, no gh). Paging spelled out for GitLab and Gitea/Forgejo with failure recording nothing; GitLab row uses `<host>`; the unknown-host probe is up to two requests. `script_reference.md` is regenerated, not edited; suite mapping is checked via `suites_for_files.sh --dump` (a `# covers:` line in the test if needed). The self-check says `register --confirmed` only stops an accidental append and pairs private `register` with `private_folder.sh add source`. One open question remains: following an account on any other host as a website page.
