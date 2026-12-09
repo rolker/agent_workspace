@@ -272,3 +272,31 @@ Directions for implement, from the second Plan Review: (1) test that a package w
 docs/design.md Merge gate updated for --repo and an unreachable home.
 
 Suites run, each with bash from the worktree: test_checkpoint_269 43 passed, 0 failed; test_check_private_sources 46/0; test_dispatch_phase 244/0; test_fresh_clone_no_project 26/0; test_gh_create_issue PASS: 98 FAIL: 0; test_gh_create_pr PASS: 131 FAIL: 0; test_merge_pr_gate 259/0; test_merge_pr_root_resolution 6/0; test_merge_pr 187/0; test_merge_pr_skill 221/0; test_package_issue_loop 238/0; test_precommit_hook_path 30/0; test_project_documents 204/0; test_project_registry 429/0; test_records_sandbox 143/0; test_records_write_gate 68/0; test_ros2_colcon 1924/0; test_script_tests_hook_scope 524/0; test_sitrep_checks 312/0; test_skill_paths 314/0; test_user_tier_guard 72/0; test_user_tier_install 358/0; test_validate_workspace_stale 126/0; test_worktree_create PASS: 134 FAIL: 0; test_worktree_enter_stderr 35/0; test_worktree_main_root 250/0; test_worktree_remove 151/0.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-09 13:33 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-728 at `2eaf44be`
+**Base**: main
+**Depth**: Deep (reason: round 2, whole-diff classification: 22 files, +1729 -231; governance files AGENTS.md and design.md, enforcement scripts merge_pr.sh, worktree_create.sh, gh_create_pr.sh)
+**Must-fix**: 2 | **Suggestions**: 10
+**Round**: 2 | **Ship**: recommended — round 2: 2 mechanical must-fix (prev 5), not rising; fix and ship rather than another full round
+
+Round-1 fixes checked: all five must-fix findings are fixed as described, with tests (test_merge_pr_skill 221/0, test_gh_create_pr 131/0, test_worktree_remove 151/0, test_check_private_sources 46/0, test_skill_paths 314/0, test_worktree_create 134/0, rerun by the lead). Both must-fix findings below are in merge_pr.sh's auto-detection, one introduced by the fix round's answer to a round-1 suggestion.
+
+### Findings
+- [ ] (must-fix) A gh failure on the home repository is now only a warning when the PR number is found in the workspace or the root's repository, so the other same-numbered PR is merged when the home's research PR was meant (401/SSO/non-GitHub host); the workspace and root queries exit on the same failure (#173). Refuse when another repository has a hit, naming --repo (and --type workspace for a workspace PR), keep the not-found message as is; test (Claude adversarial, Codex) — `.agent/scripts/merge_pr.sh:684-704`
+- [ ] (must-fix) Without --repo, a skill/research-* or skill/inspiration-tracker-* PR found in the project root's own repository is merged as a report-only skill PR even when the home is another repository (PJ_HOME_ROOT set, PJ_HOME_SAME false) or the home lookup refused (PJ_HOME_ERR); such worktrees are only made in the home, and the --repo path refuses this case (tested there). Refuse it the same way in auto-detection; test (Gemini, Codex) — `.agent/scripts/merge_pr.sh:822-836`
+- [ ] (suggestion) Slug comparisons are case-sensitive (same_remote, the --repo home/root matches): Org/Repo vs org/repo gives a false collision or a package-PR refusal; compare lowercased slugs (Claude adversarial, Gemini) — `.agent/scripts/merge_pr.sh:474-482,621,629`
+- [ ] (suggestion) A git root with no origin whose home lookup refused exits with "no 'origin' remote" and never prints PJ_HOME_ERR; print it when set (Claude adversarial, Gemini) — `.agent/scripts/merge_pr.sh:513-518`
+- [ ] (suggestion) The home is accepted only when basename(git-common-dir) is .git, so a --separate-git-dir or submodule home is refused although records_home_root takes it as a main checkout; use git worktree list's first entry (Claude adversarial, Gemini) — `.agent/scripts/gh_create_pr.sh:178`, `.agent/scripts/worktree_remove.sh:354`
+- [ ] (suggestion) Clone re-key has no note to remove old inspiration/<name>/ clones (a name equal to an owner nests the new clone inside the old one); HAVE keeps a trailing slash and case; MAIN_ROOT is not checked non-empty (Claude adversarial, Gemini) — `.claude/skills/inspiration-tracker/SKILL.md:203-233`
+- [ ] (suggestion) After git fetch the block reads the clone's HEAD, which fetch does not move, so a reused clone surveys and records a stale SHA; reset to or read origin's fetched head (Codex) — `.claude/skills/inspiration-tracker/SKILL.md:228-232`
+- [ ] (suggestion) worktree_enter.sh/worktree_remove.sh --skill pick the newest skill-<project>-<skill>-* worktree, so with research worktrees open for two distros of one project, a resumed run's enter prints the other distro's worktree; filter by the home's git common dir (Codex) — `.agent/scripts/_worktree_helpers.sh:1107` (find_worktree_by_skill), `.agent/scripts/worktree_enter.sh:268`
+- [ ] (suggestion) The skills' WS_ROOT fallback is the relative "." and the commit/push chains cd into the worktree before using it; make it absolute before the cd (fails closed today) (Codex, Gemini) — `.claude/skills/research/SKILL.md:359`, `.claude/skills/inspiration-tracker/SKILL.md:454`
+- [ ] (suggestion) --repo <home> for a skill PR when the project cannot be resolved (several registered, no --project) or its home lookup refuses ends in the generic package-repository refusal; say why the home was not recognised (Gemini) — `.agent/scripts/merge_pr.sh:618`
+- [ ] (suggestion) The root-and-home collision tells the user to pass --repo, but --repo <root's own> merges the root's PR as a package PR (no project lookup under --repo) and refuses an onboard-project PR; say so or resolve the project there too (Gemini) — `.agent/scripts/merge_pr.sh:708-716`
+- [ ] (suggestion) No worktree_create test for a git root whose home_repo names a different repository (merge_pr's suite has one) (Gemini) — `.agent/scripts/tests/test_worktree_create.sh`
