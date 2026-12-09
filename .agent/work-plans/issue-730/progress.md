@@ -383,3 +383,43 @@ Each must-fix has a test in `test_inspiration_sources.sh` that was run against t
 ### Suites
 - `bash .agent/scripts/tests/test_inspiration_sources.sh`: `test_inspiration_sources: 96 passed, 0 failed` (the only suite naming `inspiration_sources.sh`)
 - `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 321 passed, 0 failed`
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-09 15:30 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-730 at `41dae075`
+**Base**: origin/main
+**Depth**: Deep (reason: new script handling untrusted remote data, ~2.2k lines across script, skill, design and knowledge docs; fix round classified on the whole diff)
+**Must-fix**: 7 | **Suggestions**: 11
+**Round**: 2 | **Ship**: continue — round 2: 7 must-fix is high; another independent read warranted
+
+Specialists: static analysis (shellcheck clean on the script; the suite's SC2319 warnings are the pattern other suites use), governance, plan drift (files match the plan), Claude adversarial, Gemini and Codex (both completed). `test_inspiration_sources.sh` 96 passed, 0 failed.
+
+Round 1's six must-fix fixes hold as written: globs split with `read -a`; `replace_with` keeps the target on a failed producer and keeps the mode; the new registry goes through a temp file and `ln`; dedupe reads each list whole; `register` quotes plain values; step 7a passes web text in files. Three of the must-fix below are holes left in fixes 5 and 6 and in the punctuation trim added for a round-1 suggestion.
+
+`suites_for_files.sh`, run: at `f6637e36` it did not select `test_inspiration_sources.sh` for SKILL.md (69 suites, not among them), so round 1's claim held for the tree it reviewed. At HEAD it does, even with the `# covers:` line removed, because of the change to `inspiration_sources.sh` (bisected by swapping one file at a time onto `f6637e36`); the implementer's check was taken on a later tree. The `# covers:` line makes it explicit either way; nothing left to do.
+
+Host decisions: Gitea/Forgejo organisations through `users/<name>/repos` is sound on the cited source. Never sending a private source to a web search is sound, but SKILL.md and `private_research.md` state the test differently (must-fix 3). Dropped: Codex's concurrent-writer lost update (round 1 dismissed it: one run writes at a time) and Gemini's design change-log row (main's `docs/design.md` has none).
+
+### Findings
+- [ ] (must-fix) `register` keeps a double-quoted value as written, so any backslash escape passes: `description: "a \q b"` gives rc 0 and a registry PyYAML rejects (verified), `"\x61"` parses differently from what dedupe reads; control characters are not refused. Re-emit double-quoted values single-quoted after unquoting, or refuse a backslash in them; refuse control characters — `.agent/scripts/inspiration_sources.sh:231,237`
+- [ ] (must-fix) Web text still reaches a command line: `suggest` accepts a URL holding `$(...)` and backticks (regex is only `[^[:space:]]+`), and step 11.2 pastes an accepted suggestion into `git ls-remote "https://<host>/<path>.git"`; `register` never checks `host`/`repo`/`account`/`url` (takes `repo: a/$(touch x)`, `url: file:///etc/passwd`), which steps 2, 5a and 6a paste into double-quoted assignments. Restrict URLs to http(s) with a safe character set and the fields to the `clone-dir` patterns — `.agent/scripts/inspiration_sources.sh:454,564-601`, `SKILL.md:295,325,427,930`
+- [ ] (must-fix) The "counts as private" test differs: SKILL.md 7a makes an entry private unless is-private exits 3 AND it is in the public registry, so an ordinary public entry (exit 1; its public answer is its registry entry, SKILL.md:234) is never searched; `private_research.md` makes it public if either holds, so a registry entry also listed private (exit 0) is searched. One rule in both: exit 0 private, 2 stop, 3 public, 1 public only when in the public registry; and say a search term is checked against private topics — `SKILL.md:746-748`, `.agent/knowledge/private_research.md:88-89`
+- [ ] (must-fix) Dedupe trims trailing `)`/`.`/`!` from stored URLs but not from the new one: `https://en.wikipedia.org/wiki/Foo_(bar)` is written again on every suggest, and a declined `…/topic!` matches `…/topic` (Claude adversarial, Gemini and Codex). Compare the URL field of `[suggested source]` lines as written, trim only in prose, and treat the new URL the same way — `.agent/scripts/inspiration_sources.sh:506-513`
+- [ ] (must-fix) `last-visit` exits 2 ("cannot read") when the digest does not exist, but step 6a runs it before the first visit's digest is written and documents exit 1 for a first visit; exit 1 on a missing digest and test it — `.agent/scripts/inspiration_sources.sh:371`, `SKILL.md:590`
+- [ ] (must-fix) A public suggestion or new repository the owner adds as private moves to the committed public digest's Roadmapped as "added as <name>"/"followed as <name>", naming a private source (the commit check then refuses the commit, leaving the run stuck); say what the public digest records for a source added as private, without its name — `SKILL.md:722-728,831-834`
+- [ ] (must-fix) Step 6a allows the web-fetch tool for any website, which sends a private website's URL through a third-party fetch, against "never ... any other request that leaves this machine"; a private website is fetched with `curl` straight to the site only — `SKILL.md:582`
+- [ ] (suggestion) Registry keys: the duplicate-name check and `registry_ids` see only a bare `  name:` line, so `  dup:  # note` or a quoted key lets a second `dup:` through (PyYAML keeps the last); names such as `yes`, `null`, `01` are written as bare keys that parse as booleans, null or integers and can collide — `.agent/scripts/inspiration_sources.sh:213,596,630`
+- [ ] (suggestion) A lone CR or other control character passes `suggest`'s reason and `record-visit`'s summary checks (a `\r## Skipped` renders as a heading), a whitespace-only reason passes, and a CRLF reason file keeps its CR; refuse control characters — `.agent/scripts/inspiration_sources.sh:404-408,451-455`
+- [ ] (suggestion) `replace_with` leaves `.inspiration_sources.XXXXXX` on SIGINT/SIGTERM (no trap), and `chmod --reference` is GNU-only, its failure hidden, so on macOS a replaced file becomes 0600 — `.agent/scripts/inspiration_sources.sh:96-107`
+- [ ] (suggestion) `register` refuses ("no folder") when `<records>` does not exist, likely on a project's first add, while step 11 says it creates the registry; create the folder in step 11 or say so. `ln` failing on a file system without hard links reports "appeared while it was written" — `.agent/scripts/inspiration_sources.sh:600,614`, `SKILL.md:976`
+- [ ] (suggestion) `register` checks only the given path's basename, not where a link leads (as `suggest` does) — `.agent/scripts/inspiration_sources.sh:579`
+- [ ] (suggestion) When `readlink -f` fails, `suggest` falls back to the unresolved path for the private-folder check; refuse instead (no write outside the folder was found) — `.agent/scripts/inspiration_sources.sh:461`
+- [ ] (suggestion) GitLab hides `forked_from_project` from an anonymous request when the upstream is private, so such forks are listed as originals despite the default fork exclusion — `SKILL.md:466`
+- [ ] (suggestion) A declined suggestion is remembered only in the digest it was written to; a run for another source can suggest it again. Check the root's other digests, or say the scope — `SKILL.md:767`
+- [ ] (suggestion) Step 5a compares `$H` case-sensitively (`GitHub.com` falls to the probes and stops); step 6a's `curl -fsS` has no `-L`, so a redirect yields an empty body — `SKILL.md:437,582`
+- [ ] (suggestion) `registry_ids` uses `\x27` in awk where `ENTRY_AWK` uses portable `\047`; `last-visit`/`record-visit` keep a CR in `$2` on a CRLF digest's `### date` lines — `.agent/scripts/inspiration_sources.sh:201,376,412`
+- [ ] (suggestion) Step 7a says the step runs only in a run the owner started, then says what a dispatched or unattended run does; make the two sentences agree — `SKILL.md:734-741`
