@@ -1034,6 +1034,10 @@ registry commit is made there (step 6) and pushed by step 10.
 
    It creates the registry with a `projects:` key when the root has none yet,
    and refuses a name the registry holds and fields that do not fit the kind.
+   It does not create the records folder: on a project's first add, when
+   `<worktree path>/<records>` does not exist yet, run
+   `mkdir -p "<worktree path>/<records>"` first (the private folder exists
+   once `private_folder.sh path` has printed it).
    Commit it in the skill worktree (see Committing, step 9). For a private
    source the registry is `<folder>/inspiration_registry.yml`, with no commit,
    and the same step records it on the private list:

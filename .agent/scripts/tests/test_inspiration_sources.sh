@@ -545,7 +545,26 @@ done
 run register --registry "$T/other.yml" --name site --entry-file "$T/site.yml" --confirmed site
 check "a file not named inspiration_registry.yml is refused" "$([[ $RC -eq 2 && ! -e "$T/other.yml" ]]; echo $?)"
 
+mkdir -p "$T/lk"
+printf '%s\n' 'projects:' '  one:' "    url: 'https://example.org/one'" > "$T/lk/other.yml"
+ln -s other.yml "$T/lk/inspiration_registry.yml"
+cp "$T/lk/other.yml" "$T/before"
+run register --registry "$T/lk/inspiration_registry.yml" --name site --entry-file "$T/site.yml" --confirmed site
+check "a registry name that links to another file is refused, the file unchanged" \
+    "$([[ $RC -eq 2 ]] && cmp -s "$T/lk/other.yml" "$T/before"; echo $?)" "rc=$RC"
+mkdir -p "$T/noln" "$T/lnfail"
+printf '%s\n' '#!/usr/bin/env bash' 'exit 1' > "$T/noln/ln"; chmod +x "$T/noln/ln"
+RC=0; PATH="$T/noln:$PATH" bash "$S" register --registry "$T/lnfail/inspiration_registry.yml" --name site \
+    --entry-file "$T/site.yml" --confirmed site 2>"$T/err" || RC=$?
+check "a hard link that cannot be made is reported as that, not as a registry made meanwhile" \
+    "$([[ $RC -eq 2 && ! -e "$T/lnfail/inspiration_registry.yml" ]] && grep -qF 'without hard links' "$T/err" \
+        && [[ -z "$(find "$T/lnfail" -name '.inspiration_sources.*')" ]]; echo $?)" "rc=$RC $(cat "$T/err")"
+run register --registry "$T/nosuch/inspiration_registry.yml" --name site --entry-file "$T/site.yml" --confirmed site
+check "a missing records folder is refused, saying to create it" \
+    "$([[ $RC -eq 2 && ! -e "$T/nosuch" && "$ERR" == *"create the records folder first"* ]]; echo $?)" "rc=$RC $ERR"
+
 echo "TEST: register writes YAML with no escapes"
+cp "$QR" "$T/before"
 # A double-quoted value is YAML with escapes: `\q` is an error and `\x61`
 # reads as `a`, while dedupe reads the text as written. Only a
 # double-quoted value with no backslash is taken; a control character

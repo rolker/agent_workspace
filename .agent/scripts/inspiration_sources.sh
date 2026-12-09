@@ -837,6 +837,13 @@ cmd_register() {
     [[ "$confirmed" == "$name" ]] || die "refused: --confirmed '$confirmed' is not --name '$name'"
     [[ -n "$registry" ]] || die "--registry is required"
     [[ "$(basename -- "$registry")" == inspiration_registry.yml ]] || die "refused: $registry is not an inspiration_registry.yml"
+    # Where a link leads is checked too, as suggest does.
+    local real
+    if [[ -L "$registry" ]]; then
+        real="$(readlink -f -- "$registry")" || die "refused: cannot resolve the link $registry"
+        [[ "$(basename -- "$real")" == inspiration_registry.yml ]] \
+            || die "refused: $registry leads to $real, not an inspiration_registry.yml"
+    fi
     need_file --entry-file "$entry"
     # The entry's fields: unindented `key: value` or `key:` lines, list
     # items (`  - item`) under an empty key, and comment lines.
@@ -870,7 +877,7 @@ cmd_register() {
             die "refused: $registry already has an entry named $name"
         fi
     else
-        [[ -d "$(dirname -- "$registry")" ]] || die "no folder for $registry"
+        [[ -d "$(dirname -- "$registry")" ]] || die "no folder for $registry: create the records folder first (step 11 says how)"
     fi
     if [[ "$exists" == true ]]; then
         replace_with "$registry" registry_text true "$registry" "$name" "$entry"
@@ -885,7 +892,11 @@ cmd_register() {
     fi
     chmod "$(printf '%o' $(( 0666 & ~8#$(umask) )))" "$tmp" 2>/dev/null || true
     if ! ln -- "$tmp" "$registry" 2>/dev/null; then
-        rm -f "$tmp"; die "refused: $registry appeared while it was written; nothing written"
+        rm -f "$tmp"
+        if [[ -e "$registry" || -L "$registry" ]]; then
+            die "refused: $registry appeared while it was written; nothing written"
+        fi
+        die "cannot link the new $registry into place (a file system without hard links?); nothing written"
     fi
     rm -f "$tmp"
 }
