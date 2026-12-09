@@ -452,11 +452,55 @@ Re-review of the fix pass 69baad6d..5b28b83b. The three cold-read must-fix findi
 - [x] (must-fix) design.md's merge gate still says a refused home lookup or a home gh cannot ask is shown only when no repository has the PR open (a warning when one does); merge_pr.sh now stops the merge in both cases unless the project has no home. State the stop and the --type workspace / --repo escapes (ADR-0017) (lead, Gemini, Codex) — `docs/design.md:1129-1131`
 - [x] (must-fix) wt_find_skill_worktree's fallback counts an empty common dir (a candidate git cannot read) as no repository: `case` matches the empty entry against the empty `commons`, so n stays 0, a later readable candidate makes n=1, the refusal is skipped and the unfiltered find_worktree_by_skill can pick either; use a non-empty sentinel or refuse on an unreadable candidate, and test it (Gemini, Codex) — `.agent/scripts/_worktree_helpers.sh:1214-1222`
 - [x] (suggestion) The new exit 2 on a malformed project settings file also stops a workspace PR (or a --repo skill branch that ends a package PR) whenever PJ_REPO_ROOT resolves, though that merge never reads the file; the comment's "the merge would read the same file" is wrong and the message names no --type workspace escape: narrow it or fix comment and message (Claude adversarial) — `.agent/scripts/merge_pr.sh:509-517`
-- [ ] (suggestion) wt_find_skill_worktree treats records_home_root exit 2 (malformed settings/registry) as a refused lookup and may still take a worktree, while merge_pr.sh stops on it; fail closed on 2 (Claude adversarial, Gemini) — `.agent/scripts/_worktree_helpers.sh:1194-1206`
-- [ ] (suggestion) worktree_enter.sh/worktree_remove.sh send wt_resolve_project_repo_root's failure to /dev/null and pass an empty root, so wt_find_skill_worktree silently falls back to the unfiltered newest worktree (the old bug); refuse instead for a project-type home-repo skill (Claude adversarial) — `.agent/scripts/worktree_enter.sh:272-274`, `.agent/scripts/worktree_remove.sh:389-391`
-- [ ] (suggestion) From inside distro A only A's home is asked, so a same-numbered research PR in distro B's home is not ruled out when the root's PR merges (from the root the merge stops); say so in the header or ask every distro's home (Claude adversarial) — `.agent/scripts/merge_pr.sh:745-772`
-- [ ] (suggestion) HM_HIT is set for any open home PR, so a home PR that could never be merged from the home (not a research/inspiration-tracker branch) still blocks a root PR of the same number, and the --repo escape merges the root's PR as a package PR (manifest-only cleanup); classify the home hit by branch before the collision check (Codex) — `.agent/scripts/merge_pr.sh:754-786`
-- [ ] (suggestion) Messages: stop_home_not_asked prints "(not resolved)" when the home resolved but has no origin; with both WS_HIT and PJ_HIT it names only the workspace (earlier deferred) (Gemini) — `.agent/scripts/merge_pr.sh:697,771`
-- [ ] (suggestion) Clone check: the STOP line says "no origin" for a non-GitHub origin (print the raw URL); the slug compare is case-sensitive (fails closed); the fresh `git clone` has no `|| exit 1`, so a failed clone runs on with an empty UPSTREAM_SHA (lead, Gemini, Claude adversarial) — `.claude/skills/inspiration-tracker/SKILL.md:223-238`
-- [ ] (suggestion) gh_create_pr.sh accepts a home repository by REPO_ROOT alone, without checking that _CURRENT_SLUG (what gh targets, e.g. a gh-resolved upstream) is the home's origin (Gemini) — `.agent/scripts/gh_create_pr.sh:176-191`
-- [ ] (suggestion) Re-raised deferrals: relative WS_ROOT fallback after cd in the skills' commit/PR chains (Codex, Gemini); the `.git`-basename home check, whose deferral reason is weakened because records_home_root explicitly accepts a --separate-git-dir main checkout (Codex, Gemini); the shared-clone fetch/reset race (Codex). Revisit or open follow-up issues — `.claude/skills/research/SKILL.md:359`, `.agent/scripts/gh_create_pr.sh:179`, `.claude/skills/inspiration-tracker/SKILL.md:233`
+- [x] (suggestion) wt_find_skill_worktree treats records_home_root exit 2 (malformed settings/registry) as a refused lookup and may still take a worktree, while merge_pr.sh stops on it; fail closed on 2 (Claude adversarial, Gemini) — `.agent/scripts/_worktree_helpers.sh:1194-1206` (deferred: left by the host for this last pass: a worktree pick with a malformed settings file still refuses when worktrees of several repositories exist; fail-closed on 2 is a follow-up)
+- [x] (suggestion) worktree_enter.sh/worktree_remove.sh send wt_resolve_project_repo_root's failure to /dev/null and pass an empty root, so wt_find_skill_worktree silently falls back to the unfiltered newest worktree (the old bug); refuse instead for a project-type home-repo skill (Claude adversarial) — `.agent/scripts/worktree_enter.sh:272-274`, `.agent/scripts/worktree_remove.sh:389-391` (deferred: left by the host for this last pass: an unresolved project root is a rarer path than the multi-distro case fixed here; follow-up)
+- [x] (suggestion) From inside distro A only A's home is asked, so a same-numbered research PR in distro B's home is not ruled out when the root's PR merges (from the root the merge stops); say so in the header or ask every distro's home (Claude adversarial) — `.agent/scripts/merge_pr.sh:745-772` (deferred: left by the host for this last pass: from inside a distro the caller's home is the one meant; asking every distro's home is a design change for a follow-up)
+- [x] (suggestion) HM_HIT is set for any open home PR, so a home PR that could never be merged from the home (not a research/inspiration-tracker branch) still blocks a root PR of the same number, and the --repo escape merges the root's PR as a package PR (manifest-only cleanup); classify the home hit by branch before the collision check (Codex) — `.agent/scripts/merge_pr.sh:754-786` (deferred: left by the host for this last pass: the collision stop fails closed (nothing merged) and --repo names the one meant; classifying the home hit is a refinement)
+- [x] (suggestion) Messages: stop_home_not_asked prints "(not resolved)" when the home resolved but has no origin; with both WS_HIT and PJ_HIT it names only the workspace (earlier deferred) (Gemini) — `.agent/scripts/merge_pr.sh:697,771` (deferred: left by the host for this last pass: message wording only, the stop itself is right)
+- [x] (suggestion) Clone check: the STOP line says "no origin" for a non-GitHub origin (print the raw URL); the slug compare is case-sensitive (fails closed); the fresh `git clone` has no `|| exit 1`, so a failed clone runs on with an empty UPSTREAM_SHA (lead, Gemini, Claude adversarial) — `.claude/skills/inspiration-tracker/SKILL.md:223-238` (deferred: left by the host for this last pass: skill text polish of the clone check; the case-sensitive compare fails closed)
+- [x] (suggestion) gh_create_pr.sh accepts a home repository by REPO_ROOT alone, without checking that _CURRENT_SLUG (what gh targets, e.g. a gh-resolved upstream) is the home's origin (Gemini) — `.agent/scripts/gh_create_pr.sh:176-191` (deferred: left by the host for this last pass: the PR target check predates this change's risk; follow-up)
+- [x] (suggestion) Re-raised deferrals: relative WS_ROOT fallback after cd in the skills' commit/PR chains (Codex, Gemini); the `.git`-basename home check, whose deferral reason is weakened because records_home_root explicitly accepts a --separate-git-dir main checkout (Codex, Gemini); the shared-clone fetch/reset race (Codex). Revisit or open follow-up issues — `.claude/skills/research/SKILL.md:359`, `.agent/scripts/gh_create_pr.sh:179`, `.claude/skills/inspiration-tracker/SKILL.md:233` (deferred: left by the host for this last pass: re-raised deferrals stay deferred; revisit in follow-up issues)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-09 14:38 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #741 at `3f661bf7`
+**Addressed**: Local Review at `5b28b83` (2026-12-09 14:31 -05:00)
+**Commits**: 6cf83819, 9e9d14e8, 3f661bf7
+
+### Actions
+- [x] (must-fix) design.md's merge gate now says a refused home lookup (a malformed settings file included), a home with no origin, or a home gh cannot ask stops the merge when the workspace or the root's repository has the PR number open, naming --type workspace and --repo; no home at all is not stopped; the root's own PR with a malformed settings file stops with exit 2 — `docs/design.md:1129-1137`
+- [x] (must-fix) wt_find_skill_worktree counts a worktree git cannot read as a repository of its own (a sentinel per path), so the refusal is not skipped and the unfiltered pick cannot choose; tested in test_merge_pr_skill.sh (a newer candidate whose admin folder is gone beside one repository's: enter and remove refuse, both kept) — `.agent/scripts/_worktree_helpers.sh:1218-1226`
+- [x] (suggestion) a malformed project settings file no longer exits 2 before any lookup: it is kept as a refused home lookup (PJ_HOME_MALFORMED), so a workspace PR is stopped only as any refused lookup is, with a message naming --type workspace, which merges it; a PR of the root's own repository still stops with exit 2 (its merge reads the file); a --repo skill branch that stays a package PR warns instead of stopping; comment fixed; tested in test_merge_pr_skill.sh (two new tests) and the cw-project-bad comment in test_merge_pr_gate.sh — `.agent/scripts/merge_pr.sh:509-517`
+- [x] (suggestion) records_home_root exit 2 in wt_find_skill_worktree — `.agent/scripts/_worktree_helpers.sh:1194-1206` (deferred: left by the host for this last pass; with worktrees of several repositories it still refuses; fail-closed on 2 is a follow-up)
+- [x] (suggestion) worktree_enter/remove pass an empty root on a failed root resolution — `.agent/scripts/worktree_enter.sh:272-274` (deferred: left by the host for this last pass; a rarer path than the multi-distro case fixed here)
+- [x] (suggestion) from inside distro A only A's home is asked — `.agent/scripts/merge_pr.sh:745-772` (deferred: left by the host; asking every distro's home is a design change)
+- [x] (suggestion) HM_HIT set for any open home PR — `.agent/scripts/merge_pr.sh:754-786` (deferred: left by the host; the collision stop fails closed and --repo names the one meant)
+- [x] (suggestion) stop_home_not_asked wording — `.agent/scripts/merge_pr.sh:697,771` (deferred: left by the host; wording only, the stop is right)
+- [x] (suggestion) clone check messages, case-sensitive compare, `git clone` without `|| exit 1` — `.claude/skills/inspiration-tracker/SKILL.md:223-238` (deferred: left by the host; skill text polish, the compare fails closed)
+- [x] (suggestion) gh_create_pr.sh accepts a home by REPO_ROOT alone — `.agent/scripts/gh_create_pr.sh:176-191` (deferred: left by the host; follow-up)
+- [x] (suggestion) re-raised deferrals (relative WS_ROOT fallback, `.git`-basename home check, shared-clone race) — `.claude/skills/research/SKILL.md:359` (deferred: left by the host; they stay deferred for follow-up issues)
+
+### Suites (each run on its own)
+- test_merge_pr_gate.sh: test_merge_pr_gate: 259 passed, 0 failed
+- test_merge_pr_skill.sh: test_merge_pr_skill: 294 passed, 0 failed
+- test_merge_pr.sh: === Results: 187 passed, 0 failed ===
+- test_merge_pr_root_resolution.sh: === Results: 6 passed, 0 failed ===
+- test_worktree_enter_stderr.sh: === Results: 35 passed, 0 failed ===
+- test_worktree_remove.sh: test_worktree_remove: 151 passed, 0 failed
+- test_worktree_create.sh: PASS: 135 / FAIL: 0
+- test_worktree_main_root.sh: test_worktree_main_root: 250 passed, 0 failed
+- test_precommit_hook_path.sh: test_precommit_hook_path: 30 passed, 0 failed
+- test_sitrep_checks.sh: test_sitrep_checks: 312 passed, 0 failed
+- test_dispatch_phase.sh: test_dispatch_phase: 244 passed, 0 failed
+- test_project_registry.sh: === Results: 429 passed, 0 failed ===
+- test_ros2_colcon.sh: === Results: 1924 passed, 0 failed, 0 skipped ===
+- test_checkpoint_269.sh: test_checkpoint_269: 43 passed, 0 failed
+- test_user_tier_guard.sh: test_user_tier_guard: 72 passed, 0 failed
+- test_records_sandbox.sh: test_records_sandbox: 143 passed, 0 failed
+- test_records_write_gate.sh: test_records_write_gate: 68 passed, 0 failed
+- test_project_documents.sh: test_project_documents: 204 passed, 0 failed
+- test_package_issue_loop.sh: test_package_issue_loop: 238 passed, 0 failed
+- test_skill_paths.sh: test_skill_paths: 321 passed, 0 failed
