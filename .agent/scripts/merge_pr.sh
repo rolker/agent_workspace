@@ -475,13 +475,22 @@ PJ_HOME_ERR=""
 PJ_HOME_SAME=false
 PR_FROM_HOME=false
 # same_remote <url> <url>: the two name one repository (equal URLs, or
-# equal GitHub slugs).
+# equal GitHub slugs; GitHub owner and repository names ignore case).
 same_remote() {
     [[ -n "$1" && -n "$2" ]] || return 1
     [[ "$1" == "$2" ]] && return 0
     local a b
     a="$(extract_gh_slug "$1")"; b="$(extract_gh_slug "$2")"
-    [[ -n "$a" && "$a" == "$b" ]]
+    [[ -n "$a" && "${a,,}" == "${b,,}" ]]
+}
+# remote_is_repo <url> <--repo value>: the remote is the repository --repo
+# names (its URL, or its GitHub slug, case ignored).
+remote_is_repo() {
+    [[ -n "$1" && -n "$2" ]] || return 1
+    [[ "$1" == "$2" ]] && return 0
+    local a
+    a="$(extract_gh_slug "$1")"
+    [[ -n "$a" && "${a,,}" == "${2,,}" ]]
 }
 # resolve_project_home <root>: sets PJ_HOME_ROOT, PJ_HOME_REMOTE,
 # PJ_HOME_ERR and PJ_HOME_SAME for the project at <root>, whose origin is
@@ -514,6 +523,11 @@ if [[ "$PJ_NO_ORIGIN" == true ]] && { [[ -z "$PJ_HOME_REMOTE" ]] || [[ "$PJ_HOME
     echo "ERROR: $PJ_REPO_ROOT has no 'origin' remote configured." >&2
     echo "  Cannot resolve project PRs. Configure the remote, or pass" >&2
     echo "  --type workspace if this is intentionally workspace-only." >&2
+    if [[ -n "$PJ_HOME_ERR" ]]; then
+        echo "  The project's home repository, where a research or inspiration-tracker" >&2
+        echo "  pull request of the project is, was not found either:" >&2
+        sed 's/^/    /' <<< "$PJ_HOME_ERR" >&2
+    fi
     exit 1
 fi
 
@@ -599,9 +613,9 @@ if [[ -n "$REPO_ARG" ]]; then
         # project's remote is a package repo (REPO_KIND=package): it is only
         # ever cleaned up through a matching .worktree-repos manifest, never
         # through the single-repo path.
-        if [[ -n "$WS_REMOTE" ]] && [[ "$(extract_gh_slug "$WS_REMOTE")" == "$REPO_ARG" ]]; then
+        if [[ -n "$WS_REMOTE" ]] && _ws_slug="$(extract_gh_slug "$WS_REMOTE")" && [[ "${_ws_slug,,}" == "${REPO_ARG,,}" ]]; then
             REPO_KIND="workspace"
-        elif [[ -n "$PJ_REMOTE" ]] && [[ "$(extract_gh_slug "$PJ_REMOTE")" == "$REPO_ARG" ]]; then
+        elif [[ -n "$PJ_REMOTE" ]] && _pj_slug="$(extract_gh_slug "$PJ_REMOTE")" && [[ "${_pj_slug,,}" == "${REPO_ARG,,}" ]]; then
             REPO_KIND="project"
         else
             REPO_KIND="package"
@@ -619,13 +633,13 @@ if [[ -n "$REPO_ARG" ]]; then
                 PJ_REMOTE=""
                 [[ -e "$_rh_root/.git" ]] && PJ_REMOTE=$(git -C "$_rh_root" remote get-url origin 2>/dev/null || echo "")
                 resolve_project_home "$_rh_root"
-                if [[ -n "$PJ_HOME_ROOT" ]] && { [[ "$PJ_HOME_REMOTE" == "$REPO_ARG" ]] || [[ "$(extract_gh_slug "$PJ_HOME_REMOTE")" == "$REPO_ARG" ]]; }; then
+                if [[ -n "$PJ_HOME_ROOT" ]] && remote_is_repo "$PJ_HOME_REMOTE" "$REPO_ARG"; then
                     REPO_KIND="project"
                     PJ_REPO_ROOT="$_rh_root"
                     PJ_PROJECT_ROOT="$_rh_root"
                     PR_FROM_HOME=true
                 elif [[ -z "$PJ_HOME_ROOT" ]] && [[ -n "$PJ_REMOTE" ]] && [[ -z "$PJ_HOME_ERR" ]] \
-                    && { [[ "$PJ_REMOTE" == "$REPO_ARG" ]] || [[ "$(extract_gh_slug "$PJ_REMOTE")" == "$REPO_ARG" ]]; }; then
+                    && remote_is_repo "$PJ_REMOTE" "$REPO_ARG"; then
                     # The root is its own home repository.
                     REPO_KIND="project"
                     PJ_REPO_ROOT="$_rh_root"
@@ -727,8 +741,11 @@ else
         echo "  project: $PJ_TITLE" >&2
         echo "  home:    $HM_TITLE ($(extract_gh_slug "$PJ_HOME_REMOTE"))" >&2
         $WS_HIT && echo "  (and in the workspace: $WS_TITLE)" >&2
-        echo "  Pass --repo <owner/repo> to name the one to merge (a research or inspiration-tracker" >&2
-        echo "  pull request of the home repository is still merged as the project's). Nothing was merged." >&2
+        echo "  Pass --repo <owner/repo> to name the one to merge: a research or inspiration-tracker" >&2
+        echo "  pull request of the home repository is still merged as the project's, while the root's" >&2
+        echo "  own pull request is merged as a package pull request (its worktree is cleaned up only" >&2
+        echo "  through a .worktree-repos manifest; an onboard-project pull request is refused there)." >&2
+        echo "  Nothing was merged." >&2
         exit 2
     elif $WS_HIT && { $PJ_HIT || $HM_HIT; }; then
         echo "ERROR: PR #${PR_NUMBER} is open in BOTH repos:" >&2

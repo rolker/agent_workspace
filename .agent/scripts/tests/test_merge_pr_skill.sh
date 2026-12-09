@@ -571,6 +571,33 @@ rc=0; out="$(run_merge "$sb" --no-roadmap-update 2>&1)" || rc=$?
 check "exit 1" test "$rc" -eq 1
 check "names the missing origin" grep -q "has no 'origin' remote configured" <<<"$out"
 
+echo "TEST: a git root with no origin whose home lookup refused: the refusal names the missing origin and shows the lookup's error"
+sb="$(make_sandbox)"
+make_git_root_with_home "$sb"
+git -C "$sb/projects/fam" remote remove origin
+printf '#!/usr/bin/env bash\necho "ERROR: repos failed" >&2\nexit 1\n' > "$sb/.agent/scripts/adapter"
+write_pr_fixture "$sb" "${sb}.remote.git" "$SKILL_BR"
+rc=0; out="$(run_merge "$sb" --no-roadmap-update 2>&1)" || rc=$?
+check "exit 1 (rc=$rc)" test "$rc" -eq 1
+check "names the missing origin" grep -q "has no 'origin' remote configured" <<<"$out"
+check "shows the home lookup's error" grep -q "repos failed" <<<"$out"
+
+echo "TEST: --repo names the home repository by its GitHub slug in another case: still merged as the project's research PR"
+sb="$(make_sandbox)"
+make_git_root_with_home "$sb"
+home="$sb/projects/fam/famhome"
+gh_home="$sb/fake_remotes/github.com/Org/FamHome.git"
+mkdir -p "$(dirname "$gh_home")"; mv "$home.hremote.git" "$gh_home"
+git -C "$home" remote set-url origin "$gh_home"
+hbr="skill/research-20261209-101010-1"
+hwt="$sb/projects/fam/worktrees/skill-fam-research-20261209-101010-1"
+add_worktree "$home" "$hwt" "$hbr" push
+write_pr_fixture "$sb" "org/famhome" "$hbr"
+rc=0; out="$(run_merge "$sb" --repo org/famhome --no-roadmap-update 2>&1)" || rc=$?
+check "exit 0 (rc=$rc)" test "$rc" -eq 0
+check "banner names the skill" grep -q "Merging PR #$PR (skill research)" <<<"$out"
+check "the skill worktree removed" test ! -e "$hwt"
+
 echo "TEST: a home repository gh cannot ask stops a workspace PR of the number (issue #173), and --type workspace merges it"
 sb="$(make_sandbox)"; remote="${sb}.remote.git"
 make_home_proj "$sb"
