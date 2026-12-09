@@ -981,10 +981,10 @@ sessions walk the same order by hand, one `SKILL.md` at a time
 - **A timeline can be read from another ref, on request** (issue 520, first part). A branch with no
   records folder of its own, such as a second branch a merged fix must also reach, can read the issue's
   timeline through `records_ref_file` (`_resolve_work_plans_dir.sh`; the command `records_ref_file.sh`).
-  It answers the checkout's own file when there is one. Otherwise it fetches origin and copies the file,
-  read-only, from `origin/<default branch>`, or from the base of the issue's newest merged pull request
-  (asked of `gh` with the repository `issue_repo.sh` names, confirmed by the pull request's closing
-  references), into a folder the caller makes and removes. No file on any ref is a normal answer (exit
+  It answers the checkout's own file when there is one. Otherwise it fetches by name the one branch it
+  reads and copies the file, read-only, from origin's default branch, or from the base of the issue's
+  newest merged pull request closing it (asked of `gh` for the repository `issue_repo.sh` names; an origin
+  that is another repository, a fork, is refused), into a folder the caller makes and removes. No file on any ref is a normal answer (exit
   3), and so is a checkout that names no GitHub repository after the default branch was searched; origin
   or GitHub not answering is a loud stop (exit 4), never "no records". The records gate refuses a write
   to the copy and allows a read of it from a package worktree. It is available, not routed: `next`, the
