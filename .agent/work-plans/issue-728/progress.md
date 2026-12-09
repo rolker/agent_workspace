@@ -519,3 +519,37 @@ Narrow convergence check on the previous Local Review's two must-fix findings an
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-09 14:44 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #741 at `29dac56`
+**Sources**: 4 (Local Review @ `7377e01` (Codex cold read, 3 must-fix, fixed in 59cca07a..d6380e40), Local Review @ `5b28b83` (PR-mode re-review, 2 must-fix, fixed in 6cf83819..3f661bf7), Local Review @ `5f8c10d8` (convergence check, approved, 0 findings; covers 29dac56 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+
+**CI**: none
+
+No GitHub reviews, inline comments or conversation comments on the PR; no check-runs on the head (`validate.yml` does not run on pull requests), so the suites listed in the two Implementation entries are the evidence. `review_progress.sh sources` returns no open local findings at the head; the one dropped entry (Local Review (Pre-Push) @ `1650f90`, stale) holds the WS_HIT/PJ_HIT message suggestion already ruled on (deferred) in the previous Integrated Review.
+
+All five must-fix findings since the previous Integrated Review were verified fixed by the convergence check at `5f8c10d8`; the head adds only a progress.md commit.
+
+Deferred suggestions (classified valid, none must-fix, closed on the timeline in the fix entries; not reopened, no follow-up issue yet):
+- wt_find_skill_worktree treats records_home_root exit 2 (malformed settings) as a refused lookup rather than failing closed — `.agent/scripts/_worktree_helpers.sh`
+- worktree_enter/remove pass an empty root when root resolution fails, falling back to the unfiltered pick — `.agent/scripts/worktree_enter.sh`, `.agent/scripts/worktree_remove.sh`
+- from inside distro A only A's home is asked for a same-numbered PR — `.agent/scripts/merge_pr.sh`
+- HM_HIT counts any open home PR, not only research/inspiration-tracker branches — `.agent/scripts/merge_pr.sh`
+- message wording: stop_home_not_asked prints "(not resolved)" for a home with no origin; with WS_HIT and PJ_HIT the refusal names only the workspace — `.agent/scripts/merge_pr.sh`
+- clone check polish: STOP line says "no origin" for a non-GitHub origin, case-sensitive slug compare (fails closed), `git clone` without `|| exit 1` — `.claude/skills/inspiration-tracker/SKILL.md`
+- gh_create_pr.sh accepts a home by REPO_ROOT alone without matching the gh target slug — `.agent/scripts/gh_create_pr.sh`
+- `.git`-basename home check refuses a --separate-git-dir home — `.agent/scripts/gh_create_pr.sh`, `.agent/scripts/worktree_remove.sh`
+- shared scratchpad clone fetch/reset race between concurrent tracker runs — `.claude/skills/inspiration-tracker/SKILL.md`
+- relative WS_ROOT fallback after cd in the skills' commit/PR chains — `.claude/skills/research/SKILL.md`
+
+Host decision open to the owner's veto (listed, not decided here): a workspace PR merged without --type still stops (exit 1, naming --type workspace) when the project's settings file is malformed, failing closed; the root's own PR stops with exit 2 — `.agent/scripts/merge_pr.sh:505-518,772-790`.
+
+### Findings
+
+### False positives
