@@ -30,6 +30,7 @@ The steps before implementation are optional: simple issues can skip straight to
 | `address-findings` | After a review with open action items | Work the latest review entry's open items, one atomic commit per fix, and record `## Implementation` |
 | `triage-reviews` | After the PR's reviews are in; records CI status as it stands | Integrate PR review comments, CI status and the progress timeline into one `## Integrated Review` with a fix plan |
 | `run-issue` | Instead of driving the steps by hand (Claude Code only) | Drive one issue through the whole loop, each phase in a fresh sub-agent, pausing at checkpoints |
+| `run-issue-light` | Instead of `run-issue`, only on an issue the owner names for it; trial (issue 544) | Work one issue at the light level in the session itself: implement with tests, one `review-code`, one fix pass, the owner's merge word (`--force-unreviewed`), and the trial's counts on issue 544 |
 
 ### Utility skills (on-demand / periodic)
 
