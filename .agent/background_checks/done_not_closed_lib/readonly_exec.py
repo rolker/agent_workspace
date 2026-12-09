@@ -11,8 +11,9 @@ is built by one of the builders below, which put model values only in
 fixed positions. No gh command and no shell is ever started for the model.
 
 How each git command is built (options always come before
-`--end-of-options`; a model value is never in an option position; run()
-starts each as `git --no-pager -C <repo> ...`):
+`--end-of-options`, which every form but grep_tree and blame_lines uses; a
+model value is never in an option position; run() starts each as
+`git --no-pager -C <repo> ...`):
 
   resolve_commit   git -C <repo> rev-parse --verify --quiet --end-of-options <value>^{commit}
                    The model's ref is resolved once; only the sha it prints
@@ -46,8 +47,13 @@ starts each as `git --no-pager -C <repo> ...`):
                    ref: its diff against its first parent; git show's own
                    default, the combined diff, is empty for a clean merge)
   grep_tree        git -C <repo> grep --no-color --no-textconv -z -n -I -i -E -e <pattern>
-                       --end-of-options <default sha>
-                   (-z: each path is literal, ended by a NUL, never quoted)
+                       <default sha> --
+                   (-z: each path is literal, ended by a NUL, never quoted.
+                   No --end-of-options: git 2.43's grep (Ubuntu 24.04)
+                   refuses it after -e, and before -e it refuses the -e
+                   (issue 731). The pattern is safe after -e, and the sha, 40 hex
+                   digits we resolved, comes bare, as for blame_lines; --
+                   ends the revisions, so no pathspec follows)
   show_blob        git -C <repo> show --no-show-signature --no-color --no-ext-diff --no-textconv
                        --end-of-options <sha>:<path>
                    (the path sits inside the object name, not after --, so it
@@ -703,8 +709,8 @@ def argv_grep(repo, default_sha, pattern):
         "-E",
         "-e",
         pattern,
-        "--end-of-options",
         _sha(default_sha),
+        "--",
     )
 
 
