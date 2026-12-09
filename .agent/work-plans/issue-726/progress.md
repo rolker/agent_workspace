@@ -651,3 +651,26 @@ Checked: e15f96d4..HEAD touches only the four fix commits' files plus progress.m
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-09 06:13 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Reviews-read**: none
+
+**PR**: #735 at `46748112`
+**Sources**: 1 (Local Review @ `855359d2`, covers the head via bookkeeping; no PR reviews, no conversation comments, no CI check-runs on the head; CI was not waited for, ci_wait=never)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+- none open: the newest Local Review approved with no findings, and the four findings of the earlier Integrated Review were fixed and ticked.
+
+### False positives
+- none
+
+### Out of scope (not this PR's code)
+- (codex, earlier round) `_registry_main_checkout_status` uses `--path-format=absolute`, which git older than 2.31 lacks; pre-existing registry code, still out of scope
+- (earlier round) an unreadable registry file reads as empty; pre-existing registry behaviour, still out of scope
+- (earlier round) the registry accepting a `worktrees=` folder inside its parent's path is pre-existing; only the comment wording was in scope, and it is fixed
+- (earlier round) `_wpd_write_guard` still uses `cd "$(git rev-parse --git-common-dir)"`; older than this PR, only picks a hint word, left alone
