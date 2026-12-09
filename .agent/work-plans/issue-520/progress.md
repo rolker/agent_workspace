@@ -510,3 +510,23 @@ Cold read by Codex alone, on the PR's title, URL and diff (no earlier entries or
 - test_worktree_create.sh: PASS: 120, FAIL: 0
 - test_ros2_colcon.sh: === Results: 1924 passed, 0 failed, 0 skipped ===
 records_ref_file.sh has no suite of its own beyond test_records_ref_fallback.sh (its only change is a header comment).
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-09 15:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #744 at `9c71f19f`
+**Depth**: Deep (reason: narrow convergence check on the cold read's must-fix and the fix diff since 39eb6a64, per handoff; no cross-model reviewers, no second cold read)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Checked: `_wpd_rrf_has_file` captures git ls-tree's status and returns 4 with the reason; both callers map hf=4 to return 4 (default branch and merged-PR base). GIT_NO_REPLACE_OBJECTS=1 is on the cat-file, ls-tree and show reads. The GraphQL check needs typed `merged`, `baseRefName`, `mergedAt`, `repository.nameWithOwner` and a boolean `hasNextPage`, else exit 4; the selection loop's direct indexing is safe behind it. `--into` is resolved with `pwd -P` (an existing directory) and refused unless `ls -A` is empty and readable; the failed-write cleanup removes only `$dest` (refused up front if present), its own `.part.$$` files, and with `rmdir` (empty folders only) the three folders under `<into>`, never `<into>` itself, so it cannot remove anything it did not create. Plan step 1 wording matches the code order. Merge 9c71f19f: `git diff-tree --cc` empty, files changed versus 144cded8 equal main's since the merge base, and every one but docs/design.md is identical to main; design.md's merge hunks equal main's. shellcheck --severity=warning clean on the three changed scripts.
+
+Suites at 9c71f19f, each run on its own:
+- test_records_ref_fallback.sh: === Results: 125 passed, 0 failed ===
+- test_resolve_work_plans_dir.sh: === Results: 113 passed, 0 failed ===
+- test_records_write_gate.sh: test_records_write_gate: 68 passed, 0 failed
+
+### Findings
+- [ ] No issues found. LGTM.
