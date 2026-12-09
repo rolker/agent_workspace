@@ -580,3 +580,59 @@ Revise part 2: every timeline writer still writes progress.md; the owner's merge
 **Plan**: `.agent/work-plans/issue-520/plan.md` at `abe734eb`
 
 Part 2 revision after part 1 merged (PR 744, marked delivered). Every timeline writer still writes progress.md: on a feature/issue-N-backport-<base> branch records_dir names issue-N/backport-<base>/, so writers follow without change (merge_pr.sh's hand-built _gate_rel and cross_model_review.sh's override move to records_dir), and none writes the read-only copy. The owner's merge is a Checkpoint, not a Merge entry. Part 1 deferrals: the marker carries repo= and the guard and next --read-from check it; an issue-level NOT_FOUND with the repository resolved is exit 3, everything else stays exit 4; run-issue runs records_ref_file before next (next keeps no gh call) and next is tested on fixtures; the SSH-alias refusal stays, with an owner question. Backport worktree directory and --backport lookup answer the second review's finding 2.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-09 15:44 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #520 — The review loop cannot backport a merged fix to a second branch
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `abe734eb`
+**Branch**: `feature/issue-520`
+**Serves**: Quality of the work and Trust, control and information, under `docs/design.md#review-loop-and-timeline` and `docs/design.md#merge-gate` (both goals under README.md#workspace-goals, lines 33 and 50; both anchors in docs/design.md, lines 935 and 1079)
+
+Third plan review: part 2 (steps 8-18) after part 1 merged as PR 744. Part 1's summary in the plan matches main (`records_ref_file` at `_resolve_work_plans_dir.sh` 671, marker `.agent/records-ref`, the three `records_file` calls in `dispatch_phase.sh` 554/705/980 unchanged). The second review's part-2 findings are answered. The must-fix below is new: it comes from what the merge gate actually enforces today.
+
+### Earlier findings and deferrals, checked against the code
+
+| Item | Answered? |
+|---|---|
+| R2 #1: every writer still writes progress.md, none reaches the copy | Yes. Step 8 moves `records_dir` on a `feature/issue-N-backport-<base>` branch to `issue-N/backport-<base>/`; `progress_append.sh` (100), `review_progress.sh` (168, 337, 375) and `dispatch_phase.sh` (554, 560, 705, 980) all go through `records_dir`/`records_file`, so they follow without change. The hand-built `_gate_rel` (`merge_pr.sh` 1390) and `cross_model_review.sh`'s override are named for change. `records_path --write` refuses the copy (part 1). The acceptance test asserts no `issue-N/progress.md` on the backport branch. |
+| R2 #1: owner's merge is a Checkpoint | Yes (step 10; the `## Merge` claim withdrawn). |
+| R2 #2: worktree lookup | Yes. Directory `<DIR_PREFIX>-backport-<slug>`; `find_worktree_by_issue`'s glob `issue-*-<N>` (`_worktree_helpers.sh` 446) does not match it; `--backport` on dispatch, enter, remove; `merge_pr.sh` left alone (`find_worktree_for_branch`, 340). |
+| Deferral: marker names the repository | Yes (step 16, `repo=`; old-form marker refused from a package worktree). |
+| Deferral: NOT_FOUND | Yes (issue-level NOT_FOUND with `nameWithOwner` matching is exit 3; all else exit 4). |
+| Deferral: `next` on a fixture | Yes (step 15, logging `gh` stub, missing origin; replaces the grep). |
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Concern | About 25 files: 12 scripts (one new), 7 suites (one new), 5 docs. Past one reviewable pull request; split (finding 2). |
+| Issue alignment | Good | The issue's "Wanted" first option, with the owner's roadmap line (docs/roadmap.md 68). Host decisions listed for veto. |
+| File targeting | Good | Writers and readers named with lines that match main (merge_pr.sh "~1164" for condition (a) is stale: the gate text is at 1234 and the check at 1449; note). |
+| Consequences | Needs work | `merge_pr.sh`'s other steps on a backport PR (roadmap update, Step 1 ~1155, would tick issue N on the base's roadmap for a workspace backport) are not in the table (finding 4). |
+| Principle alignment | Concern | "Only what's needed": the patch-id acceptance changes no merge outcome today (finding 1). |
+| ADR compliance | Good | 0013 addendum, 0017 design sections, 0002, 0010. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Principle alignment / must-fix]** The patch-id acceptance (step 14) changes no merge anywhere today. The gate enforces only workspace PRs (`merge_pr.sh` 1244: "project/package PRs stay report-only until #265 settles", 2063), and the workspace runs no CI on pull requests, so a workspace backport is always refused to a normal review. The motivating project (its `ci.yml` runs on `pull_request` into `jazzy`, checked) is a package PR, so the gate there is report-only: acceptance only turns a `## Merge (report-only)` "would have refused" into "would have accepted", while `merge_pr.sh` already waits for that CI (`ci_wait`). Drop step 14's acceptance from part 2 and open a follow-up tied to project enforcement; keep `backport.sh` recording Source-Commits with patch-ids so the later gate has its evidence. If it is kept, it also needs finding 3.
+2. **[Scope / should-fix]** Split part 2. Suggested: part 2a = steps 8-10 and 16, plus step 15's `next` fixture tests and the run-issue fallback read (records folder, writers, `_gate_rel`, marker, NOT_FOUND, `--read-from` and `action=backport`); part 2b = steps 11-13 and 17 (worktree `--backport`, `backport.sh`, `## Backport` entry, acceptance test), with docs (18) split to match. Each is mergeable alone: 2a changes no route for an ordinary branch.
+3. **[Approach / must-fix if step 14 stays]** The gate as written accepts a backport of a source that was itself merged unreviewed. Nothing checks that the source PR passed review: this very timeline opens with `## Merge (unreviewed)` for PR 716, and a project source merged under report-only may have no review at all. The gate (and `backport.sh`) must require the source timeline's review to cover the source head and no `## Merge (unreviewed|report-only)` refusal for that PR. It must also recompute the source's commits from the source PR's merge commit (same repository, closing or "Part of" issue N), never from the entry's `**Source-Commits**`, which the backport branch writes itself.
+4. **[Consequences / should-fix]** On a backport PR, `merge_pr.sh` Step 1 runs `update_roadmap.sh --issue N` in the backport worktree (package PRs skip it). For a workspace backport that marks issue N on the base branch's roadmap. Say what a backport PR does at Step 1 (skip, as for package PRs, is the plain answer) and test it.
+5. **[Approach / note]** `git patch-id --stable` hashes context lines, so a pick onto a branch whose surrounding lines differ (the usual distro-branch case) does not match and is refused. That is the safe side, but the short route may rarely fire. When the gate is built, say which diff is compared and test a pick with changed context.
+6. **[Open questions / note]** The SSH-alias question is answered by the host's check (every clone in the project root has an `https://github.com` origin; the one SSH alias is a file share), so it can leave the owner's list; the refusal blocks no known checkout. The three host decisions (folder `issue-N/backport-<base>/`, reserved branch form, squash/rebase sources to normal review) are sound: the folder avoids add/add and needs no writer change; the reserved form is needed because `_wpd_checkout_is_issue` already treats it as issue N's branch; refusing squash/rebase keeps the commit match one to one.
+
+### Summary
+
+Part 2 answers the second review's findings and part 1's deferrals at code level. It is too large for one pull request, and its riskiest piece, the patch-id gate, buys nothing today: the workspace has no PR CI and project merges are report-only. Split part 2, defer the gate (or add the source-review check if kept), and settle the roadmap step for a backport PR.
+
+### Recommended Actions
+
+- [ ] Drop step 14's acceptance from part 2 (follow-up issue tied to project gate enforcement), or keep it with the source-review and recomputed-commits checks.
+- [ ] Split part 2 into 2a (steps 8-10, 16, `next` fixture tests and fallback read) and 2b (steps 11-13, 17).
+- [ ] Say what `merge_pr.sh` Step 1 (roadmap) does on a backport PR, with a test.
+- [ ] Remove the answered SSH-alias question; fix the "~1164" reference.
