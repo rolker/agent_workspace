@@ -276,6 +276,9 @@ declare -A ROOT_READERS=(
     # scripts and project types into each sandbox workspace. Not a suite:
     # check (b) reads it through the suites that source it.
     [_records_sandbox.sh]=".agent/scripts .agent/project_types"
+    # Reads the real scripts' text to find the records lookup's callers, and
+    # scans every suite here; runs only its sandbox copies (issue 393).
+    [test_records_sandbox.sh]=".agent/scripts"
     # Copies the real scripts into its sandbox workspace, from the real root
     # _records_sandbox.sh derives (issue 393).
     [test_records_write_gate.sh]=".agent/scripts"
