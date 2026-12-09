@@ -193,7 +193,8 @@ The registry is written only through
 refuses a `host` that is not a DNS name, a `repo` or `account` with any
 character but letters, digits, `.`, `_` and `-` (a sourcehut owner may start
 with `~`), a `url` that is not `https://` or holds a blank, quote, backtick,
-`$`, backslash or control character, a `filter` with any shell character
+`$`, backslash, `[`, `]` (curl would read them as a glob) or control
+character, a `filter` with any shell character
 but `*`, `?`, `[` and `]`, and a name that is not a letter followed by
 letters, digits, `.`, `_` and `-`, or that YAML reads as a boolean or null
 (`yes`, `no`, `on`, `off`, `true`, `false`, `null`); the script's header
@@ -443,7 +444,7 @@ H="${H,,}"   # a host name's letter case does not matter
 LIST="$(mktemp)"; PAGE="$(mktemp)"
 fetch() {  # <url>: the body to $PAGE; 4 on a 404, 1 on any other failure
     local code
-    code=$(curl -sS --max-time 60 -o "$PAGE" -w '%{http_code}' "$1") || return 1
+    code=$(curl -gsS --max-time 60 -o "$PAGE" -w '%{http_code}' "$1") || return 1
     [ "$code" = 200 ] && return 0
     echo "HTTP $code from $1" >&2
     [ "$code" = 404 ] && return 4
@@ -452,9 +453,9 @@ fetch() {  # <url>: the body to $PAGE; 4 on a 404, 1 on any other failure
 case "$H" in
     github.com) API=github ;;
     gitlab.com) API=gitlab ;;
-    *)  if curl -fsS --max-time 20 "https://$H/api/v4/projects?per_page=1" 2>/dev/null |
+    *)  if curl -gfsS --max-time 20 "https://$H/api/v4/projects?per_page=1" 2>/dev/null |
                 jq -e 'type == "array"' >/dev/null 2>&1; then API=gitlab
-        elif curl -fsS --max-time 20 "https://$H/api/v1/version" 2>/dev/null |
+        elif curl -gfsS --max-time 20 "https://$H/api/v1/version" 2>/dev/null |
                 jq -e '.version' >/dev/null 2>&1; then API=gitea
         else API=none; fi ;;
 esac
@@ -604,11 +605,13 @@ web-fetch tool or `curl`; a private one only with `curl`, straight from this
 machine to the site, never through a hosted fetch tool, which would send its
 URL to a third party (`private_research.md`, Searching). The entry's `url`
 passed register's allowlist and is pasted single-quoted; `-L` follows a
-redirect:
+redirect. Every `curl` this skill runs on a URL from a registry or the web
+has `-g` (`--globoff`), so a `[ ]` or `{ }` in it is never read as a range or
+a set of URLs (the allowlist refuses `[` and `]` as well):
 
 ```bash
 PAGE="$(mktemp)"
-curl -fsSL --max-time 60 -o "$PAGE" '<url>' && echo "page: $PAGE" || { echo "STOP: the page did not load" >&2; rm -f "$PAGE"; }
+curl -gfsSL --max-time 60 -o "$PAGE" '<url>' && echo "page: $PAGE" || { echo "STOP: the page did not load" >&2; rm -f "$PAGE"; }
 ```
 
 Then read the previous visit:

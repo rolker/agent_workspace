@@ -97,8 +97,8 @@
 #            segments of letters, digits, . _ - and none `.` or `..`
 #   account  one such segment
 #   url      https:// only, a DNS host, then letters, digits and
-#            - . _ ~ : / ? # [ ] @ ! & ( ) * + , ; = % (no blank, quote,
-#            backtick, $, backslash or control character)
+#            - . _ ~ : / ? # @ ! & ( ) * + , ; = % (no blank, quote,
+#            backtick, $, backslash, [ ] (a curl glob) or control character)
 #   filter   letters, digits, . _ - * ? [ ] and blanks
 #   name     a letter, then letters, digits, . _ -; not yes, no, true,
 #            false, null, on, off, y or n (YAML would read the key as a
@@ -144,8 +144,9 @@ check_date() {  # <date>
 SEG='[A-Za-z0-9._-]+'
 LABEL='[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?'
 HOST_RE="^${LABEL}(\\.${LABEL})*(:[0-9]{1,5})?\$"
-# What may follow a URL's host: RFC 3986's characters, less the quote.
-URL_TAIL_RE='^([/?#][]A-Za-z0-9._~:/?#@!&()*+,;=%[-]*)?$'
+# What may follow a URL's host: RFC 3986's characters, less the quote and
+# `[` `]`, which curl would read as a glob range (the skill passes -g too).
+URL_TAIL_RE='^([/?#][A-Za-z0-9._~:/?#@!&()*+,;=%-]*)?$'
 FILTER_RE='^[]A-Za-z0-9._*?[ -]*$'
 
 has_cntrl() {  # <text>: true when it holds a control character

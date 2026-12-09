@@ -539,6 +539,9 @@ check "the settled lines of a private add carry only the date" \
         && grep -qxF -- '- [suggested source] settled: added (YYYY-MM-DD)' <<< "$SETTLED" \
         && grep -qxF -- '- [new repository] settled: followed (YYYY-MM-DD)' <<< "$SETTLED"; echo $?)" "$SETTLED"
 check "the settled line drops the URL and reason" "$(grep -qF 'Its URL, repository and reason are dropped too' "$SKILL"; echo $?)"
+# curl never globs a URL from a registry or the web.
+NOGLOB="$(grep -nE '(^|[^-])\bcurl -' "$SKILL" | grep -vE 'curl -g' || true)"
+check "every curl the skill runs has -g (--globoff)" "$([[ -z "$NOGLOB" && "$(grep -cE '\bcurl -g' "$SKILL")" -ge 4 ]]; echo $?)" "$NOGLOB"
 
 check "step 7a: only a run the owner started searches; a dispatched run makes no search" \
     "$(grep -qF 'unattended run makes no search' "$SKILL" && ! grep -qF 'Optional, and only in a run the owner started' "$SKILL"; echo $?)"
@@ -712,7 +715,8 @@ printf '%s\n' 'projects:' '  one:' "    url: 'https://example.org/one'" > "$NV"
 cp "$NV" "$T/before"
 for bad in 'repo: a/$(touch x)' 'repo: a/`touch x`' 'repo: a/../b' 'repo: justone' 'url: file:///etc/passwd' \
     'url: http://example.org/' 'url: https://example.org/$(id)' "url: 'https://example.org/a''b'" 'url: https://user@example.org/' \
-    'host: bad host' 'host: -bad.example' 'account: a/b' 'account: $(id)' 'filter: x; touch y' 'filter: $HOME'; do
+    'host: bad host' 'host: -bad.example' 'account: a/b' 'account: $(id)' 'filter: x; touch y' 'filter: $HOME' \
+    'url: https://example.org/a[1-9]'; do
     case "$bad" in
         repo:*) printf '%s\n' 'kind: repository' 'type: inspiration' "$bad" 'description: d' > "$T/v.yml" ;;
         url:*) printf '%s\n' 'kind: website' "$bad" 'description: d' > "$T/v.yml" ;;
@@ -762,7 +766,8 @@ run suggest --file "$T/inspiration_acct_digest.md" --url https://example.org/dup
 check "an entry whose key line has a comment is read by dedupe" "$([[ $RC -eq 4 ]]; echo $?)" "rc=$RC"
 cp "$T/inspiration_acct_digest.md" "$T/before"
 for bad in 'https://example.com/$(id)' 'https://example.com/`id`' 'https://example.com/a$HOME' 'http://example.com/x' \
-    'file:///etc/passwd' "https://example.com/a'b" 'https://example.com/a"b' 'https://example.com/a\b'; do
+    'file:///etc/passwd' "https://example.com/a'b" 'https://example.com/a"b' 'https://example.com/a\b' \
+    'https://example.com/a[1-2]' 'https://example.com/?q=[x]' 'https://example.com/{a,b}'; do
     printf '%s\n' "$bad" > "$T/bad_url"
     run suggest --file "$T/inspiration_acct_digest.md" --url-file "$T/bad_url" --reason r
     check "suggest refuses the URL $bad, nothing written" "$([[ $RC -eq 2 ]] && cmp -s "$T/inspiration_acct_digest.md" "$T/before"; echo $?)" "rc=$RC"
@@ -771,7 +776,7 @@ for bad in 'https://example.com/$(id)' 'https://example.com/`id`' 'https://examp
 done
 printf '%s\n' 'https://en.example.org/wiki/Foo_(bar)?a=1&b=2#top' > "$T/good_url"
 run check-url --url-file "$T/good_url"
-check "check-url takes an https URL with brackets, a query and a fragment" "$RC" "$ERR"
+check "check-url takes an https URL with parentheses, a query and a fragment" "$RC" "$ERR"
 
 echo ""
 echo "test_inspiration_sources: $PASS passed, $FAIL failed"
