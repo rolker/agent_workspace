@@ -521,3 +521,25 @@ Fix it by comparing the calling folder against the parent root's own path, so on
 Out of scope (unreadable registry file reads as empty) left alone.
 
 Suites run, each on its own: test_resolve_work_plans_dir.sh 102 passed 0 failed; test_ros2_colcon.sh 1921 passed 0 failed; test_project_file.sh 933 passed 0 failed; test_merge_pr_skill.sh 138/0; test_dispatch_phase.sh 244/0; test_merge_pr.sh 187/0; test_package_issue_loop.sh 238/0; test_merge_pr_gate.sh 259/0; test_cross_model_review.sh 891/0; test_issue_review_entry.sh 6/0; test_worktree_create.sh rc 0; test_records_write_gate.sh 68/0.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-08 22:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #735 at `c725c33`
+**Depth**: Deep (reason: whole diff 1747 lines over 13 files, governance and design files; fix-round re-review scoped by the handoff to c3d83a8 and merge c725c33; Claude adversarial and cross-model (gemini, codex) dispatched, both completed; no cold read, nothing warranted one)
+**Must-fix**: 1 | **Suggestions**: 4
+
+Checked: c3d83a8 compares physical paths (`ppath` from `pwd -P`, taken before `path` becomes the instance's), with a `/` separator so a sibling prefix does not match. A probe in a copy of the test showed a parent registered at a symbolic link resolves the same as its target (from the link and from a folder under it: `--from` the instance's root), and a `worktrees=` folder inside the parent's path is the parent's and switches to the instance's root, as "its path or a folder under it" says. Merge c725c33: `git diff --numstat` base..^1 equals ^2..merge (this branch lost nothing); base..^2 equals ^1..merge except docs/design.md, whose one extra changed line is this branch's last change-log row; `--remerge-diff` shows both keys (`private_folder`, `home_repo`) in `_PROJECT_FILE_KEYS` and its test, both key tests kept, and main's #729 row before this branch's rows; the last row's 1736 equals `wc -l docs/design.md`. test_resolve_work_plans_dir.sh 102 passed, test_project_file.sh 954 passed; shellcheck --severity=warning clean on the changed scripts.
+
+### Findings
+- [ ] (must-fix) The claim c3d83a8 relies on is false: a `worktrees=` folder outside a root must lie under the workspace root (`_project_registry.sh:407`), and `registry_require_root` accepts any folder inside the workspace (`_project_registry.sh:832-834`), so from a parent's `worktrees=` folder the adapter is not refused: it answers for the default instance with `--from` that folder (refused only on a root of several distros). Decide the behaviour (switch to the instance's root there too, or keep the calling folder) and make the code comment, the header, the test comment and design.md's "A `worktrees=` folder outside the root is refused by the adapter's own guard" say what happens — `.agent/scripts/_resolve_work_plans_dir.sh:787-792`, `.agent/scripts/_resolve_work_plans_dir.sh:125`, `.agent/scripts/tests/test_resolve_work_plans_dir.sh:589-591`, `docs/design.md:907`
+- [ ] (suggestion) `project_setting.sh list` resolves the home from the root itself, so on a root of several distros it always prints "not resolved: ... several distros", even with a correct `home_repo`; say so where `list` is described — `.agent/scripts/project_setting.sh:316`
+- [ ] (suggestion) `common`/`scommon` use `cd "$(git rev-parse --git-common-dir)"`, which runs `cd ""` (success, stays put) when git fails; check for an empty answer first as `_wpd_is_linked_worktree` does — `.agent/scripts/_resolve_work_plans_dir.sh:655-656`
+- [ ] (suggestion) An empty `lpath` from a malformed adapter line reaches `_wpd_is_git_top ""`, which inspects the current directory; skip or refuse empty paths — `.agent/scripts/_resolve_work_plans_dir.sh:812-822`
+- [ ] (suggestion) onboard-project offers every name `adapter repos` prints, plain folders included, which the home lookup then refuses; offer only checkouts that are their repository's top — `.claude/skills/onboard-project/SKILL.md:650`
+
+### Out of scope (not this PR's code)
+- (codex) `_registry_main_checkout_status` uses `--path-format=absolute`, which git older than 2.31 lacks, so from a linked workspace worktree the main checkout is not found; pre-existing registry code — `.agent/scripts/_project_registry.sh:883-898`
