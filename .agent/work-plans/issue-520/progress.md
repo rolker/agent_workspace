@@ -654,3 +654,57 @@ Revise per the Plan Review at fc85c337: drop the patch-id merge gate from part 2
 **Plan**: `.agent/work-plans/issue-520/plan.md` at `d9f1c8b9`
 
 Revised per the Plan Review at fc85c337 and the host checkpoint. Part 2 is split: 2a (records_dir per backport branch with every writer following, merge_pr.sh's hand-built record paths via records_dir, marker repo=, NOT_FOUND exit 3, run-issue reads the fallback before next, next --read-from answering backport, next tested on fixtures; ordinary branches unchanged) and 2b (worktree --backport, backport.sh, the ## Backport entry with source PR, commits and patch-ids, merge_pr.sh skipping Step 1's roadmap update on a backport PR and requiring CI that ran when no review stands in, acceptance test), each its own pull request; 2b closes the issue. The patch-id merge gate is dropped and named as a follow-up tied to issue 265, not opened. SSH-alias question dropped; merge_pr.sh citations refreshed.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-09 15:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #520 — The review loop cannot backport a merged fix to a second branch
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `d9f1c8b9`
+**Branch**: `feature/issue-520`
+**Serves**: Quality of the work and Trust, control and information, under `docs/design.md#review-loop-and-timeline` and `docs/design.md#merge-gate` (unchanged from the last review, anchors checked there)
+
+Fourth plan review: the revision after the Plan Review at fc85c337 and the host's revise Checkpoint. Every item of that checkpoint is answered; nothing below changes the plan's shape. The next plan answer is the owner's, so the findings are suggestions implementation can settle, plus the cost of the new CI rule for his decision.
+
+### Earlier findings, checked
+
+| Item (fc85c337 / checkpoint) | Answered? |
+|---|---|
+| #1 drop the patch-id gate, keep the evidence | Yes. No gate step remains; step 11 records `**Source-Commits**` with `git patch-id --stable`; the follow-up is named, tied to issue 265, not opened, and carries #3 (source review checked, commits recomputed from the merge commit) and #5 (context-line test). Rejected list says why. |
+| #2 split into 2a / 2b | Yes. 2a = steps 1-8 (records folder, writers, marker, NOT_FOUND, run-issue fallback read, `--read-from`, fixtures, docs); 2b = 9-14. 2a ships alone: no 2a step creates a backport branch, and an ordinary branch's `records_dir` answer is unchanged. |
+| #4 roadmap step on a backport PR | Yes. Step 12: Step 1 (`merge_pr.sh` 1154) skipped with a message, tested on a workspace fixture. |
+| #6 SSH-alias question removed | Yes (kept as a "not a question" line). |
+| Line citations | Checked against this branch (scripts equal `origin/main` 147cc033): `merge_pr.sh` 340, 1154, 1244, 1390, 1589, 1597-1601, 1671, 1681, 1800-1801, 1822-1823, 2624 all match, and grep finds no other hand-built `issue-${ISSUE_NUM}` path in it. `_resolve_work_plans_dir.sh` 643/671, `progress_append.sh` 100, `review_progress.sh` 168/337/339/375/498, `dispatch_phase.sh` 375/554/560/705/980, `cross_model_review.sh` 737, `_bookkeeping.sh` 239, `progress_read.py` 67, `_worktree_helpers.sh` 446, `test_records_ref_fallback.sh` 398-401 match. One miss: finding 3. |
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | 2a: 5 scripts, 4 suites, 3 docs; 2b: 1 new script plus 7, 5 suites, 4 docs. Each is one reviewable PR. |
+| Issue alignment | Good | The owner's roadmap line (CI as the check, merge recorded as a Checkpoint) is met in 2b; 2b closes the issue. |
+| File targeting | Needs work | Skill texts that hand-build the progress path are missing (finding 2); one cited check does not exist (finding 3). |
+| Consequences | Good | Table covers records_dir, `next`, marker, merge_pr.sh, worktree naming, entry type; follow-up named. |
+| Principle alignment | Good | "Only what's needed": the gate that changes no merge is gone. "Test what breaks": `next` on fixtures, acceptance asserts no `issue-N/progress.md` on the backport branch. |
+| ADR compliance | Good | 0013 addendum (2b), 0017 design sections per part, 0002, 0010. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Approach / suggestion] The interim `action=backport` is sensible, but give the stop an exit, and say the offline case.** Before 2a, an issue whose records sit only on another branch gets `review-issue` and starts a second, unlinked timeline; a stop is strictly better, and emitting the token now lets 2a test it and 2b add one step. Two things to settle in run-issue's text: (a) the stop should offer the owner "treat as new work here" (run `next` without `--read-from`, i.e. `review-issue`); otherwise, until 2b, a reopened issue that needs a fresh fix on another branch has no way into the loop, since every start without a local `progress.md` re-reads the fallback. (b) Step 6's exit 4 → stop applies to every new issue's first start: offline, with `gh` failing, or a fetch error, run-issue now stops where it used to answer `review-issue`. That is a route change for an ordinary branch, contrary to 2a's heading. It is the safe side; say it in the plan/design and give that stop the same "start as new" choice.
+2. **[File targeting / suggestion] Skill texts that pass a hand-built `--progress` path.** `triage-reviews/SKILL.md` 171 (and the canonical-path rule at 197) and `address-findings/SKILL.md` 97 pass `$(git rev-parse --show-toplevel)/.agent/work-plans/issue-<N>/progress.md`; on a backport branch that names the source's folder (absent there, or, after a later merge, the wrong timeline). 2b's CI rule sends an unreviewed backport through `review-code`, so triage and address-findings do run there. Have them take the path from `records_file` (or `records_path`), in 2a with the folder change; `review-code/SKILL.md` 773 and `sitrep/SKILL.md` 390 (a backport worktree's timeline is invisible to sitrep) belong to the same sweep.
+3. **[File targeting / note] `progress_read.py` has no path-derived issue check.** It takes the issue from the file's frontmatter (`parse_progress`, 317-321); the only path regex is `review_progress.sh` 498. Drop it from step 2 or name what was meant. Separately, `_bookkeeping.sh` 239's `issue-${issue}/*` is a git pathspec, where `*` crosses `/`, so the subfolder is likely covered already; step 2's assertion settles it.
+4. **[Approach / for the owner] The new CI rule (2b step 12) is sound; its costs.** Sound because it is the roadmap line itself: without a review, CI is the only check, so a merge with no CI is a merge with no check. Where it bites: a workspace backport is already refused by the enforced gate, so the rule matters only for project backports and for `--force-unreviewed`, which overrides it. Costs: (a) it is the first refusal `merge_pr.sh` enforces on a project PR before issue 265 settles (project gates are otherwise report-only), narrow to the reserved branch form; (b) it overrides the owner's own `ci_wait=never` root setting for backports; (c) a project whose CI does not run on PRs into the backport base (workflow `on:` limited to the default branch) gets `no-ci` or `never-registered` and every backport there goes to `review-code`; (d) the existing refusal texts point at `--no-wait` and `ci_wait=never` (`merge_pr.sh` near 2636-2650), which the rule now refuses, so those messages need a backport variant; (e) "CI ran" counts any check run, so a lone bot check would satisfy it; implementation should say which checks count (all registered checks on the target SHA succeeded, at least one) and test the `never-registered` and `timeout` results too.
+5. **[Approach / note] 2a without 2b leaves `action=backport` documented as a stop.** Fine as long as 2a's run-issue and design text say plainly that 2b adds the step, so a reader of main between the two PRs is not told of a route that does nothing.
+
+### Summary
+
+The revision does what the checkpoint asked: gate dropped with its evidence kept and its follow-up spelled out, part 2 split so 2a ships alone, Step 1's roadmap skip planned and tested, citations accurate except one. Ready for implementation of 2a; the suggestions (an escape from the interim and offline stops, and the skills' hand-built progress paths) fit inside 2a without changing its shape. The CI rule is sound; the owner should accept it knowing it is the first enforced refusal on project PRs and that it overrides `ci_wait=never` for backports.
+
+### Recommended Actions
+
+- [ ] run-issue's backport and exit-4 stops offer "start as new work here"; state the exit-4 route change (finding 1).
+- [ ] Route `triage-reviews` and `address-findings`' `--progress`, `review-code` 773 and `sitrep` 390 through the records lookup (finding 2).
+- [ ] Drop or correct the `progress_read.py` path-check citation (finding 3).
+- [ ] Owner: approve or veto the CI rule with costs (a)-(e) in view; implementation adjusts the `--no-wait`/`ci_wait=never` hints and defines which checks count (finding 4).
