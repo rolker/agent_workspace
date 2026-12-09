@@ -357,3 +357,13 @@ Cross-model: skipped (round-3 convergence check, per handoff). Scope: the round-
 
 ### Findings
 - [ ] (suggestion) When the number is open in both the workspace and the root and the home query fails, the refusal names only the workspace and suggests --type workspace; the PR is still refused, nothing merged, so message-only — `.agent/scripts/merge_pr.sh:718-723`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 13:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 3 convergence check approved with no must-fix; ship recommended; branch not behind main)
+**After**: publish
+**Decision**: publish
+
+Publish: push feature/issue-728 and open the pull request with the decision summary.
