@@ -19,7 +19,8 @@
 #      $RS_ROOT, the real root included;
 #   2. no suite (every test_*.sh and test_*.py here, and every helper here)
 #      names a records script through the real scripts folder, except to
-#      copy it (`cp`). The records scripts are the list below and every
+#      copy it (`cp`; only the copy command is exempt, not a run later on
+#      the same line). The records scripts are the list below and every
 #      script in .agent/scripts that calls a records lookup function
 #      (records_root, records_dir, records_file, records_owner,
 #      records_home_root, records_path, resolve_work_plans_dir), so a new
@@ -320,10 +321,19 @@ scan_text() {
                 sub(/^.*[[:space:]]/, "", a)
                 if (real_rhs(substr(l, RSTART + RLENGTH))) real[a] = 1
             }
-            if (l ~ /(^|[[:space:];&|(])cp[[:space:]]/) next
+            # A copy (`cp`) is exempt, and only the copy: the line is cut
+            # into commands at ; & | (&& and || included) and each command
+            # that is a cp is dropped, so a run on the same line is seen.
+            # `$(cd "<dir>/.." && pwd)` is kept whole as `..@PWD)`.
+            gsub(/[.][.]"?[[:space:]]*&&[[:space:]]*pwd[)]/, "..@PWD)", l)
+            n = split(l, seg, /[;&|]/)
+            l = ""
+            for (k = 1; k <= n; k++)
+                if (seg[k] !~ /^[[:space:]]*(([A-Za-z_][A-Za-z0-9_]*="?)?[$]?[(][[:space:]]*|([{]|!|if|then|else|elif|do|while|until)[[:space:]]+)*cp[[:space:]]/)
+                    l = l " ; " seg[k]
             hit = 0
             if (l ~ ("[.][.]/" path tail)) hit = 1
-            else if (l ~ ("[.][.]\"?[[:space:]]*&&[[:space:]]*pwd\\)/" tail)) hit = 1
+            else if (l ~ ("[.][.]@PWD[)]/" tail)) hit = 1
             else for (v in real) {
                 if (l ~ ("[$]" v "/" path tail) || l ~ ("[$][{]" v "[}]/" path tail)) { hit = 1; break }
             }
@@ -351,6 +361,10 @@ printf '%s\n' \
     'sed -n 1p "${top}/.agent/scripts/review_progress.sh"' \
     'WS_REAL="$(dirname "$(dirname "$(dirname "$SCRIPT_DIR")")")"' \
     'bash "$WS_REAL/.agent/scripts/project_setting.sh" list x' \
+    'cp a b && bash "$SCRIPT_DIR/../progress_append.sh"' \
+    'cp "$SCRIPT_DIR/../merge_pr.sh" "$sb/"; bash "$RS_REAL_SCRIPTS/merge_pr.sh"' \
+    'if cp x y; then source "$RS_REAL_ROOT/.agent/scripts/_resolve_work_plans_dir.sh"; fi' \
+    'cp a b || bash "${SCRIPT_DIR}/../dispatch_phase.sh" | tee log' \
     > "$SYN/flagged.sh"
 # clean: comments, copies, sandbox copies, quoted text, other scripts
 printf '%s\n' \
@@ -363,9 +377,13 @@ printf '%s\n' \
     'bash "$SCRIPT_DIR/../_bookkeeping.sh" --review' \
     'bash "$SCRIPT_DIR/../merge_pr_helper.sh"' \
     'RS_REAL_ROOTS=x; bash "$RS_REAL_ROOTS/progress_append.sh"' \
+    'cp "$SCRIPT_DIR/../merge_pr.sh" "$sb/" && bash "$sb/.agent/scripts/merge_pr.sh"' \
+    'mkdir -p d; cp "$RS_REAL_SCRIPTS/progress_append.sh" d/ && chmod +x d/progress_append.sh' \
+    'if cp "$SCRIPT_DIR/../review_progress.sh" "$sb/"; then echo ok; fi' \
+    'x="$(cp "$RS_REAL_SCRIPTS/dispatch_phase.sh" "$sb/" 2>&1)"' \
     > "$SYN/clean.sh"
 got="$(scan_text "$NAMES_FILE" "$SYN/flagged.sh" | sed -E 's/^[^:]*:([0-9]+):.*/\1/' | tr '\n' ' ')"
-want="1 2 3 4 5 7 9 11 "
+want="1 2 3 4 5 7 9 11 12 13 14 15 "
 [[ "$got" == "$want" ]] && pass "scan: flags every real-folder call (lines $want)" \
     || fail "scan: flagged lines '$got', expected '$want'"
 got="$(scan_text "$NAMES_FILE" "$SYN/clean.sh")"
