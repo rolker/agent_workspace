@@ -976,3 +976,13 @@ Suites, each run on its own: test_records_sandbox.sh 143 passed, 0 failed; test_
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 09:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: round 3 pre-push review approved, no findings)
+**After**: publish
+**Decision**: publish
+
+Publish Part 2 (the test-sandbox move) as its own pull request, "Part of #393" (Part 3 waits for #727, so the issue stays open).
