@@ -1273,3 +1273,22 @@ The four checkpoint items are resolved in substance and the lookup sweep holds (
 - [ ] (a) before (b); (b) refuses when an unaccounted non-records commit follows the failed entry; takeover text uses `cherry-pick --continue`; test (finding 2).
 - [ ] Retry arguments from the failed entry; `"Backport": "backport"` in the failed-type map (finding 3).
 - [ ] Takeover drops the records folder; `**Hand-Resolved**` accumulates; list the four extra sites; review-code told there is no plan (findings 4-7).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 16:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the review's 2 must-fix items are narrow and fully specified, both in backport.sh's retry; the design is settled; a fourth plan round would only restate them. They are carried as binding implementation directions below.)
+**After**: plan
+**Decision**: proceed
+
+Owner on the hand-resolved-conflict decision (D27): "review code for hand-resolved conflicts is fine".
+
+Binding directions for implement, from the newest Plan Review:
+1. backport.sh's resume reads the newest  entry and allows  entries after it; a test runs the real sequence (failed entry, retry or takeover Checkpoint, rerun).
+2. Before starting over (base moved), backport.sh checks for a hand resolution and refuses to reset when the branch holds a code commit it can't account for; the takeover text says .
+3. A retry reruns backport.sh with the source PR and base read from the failed entry, without asking again; add "Backport": "backport" to dispatch_phase.sh's failed-entry map.
+4. Takeover text: unstage any issue-N/ records folder a hand cherry-pick brought in.
+5.  collects every hand-resolved commit across retries.
+6. review-code is told a backport branch has no plan of its own.
+7. Sweep extras: the hint in _resolve_work_plans_dir.sh (~1800) names the --backport form; sitrep (~796) shows open backport PRs.
