@@ -823,3 +823,13 @@ All three round-1 must-fix findings and the seven suggestions are fixed as the f
 - [ ] (suggestion) `next --read-from` answers backport for any matching copy, including a stale branch of an open issue whose base predates the merged timeline; the stop could say so, or check whether the copy's ref is the branch's own base (codex) — `.agent/scripts/dispatch_phase.sh:1044`
 - [ ] (suggestion) `_wpd_ref_marker_repo_ok` compares `none` case-sensitively, so a hand-written `repo=NONE` passes when the checkout has no origin; compare lower-cased (gemini) — `.agent/scripts/_resolve_work_plans_dir.sh:869`
 - [ ] (suggestion) step 3 runs `mktemp -d` before WS_ABS, so a failed cd leaves the folder; compute WS_ABS first (gemini) — `.claude/skills/run-issue/SKILL.md:388`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 07:55 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 2 approved with 0 must-fix, but suggestions 1, 2, 5 and 6 are cheap fixes for silent wrong reads or leftovers; Quality Standard: fix before publishing)
+**After**: publish
+**Decision**: address
+
+Address suggestions 1 (origin hash from the URL as written: relative URLs, tokens, hash format), 2 (records_ref_file treats a symlinked backport folder as the branch's own timeline), 5 (repo=NONE passes a case-sensitive check), 6 (temp folder left when cd fails). Suggestion 4 (a stale branch of an open issue offered a backport): fix if cheap, else record why the "start as new work here" choice covers it. Suggestion 3 (a closed issue stops at run-issue step 2 before the backport check) is input for 2b's plan: note it in the plan's 2b section, no code in 2a.
