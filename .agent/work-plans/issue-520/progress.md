@@ -1141,3 +1141,56 @@ Address every Plan Review finding:
 **Plan**: `.agent/work-plans/issue-520/plan.md` at `fbafec75`
 
 Part 2b revised for the fifth plan review's six items. (1) `/run-issue N --backport <base>` is the one way in for a closed issue and for a resume: step 1 enters the backport worktree via `where --backport` or makes none (no ordinary feature/issue-N), step 2 probes `--head feature/issue-N-backport-<base>` for open and closed alike, step 3 goes straight to `backport.sh`, the only creator. (2) A package backport keeps only the owning entry, renamed to the backport branch from origin/<base>, with base= and backport= (must agree); siblings dropped. (3) Host decision, listed for the owner's veto: CI passes on at least one `success` and nothing but success/skipped/neutral; `_ci_poll_state` gains `no-success`, ordinary PRs unchanged. (4) Duplicate backport refused with git only (records folder on origin/<base> naming the same Source-PR, or the branch exists). (5) `find_worktree`/`find_worktree_by_issue` skip backport worktrees by header or branch, not name. (6) dispatch_phase.sh 886/932 named as unreached, pinned by a test.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-10 16:02 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #520 — The review loop cannot backport a merged fix to a second branch
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `fbafec75`
+**Branch**: `feature/issue-520`
+
+Sixth plan review: part 2b after the fifth review's six items (Checkpoint 2026-12-10 15:58, revise). Citations checked against main (c9a0dd8d).
+
+### The six checkpoint items
+
+1. Closed-issue entry: resolved in steps 1-3 (one creator, `backport.sh`; `where --backport`; probe on `--head feature/issue-N-backport-<base>` for open and closed). New gap in finding 1 below: `next` and `check-exit` still find the worktree by issue.
+2. Package creation: resolved (owning entry only, renamed, from `origin/<base>` via `OWN_STARTED_FROM_BASE` 1218, `base=` and `backport=` must agree, siblings dropped, `--package-repos` for another repository refused).
+3. CI rule: resolved. `no-success` is computed after the excluded run is dropped (2324-2333); the listed readers (2518, 2534, 2568, 2607/2654) are the complete set. The bookkeeping walk at 2534-2535 switches only on `success|failed`, so the ordinary-PR mapping must apply to the probe too (it is listed; keep it in the test).
+4. Duplicate refusal: resolved and correctly narrowed to the same Source-PR. New conflict with the phase-failed retry, finding 3.
+5. Glob: resolved by state (header `backport=` or branch), not name. New consequence, findings 1 and 2: every `--issue` lookup now skips the backport worktree.
+6. Resolved: 886 runs only when `hdr_base` is empty, 932 only on adapter lines before creation; both verified.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR, steps 1-9. |
+| Issue alignment | Good | Serves: "Quality of the work and Trust, control and information (a fix reaches every branch that needs it, with a check and a recorded merge), under `docs/design.md#review-loop-and-timeline` and `docs/design.md#merge-gate`" (anchors exist). |
+| File targeting | Needs work | `next`/`check-exit` and `merge_pr.sh`'s worktree removal miss `--backport` (findings 1, 2). |
+| Consequences | Needs work | The glob skip's consumers are listed as `where`, `base`, handoff, enter, remove only. |
+| Principle alignment | Good | One owning-branch rule; CI rule defined and tested; design sections named. |
+| ADR compliance | Good | 0013, 0017, 0002, 0010. |
+| ROS conventions | N/A | Workspace plan. |
+
+Citations accurate on main: `_worktree_helpers.sh` 361 and 446 (the `issue-*-<N>` loops), 539 (`wt_write_manifest`, six fields); `worktree_create.sh` 946-972, 1218; `_resolve_work_plans_dir.sh` 356; `dispatch_phase.sh` 886, 932, 1044-1060; `merge_pr.sh` 1028, 1593, 2297, 2324-2333, 2339-2362, 2518/2534/2568/2607/2654, 2639-2681, 2162; `worktree_list.sh` 287, `register_project.sh` 638.
+
+### Findings
+
+1. **[File targeting / must-fix] `next` and `check-exit` cannot find the backport worktree.** Both resolve through `resolve_issue_dir` → `resolve_worktree` → `find_worktree_by_issue` (`dispatch_phase.sh` 390, 353; `cmd_next` 1022, `cmd_check_exit` 717), and run-issue calls them with `--issue <ref>` (run-issue 421, 516). Once that lookup skips backport worktrees, `next --issue N --pr open` after `backport.sh` finds none (closed-issue route) or the ordinary worktree (the `action=backport` route leaves it open), whose missing timeline answers `backport` again; every `check-exit` on the backport route (publish, review-code, merge) fails or reads the wrong folder. Give `next` and `check-exit` `--backport <base>` (as `where`/`base`/handoff), say run-issue passes it on every call of the route, add it to the Consequences row, and test `next`/`check-exit --backport` with both worktrees open.
+2. **[Consequences / must-fix] `merge_pr.sh` removes the worktree by issue, not by branch.** The plan says merge_pr finds the worktree by branch (`find_worktree_for_branch`, 340) and is unchanged, but Step 4 removes with `worktree_remove.sh --issue "$ISSUE_NUM"` (3164-3165) and, for a package, `--issue "$PKG_WT_ISSUE"` (3049, 3055); `ISSUE_NUM` parses N from the backport branch. With the new skip, merging a backport PR removes the ordinary `issue-*-N` worktree when one is open (the `action=backport` route leaves it open; an open issue may have a live part there), and leaves the backport worktree behind. Remove a backport PR's worktree by `--path` from `find_worktree_for_branch` (as the skill-PR path does, 3124-3160) or with `--backport <base>`, for single-repo and package alike; test with both worktrees open that only the backport one goes.
+3. **[Approach / must-fix] A failed backport cannot be retried.** On a conflict `backport.sh` writes `## Backport` **Status**: failed in the backport worktree (step 3), so the branch exists locally; `next` answers `checkpoint:phase-failed phase=backport` (step 4); retry re-runs `backport.sh`, which refuses because the branch exists locally (step 3's duplicate check) and tells the owner to resume, which leads back to the same checkpoint. Say what retry does: `backport.sh` resumes in an existing backport worktree whose newest entry is a failed `## Backport` for the same Source-PR (or retry means remove the worktree and rerun, stated in run-issue), and what takeover means for this phase. Test the conflict → retry path.
+4. **[Approach / note] Unknown check conclusions.** The current classifier treats any conclusion outside its failure list as success; the plan's rule lists the allowed set (`success`, `skipped`, `neutral`). Implement the backport side as an allow-list so a future conclusion refuses, not passes.
+
+### Summary
+
+Five of the six checkpoint items are resolved cleanly and item 1 is resolved for steps 1-3, but skipping backport worktrees in `find_worktree_by_issue` breaks the other `--issue` consumers: `next`/`check-exit` on the backport route, and `merge_pr.sh`'s Step 4 removal, which would remove the wrong worktree. The retry path conflicts with the duplicate refusal. Three must-fix items, all mechanism; nothing needs the owner beyond the CI-reading veto the plan already lists.
+
+### Recommended Actions
+
+- [ ] `--backport <base>` on `next` and `check-exit`, passed by run-issue on the backport route; Consequences row; tests with both worktrees open (finding 1).
+- [ ] `merge_pr.sh` Step 4 removes a backport PR's worktree by path or `--backport`, single-repo and package; test (finding 2).
+- [ ] Define retry/takeover for `phase=backport` against the existing-branch refusal; test (finding 3).
+- [ ] Backport CI rule as an allow-list of conclusions (finding 4).
