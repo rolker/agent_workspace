@@ -978,3 +978,32 @@ No pull-request reviews or conversation comments; no check-runs on the head (the
 - [x] (suggestion) `next --progress ... --read-from` drops the owner/repo of `--issue owner/repo#N` and binds the copy to the --progress checkout's repository; check the named repository matches — `.agent/scripts/dispatch_phase.sh:983`
 - [x] (suggestion) Lower-casing the base folds `Jazzy` and `jazzy` into one folder (a documented trade-off; reject or encode a case-only clash if it matters) — `.agent/scripts/_resolve_work_plans_dir.sh:707` (deferred: host direction: leave; folding Jazzy and jazzy is the documented trade-off (records_backport_sub header, design.md))
 - [x] (suggestion) Step 3 passes `--project` to `where` but not to `next`; pass the same project option to both — `.claude/skills/run-issue/SKILL.md:421`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-10 08:45 -05:00
+**By**: Claude Code Agent (opus)
+
+**PR**: #747 at `f543dd30`
+**Addressed**: Local Review at `70dc10a` (2026-12-10 08:24 -05:00)
+**Commits**: f60d3b21, 2e95da9f, 78ac73c9, a764a20c, f543dd30
+
+### Actions
+- [x] (must-fix) records_dir and records_file (so records_file.sh, resolve_work_plans_dir, run-issue step 3, every reader and writer) refuse a symlink on the way from the checkout's top folder, one helper `_wpd_refuse_link_on_way` over `_wpd_link_on_way`, which records_ref_file and the merge gate now share; tests: a backport-jazzy folder linked to issue-9 refused by records_file.sh and by next (both fail on the old code); write-gate suites now expect the lookup's refusal and check `records_path --write` on each shape directly — `.agent/scripts/_resolve_work_plans_dir.sh`, `.agent/scripts/merge_pr.sh`
+- [x] (suggestion) Merge gate matches the owning `feature/issue-<N>` form first; test bp-5 (`feature/issue-7-backport-jazzy-issue-42` reads as 7; fails on the old parse) — `.agent/scripts/merge_pr.sh:865`
+- [x] (suggestion) Package backport branch's owning checkout recorded as a 2b input in the plan's step 9 — `.agent/work-plans/issue-520/plan.md`
+- [x] (suggestion) `next --progress --read-from` refuses `--issue owner/repo#N` naming another repository than the checkout's; tests both ways — `.agent/scripts/dispatch_phase.sh`
+- [x] (suggestion) Lower-casing the base — `.agent/scripts/_resolve_work_plans_dir.sh:707` (deferred: host direction, the documented trade-off)
+- [x] (suggestion) run-issue step 3 passes `next` the same `--type`/`--project` as `where` — `.claude/skills/run-issue/SKILL.md`
+
+### Suites
+- test_dispatch_phase: 276 passed, 0 failed
+- test_merge_pr_gate: 264 passed, 0 failed
+- test_records_write_gate: 74 passed, 0 failed
+- test_records_ref_fallback: 172 passed, 0 failed
+- test_resolve_work_plans_dir: 137 passed, 0 failed
+- test_records_sandbox: 146 passed, 0 failed
+- test_package_issue_loop: 246 passed, 0 failed
+- test_worktree_create: PASS 135, FAIL 0
+- test_merge_pr: 187 passed, 0 failed; test_merge_pr_skill: 294 passed, 0 failed; test_merge_pr_root_resolution: 6 passed, 0 failed
+- test_checkpoint_269 43/0; test_cross_model_review 891/0; test_gh_create_pr PASS 131 FAIL 0; test_project_documents 204/0; test_project_file 954/0; test_project_registry 429/0; test_review_code_convergence 54/0; test_ros2_colcon 1924/0; test_sitrep_carried 78/0; test_skill_paths 321/0; test_user_tier_guard 72/0; test_worktree_main_root 250/0
