@@ -448,12 +448,13 @@ _wt_is_backport() {
 # (wt_backport_base_of, the recorded base equal to <backport_base>
 # exactly). A directory whose recorded base differs from <backport_base>
 # only in case (both fold to one slug, so one directory and one records
-# folder) is not taken: it is refused, naming its base, since two bases
-# never share a backport worktree. A qualified
-# <issue_ref> (owner/repo#N) also needs the header's issue= to be exactly
-# it. Same contract as find_worktree: the path on stdout, else 1 with any
-# guidance on stderr (a header refused by wt_backport_base_of, or two
-# matches).
+# folder) is not taken: when no worktree matches exactly, it is refused,
+# naming its base, since two bases never share a backport worktree. A
+# qualified <issue_ref> (owner/repo#N) also needs the header's issue= to be
+# exactly it, checked before the case: another repository's backport of
+# the same issue number is never a clash. Same contract as find_worktree:
+# the path on stdout, else 1 with any guidance on stderr (a header refused
+# by wt_backport_base_of, or two matches).
 find_backport_worktree() {
     local base_dir="$1" issue_ref="$2" bp="$3" repo_slug="${4:-}"
     local num slug path got rc
@@ -463,7 +464,7 @@ find_backport_worktree() {
         num="$issue_ref"
     fi
     slug=$(wt_backport_slug "$bp")
-    local -a cands=() matches=()
+    local -a cands=() matches=() clashes=()
     if [ -n "$repo_slug" ]; then
         cands=( "$base_dir/issue-${repo_slug}-${num}-backport-${slug}" )
     else
@@ -481,15 +482,23 @@ find_backport_worktree() {
         fi
         [ "$rc" -eq 0 ] || continue
         [ "$(wt_backport_slug "$got")" = "$slug" ] || continue
-        if [ "$got" != "$bp" ]; then
-            echo "Error: the backport worktree $(basename "$path") is for base '$got', and '$bp' differs from it only in case: the two would share one worktree and one records folder (backport-$slug), so it is not taken for '$bp'. Use --backport '$got' for that one." >&2
-            return 1
-        fi
+        # The issue first: another repository's backport of the same
+        # issue number is no clash with this one, whatever its base.
         if [[ "$issue_ref" == *#* ]] && [ "$(_wt_manifest_issue_field "$path")" != "$issue_ref" ]; then
+            continue
+        fi
+        if [ "$got" != "$bp" ]; then
+            clashes+=( "$path"$'\t'"$got" )
             continue
         fi
         matches+=( "$path" )
     done
+    if [ "${#matches[@]}" -eq 0 ] && [ "${#clashes[@]}" -gt 0 ]; then
+        path="${clashes[0]%%$'\t'*}"
+        got="${clashes[0]#*$'\t'}"
+        echo "Error: the backport worktree $(basename "$path") is for base '$got', and '$bp' differs from it only in case: the two would share one worktree and one records folder (backport-$slug), so it is not taken for '$bp'. Use --backport '$got' for that one." >&2
+        return 1
+    fi
     if [ "${#matches[@]}" -eq 1 ]; then
         echo "${matches[0]}"
         return 0

@@ -1884,6 +1884,21 @@ out="$(bp_lookup find_worktree_by_issue "$BPW/worktrees/workspace" 31 my-backpor
 [[ "$out" == "$BPW/worktrees/workspace/issue-my-backport-tool-31" ]] \
     && pass "lookup: an ordinary worktree whose slug holds 'backport' is found (decided by its branch)" \
     || fail "lookup: slug with backport found '$out'"
+# Two repositories' backports of the same issue number, to bases that
+# differ only in case: the qualified issue is matched before the case, so
+# the other repository's Release worktree is no clash for release.
+CFB="$SANDBOX/casefold"
+mkdir -p "$CFB/issue-pkg_a-12-backport-release" "$CFB/issue-pkg_b-12-backport-release"
+printf '# project=demo issue=owner/pkg_a#12 layer=l1 base=Release backport=Release\n' > "$CFB/issue-pkg_a-12-backport-release/.worktree-repos"
+printf '# project=demo issue=owner/pkg_b#12 layer=l1 base=release backport=release\n' > "$CFB/issue-pkg_b-12-backport-release/.worktree-repos"
+out="$(bp_lookup find_backport_worktree "$CFB" 'owner/pkg_b#12' release; echo "rc=$?")"
+[[ "$out" == "$CFB/issue-pkg_b-12-backport-release"$'\n'"rc=0" ]] \
+    && pass "lookup: owner/pkg_b#12 release is found beside owner/pkg_a#12's Release backport (issue matched before case)" \
+    || fail "lookup: qualified backport beside another repository's case-folded base: '$out'"
+out="$( (source "$SB/.agent/scripts/_worktree_helpers.sh" >/dev/null 2>&1; find_backport_worktree "$CFB" 'owner/pkg_a#12' release 2>&1); echo "rc=$?")"
+[[ "$out" == *"for base 'Release'"*"only in case"*"rc=1" ]] \
+    && pass "lookup: owner/pkg_a#12 release beside its own Release backport is still refused, naming Release" \
+    || fail "lookup: same-repository case clash: '$out'"
 # worktree_enter's current-top fallback is tested in test_backport.sh (it
 # needs a registered workspace).
 # Package header: backport= marks the backport; a mismatch with base= is refused.
