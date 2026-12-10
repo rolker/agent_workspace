@@ -272,7 +272,9 @@ D=$(newdir)
 RC=0
 OUT=$(cd "$WK2" && source "$HELPER" && records_ref_file 10 progress --into "$D" 2>/dev/null) || RC=$?
 check "the default branch is still read with no GitHub repository" [ "$RC:${OUT%%$'\t'*}" = "0:origin/main" ]
-check "no GitHub repository: the marker says repo=none" grep -q "^issue=10 repo=none ref=origin/main commit=" "$D/.agent/records-ref"
+PLAIN_BIND="origin-$(printf '%s' "$(git -C "$WK2" remote get-url origin)" | git hash-object --stdin)"
+check "no GitHub repository: the marker binds the copy to origin (repo=origin-<hash of its URL>)" grep -q "^issue=10 repo=$PLAIN_BIND ref=origin/main commit=" "$D/.agent/records-ref"
+PLAIN_COPY="$D/.agent/work-plans/issue-10/progress.md"
 
 # ---- a package worktree whose issue checkout's origin is a fork ----
 echo "TEST: origin is a fork of the repository that owns the issue"
@@ -516,8 +518,18 @@ RC=0; (cd "$WK" && source "$HELPER" && records_ref_check "$C_OLD" 10 "$WK" >/dev
 check "an old-form marker: refused by records_ref_check" [ "$RC" = 1 ]
 RC=0; (cd "$WK" && source "$HELPER" && records_ref_check "$C_NONE" 10 "$WK" >/dev/null 2>&1) || RC=$?
 check "repo=none from a checkout whose origin is a GitHub repository: refused" [ "$RC" = 1 ]
-RC=0; OUT=$(cd "$WK2" && source "$HELPER" && records_ref_check "$C_NONE" 10 "$WK2" 2>/dev/null) || RC=$?
-check "repo=none from a checkout whose origin names no GitHub repository: origin/main" [ "$RC:$OUT" = "0:origin/main" ]
+RC=0; (cd "$WK2" && source "$HELPER" && records_ref_check "$C_NONE" 10 "$WK2" >/dev/null 2>&1) || RC=$?
+check "repo=none (bound to nothing) from a checkout whose origin names no GitHub repository: refused" [ "$RC" = 1 ]
+RC=0; OUT=$(cd "$WK2" && source "$HELPER" && records_ref_check "$PLAIN_COPY" 10 "$WK2" 2>/dev/null) || RC=$?
+check "a copy bound to this checkout's non-GitHub origin: origin/main" [ "$RC:$OUT" = "0:origin/main" ]
+WK3="$T/wk3"
+git clone -q "$PLAIN" "$WK3" 2>/dev/null
+git -C "$WK3" remote set-url origin "$T/another-plain.git"
+RC=0; ERR=$(cd "$WK3" && source "$HELPER" && records_ref_check "$PLAIN_COPY" 10 "$WK3" 2>&1 >/dev/null) || RC=$?
+check "the same copy from a checkout with another non-GitHub origin (same issue number): refused" [ "$RC" = 1 ]
+C_NOREF=$(mkcopy "issue=10 repo=acme/lib ref=origin/ commit=0")
+RC=0; OUT=$(cd "$WK" && source "$HELPER" && records_ref_check "$C_NOREF" 10 "$WK" 2>/dev/null) || RC=$?
+check "a marker with ref=origin/ (no branch): refused" [ "$RC:$OUT" = "1:" ]
 RC=0; OUT=$(cd "$PKG/lib" && source "$HELPER" && records_ref_check "$COPY" 10 "$PKG/lib" 2>/dev/null) || RC=$?
 check "from the package worktree, a copy for the manifest's repository: accepted" [ "$RC:$OUT" = "0:origin/main" ]
 RC=0; (cd "$WK" && source "$HELPER" && records_ref_check "$STRAY/progress.md" 10 "$WK" >/dev/null 2>&1) || RC=$?

@@ -131,10 +131,13 @@
 #     the issue's progress.md from another branch of origin, which
 #     run-issue reads before `next` when this branch has no progress.md of
 #     its own. With it, `next` answers `action=backport`, a reason, and
-#     `read_from=origin/<ref>` (the copy's marker), after --pr merged
-#     (row 1). Refused (exit 2) without --issue, when the branch has its
-#     own progress.md, or when the copy is not records_ref_check's: not
-#     marked for this issue, or for another repository than this
+#     `read_from=origin/<ref>` (the copy's marker) for every --pr but
+#     merged (row 1, done, is decided first). Refused (exit 2) without
+#     --issue, when --progress is not the file the records lookup names
+#     for the issue in its checkout (the nearest existing folder of it),
+#     when the branch has its own progress.md, when the copy is not of a
+#     progress.md, or when the copy is not records_ref_check's: not marked
+#     for this issue, or bound to another repository or origin than this
 #     checkout's (records_ref_check, _resolve_work_plans_dir.sh). Until
 #     the backport step lands (issue 520's last part), run-issue stops at
 #     `backport` and asks the owner. Without --read-from nothing changes:
@@ -976,7 +979,21 @@ cmd_next() {
             # named --progress file must then be that missing file.
             [[ -n "$issue" ]] || { echo "error: next: --read-from needs --issue <N>" >&2; exit 2; }
             issue=$(parse_issue_ref "$issue" next) || exit 2
-            from_dir=$(dirname "$progress")
+            # The checkout is the nearest folder of --progress that exists
+            # (a branch with no timeline usually has no records folder
+            # either), and --progress must be the file the records lookup
+            # names there for the issue: a copy is judged against this
+            # checkout's repository, never a missing folder's "none".
+            from_dir=$(_wpd_existing_dir "$(dirname "$progress")")
+            local want_pf want_phys got_phys
+            want_pf=$(records_file "$issue" progress "$from_dir") \
+                || { echo "error: next: the records lookup refused $from_dir — see above" >&2; exit 2; }
+            want_phys=$(_wpd_physical "$want_pf") || want_phys=""
+            got_phys=$(_wpd_physical "$progress") || got_phys=""
+            if [[ -z "$got_phys" || "$got_phys" != "$want_phys" ]]; then
+                echo "error: next: --progress $progress is not issue #$issue's timeline in its checkout ($want_pf, from the records lookup)" >&2
+                exit 2
+            fi
         else
             [[ -f "$progress" ]] || { echo "error: next: --progress file not found: $progress" >&2; exit 2; }
         fi
@@ -1013,6 +1030,10 @@ cmd_next() {
     if [[ -n "$read_from" ]]; then
         if [[ -f "$progress" ]]; then
             echo "error: next: --read-from is for a branch with no timeline of its own, and $progress exists; run next without it" >&2
+            exit 2
+        fi
+        if [[ "$(basename -- "$read_from")" != progress.md ]]; then
+            echo "error: next: --read-from $read_from is not a copy of a progress.md (the timeline); a plan.md copy decides nothing" >&2
             exit 2
         fi
         local rf_ref

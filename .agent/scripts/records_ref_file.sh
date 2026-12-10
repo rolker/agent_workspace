@@ -19,7 +19,9 @@
 #   origin/<ref><TAB><copy>     a read-only copy from origin/<ref>, at
 #                               <dir>/.agent/work-plans/issue-<N>/<kind>.md,
 #                               beside the marker <dir>/.agent/records-ref
-#                               ("issue=<N> repo=<owner/repo|none>
+#                               ("issue=<N> repo=<owner/repo, or
+#                               origin-<hash of origin's URL> when origin
+#                               names no GitHub repository>
 #                               ref=origin/<ref> commit=<sha>")
 # A copy goes to `dispatch_phase.sh next --read-from <copy>` (which
 # answers action=backport), or to `progress_read.py <path>` or

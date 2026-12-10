@@ -1004,8 +1004,9 @@ sessions walk the same order by hand, one `SKILL.md` at a time
   name the one branch it reads and copies the file, read-only, from the issue's own folder on origin's
   default branch, or on the base of the issue's newest merged pull request closing it (asked of `gh` for
   the repository `issue_repo.sh` names; an origin that is another repository, a fork, is refused), into a
-  folder the caller makes and removes, beside a marker naming the issue, the repository (`none` when the
-  checkout names no GitHub repository), the ref and the commit. No file on any ref is a normal answer
+  folder the caller makes and removes, beside a marker naming the issue, the repository (when the
+  checkout names no GitHub repository, a hash of origin's URL, so a copy from one such origin never
+  passes for another's), the ref and the commit. No file on any ref is a normal answer
   (exit 3), and so is GitHub answering that the repository has no such issue (the issue-level
   `NOT_FOUND`), and a checkout that names no GitHub repository after the default branch was searched;
   origin or GitHub not answering is a loud stop (exit 4), never "no records", and when `gh` cannot say

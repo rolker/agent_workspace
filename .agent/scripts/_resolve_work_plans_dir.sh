@@ -130,9 +130,11 @@
 #         "origin/<ref><TAB><copy>", the copy at
 #         <into>/.agent/work-plans/issue-<N>/<kind>.md (mode 0444) beside
 #         a marker <into>/.agent/records-ref ("issue=<N>
-#         repo=<owner/repo|none> ref=origin/<ref> commit=<sha>", mode
-#         0444; repo= is the repository issue_repo.sh named, none when the
-#         checkout names no GitHub repository), each written whole. The
+#         repo=<owner/repo|origin-<hash>> ref=origin/<ref> commit=<sha>",
+#         mode 0444; repo= is the repository issue_repo.sh named, or when
+#         the checkout names no GitHub repository origin-<hash>, git's
+#         hash of origin's URL, binding the copy to that origin), each
+#         written whole. The
 #         local answer is records_file's (on a backport branch its
 #         backport folder); on origin's refs the file is read in the
 #         issue's own folder (records_issue_dir).
@@ -165,14 +167,14 @@
 #     The copy's path shape keeps the readers' path-derived issue checks
 #     (review_progress.sh sources), and issue_checkout_guard accepts it
 #     from a package worktree by its marker when the marker's repo= is the
-#     manifest's repository (repo=none and a marker with no repo= are
-#     refused there); records_path --write refuses it (it is in no git
+#     manifest's repository (a repo=none marker, an origin-<hash> one and
+#     a marker with no repo= are refused there); records_path --write refuses it (it is in no git
 #     checkout). records_ref_file.sh wraps it.
 #   records_ref_check <copy> <N> [<from-dir>]
 #     Whether <copy> is records_ref_file's copy of issue <N>'s plan.md or
 #     progress.md, for the repository a session in <from-dir> keeps
 #     records for (the package worktree's manifest, else origin's GitHub
-#     slug, else none; no gh call): its folder is <root>/.agent/work-
+#     slug, else origin's origin-<hash> binding; no gh call): its folder is <root>/.agent/work-
 #     plans/issue-<N> and <root>'s marker names issue <N> and that
 #     repository. Prints the marker's origin/<ref>; refuses (1, stderr)
 #     otherwise. dispatch_phase.sh next --read-from uses it.
@@ -792,11 +794,26 @@ _wpd_ref_copy_root() {
     done
 }
 
+# The binding a copy's marker carries for an origin that names no GitHub
+# repository (issue 520): "origin-" and git's hash of origin's URL as
+# configured, so a copy made from one such origin never passes for
+# another's issue of the same number. "none" with no origin remote.
+_wpd_origin_binding() {
+    local url
+    url=$(git -C "${1:-.}" remote get-url origin 2>/dev/null) || url=""
+    if [ -z "$url" ]; then
+        echo none
+        return 0
+    fi
+    printf 'origin-%s\n' "$(printf '%s' "$url" | git hash-object --stdin)"
+}
+
 # The repository whose records a session in <dir> keeps, asked of no
 # service: the enclosing package worktree's manifest header
-# (issue=<owner/repo>#<N>), else origin's GitHub slug, else "none". Sets
-# _WPD_REPO to it and _WPD_REPO_FROM to "manifest <path>", "origin" or
-# "none" (for messages); prints nothing.
+# (issue=<owner/repo>#<N>), else origin's GitHub slug, else origin's
+# binding (_wpd_origin_binding), else "none" (no origin). Sets _WPD_REPO
+# to it and _WPD_REPO_FROM to "manifest <path>", "origin", "origin (no
+# GitHub repository)" or "none" (for messages); prints nothing.
 _wpd_records_repo() {
     local dir="${1:-.}" wt="" hdr="" url="" slug=""
     _WPD_REPO="none"
@@ -817,6 +834,9 @@ _wpd_records_repo() {
     if [ -n "$slug" ]; then
         _WPD_REPO="$slug"
         _WPD_REPO_FROM="origin"
+    elif [ -n "$url" ]; then
+        _WPD_REPO=$(_wpd_origin_binding "$dir")
+        _WPD_REPO_FROM="origin (no GitHub repository)"
     fi
 }
 
@@ -828,7 +848,8 @@ _wpd_records_repo() {
 # <pkg-only> 1 (the records gate's reads) a <from-dir> in no package
 # worktree is not judged: a read from any other checkout is allowed, as
 # before. With 0 (next --read-from) it is: the marker must name origin's
-# repository, or none when origin names no GitHub repository.
+# repository, or origin's binding when origin names no GitHub repository.
+# repo=none (bound to nothing) is refused either way.
 # Returns 0, or 1 with the reason in _WPD_WHY.
 _wpd_ref_marker_repo_ok() {
     local root="${1:-}" from="${2:-.}" pkgonly="${3:-0}" line mrepo="" want pkg=0
@@ -845,8 +866,8 @@ _wpd_ref_marker_repo_ok() {
         _WPD_WHY="its marker $root/$_WPD_REF_MARKER names no repository (repo=), so it cannot be tied to ${want} (from $_WPD_REPO_FROM); make a new copy with records_ref_file"
         return 1
     fi
-    if [ "$pkg" = 1 ] && [ "$mrepo" = none ]; then
-        _WPD_WHY="its marker names no GitHub repository (repo=none), and the package worktree's repository is ${want} (from $_WPD_REPO_FROM)"
+    if [ "$mrepo" = none ]; then
+        _WPD_WHY="its marker is bound to no repository or origin (repo=none), so it cannot be tied to ${want} (from $_WPD_REPO_FROM); make a new copy with records_ref_file"
         return 1
     fi
     if [ "${mrepo,,}" != "${want,,}" ]; then
@@ -894,9 +915,9 @@ records_ref_check() {
         return 1
     fi
     line=$(head -n1 "$root/$_WPD_REF_MARKER")
-    ref=$(sed -n 's/.* ref=\(origin\/[^ ]*\).*/\1/p' <<< " $line ")
+    ref=$(sed -n 's/.* ref=\(origin\/[^ ][^ ]*\).*/\1/p' <<< " $line ")
     if [ -z "$ref" ]; then
-        echo "ERROR: the marker of the copy $copy names no ref (ref=origin/<branch>)." >&2
+        echo "ERROR: the marker of the copy $copy names no ref (ref=origin/<branch>, with a branch)." >&2
         return 1
     fi
     printf '%s\n' "$ref"
@@ -1056,7 +1077,7 @@ _wpd_records_ref_file() {
     local hf=0
     _wpd_rrf_has_file "$top" "$defsha" "$rel" "$def" || hf=$?
     case "$hf" in
-        0) _wpd_rrf_copy "$top" "$def" "$defsha" "$rel" "$issue" "$into" "${repo:-none}"; return ;;
+        0) _wpd_rrf_copy "$top" "$def" "$defsha" "$rel" "$issue" "$into" "${repo:-$(_wpd_origin_binding "$top")}"; return ;;
         2) return 1 ;;
         4) return 4 ;;
     esac
@@ -1200,7 +1221,7 @@ if best:
     hf=0
     _wpd_rrf_has_file "$top" "$basesha" "$rel" "$base" || hf=$?
     case "$hf" in
-        0) _wpd_rrf_copy "$top" "$base" "$basesha" "$rel" "$issue" "$into" "${repo:-none}"; return ;;
+        0) _wpd_rrf_copy "$top" "$base" "$basesha" "$rel" "$issue" "$into" "${repo:-$(_wpd_origin_binding "$top")}"; return ;;
         2) return 1 ;;
         4) return 4 ;;
     esac
@@ -1229,9 +1250,10 @@ _wpd_rrf_fetch() {
 }
 
 # Write the copy at <into>/<rel> from commit <sha> of origin/<ref>,
-# read-only, with the marker at <into> ("issue=<N> repo=<owner/repo|none>
-# ref=origin/<ref> commit=<sha>": the repository issue_repo.sh named, none
-# when the checkout names no GitHub repository), and print
+# read-only, with the marker at <into> ("issue=<N> repo=<binding>
+# ref=origin/<ref> commit=<sha>": the repository issue_repo.sh named, or
+# origin's binding (_wpd_origin_binding) when the checkout names no GitHub
+# repository), and print
 # "origin/<ref><TAB><copy>".
 # Refuses an <into> that already holds one (checked empty up front; this
 # check stays for a folder filled since).

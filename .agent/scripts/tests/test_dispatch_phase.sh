@@ -192,8 +192,10 @@ rf_copy() {
     echo "$root/.agent/work-plans/issue-$1/progress.md"
 }
 # The sandbox's origin names no GitHub repository, so the copy's marker
-# says repo=none (records_ref_file's answer there).
-RF_OK=$(rf_copy 9 "issue=9 repo=none ref=origin/rolling commit=$(printf '1%.0s' {1..40})")
+# carries origin's binding, origin-<git hash of its URL> (records_ref_file's
+# answer there).
+RF_BIND="origin-$(printf '%s' "$SANDBOX/no-such-origin.git" | git hash-object --stdin)"
+RF_OK=$(rf_copy 9 "issue=9 repo=$RF_BIND ref=origin/rolling commit=$(printf '1%.0s' {1..40})")
 out=$(cd "$SB0" && PATH="$RF_BIN:$PATH" bash .agent/scripts/dispatch_phase.sh next --pr none --issue 9 --read-from "$RF_OK" 2>&1); rc=$?
 [[ "$rc" -eq 0 && "$out" == "action=backport"* && "$out" == *"read_from=origin/rolling"* && "$out" == *"reason="* ]] \
     && pass "next --read-from on a branch with no timeline: action=backport read_from=origin/rolling" \
@@ -205,15 +207,29 @@ out=$(cd "$SB0" && bash .agent/scripts/dispatch_phase.sh next --pr open --issue 
 out=$(cd "$SB0" && bash .agent/scripts/dispatch_phase.sh next --pr merged --issue 9 --read-from "$RF_OK" 2>&1); rc=$?
 [[ "$rc" -eq 0 && "$out" == "action=done"* ]] && pass "next --read-from with --pr merged: row 1 (done) still first" || fail "next --read-from --pr merged (rc=$rc out=$out)"
 
-RF_ISSUE=$(rf_copy 8 "issue=8 repo=none ref=origin/rolling commit=0")
+RF_ISSUE=$(rf_copy 8 "issue=8 repo=$RF_BIND ref=origin/rolling commit=0")
 out=$(cd "$SB0" && bash .agent/scripts/dispatch_phase.sh next --pr none --issue 9 --read-from "$RF_ISSUE" 2>&1); rc=$?
 [[ "$rc" -eq 2 && "$out" != *"action="* ]] && pass "next --read-from a copy of another issue: refused (rc 2)" || fail "next --read-from other issue (rc=$rc out=$out)"
-RF_MIS=$(rf_copy 9 "issue=8 repo=none ref=origin/rolling commit=0")
+RF_MIS=$(rf_copy 9 "issue=8 repo=$RF_BIND ref=origin/rolling commit=0")
 out=$(cd "$SB0" && bash .agent/scripts/dispatch_phase.sh next --pr none --issue 9 --read-from "$RF_MIS" 2>&1); rc=$?
 [[ "$rc" -eq 2 ]] && pass "next --read-from a copy whose marker names another issue: refused (rc 2)" || fail "next --read-from marker issue (rc=$rc out=$out)"
 RF_REPO=$(rf_copy 9 "issue=9 repo=acme/lib ref=origin/rolling commit=0")
 out=$(cd "$SB0" && bash .agent/scripts/dispatch_phase.sh next --pr none --issue 9 --read-from "$RF_REPO" 2>&1); rc=$?
 [[ "$rc" -eq 2 && "$out" == *"acme/lib"* ]] && pass "next --read-from a copy of another repository: refused (rc 2), naming it" || fail "next --read-from other repo (rc=$rc out=$out)"
+RF_NONE=$(rf_copy 9 "issue=9 repo=none ref=origin/rolling commit=0")
+out=$(cd "$SB0" && bash .agent/scripts/dispatch_phase.sh next --pr none --issue 9 --read-from "$RF_NONE" 2>&1); rc=$?
+[[ "$rc" -eq 2 && "$out" == *"repo=none"* ]] && pass "next --read-from a copy bound to nothing (repo=none): refused (rc 2)" || fail "next --read-from repo=none (rc=$rc out=$out)"
+RF_OTHERO=$(rf_copy 9 "issue=9 repo=origin-$(printf '%s' "$SANDBOX/another-origin.git" | git hash-object --stdin) ref=origin/rolling commit=0")
+out=$(cd "$SB0" && bash .agent/scripts/dispatch_phase.sh next --pr none --issue 9 --read-from "$RF_OTHERO" 2>&1); rc=$?
+[[ "$rc" -eq 2 ]] && pass "next --read-from a copy made from another non-GitHub origin (same issue number): refused (rc 2)" || fail "next --read-from other origin (rc=$rc out=$out)"
+RF_NOREF=$(rf_copy 9 "issue=9 repo=$RF_BIND ref=origin/ commit=0")
+out=$(cd "$SB0" && bash .agent/scripts/dispatch_phase.sh next --pr none --issue 9 --read-from "$RF_NOREF" 2>&1); rc=$?
+[[ "$rc" -eq 2 && "$out" != *"read_from="* ]] && pass "next --read-from a copy whose marker says ref=origin/ (no branch): refused (rc 2)" || fail "next --read-from empty ref (rc=$rc out=$out)"
+RF_PLAN="$(dirname "$RF_OK")/plan.md"
+echo "# plan" > "$RF_PLAN"
+out=$(cd "$SB0" && bash .agent/scripts/dispatch_phase.sh next --pr none --issue 9 --read-from "$RF_PLAN" 2>&1); rc=$?
+[[ "$rc" -eq 2 && "$out" == *"progress.md"* ]] && pass "next --read-from a plan.md copy: refused (rc 2), only a timeline decides" || fail "next --read-from plan.md (rc=$rc out=$out)"
+rm -f "$RF_PLAN"
 RF_OLD=$(rf_copy 9 "issue=9 ref=origin/rolling commit=0")
 out=$(cd "$SB0" && bash .agent/scripts/dispatch_phase.sh next --pr none --issue 9 --read-from "$RF_OLD" 2>&1); rc=$?
 [[ "$rc" -eq 2 ]] && pass "next --read-from a copy with an old-form marker (no repo=): refused (rc 2)" || fail "next --read-from old marker (rc=$rc out=$out)"
@@ -236,6 +252,9 @@ out=$(cd "$SB0" && bash .agent/scripts/dispatch_phase.sh next --pr none --issue 
     && pass "next without --read-from on a branch with its own timeline: that timeline decides" || fail "next own timeline (rc=$rc out=$out)"
 rm -rf "$SB0_WT/.agent"
 git -C "$SB0" remote remove origin
+# A GitHub origin (never asked: no gh call and no fetch in `next`), so the
+# copy is bound to that repository's name.
+git -C "$SB0" remote add origin "https://github.com/acme/ws.git"
 
 # A hand-made backport branch: writers land in issue-N/backport-<base>/,
 # never issue-N/progress.md; `next` reads that folder.
@@ -244,9 +263,17 @@ git -C "$SB0" worktree add -q -b feature/issue-9-backport-jazzy "$SB0_BP" main >
 BP_FILE=$(source "$SB0/.agent/scripts/_resolve_work_plans_dir.sh" 2>/dev/null && records_file 9 progress "$SB0_BP" 2>/dev/null || true)
 [[ "$BP_FILE" == "$SB0_BP/.agent/work-plans/issue-9/backport-jazzy/progress.md" ]] \
     && pass "backport branch: records_file is issue-9/backport-jazzy/progress.md" || fail "backport records_file ($BP_FILE)"
-RF_OK2=$(rf_copy 9 "issue=9 repo=none ref=origin/rolling commit=0")
+RF_OK2=$(rf_copy 9 "issue=9 repo=acme/ws ref=origin/rolling commit=0")
+[[ ! -d "$(dirname "$BP_FILE")" ]] && pass "backport branch with no timeline: its records folder does not exist yet" || fail "backport folder exists"
 out=$(bash "$SB0/.agent/scripts/dispatch_phase.sh" next --pr none --issue 9 --progress "$BP_FILE" --read-from "$RF_OK2" 2>&1 </dev/null); rc=$?
-[[ "$rc" -eq 0 && "$out" == "action=backport"* ]] && pass "backport branch with no timeline, --read-from: action=backport" || fail "backport branch --read-from (rc=$rc out=$out)"
+[[ "$rc" -eq 0 && "$out" == "action=backport"* && "$out" == *"read_from=origin/rolling"* ]] \
+    && pass "backport branch with no timeline, --progress in a missing folder, GitHub origin: a copy for that repository is accepted (backport)" \
+    || fail "backport branch --read-from (rc=$rc out=$out)"
+out=$(cd "$SB0_BP" && bash "$SB0/.agent/scripts/dispatch_phase.sh" next --pr none --issue 9 --progress "$SB0_BP/.agent/work-plans/issue-9/progress.md" --read-from "$RF_OK2" 2>&1 </dev/null); rc=$?
+[[ "$rc" -eq 2 && "$out" == *"not issue #9's timeline"* ]] && pass "--read-from on a backport branch with --progress the hand-built issue-9/progress.md: refused (rc 2)" || fail "next --read-from wrong --progress (rc=$rc out=$out)"
+RF_OTHER2=$(rf_copy 9 "issue=9 repo=acme/other ref=origin/rolling commit=0")
+out=$(bash "$SB0/.agent/scripts/dispatch_phase.sh" next --pr none --issue 9 --progress "$BP_FILE" --read-from "$RF_OTHER2" 2>&1 </dev/null); rc=$?
+[[ "$rc" -eq 2 && "$out" == *"acme/other"* ]] && pass "backport branch, GitHub origin: a copy for another repository refused (rc 2)" || fail "backport other repo (rc=$rc out=$out)"
 out=$(cd "$SB0_BP" && printf '## Checkpoint\n**Status**: complete\n**When**: %s\n**By**: t (m)\n**Decided-by**: owner\n**After**: merge\n**Decision**: proceed\n' "$NOW" \
     | AGENT_NAME=t AGENT_EMAIL=t@t GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t \
       bash "$SB0/.agent/scripts/progress_append.sh" -C "$SB0_BP" 9 2>&1); rc=$?
@@ -256,6 +283,7 @@ out=$(cd "$SB0_BP" && printf '## Checkpoint\n**Status**: complete\n**When**: %s\
 out=$(bash "$SB0/.agent/scripts/dispatch_phase.sh" next --pr none --issue 9 --progress "$BP_FILE" --read-from "$RF_OK2" 2>&1); rc=$?
 [[ "$rc" -eq 2 ]] && pass "backport branch with its own timeline: --read-from refused (rc 2)" || fail "backport own timeline --read-from (rc=$rc out=$out)"
 git -C "$SB0" worktree remove --force "$SB0_BP" >/dev/null 2>&1
+git -C "$SB0" remote remove origin
 
 out=$(run_next none $'## Implementation\n```\nunterminated fence'); rc=$?
 [[ "$rc" -eq 3 && "$out" == *"malformed"* ]] && pass "next: an unparseable fixture is rc 3 (progress_read.py's exit 2 propagated)" || fail "next malformed (rc=$rc out=$out)"
