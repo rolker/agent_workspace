@@ -43,7 +43,7 @@ Run from the issue's worktree (or pass `--issue <N>`). Operates on the
 **latest review entry** — a `## Integrated Review` (post-PR triage), a
 `## Local Review` (a PR-mode `review-code` re-review) or a
 `## Local Review (Pre-Push)` (pre-push `review-code`) — in that issue's
-`$WS_ROOT/.agent/work-plans/issue-<N>/progress.md`. `--strict-progress` and
+`progress.md` (step 1 says where). `--strict-progress` and
 `--no-progress` control step 5's persistence exactly as in `review-code`.
 
 ## Overview
@@ -76,9 +76,12 @@ dropped — this workspace hands off by printing the next command.
 ### 1. Locate the issue and its progress.md
 
 Resolve `<N>` from `--issue` or the worktree (`$WORKTREE_ISSUE`, else the
-`feature/issue-<N>` branch). The file is
-`$WS_ROOT/.agent/work-plans/issue-<N>/progress.md` in the issue's worktree. If it
-doesn't exist, stop with an error — there's no review to address.
+`feature/issue-<N>` branch). The file is the one the records lookup names
+in the issue's worktree (`records_file.sh <N> progress`:
+`<worktree>/.agent/work-plans/issue-<N>/progress.md`, or on a backport branch
+`feature/issue-<N>-backport-<base>` its own
+`issue-<N>/backport-<base>/progress.md`); never build the path by hand. If
+it doesn't exist, stop with an error — there's no review to address.
 
 ### 2. Read the latest review entry
 
@@ -93,8 +96,9 @@ no summary line) it is listed like any other box:
 
 ```bash
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
-$WS_ROOT/.agent/scripts/review_progress.sh findings \
-    --progress "$(git rev-parse --show-toplevel)/.agent/work-plans/issue-<N>/progress.md"
+PF="$($WS_ROOT/.agent/scripts/records_file.sh <N> progress)" \
+  || { echo "STOP: the records lookup refused this checkout (see above)"; exit 1; }
+$WS_ROOT/.agent/scripts/review_progress.sh findings --progress "$PF"
 ```
 
 The JSON has `source` (`type`, `when`, `correlation` — the SHA the review

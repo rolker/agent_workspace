@@ -652,7 +652,7 @@ for i, b in enumerate(blocks, 1):
 print(len(blocks))
 PY
 nblocks=$(find "$BLOCKS" -name '*.sh' | wc -l)
-check "SKILL.md has four blocks that use where (step 1, step 4, step 6, step 9a)" "$([[ "$nblocks" -eq 4 ]]; echo $?)" "n=$nblocks"
+check "SKILL.md has five blocks that use where (step 1, step 3, step 4, step 6, step 9a)" "$([[ "$nblocks" -eq 5 ]]; echo $?)" "n=$nblocks"
 run_block() {  # <block-file> <ref> -- prints the block's output, then rc= and cwd=
     local body
     body=$(sed -e "s|<ref>|$2|g" -e 's| \[--project <project>\]||g' -e 's|<type>|project|g' -e 's|<N>|7|g' \
@@ -680,8 +680,22 @@ check "the stopped blocks changed nothing" "$([[ "$before" == "$after" ]]; echo 
 
 out=$(run_block "$BLOCKS/1.sh" 'owner/pkg_a#7')
 check "step 1's block with where answering: moves into A" "$([[ "$out" == *"cwd=$A"$'\n'"rc=0" ]]; echo $?)" "$out"
+# Step 3's block (issue 520): the issue checkout's own timeline is named
+# through the records lookup; with none, records_ref_file is asked, and its
+# exit is printed for the host to route on (never read as "no records").
+out=$(run_block "$BLOCKS/2.sh" 'owner/pkg_a#7')
+check "step 3's block with a timeline in A: names A's own progress.md, asks origin nothing" \
+    "$([[ "$out" == *"own timeline: $A/.agent/work-plans/issue-7/progress.md"* && "$out" != *"records_ref_file exit="* && "$out" == *"rc=0" ]]; echo $?)" "$out"
 out=$(sed -e 's|<ref>|owner/pkg_a#8|g' -e 's| \[--project <project>\]||g' -e 's|<type>|project|g' -e 's|<N>|8|g' \
-    -e 's|<entry-type>|Issue Review|g' "$BLOCKS/2.sh" | (cd "$H" && bash 2>&1); echo "rc=$?")
+    "$BLOCKS/2.sh" | (cd "$H" && bash 2>&1); echo "rc=$?")
+rd=$(sed -n 's/^records_ref_file exit=.* dir=//p' <<< "$out")
+check "step 3's block with no timeline: asks records_ref_file and prints its exit for routing" \
+    "$([[ "$out" == *"records_ref_file exit="* && -n "$rd" && "$out" != *"own timeline"* ]]; echo $?)" "$out"
+check "... and the copy folder is outside every checkout (removed here, as the host does)" \
+    "$([[ -d "$rd" && "$rd" != "$SANDBOX"* ]]; echo $?)" "$rd"
+[[ -n "$rd" && -d "$rd" ]] && rm -rf "$rd"
+out=$(sed -e 's|<ref>|owner/pkg_a#8|g' -e 's| \[--project <project>\]||g' -e 's|<type>|project|g' -e 's|<N>|8|g' \
+    -e 's|<entry-type>|Issue Review|g' "$BLOCKS/3.sh" | (cd "$H" && bash 2>&1); echo "rc=$?")
 check "step 4's block for a package issue with no timeline yet: BEFORE=0" "$([[ "$out" == *"BEFORE=0"$'\n'"rc=0" ]]; echo $?)" "$out"
 out=$(dp "$H" --check-exit --issue 'owner/pkg_a#8' --skill review-issue --type project --before 0)
 check "check-exit on that missing timeline: MISSING, not OK" "$([[ "$out" == "status=MISSING"$'\n'"rc=0" ]]; echo $?)" "$out"
@@ -689,7 +703,7 @@ check "... and A8 has no timeline (so nothing was counted elsewhere)" "$([[ ! -e
 # Step 9a's cold-read block (issue 452) reads the timeline where `where`
 # puts it and stops on a missing one, never a silent cold_read=no.
 out=$(sed -e 's|<ref>|owner/pkg_a#8|g' -e 's| \[--project <project>\]||g' -e 's|<type>|project|g' -e 's|<N>|8|g' \
-    -e 's|<M>|5|g' "$BLOCKS/4.sh" | (cd "$H" && bash 2>&1); echo "rc=$?")
+    -e 's|<M>|5|g' "$BLOCKS/5.sh" | (cd "$H" && bash 2>&1); echo "rc=$?")
 check "step 9a's block for a package issue with no timeline: STOP, never cold_read=no" \
     "$([[ "$out" == *"STOP: no progress.md at "* && "$out" != *"cold_read="* && "$out" != *"rc=0" ]]; echo $?)" "$out"
 

@@ -71,6 +71,7 @@ Scripts marked **(source)** must be sourced; the others are run.
 | `.agent/scripts/progress_read.py` | Extract entries from a work-plan ``progress.md`` as JSON. |
 | `.agent/scripts/project_integration_audit.sh` | Read-only integration audit of a registered project: one finding per line, or --facts for /audit-project |
 | `.agent/scripts/project_setting.sh` | Read and write a registered project's settings file `.agent/projects.d/<name>` (get, set, unset, list, check, doc) |
+| `.agent/scripts/records_file.sh` | Print where an issue's plan or progress file is for a checkout, from the records lookup (a backport branch's own folder included) |
 | `.agent/scripts/records_ref_file.sh` | Print where to read an issue's plan or progress file: this checkout's, or a read-only copy from a ref of origin (issue 520) |
 | `.agent/scripts/register_project.sh` | Register a project with this workspace (registry line, settings file, checks, build and test), or remove one |
 | `.agent/scripts/register_session_root.sh` | Register the folder this session was started in, from that session, through register_project.sh --skip-run |

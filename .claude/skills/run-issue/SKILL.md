@@ -369,13 +369,58 @@ ends when the merge lands, without asking `next` again (step 11).
 
 ### 3. Ask `next` what happens next
 
+First, when this branch has no `progress.md` of its own, look for the
+issue's merged timeline on another branch (issue 520): a fix merged on one
+branch keeps its records there, and a second branch that also needs it
+has none. `next` itself never asks origin or GitHub, so the host asks
+before it:
+
 ```bash
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
-$WS_ROOT/.agent/scripts/dispatch_phase.sh next --issue <ref> --pr <none|draft|open|merged> [--type <type>]
+D="$($WS_ROOT/.agent/scripts/dispatch_phase.sh where --issue <ref> --type <type> [--project <project>])" \
+  && [[ -n "$D" && -d "$D" ]] \
+  || { echo "STOP: dispatch_phase.sh where refused or printed nothing (see above)"; exit 1; }
+PF="$($WS_ROOT/.agent/scripts/records_file.sh <N> progress "$D")" \
+  || { echo "STOP: the records lookup refused $D (see above)"; exit 1; }
+if [[ -f "$PF" ]]; then
+  echo "own timeline: $PF"
+else
+  RD="$(mktemp -d)"   # the host's own; remove it (rm -rf) once the run has routed past it
+  RC=0
+  OUT="$(cd "$D" && $WS_ROOT/.agent/scripts/records_ref_file.sh <N> progress --into "$RD")" || RC=$?
+  echo "records_ref_file exit=$RC out=$OUT dir=$RD"
+fi
+```
+
+- **Own timeline**, or exit 3 (the timeline is on no ref: a new issue, or
+  GitHub has no such issue): ask `next` as below, without `--read-from`.
+- **Exit 0 with `origin/<ref>`**: the issue has merged work on another
+  branch. Ask `next` with `--read-from <the copy's path>` (the part after
+  the tab); it answers `action=backport` (see "Action tokens").
+- **Exit 4** (offline, `gh` failing, a fetch error): stop and tell the
+  owner that origin or GitHub could not be asked, so whether the issue has
+  merged work on another branch is unknown. Never read it as "no records".
+  Offer: retry, or **start as new work here** (ask `next` without
+  `--read-from`, row 4, `review-issue`). This is a change for every new
+  issue's first start: where `next` used to go straight to `review-issue`,
+  a run that cannot reach origin or GitHub now stops first.
+- **Exit 1**: stop with the script's message (a fork origin, a refused
+  checkout, a records path that is a link).
+
+A choice of "start as new work here" is not written to `progress.md`
+(there is none yet): put the owner's words in the `review-issue`
+dispatch's prompt, so its `## Issue Review` records why the run started
+anew. Once that entry exists the branch has its own timeline and the
+lookup above is skipped.
+
+```bash
+$WS_ROOT/.agent/scripts/dispatch_phase.sh next --issue <ref> --pr <none|draft|open|merged> [--type <type>] \
+  [--read-from <copy>]
 ```
 
 Prints `action=<token>`, `reason=<one line>`, and, depending on the row:
-`round=<n>`, `phase=<skill>`, `mode=inline`. Read the full contract and the
+`round=<n>`, `phase=<skill>`, `mode=inline`; with `--read-from`,
+`action=backport` and `read_from=origin/<ref>`. Read the full contract and the
 28-row decision table (plus row 3a, the step after a merge; step 13) in the
 script's header comment and inline comments
 (`$WS_ROOT/.agent/scripts/dispatch_phase.sh`) — this skill does not restate them.
@@ -406,7 +451,8 @@ WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
 D="$($WS_ROOT/.agent/scripts/dispatch_phase.sh where --issue <ref> --type <type> [--project <project>])" \
   && [[ -n "$D" && -d "$D" ]] \
   || { echo "STOP: dispatch_phase.sh where refused or printed nothing (see above); do not dispatch"; exit 1; }
-PF="$D/.agent/work-plans/issue-<N>/progress.md"
+PF="$($WS_ROOT/.agent/scripts/records_file.sh <N> progress "$D")" \
+  || { echo "STOP: the records lookup refused $D (see above); do not dispatch"; exit 1; }
 BEFORE=0
 [[ -f "$PF" ]] && BEFORE=$(python3 $WS_ROOT/.agent/scripts/progress_read.py "$PF" --type "<entry-type>" \
     | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["entries"]))')
@@ -695,7 +741,8 @@ WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
 D="$($WS_ROOT/.agent/scripts/dispatch_phase.sh where --issue <ref> --type <type> [--project <project>])" \
   && [[ -n "$D" && -d "$D" ]] \
   || { echo "STOP: dispatch_phase.sh where refused or printed nothing (see above); check no box"; exit 1; }
-PF="$D/.agent/work-plans/issue-<N>/progress.md"
+PF="$($WS_ROOT/.agent/scripts/records_file.sh <N> progress "$D")" \
+  || { echo "STOP: the records lookup refused $D (see above); check no box"; exit 1; }
 $WS_ROOT/.agent/scripts/review_progress.sh findings --progress "$PF"   # <i> comes from here
 $WS_ROOT/.agent/scripts/review_progress.sh check --progress "$PF" --index <i> \
   --deferred "<the owner's reason, from the checkpoint entry's own text>"
@@ -1065,7 +1112,8 @@ entry on the timeline, checked first.
    D="$($WS_ROOT/.agent/scripts/dispatch_phase.sh where --issue <ref> --type <type> [--project <project>])" \
      && [[ -n "$D" && -d "$D" ]] \
      || { echo "STOP: dispatch_phase.sh where refused or printed nothing (see above); do not dispatch the cold read"; exit 1; }
-   PF="$D/.agent/work-plans/issue-<N>/progress.md"
+   PF="$($WS_ROOT/.agent/scripts/records_file.sh <N> progress "$D")" \
+     || { echo "STOP: the records lookup refused $D (see above); do not dispatch the cold read"; exit 1; }
    [[ -f "$PF" ]] || { echo "STOP: no progress.md at $PF; do not dispatch the cold read"; exit 1; }
    $WS_ROOT/.agent/scripts/review_progress.sh cold-read --progress "$PF" --pr <M>
    ```
@@ -1354,28 +1402,39 @@ the rounds over but draws no boundary, so `sources` would still list the
 merged part's reviews.
 
 **A second branch of the same repository** (a merged fix that another
-base also needs) has no records folder of its own, so `next` there answers
-`review-issue`. The loop has no backport route yet (issue 520, second
-part). To read the merged timeline from such a branch, ask for it:
-`records_ref_file.sh <N> --into <dir>` (a folder you made with `mktemp -d`
-and remove yourself) prints `local` or `origin/<ref>`, a tab, and the path
-to pass as `next --progress <path>` or `review_progress.sh round
---progress <path>`. Exit 3 means the timeline is on no ref; exit 4 means
-origin or GitHub did not answer: stop, never read it as "no records". The
-copy is read-only and the records gate refuses a write to it.
+base also needs) has no records folder of its own. Step 3 reads the merged
+timeline from origin before `next` (`records_ref_file.sh`), and `next
+--read-from <copy>` answers `action=backport` instead of `review-issue`.
+A backport branch, `feature/issue-<N>-backport-<base>`, keeps its own
+timeline in `<worktree>/.agent/work-plans/issue-<N>/backport-<base>/progress.md`
+(the records lookup's answer there), so it never collides with the
+source's `issue-<N>/progress.md` when one branch merges into the other.
+The step that makes the backport (its worktree, the picks, its pull
+request) is the last part of issue 520 and is not here yet: until then
+`backport` is a stop (see "Action tokens"). The copy is read-only and the
+records gate refuses a write to it.
 
 ## Action tokens
 
 `next`'s full vocabulary (`review-issue`, `plan-task`, `review-plan`,
 `implement`, `review-code`, `address-findings`, `publish`,
-`triage-reviews`, `merge`, `done`, and `checkpoint:<name>` for the nine
-checkpoint names) and the 28-row decision table that produces them live in
+`triage-reviews`, `merge`, `done`, `backport`, and `checkpoint:<name>` for
+the nine checkpoint names) and the 28-row decision table that produces them live in
 `$WS_ROOT/.agent/scripts/dispatch_phase.sh`'s header comment and inline comments —
 read there, not here. This skill's job is routing on the printed token
 (dispatch per step 4 — `implement` included — inline per step 5 (a
 takeover), publish
 per step 7, merge per step 11, checkpoint per step 6, `done` ends the run
 cleanly) — it does not re-derive or restate the table.
+
+`backport` (only with `--read-from`, step 3) is a stop for now: tell the
+owner that issue <N> has merged work on `read_from` (the branch `next`
+printed) and this branch has no timeline of its own. Offer: **start as new
+work here** (ask `next` without `--read-from`, `review-issue`; the owner's
+words go in that dispatch's prompt, as in step 3), or stop. The backport
+step itself (ask the owner which merged pull request goes to which base,
+then make the backport branch and its pull request) is added by the last
+part of issue 520; until it lands, `backport` never dispatches anything.
 
 ## No auto-chaining
 
