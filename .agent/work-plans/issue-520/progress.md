@@ -1443,3 +1443,22 @@ Narrow round 3: round 2's eleven findings and the fix diff 9adcd8ef8..27697bd1b 
 **Decided-by**: host (round 3 approved, 0 must-fix, 0 suggestions)
 **After**: publish
 **Decision**: publish
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-10 18:56 -05:00
+**By**: Claude Code Agent (opus)
+**Reviews-read**: none
+
+**PR**: #753 at `1c070f9ae`
+**Sources**: 2 (Local Review (Pre-Push) @ `27697bd1b` (covers 1c070f9ae via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request has no reviews, no inline or conversation comments, and no check-runs on the head (no CI on pull requests; no Copilot review was requested). Part 2b's three pre-push rounds are on this timeline: round 1 (`2591ff04`) and round 2 (`2a6a1efb`) have every finding ticked, with the fixes recorded in the Implementation entries at `825de25f` and `00279f4a0`. Round 3 (`27697bd1b`) approved with 0 must-fix and 0 suggestions. Its head differs from the current head only in this progress.md (the review and checkpoint commits). The sources helper found no open local finding and dropped no entry. The patch-id check of Backport-Commits against Source-Commits stays deferred as a follow-up tied to issue 265, by host direction. It is ticked as deferred in round 2 and in the Implementation entry. Part 2a's entries belong to PR 747 and are not re-triaged.
+
+### Findings
+None open.
+
+### False positives
+None.
