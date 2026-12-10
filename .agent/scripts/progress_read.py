@@ -63,7 +63,8 @@ import re
 import sys
 from pathlib import Path
 
-# Canonical entry types (ADR-0013 Decision table).
+# Canonical entry types (the Decision table of ADR-0025, which supersedes
+# ADR-0013's tables).
 CANONICAL_TYPES = {
     "Issue Review",
     "Plan Authored",
@@ -77,7 +78,7 @@ CANONICAL_TYPES = {
     "Merge (report-only)",
     "Merge (unreviewed)",
     # Issue 520: backport.sh's record of a merged fix carried to a second
-    # branch (ADR-0013 addendum).
+    # branch (ADR-0025).
     "Backport",
 }
 

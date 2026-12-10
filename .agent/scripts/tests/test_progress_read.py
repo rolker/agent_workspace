@@ -21,7 +21,13 @@ from pathlib import Path
 # Import the module under test (mirrors test_build_report_generator.py in the
 # fork source).
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from progress_read import MalformedProgressError, parse_progress, _matches_type  # noqa: E402
+from progress_read import (  # noqa: E402
+    CANONICAL_TYPES,
+    MalformedProgressError,
+    _PR_BRANCH_TYPES,
+    _matches_type,
+    parse_progress,
+)
 
 SCRIPT = str(Path(__file__).resolve().parent.parent / "progress_read.py")
 
@@ -450,6 +456,47 @@ def _run_cli(text, *args):
         return json.loads(proc.stdout)
     finally:
         Path(name).unlink()
+
+
+class TestVocabularyAdr(unittest.TestCase):
+    """Every type the reader knows has its row in the vocabulary ADR.
+
+    ADR-0013's Consequences require a superseding ADR for a new entry type
+    (issue 520 added ``## Backport`` through ADR-0025, which supersedes
+    ADR-0013's tables). The reader and the ADR's tables move together.
+    """
+
+    ADR = Path(__file__).resolve().parents[3] / "docs" / "decisions" / "0025-backport-entry-type.md"
+
+    def _rows(self):
+        text = self.ADR.read_text(encoding="utf-8")
+        return [ln for ln in text.splitlines() if ln.startswith("| `## ")]
+
+    def test_every_canonical_type_has_a_decision_row(self):
+        rows = self._rows()
+        for t in sorted(CANONICAL_TYPES):
+            with self.subTest(type=t):
+                self.assertTrue(
+                    any(r.startswith(f"| `## {t}` |") for r in rows),
+                    f"no Decision-table row for ## {t} in {self.ADR.name}",
+                )
+
+    def test_every_pr_branch_type_is_in_the_correlation_rows(self):
+        text = self.ADR.read_text(encoding="utf-8")
+        line = [
+            ln
+            for ln in text.splitlines()
+            if ln.startswith("| `## Local Review`") and "PR / branch head SHA" in ln
+        ]
+        self.assertEqual(len(line), 1, f"the PR/branch correlation row of {self.ADR.name}")
+        for t in sorted(_PR_BRANCH_TYPES):
+            with self.subTest(type=t):
+                self.assertIn(f"`## {t}`", line[0])
+
+    def test_adr_0013_points_at_its_successor(self):
+        adr13 = self.ADR.parent / "0013-progress-md-entry-type-vocabulary.md"
+        status = adr13.read_text(encoding="utf-8").split("## Context", 1)[0]
+        self.assertIn("0025-backport-entry-type.md", status)
 
 
 class TestCli(unittest.TestCase):
