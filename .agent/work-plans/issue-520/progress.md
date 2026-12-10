@@ -877,3 +877,11 @@ Narrow check of the six fix commits after round 2 (74d51d4c..9a5df933); cross-mo
 
 ### Findings
 - [ ] (suggestion) With no SHA-256 tool, `_wpd_origin_binding` returns 1 but the copy callers use `${repo:-$(_wpd_origin_binding "$top")}`, so the copy is still written (exit 0) with `repo=none` and refused later as "bound to nothing"; fail the copy (exit 4/1) when the binding fails — `.agent/scripts/_resolve_work_plans_dir.sh:1168,1312`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 08:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 3 approved, 0 must-fix; the one suggestion, no SHA-256 tool, already fails closed, and sha256sum ships with coreutils)
+**After**: publish
+**Decision**: publish
