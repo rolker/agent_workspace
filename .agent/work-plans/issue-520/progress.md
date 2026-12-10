@@ -928,3 +928,18 @@ No pull-request reviews or conversation comments; no check-runs on the head (the
 - test_records_ref_fallback.sh: === Results: 172 passed, 0 failed ===
 - test_resolve_work_plans_dir.sh: === Results: 137 passed, 0 failed ===
 - test_cross_model_review.sh: 891 passed, 0 failed; test_dispatch_phase.sh: 272 passed, 0 failed; test_merge_pr_skill.sh: 294 passed, 0 failed; test_package_issue_loop.sh: 246 passed, 0 failed; test_gh_create_pr.sh: PASS 131 FAIL 0; test_project_file.sh: 954 passed, 0 failed; test_merge_pr.sh: 187 passed, 0 failed; test_records_sandbox.sh: 146 passed, 0 failed; test_records_write_gate.sh: 68 passed, 0 failed; test_merge_pr_gate.sh: 263 passed, 0 failed; test_worktree_create.sh: PASS 135 FAIL 0; test_ros2_colcon.sh: 1924 passed, 0 failed, 0 skipped
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-10 08:21 -05:00
+**By**: Claude Code Agent (opus)
+**Verdict**: approved
+
+**PR**: #747 at `a6ce7dcb`
+**Depth**: Standard (reason: round 3 convergence check per handoff; scope commit 46e16f09 and its test)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Narrow check of 46e16f09: both copy paths in `_wpd_records_ref_file` now compute the binding through `_wpd_rrf_binding` before `_wpd_rrf_copy`, returning 4 with nothing written when `_wpd_origin_binding` fails (its only failure is the missing SHA-256 tool; no origin still yields `none` with exit 0, unchanged). `bind` is declared local; exit 4 is already a documented records_ref_file exit. Verified: test_records_ref_fallback.sh 172 passed, 0 failed (the five new no-SHA-256 checks included); shellcheck --severity=warning clean on both files. Cross-model skipped (round-3 convergence check, per handoff). Commits after it (a6ce7dcb) touch progress.md only.
+
+### Findings
+- [ ] No issues found. LGTM.
