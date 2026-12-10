@@ -1060,3 +1060,11 @@ Recorded after the fact: the merge went around merge_pr.sh, so the gate wrote no
 **Decision**: revise
 
 Refresh the 2b part against main as merged (2a's records_file.sh, records_backport_sub, the ~ slug, the symlink helper) and fold in the three inputs now in the plan: a closed issue stops at run-issue step 2 before the backport check; a stale branch of an open issue can't be told from a backport without gh; a package worktree's owning checkout must be on exactly feature/issue-<N>. Keep the owner-approved CI rule ("CI ran" = at least one check, all succeeded; backport variants of the --no-wait / ci_wait=never refusals; never-registered and timeout tested) and review-plan's PR-number form, deferred from 2a.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-10 15:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `354d521d`
+
+Part 2b revision after 2a merged (PR 747, marked delivered); 2b's PR says "Closes #520". Re-cited against main (records_backport_sub with the ~ slug, records_dir/records_file, the symlink helper, next --read-from, merge_pr.sh Step 1 at 1161, CI results at 2639-2681). Inputs decided: package worktrees get one owning_branch_of rule (header backport=<base>) used by issue_checkout_of and merge_pr.sh 1028/1593; a closed issue enters the backport route only on the owner's /run-issue N --backport <base> or from a backport branch; a stale branch is left to the owner's answer at the backport stop, backed by backport.sh refusing a source already in the base (next stays gh-free). review-plan's PR-number form stops on a backport PR (no plan of its own). CI rule kept as approved; no owner question, no AGENTS.md change.
