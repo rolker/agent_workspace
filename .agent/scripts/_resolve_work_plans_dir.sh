@@ -794,18 +794,74 @@ _wpd_ref_copy_root() {
     done
 }
 
+# Origin's URL as the binding hashes it (issue 520): the user and password
+# part of a <scheme>://<userinfo>@<host> URL dropped (a token in an https
+# URL is not part of which repository it is), and a local path (no colon,
+# or a slash before the first colon, as git reads it) made absolute against
+# the checkout's top folder, where git resolves it; an existing folder is
+# taken with its symbolic links resolved. Anything else is kept as written.
+_wpd_origin_url_key() {
+    local dir="${1:-.}" url="${2:-}" top rest abs
+    case "$url" in
+        *://*@*)
+            rest="${url#*://}"
+            case "${rest%%/*}" in
+                *@*) url="${url%%://*}://${rest#*@}" ;;
+            esac
+            printf '%s\n' "$url"
+            return 0 ;;
+        *://*) printf '%s\n' "$url"; return 0 ;;
+    esac
+    case "${url%%:*}" in
+        "$url" | */*) ;;            # no colon, or a slash before it: a path
+        *) printf '%s\n' "$url"; return 0 ;;   # host:path (scp form)
+    esac
+    case "$url" in
+        /*) printf '%s\n' "$url"; return 0 ;;
+    esac
+    top=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) \
+        || top=$(cd -- "$dir" 2>/dev/null && pwd -P) || top="$dir"
+    if abs=$(cd -- "$top" 2>/dev/null && cd -- "$url" 2>/dev/null && pwd -P); then
+        printf '%s\n' "$abs"
+    else
+        printf '%s/%s\n' "$top" "$url"
+    fi
+}
+
+# The SHA-256 of stdin in hex, whatever the repository's object format
+# (sha256sum, else shasum -a 256). Returns 1 when neither is installed.
+_wpd_sha256() {
+    local h
+    if command -v sha256sum >/dev/null 2>&1; then
+        h=$(sha256sum) || return 1
+    elif command -v shasum >/dev/null 2>&1; then
+        h=$(shasum -a 256) || return 1
+    else
+        return 1
+    fi
+    printf '%s\n' "${h%% *}"
+}
+
 # The binding a copy's marker carries for an origin that names no GitHub
-# repository (issue 520): "origin-" and git's hash of origin's URL as
-# configured, so a copy made from one such origin never passes for
-# another's issue of the same number. "none" with no origin remote.
+# repository (issue 520): "origin-" and the SHA-256 of origin's URL as
+# _wpd_origin_url_key gives it, so a copy made from one such origin never
+# passes for another's issue of the same number, and the same origin gives
+# the same binding with or without a token, from any folder of the
+# checkout and in a repository of either object format. "none" with no
+# origin remote. Returns 1 when no SHA-256 tool is installed.
 _wpd_origin_binding() {
-    local url
+    local url key h
     url=$(git -C "${1:-.}" remote get-url origin 2>/dev/null) || url=""
     if [ -z "$url" ]; then
         echo none
         return 0
     fi
-    printf 'origin-%s\n' "$(printf '%s' "$url" | git hash-object --stdin)"
+    key=$(_wpd_origin_url_key "${1:-.}" "$url")
+    h=$(printf '%s' "$key" | _wpd_sha256) || {
+        echo "ERROR: neither sha256sum nor shasum is installed, so origin's URL cannot be hashed for a records copy's binding." >&2
+        return 1
+    }
+    printf 'origin-%s\n' "$h"
 }
 
 # The repository whose records a session in <dir> keeps, asked of no

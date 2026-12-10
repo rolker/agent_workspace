@@ -272,8 +272,8 @@ D=$(newdir)
 RC=0
 OUT=$(cd "$WK2" && source "$HELPER" && records_ref_file 10 progress --into "$D" 2>/dev/null) || RC=$?
 check "the default branch is still read with no GitHub repository" [ "$RC:${OUT%%$'\t'*}" = "0:origin/main" ]
-PLAIN_BIND="origin-$(printf '%s' "$(git -C "$WK2" remote get-url origin)" | git hash-object --stdin)"
-check "no GitHub repository: the marker binds the copy to origin (repo=origin-<hash of its URL>)" grep -q "^issue=10 repo=$PLAIN_BIND ref=origin/main commit=" "$D/.agent/records-ref"
+PLAIN_BIND="origin-$(printf '%s' "$(git -C "$WK2" remote get-url origin)" | sha256sum | cut -d' ' -f1)"
+check "no GitHub repository: the marker binds the copy to origin (repo=origin-<SHA-256 of its URL>)" grep -q "^issue=10 repo=$PLAIN_BIND ref=origin/main commit=" "$D/.agent/records-ref"
 PLAIN_COPY="$D/.agent/work-plans/issue-10/progress.md"
 
 # ---- a package worktree whose issue checkout's origin is a fork ----

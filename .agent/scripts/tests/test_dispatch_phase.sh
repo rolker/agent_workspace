@@ -192,9 +192,9 @@ rf_copy() {
     echo "$root/.agent/work-plans/issue-$1/progress.md"
 }
 # The sandbox's origin names no GitHub repository, so the copy's marker
-# carries origin's binding, origin-<git hash of its URL> (records_ref_file's
+# carries origin's binding, origin-<SHA-256 of its URL> (records_ref_file's
 # answer there).
-RF_BIND="origin-$(printf '%s' "$SANDBOX/no-such-origin.git" | git hash-object --stdin)"
+RF_BIND="origin-$(printf '%s' "$SANDBOX/no-such-origin.git" | sha256sum | cut -d' ' -f1)"
 RF_OK=$(rf_copy 9 "issue=9 repo=$RF_BIND ref=origin/rolling commit=$(printf '1%.0s' {1..40})")
 out=$(cd "$SB0" && PATH="$RF_BIN:$PATH" bash .agent/scripts/dispatch_phase.sh next --pr none --issue 9 --read-from "$RF_OK" 2>&1); rc=$?
 [[ "$rc" -eq 0 && "$out" == "action=backport"* && "$out" == *"read_from=origin/rolling"* && "$out" == *"reason="* ]] \
@@ -219,7 +219,7 @@ out=$(cd "$SB0" && bash .agent/scripts/dispatch_phase.sh next --pr none --issue 
 RF_NONE=$(rf_copy 9 "issue=9 repo=none ref=origin/rolling commit=0")
 out=$(cd "$SB0" && bash .agent/scripts/dispatch_phase.sh next --pr none --issue 9 --read-from "$RF_NONE" 2>&1); rc=$?
 [[ "$rc" -eq 2 && "$out" == *"repo=none"* ]] && pass "next --read-from a copy bound to nothing (repo=none): refused (rc 2)" || fail "next --read-from repo=none (rc=$rc out=$out)"
-RF_OTHERO=$(rf_copy 9 "issue=9 repo=origin-$(printf '%s' "$SANDBOX/another-origin.git" | git hash-object --stdin) ref=origin/rolling commit=0")
+RF_OTHERO=$(rf_copy 9 "issue=9 repo=origin-$(printf '%s' "$SANDBOX/another-origin.git" | sha256sum | cut -d' ' -f1) ref=origin/rolling commit=0")
 out=$(cd "$SB0" && bash .agent/scripts/dispatch_phase.sh next --pr none --issue 9 --read-from "$RF_OTHERO" 2>&1); rc=$?
 [[ "$rc" -eq 2 ]] && pass "next --read-from a copy made from another non-GitHub origin (same issue number): refused (rc 2)" || fail "next --read-from other origin (rc=$rc out=$out)"
 RF_NOREF=$(rf_copy 9 "issue=9 repo=$RF_BIND ref=origin/ commit=0")

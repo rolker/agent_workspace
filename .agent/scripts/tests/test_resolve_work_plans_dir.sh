@@ -737,6 +737,58 @@ test_direct_execution_refused() {
     assert_contains "error mentions 'must be sourced'" "must be sourced" "$stderr"
 }
 
+# ---- Test: a copy's origin binding (issue 520, round 2) ----
+# The binding hashes origin's URL with a token dropped and a relative path
+# made absolute against the checkout, with SHA-256 whatever the
+# repository's object format.
+binding_of() {  # <dir>: _wpd_origin_binding there, in this subshell
+    # shellcheck source=../_resolve_work_plans_dir.sh
+    source "${HELPER}" && _wpd_origin_binding "$1"
+}
+
+test_origin_binding() {
+    echo "TEST: _wpd_origin_binding normalizes origin's URL and hashes it with SHA-256"
+    local a b c d e bind_a bind_b bind_sub bind_tok bind_plain bind_s1 bind_s256 key
+    a=$(make_temp_repo "bind-a/clone" "main")
+    b=$(make_temp_repo "bind-b/clone" "main")
+    mkdir -p "$a/sub"
+    git -C "$a" remote add origin ../x.git
+    git -C "$b" remote add origin ../x.git
+    bind_a=$(binding_of "$a")
+    bind_b=$(binding_of "$b")
+    bind_sub=$(binding_of "$a/sub")
+    key="$(cd "$a" && pwd -P)/../x.git"
+    assert_eq "a relative origin hashes the path made absolute against the checkout" \
+        "origin-$(printf '%s' "$key" | sha256sum | cut -d' ' -f1)" "$bind_a"
+    assert_eq "the same relative origin from a subfolder of the checkout: the same binding" "$bind_a" "$bind_sub"
+    if [[ "$bind_a" != "$bind_b" ]]; then
+        echo "  PASS: the same relative origin in clones at different places: different bindings"; PASS=$((PASS + 1))
+    else
+        echo "  FAIL: the same relative origin in clones at different places: different bindings ($bind_a)"; FAIL=$((FAIL + 1))
+    fi
+    c=$(make_temp_repo "bind-c" "main")
+    git -C "$c" remote add origin "https://user:s3cr3t@git.example.org/acme/x.git"
+    bind_tok=$(binding_of "$c")
+    git -C "$c" remote set-url origin "https://git.example.org/acme/x.git"
+    bind_plain=$(binding_of "$c")
+    assert_eq "an https origin with a token: the same binding as without it" "$bind_plain" "$bind_tok"
+    git -C "$c" remote set-url origin "git@git.example.org:acme/x.git"
+    assert_eq "an scp-form origin is hashed as written" \
+        "origin-$(printf '%s' "git@git.example.org:acme/x.git" | sha256sum | cut -d' ' -f1)" \
+        "$(binding_of "$c")"
+    d=$(make_temp_repo "bind-s1" "main")
+    git -C "$d" remote add origin "/srv/git/x.git"
+    bind_s1=$(binding_of "$d")
+    e="${TMP_ROOT}/bind-s256"
+    if git init -q --object-format=sha256 -b main "$e" 2>/dev/null; then
+        git -C "$e" remote add origin "/srv/git/x.git"
+        bind_s256=$(binding_of "$e")
+        assert_eq "a SHA-256 repository gives the same binding as a SHA-1 one" "$bind_s1" "$bind_s256"
+    fi
+    git -C "$a" remote remove origin
+    assert_eq "no origin: none" "none" "$(binding_of "$a")"
+}
+
 # ---- Run all tests ----
 echo "=== _resolve_work_plans_dir.sh tests ==="
 echo ""
@@ -754,6 +806,7 @@ test_mismatched_env_still_refuses_in_matching_dir
 test_records_lookup
 test_records_backport_dir
 test_records_owner
+test_origin_binding
 test_direct_execution_refused
 
 echo ""
