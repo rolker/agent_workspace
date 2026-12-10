@@ -1338,3 +1338,31 @@ Part 2b only (origin/main...HEAD). Specialists: static analysis (shellcheck: onl
 - [x] (suggestion) Exit 1 after the worktree and picks exist (issue_checkout_of or progress_append failure) leaves work behind under a "nothing written" message, and a rerun then refuses; use a distinct exit or name the cleanup (adversarial) — `.agent/scripts/backport.sh:626`
 - [x] (suggestion) Records filtering parses quoted paths from diff-tree/diff --name-only; use -z (or core.quotePath=false) so an odd records filename cannot slip into a pick (codex) — `.agent/scripts/backport.sh:345`
 - [x] (suggestion) run-issue forbids --layer/--package-repos with --backport yet the backport step needs them for a package issue; say where the host gets them (codex) — `.claude/skills/run-issue/SKILL.md:185`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-10 18:00 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-520 at `825de25f`
+**Addressed**: Local Review (Pre-Push) at `2591ff04` (2026-12-10 17:40 -05:00)
+**Commits**: 5dfa9883, 76a747b2, 341cca6e, 382c3916, 825de25f
+
+### Actions
+- [x] ADR-0025 supersedes ADR-0013's entry-type tables with `## Backport`; ADR-0013 Status and References point at it; design register row, principles guide, progress_read/_progress_entry comments; test_progress_read checks every reader type has its ADR-0025 row — `docs/decisions/0025-backport-entry-type.md`
+- [x] Enforce mode: condition (a)'s reasons dropped only when CI stands in (decision summary kept); tests bp-enf-1..10 run without --report-only; `next` sends a clean backport to review-code where ci_wait is not `wait` (or not known), and a merge/findings/merge-refused checkpoint answered `review` goes to review-code; run-issue and design.md say so — `.agent/scripts/merge_pr.sh`, `.agent/scripts/dispatch_phase.sh`
+- [x] CI stands in only when the PR's base equals the branch's base (checked for every backport PR, reviewed too), the newest `## Backport` is complete with no **Hand-Resolved** and no review after it, and only records changed since its Branch commit — `.agent/scripts/merge_pr.sh` (_backport_ci_bar)
+- [x] A mixed pick with rc != 0 and no unmerged paths is a failed entry ("Git refused the pick") — `.agent/scripts/backport.sh`
+- [x] A source range holding merge commits is refused — `.agent/scripts/backport.sh`
+- [x] Resume lists every merge commit after the failed entry as unaccounted and refuses when the failed entry's commit is not an ancestor of HEAD — `.agent/scripts/backport.sh`
+- [x] Bases differing only in case: worktree_create refuses a second base folding onto an existing backport branch (naming it) or worktree; find_backport_worktree, worktree_enter and merge_pr's package check match the base exactly — `.agent/scripts/_worktree_helpers.sh`
+- [x] Takeover's complete entry names the failed entry's Base (BUILT_ON); stray records and picks are read against it — `.agent/scripts/backport.sh`
+- [x] A failure after the run changed the repository undoes it (fresh: worktree and branch removed; resume: reset to START_HEAD), or says plainly what is left — `.agent/scripts/backport.sh` (undo_and_fail)
+- [x] NUL-delimited path parsing in rec_only, touches_rec, _drop_records and stray_records — `.agent/scripts/backport.sh`
+- [x] run-issue allows --layer/--package-repos with --backport, passed to backport.sh alone, and says the host takes them from the run or asks — `.claude/skills/run-issue/SKILL.md`
+
+Every new test was run against the pre-fix scripts and fails there (test_backport 18 failures, test_merge_pr_gate bp-enf-1..10, test_progress_read 2 errors).
+
+Suites (each run on its own): test_backport PASS: 90 FAIL: 0; test_merge_pr_gate 291 passed, 0 failed; test_progress_read Ran 42 tests OK; test_dispatch_phase 292/0; test_address_findings 29/0; test_checkpoint_269 43/0; test_issue_review_entry 6/0; test_merge_pr_root_resolution 6/0; test_merge_pr 187/0; test_merge_pr_skill 294/0; test_package_issue_loop 256/0; test_plan_correlation 18/0; test_precommit_hook_path 30/0; test_project_documents 204/0; test_project_registry 429/0; test_records_ref_fallback 172/0; test_records_sandbox 147/0; test_records_write_gate 74/0; test_review_code_convergence 54/0; test_review_viewer Ran 106 OK (skipped=1); test_ros2_colcon 1924/0; test_sitrep_carried 78/0; test_sitrep_checks 312/0; test_skill_paths 321/0; test_triage_reviews_integration 70/0; test_user_tier_guard 72/0; test_user_tier_install 358/0; test_validate_workspace_stale 126/0; test_worktree_create PASS: 142 FAIL: 0; test_worktree_enter_stderr 35/0; test_worktree_main_root 250/0; test_worktree_remove 155/0.
+
+Not done: the resume-mode branch of undo_and_fail (reset to START_HEAD) has no test of its own; the fresh-mode branch is tested.
