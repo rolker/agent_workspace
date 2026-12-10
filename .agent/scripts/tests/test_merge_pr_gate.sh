@@ -453,17 +453,18 @@ grep -q '^\*\*Model\*\*: `' "$sb/gh_fixtures/comments_posted.md" && grep -q '^\*
 
 # ================================================= a backport branch's timeline (issue 520) =====
 echo "TEST: a backport branch (feature/issue-N-backport-<base>): the gate reads and records in issue-N/backport-<base>/"
-# make_bp_sandbox <backport-folder body|""> <issue-folder body|""> [with_summary]: the
-# workspace sandbox with the PR's worktree moved to feature/issue-7-backport-jazzy;
+# make_bp_sandbox <backport-folder body|""> <issue-folder body|""> [with_summary] [<base>]: the
+# workspace sandbox with the PR's worktree moved to feature/issue-7-backport-<base>
+# (default jazzy; <base> here needs no case or / folding);
 # <issue-folder body> is a source timeline merged into it (issue-7/progress.md).
 make_bp_sandbox() {
-    local sb wt
+    local sb wt base="${4:-jazzy}"
     sb="$(make_sandbox "" "${3:-}")"
     wt="$sb/worktrees/workspace/issue-workspace-7"
-    git -C "$wt" checkout --quiet -b feature/issue-7-backport-jazzy
+    git -C "$wt" checkout --quiet -b "feature/issue-7-backport-$base"
     if [[ -n "$1" ]]; then
-        mkdir -p "$wt/.agent/work-plans/issue-7/backport-jazzy"
-        printf -- '---\nissue: 7\n---\n\n# Issue #7\n\n%s\n' "$1" > "$wt/.agent/work-plans/issue-7/backport-jazzy/progress.md"
+        mkdir -p "$wt/.agent/work-plans/issue-7/backport-$base"
+        printf -- '---\nissue: 7\n---\n\n# Issue #7\n\n%s\n' "$1" > "$wt/.agent/work-plans/issue-7/backport-$base/progress.md"
     fi
     if [[ -n "$2" ]]; then
         mkdir -p "$wt/.agent/work-plans/issue-7"
@@ -471,8 +472,8 @@ make_bp_sandbox() {
     fi
     git -C "$wt" add -A
     git -C "$wt" -c user.name=t -c user.email=t@t commit --quiet --allow-empty -m "timelines"
-    git -C "$wt" push --quiet -u origin feature/issue-7-backport-jazzy
-    sed -i 's#"headRefName":"feature/issue-7"#"headRefName":"feature/issue-7-backport-jazzy"#' "$sb"/gh_fixtures/pr_view_*_"${PR}".json
+    git -C "$wt" push --quiet -u origin "feature/issue-7-backport-$base"
+    sed -i "s#\"headRefName\":\"feature/issue-7\"#\"headRefName\":\"feature/issue-7-backport-$base\"#" "$sb"/gh_fixtures/pr_view_*_"${PR}".json
     echo "$sb"
 }
 bp_progress_of() { cat "$1/worktrees/workspace/issue-workspace-7/.agent/work-plans/issue-7/backport-jazzy/progress.md" 2>/dev/null; }
@@ -506,6 +507,15 @@ if ! merged_called "$sb" && [[ "$out" != *"Review gate: approved review at head"
     pass "(bp-4) a symlinked backport folder does not make the gate read the source's issue-7/progress.md: refused"
 else
     fail "(bp-4) symlinked backport folder (merged=$(merged_called "$sb" && echo y); out=$(grep -iE "gate|refus|symlink|timeline" <<< "$out" | head -8))"
+fi
+# A backport base that itself holds issue-<M> (feature/issue-7-backport-jazzy-issue-42)
+# is still issue 7's branch: the owning feature/issue-<N> form is matched first.
+sb="$(make_bp_sandbox "$APPROVED_AT_HEAD" "" with_summary jazzy-issue-42)"
+out="$(run_merge "$sb" --report-only 2>&1)" || true
+if merged_called "$sb" && [[ "$out" == *"Review gate: approved review at head"* && "$out" != *"issue-42"*"progress.md"* ]]; then
+    pass "(bp-5) feature/issue-7-backport-jazzy-issue-42 reads as issue 7: its review in issue-7/backport-jazzy-issue-42/ passes the gate"
+else
+    fail "(bp-5) greedy issue parse (out=$(grep -iE "gate|refus|issue-42|timeline" <<< "$out" | head -8))"
 fi
 
 # ================================================= enforce is the default (#300) =====

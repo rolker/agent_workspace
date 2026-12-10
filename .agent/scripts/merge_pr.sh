@@ -863,7 +863,14 @@ fi
 # for it, by name.
 SKILL_PR=false
 SKILL_NAME=""
-ISSUE_NUM=$(echo "$PR_BRANCH" | sed -nE 's#^feature/([A-Za-z0-9_.-]+-)?[Ii]ssue-([0-9]+).*#\2#p')
+# The owning form is matched first: the sibling form's greedy repo part
+# would read feature/issue-520-backport-jazzy-issue-42 (a backport branch,
+# issue 520) as issue 42.
+if [[ "$PR_BRANCH" =~ ^feature/[Ii]ssue-([0-9]+) ]]; then
+    ISSUE_NUM="${BASH_REMATCH[1]}"
+else
+    ISSUE_NUM=$(echo "$PR_BRANCH" | sed -nE 's#^feature/([A-Za-z0-9_.-]+-)?[Ii]ssue-([0-9]+).*#\2#p')
+fi
 if [[ -z "$ISSUE_NUM" ]]; then
     # Only a skill on worktree_create.sh's allowlist (ALLOWED_SKILLS, the
     # one list, in _worktree_helpers.sh): a hand-named skill/<other>-...
