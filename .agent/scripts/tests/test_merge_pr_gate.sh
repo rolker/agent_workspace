@@ -457,14 +457,18 @@ echo "TEST: a backport branch (feature/issue-N-backport-<base>): the gate reads 
 # workspace sandbox with the PR's worktree moved to feature/issue-7-backport-<base>
 # (default jazzy; <base> here needs no case or / folding);
 # <issue-folder body> is a source timeline merged into it (issue-7/progress.md).
+# @START@ in a body is the branch's commit before the timelines commit (a
+# ## Backport's **Branch** commit, as backport.sh writes it); the PR
+# fixture's baseRefName is <base> (BP_PR_BASE overrides it).
 make_bp_sandbox() {
-    local sb wt base="${4:-jazzy}"
+    local sb wt base="${4:-jazzy}" start
     sb="$(make_sandbox "" "${3:-}")"
     wt="$sb/worktrees/workspace/issue-workspace-7"
     git -C "$wt" checkout --quiet -b "feature/issue-7-backport-$base"
+    start=$(git -C "$wt" rev-parse HEAD)
     if [[ -n "$1" ]]; then
         mkdir -p "$wt/.agent/work-plans/issue-7/backport-$base"
-        printf -- '---\nissue: 7\n---\n\n# Issue #7\n\n%s\n' "$1" > "$wt/.agent/work-plans/issue-7/backport-$base/progress.md"
+        printf -- '---\nissue: 7\n---\n\n# Issue #7\n\n%s\n' "${1//@START@/$start}" > "$wt/.agent/work-plans/issue-7/backport-$base/progress.md"
     fi
     if [[ -n "$2" ]]; then
         mkdir -p "$wt/.agent/work-plans/issue-7"
@@ -473,7 +477,7 @@ make_bp_sandbox() {
     git -C "$wt" add -A
     git -C "$wt" -c user.name=t -c user.email=t@t commit --quiet --allow-empty -m "timelines"
     git -C "$wt" push --quiet -u origin "feature/issue-7-backport-$base"
-    sed -i "s#\"headRefName\":\"feature/issue-7\"#\"headRefName\":\"feature/issue-7-backport-$base\"#" "$sb"/gh_fixtures/pr_view_*_"${PR}".json
+    sed -i "s#\"headRefName\":\"feature/issue-7\"#\"headRefName\":\"feature/issue-7-backport-$base\",\"baseRefName\":\"${BP_PR_BASE:-$base}\"#" "$sb"/gh_fixtures/pr_view_*_"${PR}".json
     echo "$sb"
 }
 bp_progress_of() { cat "$1/worktrees/workspace/issue-workspace-7/.agent/work-plans/issue-7/backport-jazzy/progress.md" 2>/dev/null; }
@@ -522,9 +526,17 @@ fi
 # bp_ci_sandbox [<backport-folder body>]: make_bp_sandbox with the PR's
 # headRefOid set to the backport branch's real head, so the CI target is a
 # commit the check-run fixtures can name.
+# A complete ## Backport with clean picks, as backport.sh writes it.
+bp_entry() {  # <status> [extra field lines...]
+    local st="$1" l; shift
+    printf '## Backport\n**Status**: %s\n**When**: 2026-12-10 10:00 -05:00\n**By**: t (m)\n**Branch**: feature/issue-7-backport-jazzy at @START@\n**Source-PR**: #40\n**Base**: origin/jazzy at @START@\n' "$st"
+    for l in "$@"; do printf '%s\n' "$l"; done
+    printf '\nCarried.\n'
+}
+CLEAN_BP="$(bp_entry complete)"
 bp_ci_sandbox() {
     local sb real
-    sb="$(make_bp_sandbox "${1:-}" "" with_summary)"
+    sb="$(make_bp_sandbox "${1-$CLEAN_BP}" "" with_summary)"
     real=$(git -C "$sb/worktrees/workspace/issue-workspace-7" rev-parse HEAD)
     sed -i "s#\"headRefOid\":\"[0-9a-f]*\"#\"headRefOid\":\"$real\"#" "$sb"/gh_fixtures/pr_view_*_"${PR}".json
     echo "$sb"
@@ -576,6 +588,85 @@ merged_called "$sb" && [[ "$out" != *"is a backport with no review"* ]] \
     && pass "(bp-ci-7) a backport with an approved review at its head: --no-wait allowed, merged" \
     || fail "(bp-ci-7) reviewed backport (out=$(grep -iE "CI|backport|refus|gate" <<< "$out" | head -6))"
 
+echo "TEST: a backport with no review, in the default enforce mode: CI stands in only for a clean, complete backport"
+run_merge_wait_enforce() {  # <sb> [args...] -- run_merge_wait without --report-only: the default enforce mode
+    local sb="$1"; shift
+    (cd "$sb" && PATH="$sb/stubbin:$PATH" GH_FIXTURES_DIR="$sb/gh_fixtures" GH_CALL_LOG="$sb/gh_calls.log" \
+        GH_MERGE_EXIT="${GH_MERGE_EXIT:-0}" \
+        MERGE_PR_CI_POLL_SECONDS=0 \
+        MERGE_PR_CI_GRACE_SECONDS="${MERGE_PR_CI_GRACE_SECONDS:-5}" \
+        MERGE_PR_CI_TIMEOUT_SECONDS="${MERGE_PR_CI_TIMEOUT_SECONDS:-5}" \
+        "$sb/.agent/scripts/merge_pr.sh" --pr "$PR" --type workspace --no-roadmap-update "$@")
+}
+bp_enf_case() {  # <label> <expect: merges|refuses> <fragment> <body> [conclusion...] -- CI success unless conclusions are given
+    local label="$1" expect="$2" frag="$3" body="$4"; shift 4
+    local sb head out rc=0
+    sb="$(bp_ci_sandbox "$body")"; head="$(bp_head "$sb")"
+    if [[ $# -gt 0 ]]; then write_checkruns "$sb" "$head" "$(cr "$@")"; else write_checkruns "$sb" "$head" "$(cr success)"; fi
+    write_mergeable_fixture "$sb" "MERGEABLE"
+    out="$(GH_MERGE_EXIT=0 run_merge_wait_enforce "$sb" 2>&1)" || rc=$?
+    if [[ "$expect" == merges ]] && merged_called "$sb" && [[ "$rc" -eq 0 && "$out" == *"$frag"* ]]; then
+        pass "$label"
+    elif [[ "$expect" == refuses ]] && ! merged_called "$sb" && [[ "$rc" -ne 0 && "$out" == *"$frag"* ]]; then
+        pass "$label"
+    else
+        fail "$label (rc=$rc merged=$(merged_called "$sb" && echo y || echo n) out=$(grep -iE "CI|backport|refus|gate|  - " <<< "$out" | head -8))"
+    fi
+}
+bp_enf_case "(bp-enf-1) a clean, complete backport with CI passing merges in enforce mode, no gate refusal" \
+    merges "a clean, complete backport is checked by CI" "$CLEAN_BP"
+bp_enf_case "(bp-enf-2) the same with all checks skipped: refused by the CI check, not the gate" \
+    refuses "CI ran but no check succeeded" "$CLEAN_BP" skipped
+bp_enf_case "(bp-enf-3) a backport with a hand-resolved pick: CI does not stand in, the gate refuses" \
+    refuses "CI does not stand in for a review on this backport: its newest ## Backport names a pick resolved by hand" \
+    "$(bp_entry complete '**Hand-Resolved**: 1111111111111111111111111111111111111111')"
+bp_enf_case "(bp-enf-4) a failed ## Backport: CI does not stand in" \
+    refuses "its newest ## Backport is **Status**: failed, not complete" "$(bp_entry failed '**Conflict**: 2222222222222222222222222222222222222222')"
+bp_enf_case "(bp-enf-5) no ## Backport in the timeline: CI does not stand in" \
+    refuses "has no ## Backport entry" "## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 10:00 -05:00
+**By**: t (m)
+**After**: merge
+**Decision**: merge"
+bp_enf_case "(bp-enf-6) a changes-requested review after the ## Backport: CI does not stand in" \
+    refuses "a review entry follows its newest ## Backport" "$CLEAN_BP
+
+$CHANGES_REQUESTED"
+# The PR's base is not the one its branch names.
+sb="$(BP_PR_BASE=humble bp_ci_sandbox)"; head="$(bp_head "$sb")"
+write_checkruns "$sb" "$head" "$(cr success)"; write_mergeable_fixture "$sb" "MERGEABLE"
+rc=0; out="$(GH_MERGE_EXIT=0 run_merge_wait_enforce "$sb" 2>&1)" || rc=$?
+! merged_called "$sb" && [[ "$rc" -ne 0 && "$out" == *"targets humble, but its branch feature/issue-7-backport-jazzy is a backport to jazzy"* \
+    && "$out" == *"CI does not stand in"*"does not target jazzy"* ]] \
+    && pass "(bp-enf-7) a backport pull request into another base than its branch names: refused, CI does not stand in" \
+    || fail "(bp-enf-7) (rc=$rc out=$(grep -iE "CI|backport|refus|  - " <<< "$out" | head -8))"
+# A reviewed backport into the wrong base is refused too.
+sb="$(BP_PR_BASE=humble make_bp_sandbox "$APPROVED_AT_HEAD" "" with_summary)"
+rc=0; out="$(run_merge "$sb" 2>&1)" || rc=$?
+! merged_called "$sb" && [[ "$out" == *"review gate refused"*"is a backport to jazzy"* ]] \
+    && pass "(bp-enf-8) a reviewed backport into another base than its branch names: refused" \
+    || fail "(bp-enf-8) (rc=$rc out=$(grep -iE "gate|backport|refus|  - " <<< "$out" | head -8))"
+# Code pushed after the clean ## Backport: CI alone does not cover it.
+sb="$(bp_ci_sandbox)"
+_w="$sb/worktrees/workspace/issue-workspace-7"
+printf 'hand\n' > "$_w/hand.txt"; git -C "$_w" add hand.txt; git -C "$_w" -c user.name=t -c user.email=t@t commit --quiet -m "a code commit by hand"
+git -C "$_w" push --quiet origin HEAD
+sed -i "s#\"headRefOid\":\"[0-9a-f]*\"#\"headRefOid\":\"$(bp_head "$sb")\"#" "$sb"/gh_fixtures/pr_view_*_"${PR}".json
+write_checkruns "$sb" "$(bp_head "$sb")" "$(cr success)"; write_mergeable_fixture "$sb" "MERGEABLE"
+rc=0; out="$(GH_MERGE_EXIT=0 run_merge_wait_enforce "$sb" 2>&1)" || rc=$?
+! merged_called "$sb" && [[ "$rc" -ne 0 && "$out" == *"CI does not stand in"*"change more than the issue's records"* ]] \
+    && pass "(bp-enf-9) a code commit after the clean ## Backport: CI does not stand in, refused" \
+    || fail "(bp-enf-9) (rc=$rc out=$(grep -iE "CI|backport|refus|  - " <<< "$out" | head -8))"
+# No decision summary: the gate still refuses a clean backport.
+sb="$(make_bp_sandbox "$CLEAN_BP" "")"
+sed -i "s#\"headRefOid\":\"[0-9a-f]*\"#\"headRefOid\":\"$(bp_head "$sb")\"#" "$sb"/gh_fixtures/pr_view_*_"${PR}".json
+write_checkruns "$sb" "$(bp_head "$sb")" "$(cr success)"; write_mergeable_fixture "$sb" "MERGEABLE"
+rc=0; out="$(GH_MERGE_EXIT=0 run_merge_wait_enforce "$sb" 2>&1)" || rc=$?
+! merged_called "$sb" && [[ "$out" == *"review gate refused"*"no \"## Decision summary\" heading"* && "$out" != *"no ## Local Review"* ]] \
+    && pass "(bp-enf-10) a clean backport with no decision summary: refused for that alone" \
+    || fail "(bp-enf-10) (rc=$rc out=$(grep -iE "gate|backport|refus|  - " <<< "$out" | head -8))"
+
 echo "TEST: a backport with no review: every way of ending without a passing check refuses"
 sb="$(bp_ci_sandbox)"
 out="$(GH_MERGE_EXIT=0 run_merge "$sb" --report-only 2>&1)" || true
@@ -619,7 +710,7 @@ printf -- '---\nissue: 7\n---\n\n# Issue #7\n\n%s\n' "$APPROVED_AT_HEAD" > "$bpw
 printf -- '# Roadmap\n\n- [ ] Something (#7)\n' > "$bpw/docs/roadmap.md"
 git -C "$bpw" add -A && git -C "$bpw" -c user.name=t -c user.email=t@t commit --quiet -m "backport"
 git -C "$bpw" push --quiet -u origin feature/issue-7-backport-jazzy
-sed -i "s#\"headRefName\":\"feature/issue-7\"#\"headRefName\":\"feature/issue-7-backport-jazzy\"#" "$sb"/gh_fixtures/pr_view_*_"${PR}".json
+sed -i "s#\"headRefName\":\"feature/issue-7\"#\"headRefName\":\"feature/issue-7-backport-jazzy\",\"baseRefName\":\"jazzy\"#" "$sb"/gh_fixtures/pr_view_*_"${PR}".json
 rc=0; out="$(cd "$sb" && PATH="$sb/stubbin:$PATH" GH_FIXTURES_DIR="$sb/gh_fixtures" GH_CALL_LOG="$sb/gh_calls.log" GH_MERGE_EXIT=0 \
     GH_MERGEABLE_DEFAULT=MERGEABLE MERGE_PR_CI_POLL_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=5 \
     "$sb/.agent/scripts/merge_pr.sh" --pr "$PR" --type workspace --no-wait 2>&1)" || rc=$?

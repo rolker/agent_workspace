@@ -35,8 +35,12 @@
 #   - backport branches (issue 520): feature/issue-<N>-backport-<base>,
 #     made by backport.sh. Its timeline is the backport folder
 #     (issue-<N>/backport-<slug>/). The roadmap step is skipped (the
-#     issue's roadmap row belongs to its default-branch merge). Without a
-#     review meeting condition (a), CI is its check: at least one check
+#     issue's roadmap row belongs to its default-branch merge). Its base
+#     must be the one its branch names, exactly. Without a review meeting
+#     condition (a), CI stands in for the review only for a clean
+#     backport (_backport_ci_bar: newest ## Backport complete, no
+#     **Hand-Resolved**, no review entry after it, only records changed
+#     since); either way CI is then its check: at least one check
 #     concluded success and every other success, skipped or neutral (an
 #     allow-list; all skipped or neutral is `no-success`, refused); no CI,
 #     never-registered, timeout, --no-wait and ci_wait=never refuse it;
@@ -1086,8 +1090,9 @@ if [[ -n "$ISSUE_NUM" ]] && [[ -n "$(records_backport_sub "$ISSUE_NUM" "$PR_BRAN
             exit 2
         }
         # The worktree that holds the branch is that base's backport: its
-        # header names the same base (case and / folded as the folder is).
-        if [[ "$(wt_backport_slug "$PKG_WT_BACKPORT")" != "$(wt_backport_slug "$BACKPORT_BASE")" ]]; then
+        # header names the same base, exactly (bases that differ only in
+        # case never share a backport worktree).
+        if [[ "$PKG_WT_BACKPORT" != "$BACKPORT_BASE" ]]; then
             echo "ERROR: backport PR #${PR_NUMBER} is for base '$BACKPORT_BASE', but the package worktree $PKG_WT_DIR holding its branch records backport=${PKG_WT_BACKPORT:-(none)}. Nothing was merged." >&2
             exit 2
         fi
@@ -1625,18 +1630,93 @@ else
     fi
 fi
 # Whether condition (a) holds: a review entry was read and nothing above
-# refused it. A backport pull request without one needs CI that ran and
-# passed (issue 520, BACKPORT_NEEDS_CI below).
+# refused it. _gate_n_after_a marks where condition (a)'s reasons end.
 _GATE_A_MET=false
-[[ -n "$_gate_review" && "${#_gate_reasons[@]}" -eq "$_gate_n_before_a" ]] && _GATE_A_MET=true
-# A backport (issue 520) with no review standing in for it is checked by
+_gate_n_after_a=${#_gate_reasons[@]}
+[[ -n "$_gate_review" && "$_gate_n_after_a" -eq "$_gate_n_before_a" ]] && _GATE_A_MET=true
+# A backport pull request (issue 520) targets the base its branch names,
+# exactly: feature/issue-<N>-backport-<base> into <base>, whatever else the
+# gate finds.
+if [[ "$BACKPORT_PR" == true ]]; then
+    if [[ -z "$PR_BASE_REF" ]]; then
+        _gate_reasons+=("the backport pull request's base branch could not be read, so it was not compared with $(_bk_display "$BACKPORT_BASE"), the base its branch $(_bk_display "$PR_BRANCH") names")
+    elif [[ "$PR_BASE_REF" != "$BACKPORT_BASE" ]]; then
+        _gate_reasons+=("the backport pull request targets $(_bk_display "$PR_BASE_REF"), but its branch $(_bk_display "$PR_BRANCH") is a backport to $(_bk_display "$BACKPORT_BASE")")
+    fi
+fi
+# _backport_ci_bar: why CI may not stand in for a review on this backport
+# pull request (issue 520), or nothing when it may. CI stands in only for a
+# clean backport as backport.sh made it: the PR's base is the one its branch
+# names; the timeline was read; its newest `## Backport` is complete, names
+# no **Hand-Resolved** pick (code no one reviewed) and has no review entry
+# after it (a review there is judged by condition (a)); and the commits
+# since that entry's **Branch** commit change only the issue's records and
+# roadmap files (the rule a review's coverage uses), so no code was added
+# by hand after the picks.
+_backport_ci_bar() {
+    local bp sha full
+    if [[ -z "$PR_BASE_REF" || "$PR_BASE_REF" != "$BACKPORT_BASE" ]]; then
+        echo "the pull request does not target $(_bk_display "$BACKPORT_BASE"), the base its branch names"; return
+    fi
+    if [[ -z "$_gate_progress" ]]; then
+        echo "no timeline was read for it"; return
+    fi
+    bp=$(python3 "$SCRIPT_DIR/progress_read.py" "$_gate_progress" 2>/dev/null | jq -c '
+        .entries as $e
+        | ([range(0; $e | length) | select($e[.].base_type == "Backport")] | last) as $i
+        | if $i == null then empty else
+            {status: (($e[$i].status // "") | ascii_downcase | gsub("^\\s+|\\s+$"; "")),
+             hand: (($e[$i].fields["Hand-Resolved"] // "") | gsub("^\\s+|\\s+$"; "")),
+             sha: ($e[$i].correlation.sha // ""),
+             reviews_after: ([$e[($i + 1):][] | select(.base_type == "Local Review" or .base_type == "Integrated Review" or .base_type == "External Review")] | length)}
+          end' 2>/dev/null) || bp=""
+    if [[ -z "$bp" ]]; then
+        echo "its timeline $(_bk_display "$_gate_progress_label") has no ## Backport entry"; return
+    fi
+    if [[ "$(jq -r .status <<<"$bp")" != complete ]]; then
+        echo "its newest ## Backport is **Status**: $(_bk_display "$(jq -r '.status | if . == "" then "<missing>" else . end' <<<"$bp")"), not complete"; return
+    fi
+    if [[ -n "$(jq -r .hand <<<"$bp")" ]]; then
+        echo "its newest ## Backport names a pick resolved by hand (**Hand-Resolved**: $(_bk_display "$(jq -r .hand <<<"$bp")")), code no one reviewed"; return
+    fi
+    if [[ "$(jq -r .reviews_after <<<"$bp")" != 0 ]]; then
+        echo "a review entry follows its newest ## Backport, and that review does not meet condition (a)"; return
+    fi
+    sha=$(jq -r .sha <<<"$bp")
+    if [[ -z "$_gate_head" ]]; then
+        echo "the PR head could not be read"; return
+    fi
+    [[ "${sha:0:7}" == "${_gate_head:0:7}" ]] && return
+    if [[ -z "$_ci_wt" ]]; then
+        echo "no local worktree to check that only records changed after its ## Backport at \`$(_bk_display "${sha:0:12}")\`"; return
+    fi
+    full=$(_review_bookkeeping_between "$_ci_wt" "$sha" "$_gate_head" "$ISSUE_NUM") \
+        || echo "commits after its ## Backport at \`$(_bk_display "${sha:0:12}")\` change more than the issue's records: ${full}"
+}
+# A backport (issue 520) with no review meeting condition (a) is checked by
 # CI: the CI wait below requires a check that ran and succeeded, refuses
 # --no-wait, ci_wait=never, no CI, checks that never registered and a
-# timeout, and allows only success, skipped and neutral conclusions.
-# --force-unreviewed still overrides, with its record.
+# timeout, and allows only success, skipped and neutral conclusions. CI
+# stands in for the review (condition (a)'s reasons are dropped, the
+# decision summary and the base check still apply) only when
+# _backport_ci_bar finds nothing; otherwise (a)'s reasons stand, with why
+# CI cannot stand in. --force-unreviewed still overrides, with its record.
 BACKPORT_NEEDS_CI=false
 if [[ "$BACKPORT_PR" == true && "$_GATE_A_MET" == false && "$FORCE_UNREVIEWED" != true ]]; then
     BACKPORT_NEEDS_CI=true
+    _bp_bar="$(_backport_ci_bar)"
+    if [[ -z "$_bp_bar" ]]; then
+        _bp_keep=()
+        for _bp_i in "${!_gate_reasons[@]}"; do
+            if [[ "$_bp_i" -lt "$_gate_n_before_a" || "$_bp_i" -ge "$_gate_n_after_a" ]]; then
+                _bp_keep+=("${_gate_reasons[$_bp_i]}")
+            fi
+        done
+        _gate_reasons=(${_bp_keep[@]+"${_bp_keep[@]}"})
+        echo "  Backport PR: no review at its head; a clean, complete backport is checked by CI, which must run and pass below"
+    else
+        _gate_reasons+=("CI does not stand in for a review on this backport: $_bp_bar")
+    fi
 fi
 # (b) decision summary on the PR: in its body (the PR template's section)
 # or in any comment.
