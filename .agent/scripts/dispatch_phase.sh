@@ -1376,10 +1376,13 @@ if base == "Checkpoint":
                 emit("triage-reviews", "checkpoint answered publish; PR already exists")
         if decision == "address":
             emit("address-findings", "checkpoint answered address")
-    if after in ("findings", "merge", "merge-refused") and decision == "review":
+    if (after in ("findings", "merge", "merge-refused") and decision == "review"
+            and any(e.get("base_type") == "Backport" for e in entries)):
         # Issue 520: the merge refused a backport whose CI could not stand
         # in (no CI on its pull requests, or none passed); the owner sends
-        # it to review-code, whose review then meets the gate.
+        # it to review-code, whose review then meets the gate. Only on a
+        # backport timeline (one holding a `## Backport`): elsewhere review
+        # is no answer these checkpoints offer, and it falls through to row 28.
         emit("review-code", "checkpoint " + after + " answered review -- a review stands in for CI")
     if after in ("findings", "merge"):
         if decision == "merge":

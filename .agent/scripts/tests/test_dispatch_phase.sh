@@ -995,6 +995,10 @@ assert_next "a merge checkpoint answered review: review-code" open \
     "$(backport_entry complete; echo; checkpoint merge review)" review-code "answered review"
 assert_next "a merge-refused checkpoint answered review: review-code" open \
     "$(backport_entry complete; echo; checkpoint merge-refused review)" review-code "answered review"
+for _after in findings merge merge-refused; do
+    assert_next "a $_after checkpoint answered review on a timeline with no ## Backport: no row (review is a backport answer)" open \
+        "$(checkpoint "$_after" review)" checkpoint:unexpected
+done
 assert_next "backport complete with a hand-resolved pick, --pr open: review-code" open \
     "$(backport_entry complete "$HAND_SHA")" review-code "hand-resolved"
 assert_next "backport failed: the phase-failed checkpoint at phase=backport" none \
