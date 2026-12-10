@@ -1311,3 +1311,30 @@ Part 2b, plan steps 1-9, with the binding directions of the 16:11 Checkpoint (al
 Suites (each run on its own): test_backport.sh PASS: 75 FAIL: 0; test_worktree_create.sh PASS: 142 FAIL: 0; test_worktree_remove 155 passed, 0 failed; test_worktree_enter_stderr 35/0; test_worktree_main_root 250/0; test_dispatch_phase 290/0; test_merge_pr_gate 281/0; test_merge_pr 187/0; test_merge_pr_skill 294/0; test_merge_pr_root_resolution 6/0; test_package_issue_loop 256/0; test_resolve_work_plans_dir 141/0; test_issue_repo 116/0; test_progress_append 24/0; test_progress_read.sh and test_progress_read.py OK (39 tests); test_records_ref_fallback 172/0; test_records_sandbox 147/0; test_records_write_gate 74/0; test_sitrep_checks 312/0; test_sitrep_carried 78/0; test_sitrep_root 94/0; test_skill_paths 321/0; test_generate_script_reference 72/0; test_script_tests_hook_scope 551/0; test_address_findings 29/0; test_checkpoint_269 43/0; test_cross_model_review 891/0; test_gh_create_pr FAIL: 0; test_issue_review_entry 6/0; test_plan_correlation 18/0; test_precommit_hook_path 30/0; test_project_documents 204/0; test_project_file 954/0; test_project_registry 429/0; test_review_code_convergence 54/0; test_review_viewer OK; test_ros2_colcon 1924/0; test_triage_reviews_integration 70/0; test_user_tier_guard 72/0; test_user_tier_install 358/0; test_validate_workspace_stale 126/0.
 
 Not done: no change-log file found to add an entry to. ADR-0013's Consequences ask a superseding ADR for a new entry type; the plan chose an addendum, noted in it for the owner. The reserved `feature/issue-N-backport-<base>` form may want an AGENTS.md line (branch naming); not made.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-10 17:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-520 at `2591ff04`
+**Base**: origin/main
+**Depth**: Deep (reason: 31 files, +2781/-186; merge gate, worktree scripts, an ADR and skills changed)
+**Must-fix**: 6 | **Suggestions**: 5
+**Round**: 1 | **Ship**: continue — round 1: 6 must-fix; first round always re-reviews after fixes
+
+Part 2b only (origin/main...HEAD). Specialists: static analysis (shellcheck: only SC2319 in test_backport.sh, pre-commit's concern; flake8 E203 at progress_read.py 287 is pre-existing), governance, plan drift, Claude adversarial (ran test_backport.sh: 75/0, and a probe of the enforce-mode merge), cross-model: codex complete, gemini failed (agy empty response: a headless tool call was auto-denied).
+
+### Findings
+- [ ] (must-fix) `## Backport` added to ADR-0013 as an addendum, but ADR-0013's Consequences and ADR-0008 require a superseding ADR for a new entry type: add a new ADR in docs/decisions/ superseding ADR-0013's vocabulary table with `## Backport`, and mark ADR-0013 superseded (host note; confirmed) — `docs/decisions/0013-progress-md-entry-type-vocabulary.md:240`
+- [ ] (must-fix) In the default enforce mode the gate refuses a clean backport before the CI check: BACKPORT_NEEDS_CI never drops the condition-(a) reasons (probe: rc=1 "review gate refused"); the backport tests all pass --report-only (`test_merge_pr_gate.sh:321`), so this path is untested; `next` routes the clean backport to checkpoint:merge, and that refusal writes no entry and leaves no route to review-code. Drop the (a) reasons when CI stands in, keep the decision-summary reason, test enforce mode, and give a workspace backport (no PR CI) its review-code route in `next`, design.md and run-issue (codex, adversarial) — `.agent/scripts/merge_pr.sh:1637`
+- [ ] (must-fix) The CI-only exemption trusts the branch name alone: compare the PR's baseRefName with the base in the branch for every backport (single-repo too, not only the package header), and do not accept CI alone when the newest `## Backport` has `**Hand-Resolved**` or is not complete (codex, adversarial) — `.agent/scripts/merge_pr.sh:1080`
+- [ ] (must-fix) The mixed-commit pick ignores cherry-pick's exit code: a pick git refuses with nothing staged (untracked file in the way, index.lock) is recorded "empty here" and the code silently left out of a complete entry; treat rc != 0 with nothing staged as a failure (codex, adversarial) — `.agent/scripts/backport.sh:368`
+- [ ] (must-fix) `rev-list --no-merges <merge>^1..<merge>^2` drops a conflict resolution made in a merge commit on the source branch, so a clean-looking backport can be incomplete; refuse a source range holding merge commits (or verify the net change) (codex) — `.agent/scripts/backport.sh:230`
+- [ ] (must-fix) The resume's unaccounted-commit check uses --no-merges and does not check that the failed entry's commit is an ancestor of HEAD, so a hand merge commit can be reset away by start-over (binding direction 2 of the 16:11 Checkpoint) (codex) — `.agent/scripts/backport.sh:439`
+- [ ] (suggestion) Lowercased slug as identity: `Release` and `release` share a worktree and records folder; refuse when two bases fold to one slug, and match the recorded base exactly in lookups (codex, adversarial) — `.agent/scripts/_worktree_helpers.sh:460`
+- [ ] (suggestion) After a takeover resume, `**Base**` and stray_records use today's origin/<base>, not the base the branch was built on (use FAIL_BASE / merge-base) (adversarial) — `.agent/scripts/backport.sh:604`
+- [ ] (suggestion) Exit 1 after the worktree and picks exist (issue_checkout_of or progress_append failure) leaves work behind under a "nothing written" message, and a rerun then refuses; use a distinct exit or name the cleanup (adversarial) — `.agent/scripts/backport.sh:626`
+- [ ] (suggestion) Records filtering parses quoted paths from diff-tree/diff --name-only; use -z (or core.quotePath=false) so an odd records filename cannot slip into a pick (codex) — `.agent/scripts/backport.sh:345`
+- [ ] (suggestion) run-issue forbids --layer/--package-repos with --backport yet the backport step needs them for a package issue; say where the host gets them (codex) — `.claude/skills/run-issue/SKILL.md:185`
