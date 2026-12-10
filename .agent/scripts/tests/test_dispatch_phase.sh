@@ -124,9 +124,14 @@ local_review_pr() {  # <status> <verdict> <box: open|clean|lgtm>
     printf '## Local Review\n**Status**: %s\n**When**: %s\n**By**: t (m)\n**Verdict**: %s\n**PR**: #9 at `4444444`\n\n### Findings\n%s\n' \
         "$1" "$NOW" "$2" "$box"
 }
-integrated_review() {  # <status> <box: open|clean>
+integrated_review() {  # <status> <box: open|clean|lgtm|lgtm-open|lgtm-note>
     local box="- [x] (must-fix) fixed — \`x.sh\`"
-    [[ "$2" == open ]] && box="- [ ] (must-fix) still open — \`x.sh\`"
+    case "$2" in
+        open) box="- [ ] (must-fix) still open — \`x.sh\`" ;;
+        lgtm) box="- [ ] No issues found. LGTM." ;;
+        lgtm-open) box="- [ ] No issues found. LGTM."$'\n'"- [ ] (must-fix) still open — \`x.sh\`" ;;
+        lgtm-note) box="- [ ] No issues found. LGTM. except the race in x" ;;
+    esac
     printf '## Integrated Review\n**Status**: %s\n**When**: %s\n**By**: t (m)\n**PR**: #9 at `5555555`\n\n### Findings\n%s\n' "$1" "$NOW" "$box"
 }
 integrated_review_n() {  # <number> -- a clean Integrated Review of pull request #<number>
@@ -770,6 +775,12 @@ assert_next "row 19: Integrated Review with an open finding -> checkpoint:findin
     "$(integrated_review complete open)" checkpoint:findings
 assert_next "row 20: Integrated Review with no open finding -> checkpoint:merge" open \
     "$(integrated_review complete clean)" checkpoint:merge
+assert_next "row 20: Integrated Review whose only box is the unchecked LGTM placeholder -> checkpoint:merge (issue 362)" open \
+    "$(integrated_review complete lgtm)" checkpoint:merge
+assert_next "row 19: the LGTM placeholder beside an open finding -> checkpoint:findings" open \
+    "$(integrated_review complete lgtm-open)" checkpoint:findings
+assert_next "row 19: an annotated LGTM box in an Integrated Review is a finding -> checkpoint:findings" open \
+    "$(integrated_review complete lgtm-note)" checkpoint:findings
 
 echo "TEST: next -- rows 21-22 (checkpoint findings/merge)"
 assert_next "row 21: checkpoint findings answered merge -> merge" open \

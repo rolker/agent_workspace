@@ -80,7 +80,8 @@
 # findings The address-findings source entry (latest Integrated Review,
 #          Local Review (Pre-Push) or post-publish Local Review) and its open
 #          findings with indexes; an approved, zero-count review's "No
-#          issues found. LGTM." placeholder is not one.
+#          issues found. LGTM." placeholder is not one, nor that exact box
+#          as a clean Integrated Review's only open one (issue 362).
 # check    Flip one of that entry's checkboxes to [x], optionally with a
 #          "(deferred: <reason>)" annotation. See cmd_findings / cmd_check.
 #
@@ -640,7 +641,8 @@ print()
 # open (unchecked) findings and their index among the entry's checkbox
 # lines — the index `check` flips. The "No issues found. LGTM." box an
 # approved review that counts 0 must-fix and 0 suggestions leaves unchecked
-# is not an open finding (pr_start.py is_lgtm_placeholder, the predicate
+# is not an open finding, nor is that exact box when it is a clean
+# Integrated Review's only open one (pr_start.py is_lgtm_placeholder, the predicate
 # `sources` uses too). Exit 0 with
 # "source": null when no qualifying entry exists. `check` selects the same
 # entry.
