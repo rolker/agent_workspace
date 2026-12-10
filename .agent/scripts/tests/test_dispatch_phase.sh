@@ -124,13 +124,15 @@ local_review_pr() {  # <status> <verdict> <box: open|clean|lgtm>
     printf '## Local Review\n**Status**: %s\n**When**: %s\n**By**: t (m)\n**Verdict**: %s\n**PR**: #9 at `4444444`\n\n### Findings\n%s\n' \
         "$1" "$NOW" "$2" "$box"
 }
-integrated_review() {  # <status> <box: open|clean|lgtm|lgtm-open|lgtm-note>
+integrated_review() {  # <status> <box: open|clean|lgtm|lgtm-open|lgtm-note|lgtm-wrap|lgtm-lazy>
     local box="- [x] (must-fix) fixed — \`x.sh\`"
     case "$2" in
         open) box="- [ ] (must-fix) still open — \`x.sh\`" ;;
         lgtm) box="- [ ] No issues found. LGTM." ;;
         lgtm-open) box="- [ ] No issues found. LGTM."$'\n'"- [ ] (must-fix) still open — \`x.sh\`" ;;
         lgtm-note) box="- [ ] No issues found. LGTM. except the race in x" ;;
+        lgtm-wrap) box="- [ ] No issues found. LGTM."$'\n'"  except the race in x" ;;
+        lgtm-lazy) box="- [ ] No issues found. LGTM."$'\n'"except the race in x" ;;
     esac
     printf '## Integrated Review\n**Status**: %s\n**When**: %s\n**By**: t (m)\n**PR**: #9 at `5555555`\n\n### Findings\n%s\n' "$1" "$NOW" "$box"
 }
@@ -781,6 +783,10 @@ assert_next "row 19: the LGTM placeholder beside an open finding -> checkpoint:f
     "$(integrated_review complete lgtm-open)" checkpoint:findings
 assert_next "row 19: an annotated LGTM box in an Integrated Review is a finding -> checkpoint:findings" open \
     "$(integrated_review complete lgtm-note)" checkpoint:findings
+assert_next "row 19: an LGTM box whose annotation wraps onto an indented line is a finding -> checkpoint:findings" open \
+    "$(integrated_review complete lgtm-wrap)" checkpoint:findings
+assert_next "row 19: an LGTM box whose annotation runs on unindented (lazy continuation) is a finding -> checkpoint:findings" open \
+    "$(integrated_review complete lgtm-lazy)" checkpoint:findings
 
 echo "TEST: next -- rows 21-22 (checkpoint findings/merge)"
 assert_next "row 21: checkpoint findings answered merge -> merge" open \

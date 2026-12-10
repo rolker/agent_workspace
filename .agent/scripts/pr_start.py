@@ -210,14 +210,19 @@ def is_lgtm_placeholder(entry, finding):
 
     An Integrated Review (issue 362) writes no verdict and no summary
     counts, so the box itself must say there is nothing: its text is the
-    marker and nothing after it, it sits under ``### Findings``, and no
+    marker and nothing after it, on its line or wrapped onto the next
+    (progress_read.py ``continued``), it sits under ``### Findings``, and no
     other box under ``### Findings`` is open. "No issues found. LGTM.
     except the race in x", or the marker beside an open finding, stays
     listed."""
     fields = entry.get("fields") or {}
     text = (finding.get("text") or "").strip()
     if entry.get("base_type") == "Integrated Review":
-        if text != "No issues found. LGTM." or finding.get("section") != "Findings":
+        if (
+            text != "No issues found. LGTM."
+            or finding.get("continued")
+            or finding.get("section") != "Findings"
+        ):
             return False
         return all(
             f is finding or f.get("checked") or f.get("section") != "Findings"

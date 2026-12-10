@@ -269,6 +269,16 @@ got=$(ir_review "No issues found. LGTM." "(must-fix, Copilot) the race — \`x.s
 [[ "$got" == '["Integrated Review",[0,1]]' ]] \
     && pass "findings: the placeholder beside an open finding in an Integrated Review stays listed with it" \
     || fail "findings: Integrated Review placeholder beside a finding (got $got)"
+# A wrapped annotation: progress_read.py keeps a box's first line as its
+# text, so the box reads as the bare marker; its "continued" flag keeps it open.
+got=$(ir_review "No issues found. LGTM."$'\n'"  except the race in x")
+[[ "$got" == '["Integrated Review",[0]]' ]] \
+    && pass "findings: an Integrated Review placeholder whose annotation wraps onto the next line stays open" \
+    || fail "findings: wrapped Integrated Review placeholder (got $got)"
+got=$(ir_review "No issues found. LGTM."$'\n'"### False positives")
+[[ "$got" == '["Integrated Review",[]]' ]] \
+    && pass "findings: a heading straight after the placeholder does not count as a wrapped annotation" \
+    || fail "findings: placeholder followed by a heading (got $got)"
 rm -f "$TMPD/lgtm.md"
 
 git -C "$REPO" add -A && git -C "$REPO" -c user.name=t -c user.email=t@t commit -q -m "fix: findings"
