@@ -977,4 +977,4 @@ No pull-request reviews or conversation comments; no check-runs on the head (the
 - [ ] (suggestion) A package worktree's owning checkout is picked by an exact `feature/issue-<N>` branch match (issue_checkout_of, merge_pr.sh package lookup), so a package backport branch has no owning checkout; nothing creates one in 2a, so 2b must handle it — `.agent/scripts/_resolve_work_plans_dir.sh:351`
 - [x] (suggestion) `next --progress ... --read-from` drops the owner/repo of `--issue owner/repo#N` and binds the copy to the --progress checkout's repository; check the named repository matches — `.agent/scripts/dispatch_phase.sh:983`
 - [ ] (suggestion) Lower-casing the base folds `Jazzy` and `jazzy` into one folder (a documented trade-off; reject or encode a case-only clash if it matters) — `.agent/scripts/_resolve_work_plans_dir.sh:707`
-- [ ] (suggestion) Step 3 passes `--project` to `where` but not to `next`; pass the same project option to both — `.claude/skills/run-issue/SKILL.md:421`
+- [x] (suggestion) Step 3 passes `--project` to `where` but not to `next`; pass the same project option to both — `.claude/skills/run-issue/SKILL.md:421`

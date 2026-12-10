@@ -419,8 +419,11 @@ lookup above is skipped.
 
 ```bash
 $WS_ROOT/.agent/scripts/dispatch_phase.sh next --issue <ref> --pr <none|draft|open|merged> [--type <type>] \
-  [--read-from <copy>]
+  [--project <project>] [--read-from <copy>]
 ```
+
+Pass `next` the same `--type` and `--project` the `where` call above was
+given, so both find the same checkout.
 
 Prints `action=<token>`, `reason=<one line>`, and, depending on the row:
 `round=<n>`, `phase=<skill>`, `mode=inline`; with `--read-from`,
