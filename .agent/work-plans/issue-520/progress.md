@@ -822,7 +822,7 @@ All three round-1 must-fix findings and the seven suggestions are fixed as the f
 - [ ] (suggestion) A closed issue ends run-issue at step 2, before step 3's read-before-next, and a merge with `Closes #N` closes it, so the usual backport case never reaches the `backport` stop; 2b's plan should say where a closed issue enters (codex) — `.claude/skills/run-issue/SKILL.md:342`
 - [ ] (suggestion) `next --read-from` answers backport for any matching copy, including a stale branch of an open issue whose base predates the merged timeline; the stop could say so, or check whether the copy's ref is the branch's own base (codex) — `.agent/scripts/dispatch_phase.sh:1044`
 - [x] (suggestion) `_wpd_ref_marker_repo_ok` compares `none` case-sensitively, so a hand-written `repo=NONE` passes when the checkout has no origin; compare lower-cased (gemini) — `.agent/scripts/_resolve_work_plans_dir.sh:869`
-- [ ] (suggestion) step 3 runs `mktemp -d` before WS_ABS, so a failed cd leaves the folder; compute WS_ABS first (gemini) — `.claude/skills/run-issue/SKILL.md:388`
+- [x] (suggestion) step 3 runs `mktemp -d` before WS_ABS, so a failed cd leaves the folder; compute WS_ABS first (gemini) — `.claude/skills/run-issue/SKILL.md:388`
 
 ## Checkpoint
 **Status**: complete

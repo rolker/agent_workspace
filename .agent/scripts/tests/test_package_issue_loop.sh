@@ -705,6 +705,20 @@ rd=$(sed -n 's/^records_ref_file exit=.* dir=//p' <<< "$out")
 check "step 3's block with WS_ROOT=. (no user tier): records_ref_file.sh is found (exit not 127)" \
     "$([[ "$out" == *"records_ref_file exit="* && "$out" != *"records_ref_file exit=127"* && "$out" != *"No such file"* ]]; echo $?)" "$out"
 [[ -n "$rd" && -d "$rd" ]] && rm -rf "$rd"
+# A WS_ROOT that cannot be entered stops the block before mktemp, so no
+# copy folder is left behind (round 2's suggestion 6).
+STEP3_TMP="$SANDBOX/step3_tmp"
+mkdir -p "$STEP3_TMP"
+cp "$HOME/.claude/agent-workspace-root" "$SANDBOX/ws_root.saved"
+printf '%s\n' "$SANDBOX/no-such-workspace" > "$HOME/.claude/agent-workspace-root"
+out=$(sed -e 's|<ref>|owner/pkg_a#8|g' -e 's| \[--project <project>\]||g' -e 's|<type>|project|g' -e 's|<N>|8|g' \
+    "$BLOCKS/2.sh" | (cd "$H" && WS_ROOT_REAL="$WS" TMPDIR="$STEP3_TMP" bash -c \
+        "$(sed 's|^D="\$(\$WS_ROOT/|D="$($WS_ROOT_REAL/|; s|^PF="\$(\$WS_ROOT/|PF="$($WS_ROOT_REAL/|' /dev/stdin)" 2>&1); echo "rc=$?")
+cp "$SANDBOX/ws_root.saved" "$HOME/.claude/agent-workspace-root"
+check "step 3's block with a WS_ROOT that cannot be entered: STOP, non-zero" \
+    "$([[ "$out" == *"STOP: $SANDBOX/no-such-workspace cannot be entered"* && "$out" != *"rc=0" && "$out" != *"records_ref_file exit="* ]]; echo $?)" "$out"
+check "... and no copy folder was made (mktemp runs after WS_ABS)" \
+    "$([[ -z "$(ls -A "$STEP3_TMP")" ]]; echo $?)" "$(ls -A "$STEP3_TMP")"
 out=$(sed -e 's|<ref>|owner/pkg_a#8|g' -e 's| \[--project <project>\]||g' -e 's|<type>|project|g' -e 's|<N>|8|g' \
     -e 's|<entry-type>|Issue Review|g' "$BLOCKS/3.sh" | (cd "$H" && bash 2>&1); echo "rc=$?")
 check "step 4's block for a package issue with no timeline yet: BEFORE=0" "$([[ "$out" == *"BEFORE=0"$'\n'"rc=0" ]]; echo $?)" "$out"
