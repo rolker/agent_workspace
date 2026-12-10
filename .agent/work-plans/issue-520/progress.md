@@ -1418,3 +1418,20 @@ Part 2b, whole diff origin/main...HEAD, with the round-1 fixes (5dfa9883..825de2
 
 ### Suites (each on its own, SKIP=validate-script-tests on every commit)
 test_backport PASS 97 FAIL 0; test_checkpoint_269 43/0; test_dispatch_phase 295/0; test_merge_pr_gate 293/0; test_merge_pr_root_resolution 6/0; test_merge_pr 187/0; test_merge_pr_skill 294/0; test_package_issue_loop 256/0; test_precommit_hook_path 30/0; test_project_documents 204/0; test_project_registry 429/0; test_records_ref_fallback 172/0; test_records_sandbox 147/0; test_records_write_gate 74/0; test_review_code_convergence 54/0; test_ros2_colcon 1924/0; test_sitrep_carried 78/0; test_sitrep_checks 312/0; test_skill_paths 321/0; test_user_tier_guard 72/0; test_worktree_create PASS 144 FAIL 0; test_worktree_enter_stderr 35/0; test_worktree_main_root 250/0; test_worktree_remove 155/0 (passed/failed).
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-10 18:55 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-520 at `27697bd1b`
+**Base**: origin/main
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings
+
+Narrow round 3: round 2's eleven findings and the fix diff 9adcd8ef8..27697bd1b only. Cross-model: skipped (round-3 convergence check, per handoff). All four must-fix and six suggestions are fixed as stated; the patch-id suggestion stays deferred (issue 265). Checked: the restart's copy-aside refuses before any change, a failed reset or carry-back goes to undo_and_fail (the folder is committed, so the undo restores it); resumable() now counts untracked files; find_backport_worktree filters a qualified issue before the case clash and refuses a clash only with no exact match; ADR-0025's rows diffed against ADR-0013's: identical apart from the `## Backport` additions and link targets; review_loop_lifecycle.md has the row and the backport timeline; _backport_ci_bar fetches and requires the head; the wrong-base refusal moved ahead of the gate and exits 1 in every mode; the qualified --issue is compared with origin case-folded. Older git: before 2.38 merge-tree takes exactly three revs, so `--write-tree A B` reads `--write-tree` as a rev and dies with empty stdout; the 40-64 hex check then refuses with the "git 2.38 or later" message (refuses, does not pass). A conflicted merge-tree still prints its tree first (exit 1 ignored, no set -e). The `review` answer routes only when the timeline holds a `## Backport`. Suites rerun here: test_backport 97/0, test_worktree_create 144/0; shellcheck --severity=warning clean on backport.sh, merge_pr.sh, _worktree_helpers.sh.
+
+### Findings
+- [ ] No issues found. LGTM.
