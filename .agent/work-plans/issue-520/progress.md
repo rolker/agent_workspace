@@ -903,3 +903,11 @@ No pull-request reviews or conversation comments; no check-runs on the head (the
 - [ ] (suggestion, Local Review (Pre-Push) @ `8e672a4`) With no SHA-256 tool the copy callers still write the copy with `repo=none` and exit 0; compute the binding before `_wpd_rrf_copy` and return 4 when it fails, with a test that hides sha256sum/shasum — `.agent/scripts/_resolve_work_plans_dir.sh`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 08:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (one open suggestion: a lost exit status writes a copy that is later refused for the wrong reason; small fix with a test, Quality Standard)
+**After**: findings
+**Decision**: address
