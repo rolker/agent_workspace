@@ -264,6 +264,13 @@ declare -A ROOT_READERS=(
     # workspaces (issue 729).
     [test_private_folder.sh]=".agent/scripts .agent/project_types"
     [test_check_private_sources.sh]=".agent/scripts"
+    # Copies the real scripts and the single_project type into its sandbox
+    # workspace, and pins text in the real inspiration-tracker SKILL.md and
+    # .agent/knowledge/private_research.md (issue 730). It also pins one
+    # sentence of docs/design.md, which is not listed: the hook's files:
+    # regex does not cover docs/, so an edit to it alone reaches this suite
+    # through CI only.
+    [test_inspiration_sources.sh]=".agent/scripts .agent/project_types .claude/skills .agent/knowledge"
     # Reads the real plugin manifests and every skill's frontmatter
     # (`claude plugin validate` runs on the checkout root too).
     [test_plugin_manifest.sh]=".claude-plugin .claude/skills"
@@ -282,6 +289,9 @@ declare -A ROOT_READERS=(
     # Copies the real scripts into its sandbox workspace, from the real root
     # _records_sandbox.sh derives (issue 393).
     [test_records_write_gate.sh]=".agent/scripts"
+    # Its sandbox workspace comes from rs_make, which copies the real scripts
+    # and project types from the root _records_sandbox.sh derives (issue 520).
+    [test_records_ref_fallback.sh]=".agent/scripts .agent/project_types"
     # Imports and runs the real review_viewer.py (issue #545).
     [test_review_viewer.py]=".agent/scripts"
     # Copies the real scripts, project types, user-tier list, .claude and
