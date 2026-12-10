@@ -777,3 +777,27 @@ Part 2a reviewed against the plan's steps 1-8 and the owner's plan checkpoint (2
 - [x] (suggestion) `records_ref_check` accepts `ref=origin/` (empty branch), and `next --read-from` accepts a `plan.md` copy — `.agent/scripts/_resolve_work_plans_dir.sh:872`, `.agent/scripts/dispatch_phase.sh:1019`
 - [x] (suggestion) Every non-GitHub origin shares `repo=none`, so a copy from one local origin passes for another with the same issue number; bind the marker to the origin or refuse unbound copies for routing — `.agent/scripts/_resolve_work_plans_dir.sh:827`
 - [x] (suggestion) `--read-from` header says it answers backport "after --pr merged (row 1)"; say "for every --pr but merged (row 1 first)" — `.agent/scripts/dispatch_phase.sh:133`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-10 07:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-520 at `ade9d550`
+**Addressed**: Local Review (Pre-Push) at `df63b60d` (2026-12-10 07:16 -05:00)
+**Commits**: 60e7388c, 896cf9fa, 08843940, 3316b401, 2db66f3a, dd874038, ade9d550
+
+### Actions
+- [x] (must-fix) next --progress <missing> --read-from: the checkout is the nearest existing folder of --progress, --progress must be the file records_file names, github.com-origin test added — `.agent/scripts/dispatch_phase.sh`
+- [x] (must-fix) merge gate: the backport folder comes from PR_BRANCH alone (records_backport_sub), and the working-copy read refuses a symlink anywhere on the timeline's path; test bp-4 (symlinked backport folder) — `.agent/scripts/merge_pr.sh`
+- [x] (must-fix) run-issue step 3: records_ref_file.sh by an absolute WS_ROOT, quoted; package-loop test runs the block with WS_ROOT=. — `.claude/skills/run-issue/SKILL.md`
+- [x] (suggestion) backport- branch form reserved, stated in WORKTREE_GUIDE.md, docs/design.md and the resolver header (AGENTS.md branch-naming line not edited: instruction file, ask first) — `.agent/WORKTREE_GUIDE.md`
+- [x] (suggestion) base slug: lower case, / as ~ (no branch name has ~), prefix sliced at its fixed length; records_backport_sub shared by records_dir and the gate — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] (suggestion) review-plan --issue form and plan-task path text go through records_file.sh; Plan field template no longer hand-built — `.claude/skills/review-plan/SKILL.md` (deferred in part: the PR-number form still reads issue-<issue>/plan.md at the PR head, since it has no checkout of the head branch for the lookup; whether a backport PR carries a plan is 2b's backport step)
+- [x] (suggestion) NOT_FOUND needs gh exit 1 and an explicit "issue": null — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] (suggestion) records_ref_check needs a branch after origin/; next --read-from takes only a progress.md copy — `.agent/scripts/_resolve_work_plans_dir.sh`, `.agent/scripts/dispatch_phase.sh`
+- [x] (suggestion) a non-GitHub origin's copy is bound to origin (repo=origin-<git hash of its URL>); repo=none refused for routing and by the package gate — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] (suggestion) --read-from header: "for every --pr but merged (row 1, done, is decided first)" — `.agent/scripts/dispatch_phase.sh`
+
+### Suites (each run on its own)
+test_checkpoint_269 43/0; test_cross_model_review 891/0; test_dispatch_phase 271/0; test_gh_create_pr 131/0; test_merge_pr_gate 263/0; test_merge_pr_root_resolution 6/0; test_merge_pr 187/0; test_merge_pr_skill 294/0; test_package_issue_loop 244/0; test_project_documents 204/0; test_project_file 954/0; test_project_registry 429/0; test_records_file 11/0; test_records_ref_fallback 162/0; test_records_sandbox 146/0; test_records_write_gate 68/0; test_resolve_work_plans_dir 130/0; test_review_code_convergence 54/0; test_ros2_colcon 1924/0; test_sitrep_carried 78/0; test_skill_paths 321/0; test_user_tier_guard 72/0; test_worktree_create 135/0; test_worktree_main_root 250/0; test_address_findings 24/0; test_issue_review_entry 6/0; test_plan_correlation 18/0; test_progress_append 23/0; test_triage_reviews_integration 70/0. New tests were checked to fail on the pre-fix code (dispatch_phase 3, records_ref_fallback 7, package_issue_loop 1, merge_pr_gate bp-4).
