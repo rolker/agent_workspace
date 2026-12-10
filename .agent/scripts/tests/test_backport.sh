@@ -405,6 +405,36 @@ bp --issue 12 --pr 40 --base humble --type workspace --no-push
 check "a branch rewritten past the failed entry's commit: refused, nothing written" \
     "$([[ "$RC" -eq 1 && "$OUT" == *"is no longer on feature/issue-12-backport-humble"* && "$(git -C "$HB" rev-parse HEAD)" == "$rewritten" ]]; echo $?)" "$OUT"
 git -C "$HB" reset -q --hard "$saved"
+# An untracked file the moved base tracks (humble3.txt): the restart's
+# reset would overwrite it, so the worktree is not resumable.
+printf 'mine\n' > "$HB/humble3.txt"
+n_before="$(ptypes "$HP" | wc -l)"
+bp --issue 12 --pr 40 --base humble --type workspace --no-push
+check "an untracked file in the backport worktree: refused before any reset, the file kept" \
+    "$([[ "$RC" -eq 1 && "$OUT" == *"untracked files"* && "$(cat "$HB/humble3.txt")" == mine && "$(git -C "$HB" rev-parse HEAD)" == "$saved" && "$(ptypes "$HP" | wc -l)" -eq "$n_before" ]]; echo $?)" "$OUT"
+rm -f "$HB/humble3.txt"
+# The restart's reset fails (a stub git): the run stops, the branch where
+# it was found, nothing written.
+mkdir -p "$SANDBOX/resetwrap"
+{
+    echo '#!/usr/bin/env bash'
+    echo 'case " $* " in *" reset -q --hard origin/humble "*) echo "fatal: simulated reset failure" >&2; exit 128 ;; esac'
+    echo "exec \"$(command -v git)\" \"\$@\""
+} > "$SANDBOX/resetwrap/git"
+chmod +x "$SANDBOX/resetwrap/git"
+PATH="$SANDBOX/resetwrap:$PATH" bp --issue 12 --pr 40 --base humble --type workspace --no-push
+check "the restart's reset fails: exit 1, the branch back where it was found, nothing written" \
+    "$([[ "$RC" -eq 1 && "$OUT" == *"could not reset"* && "$OUT" == *"is back at ${saved:0:12}"* && "$(git -C "$HB" rev-parse HEAD)" == "$saved" && "$(ptypes "$HP" | wc -l)" -eq "$n_before" ]]; echo $?)" "$OUT"
+# The entry cannot be written after a restart (the reset, the carried
+# folder's commit and the picks done): the branch is put back where this
+# run found it.
+mv "$S/progress_append.sh" "$SANDBOX/progress_append.real"
+printf '#!/usr/bin/env bash\necho "progress_append: simulated failure" >&2\nexit 1\n' > "$S/progress_append.sh"
+chmod +x "$S/progress_append.sh"
+bp --issue 12 --pr 40 --base humble --type workspace --no-push
+mv "$SANDBOX/progress_append.real" "$S/progress_append.sh"
+check "the entry write fails after a restart: exit 1, the branch back at its start, the timeline unchanged" \
+    "$([[ "$RC" -eq 1 && "$OUT" == *"is back at ${saved:0:12}"* && "$(git -C "$HB" rev-parse HEAD)" == "$saved" && -z "$(git -C "$HB" status --porcelain)" && "$(ptypes "$HP" | wc -l)" -eq "$n_before" ]]; echo $?)" "$OUT"
 # Takeover: the host picks the conflicting commit by hand, keeping the
 # source's progress.md the pick brought in (backport.sh removes it again).
 answer takeover

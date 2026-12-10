@@ -57,9 +57,9 @@
 # or takeover answer; the arguments come from the failed entry's
 # **Source-PR** and the branch's base). The local backport worktree is
 # resumable when its branch is not on origin, it is clean (no change to a
-# tracked file, no cherry-pick in progress), and its newest `## Backport`
-# entry is failed for this Source-PR with only `## Checkpoint` entries
-# after it. Then exactly one of:
+# tracked file, no untracked file, no cherry-pick in progress), and its
+# newest `## Backport` entry is failed for this Source-PR with only
+# `## Checkpoint` entries after it. Then exactly one of:
 #   (a) a commit after the failed entry names the conflicting commit in its
 #       `(cherry picked from commit <sha>)` line (resolved by hand, `git
 #       cherry-pick -x <sha>` then `git cherry-pick --continue`): the
@@ -322,9 +322,12 @@ resumable() {
         WHY_NOT="no backport worktree of issue $ISSUE_REF for $BASE is open here"
         return 1
     fi
-    if [[ -n "$(git -C "$CHECKOUT" status --porcelain --untracked-files=no 2>/dev/null)" ]] \
+    # Untracked files count too (ignored ones do not): a restart's reset
+    # would overwrite one that origin/<base> tracks, and its commit of the
+    # backport folder would take in one left there.
+    if [[ -n "$(git -C "$CHECKOUT" status --porcelain 2>/dev/null)" ]] \
         || git -C "$CHECKOUT" rev-parse -q --verify CHERRY_PICK_HEAD >/dev/null 2>&1; then
-        WHY_NOT="its worktree $CHECKOUT has uncommitted changes or a cherry-pick in progress (finish it with git cherry-pick --continue, or abort it)"
+        WHY_NOT="its worktree $CHECKOUT has uncommitted changes, untracked files or a cherry-pick in progress (commit or remove them, finish a pick with git cherry-pick --continue, or abort it)"
         return 1
     fi
     local pf json
@@ -633,11 +636,12 @@ else
                 != "$(git -C "$CHECKOUT" rev-parse -q --verify "origin/$BASE:$BP_DIR" 2>/dev/null)" ]]; then
             refuse "origin/$BASE moved past ${FAIL_BASE:0:12} and changed $BP_DIR on the way, so a restart would overwrite its entries; nothing was written. Stop ($STOP) and run backport.sh again for a fresh start"
         fi
-        mkdir -p "$TMP/keep"
-        cp -a "$CHECKOUT/$BP_DIR/." "$TMP/keep/"
-        git -C "$CHECKOUT" reset -q --hard "origin/$BASE"
-        mkdir -p "$CHECKOUT/$BP_DIR"
-        cp -a "$TMP/keep/." "$CHECKOUT/$BP_DIR/"
+        { mkdir -p "$TMP/keep" && cp -a "$CHECKOUT/$BP_DIR/." "$TMP/keep/"; } \
+            || refuse "could not copy $BP_DIR aside in $CHECKOUT before the restart (above); nothing was changed"
+        git -C "$CHECKOUT" reset -q --hard "origin/$BASE" \
+            || undo_and_fail "could not reset $BP_BRANCH to origin/$BASE for the restart in $CHECKOUT (above)"
+        { mkdir -p "$CHECKOUT/$BP_DIR" && cp -a "$TMP/keep/." "$CHECKOUT/$BP_DIR/"; } \
+            || undo_and_fail "could not carry $BP_DIR across the restart in $CHECKOUT (above)"
         records_path --write "$CHECKOUT/$BP_DIR/progress.md" "$CHECKOUT" >/dev/null \
             || undo_and_fail "the records gate refused $CHECKOUT/$BP_DIR/progress.md after the restart (above)"
         git -C "$CHECKOUT" add -- "$BP_DIR"
