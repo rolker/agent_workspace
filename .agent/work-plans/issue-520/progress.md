@@ -1366,3 +1366,30 @@ Every new test was run against the pre-fix scripts and fails there (test_backpor
 Suites (each run on its own): test_backport PASS: 90 FAIL: 0; test_merge_pr_gate 291 passed, 0 failed; test_progress_read Ran 42 tests OK; test_dispatch_phase 292/0; test_address_findings 29/0; test_checkpoint_269 43/0; test_issue_review_entry 6/0; test_merge_pr_root_resolution 6/0; test_merge_pr 187/0; test_merge_pr_skill 294/0; test_package_issue_loop 256/0; test_plan_correlation 18/0; test_precommit_hook_path 30/0; test_project_documents 204/0; test_project_registry 429/0; test_records_ref_fallback 172/0; test_records_sandbox 147/0; test_records_write_gate 74/0; test_review_code_convergence 54/0; test_review_viewer Ran 106 OK (skipped=1); test_ros2_colcon 1924/0; test_sitrep_carried 78/0; test_sitrep_checks 312/0; test_skill_paths 321/0; test_triage_reviews_integration 70/0; test_user_tier_guard 72/0; test_user_tier_install 358/0; test_validate_workspace_stale 126/0; test_worktree_create PASS: 142 FAIL: 0; test_worktree_enter_stderr 35/0; test_worktree_main_root 250/0; test_worktree_remove 155/0.
 
 Not done: the resume-mode branch of undo_and_fail (reset to START_HEAD) has no test of its own; the fresh-mode branch is tested.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-10 18:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-520 at `2a6a1efb`
+**Base**: origin/main
+**Depth**: Deep (reason: 34 files, +3504/-196; merge gate, worktree scripts, an ADR and skills changed)
+**Must-fix**: 4 | **Suggestions**: 7
+**Round**: 2 | **Ship**: continue — round 2: 4 must-fix is high; another independent read warranted (all four are mechanical)
+
+Part 2b, whole diff origin/main...HEAD, with the round-1 fixes (5dfa9883..825de25f) read closely. All eleven round-1 findings are fixed as stated: CI stands in only after _backport_ci_bar (only condition (a)'s reasons dropped; base, decision summary and package reasons kept; bp-enf-1..10 in enforce mode); `next` routes a clean backport to review-code when ci_wait is not `wait` or unknown, and a `review` answer at merge/findings/merge-refused goes to review-code with no loop; merge commits in the source range, rc != 0 picks, the ancestor check on resume and NUL paths hold. ADR-0013's Status note and References bullet are ADR-0008 addenda. Resume-mode undo_and_fail: the Claude adversarial reviewer ran a throwaway test (progress_append stubbed to fail after a hand pick): exit 1, HEAD back at START_HEAD, timeline unchanged, untracked file kept. It passes, but add it to test_backport.sh: it is the only check of a reset --hard path. Suites rerun here: test_backport 90/0, test_merge_pr_gate 291/0, test_dispatch_phase 292/0. shellcheck: only SC2319 in test_backport.sh (as round 1). Cross-model: codex complete; gemini failed (agy empty response, a headless tool call auto-denied).
+
+### Findings
+- [ ] (must-fix) Restart (base moved): `git reset -q --hard origin/$BASE` and the `cp -a` around it are unchecked (no set -e), so a failed reset carries on and picks onto the old branch; send failures to undo_and_fail. The clean check uses --untracked-files=no, so the reset overwrites an untracked file origin/<base> tracks and `git add -- $BP_DIR` commits stray untracked files: refuse untracked files first (codex, adversarial) — `.agent/scripts/backport.sh:638`
+- [ ] (must-fix) The case-fold refusal runs before the qualified-issue filter, and callers pass no repo_slug, so another repository's backport of the same issue number to `Release` refuses `release` here; filter by issue before comparing case (adversarial; confirmed) — `.agent/scripts/_worktree_helpers.sh:484`
+- [ ] (must-fix) ADR-0025 says its tables are ADR-0013's "with one entry type added", but it rewrites the Checkpoint row (drops "required fields are defined by the checkpoint's own plan section"), the Implementation writer, and the plan-commit-SHA qualifiers; copy the rows verbatim or name each changed row and why (adversarial, governance) — `docs/decisions/0025-backport-entry-type.md:33`
+- [ ] (must-fix) Missing consequence (principles guide: a phase's entry type → review_loop_lifecycle.md): its "Who writes what" table has no `## Backport` row (backport.sh), and "Every entry lives on issue-<N>/progress.md" is no longer true for a backport timeline (governance) — `.agent/knowledge/review_loop_lifecycle.md:27`
+- [ ] (suggestion) Add the resume-mode undo_and_fail test (the throwaway one passed) to test_backport.sh — `.agent/scripts/tests/test_backport.sh`
+- [ ] (suggestion) _backport_ci_bar calls _review_bookkeeping_between without fetching origin/$PR_BRANCH first (the review path does, ~1596); a stale local worktree refuses a clean backport (fails safe) (adversarial) — `.agent/scripts/merge_pr.sh:1688`
+- [ ] (suggestion) A wrong-base backport on a project PR is only a report-only reason, so it merges into the wrong branch when CI passes; consider a hard refusal for base mismatch in every mode (codex) — `.agent/scripts/merge_pr.sh:1644`
+- [ ] (suggestion) CI stands in on the entry's word: check that each Backport-Commit carries a `(cherry picked from commit X)` line with X in Source-Commits and a matching patch-id, so a hand-appended "complete" entry cannot cover new code (codex, adversarial) — `.agent/scripts/merge_pr.sh:1656`
+- [ ] (suggestion) A local merge of the source PR that changed code itself (an evil merge) is replayed without that change; compare `git merge-tree --write-tree M^1 M^2` with M^{tree} and refuse when they differ (codex) — `.agent/scripts/backport.sh:255`
+- [ ] (suggestion) A qualified --issue is not checked against the checkout's origin, so a fork or mirror could push to one repo and open the PR in another (codex) — `.agent/scripts/backport.sh:204`
+- [ ] (suggestion) The `review` answer is accepted on non-backport merge/findings/merge-refused checkpoints too; harmless, but say so or limit it (adversarial) — `.agent/scripts/dispatch_phase.sh`
