@@ -1292,3 +1292,22 @@ Binding directions for implement, from the newest Plan Review:
 5.  collects every hand-resolved commit across retries.
 6. review-code is told a backport branch has no plan of its own.
 7. Sweep extras: the hint in _resolve_work_plans_dir.sh (~1800) names the --backport form; sitrep (~796) shows open backport PRs.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-10 17:24 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-520 at `acb891d6`
+
+Part 2b, plan steps 1-9, with the binding directions of the 16:11 Checkpoint (all seven).
+
+- `backport.sh` (new): source checks (merged by --merge, the issue's, not in the base, not backported already: folder on origin/<base> or branch on origin), picks with `cherry-pick -x` dropping `issue-N/` records, `## Backport` entry, push and PR. Resume after a failed entry with Checkpoints after it: hand pick → complete with `**Hand-Resolved**` (every hand pick across retries), base moved → start over keeping the failed entry (refused when the base changed the backport folder, or a hand-resolved commit exists), same base → refused, nothing written. A commit it cannot account for refuses before any reset. Takeover text unstages stray `issue-N/` records and says `git cherry-pick --continue`.
+- `worktree_create.sh --backport`, `worktree_enter/remove --backport`, `worktree_list` shows backports; `find_worktree*` skip backports by state; `find_backport_worktree`; `wt_write_manifest` `backport=`; `owning_branch_of` in `issue_checkout_of`, `issue_repo.sh` and `merge_pr.sh`; write-gate folder fallback refuses backport folders; hints name `--backport`.
+- `dispatch_phase.sh`: `--backport` on all five modes, `## Backport` rows, `"Backport": "backport"` failed-entry map, retry/takeover rows, review-code handoff says no plan of its own. `progress_read.py`/`_progress_entry.sh`: the type.
+- `merge_pr.sh`: roadmap skip, backport CI allow-list with `no-success`, refusals for no-ci/never-registered/timeout/--no-wait/ci_wait=never, Step 4 removes only the backport worktree, package header base check.
+- Skills: run-issue backport route and token, review-plan stop on a backport PR, triage-reviews `--backport`, sitrep backport PR rows. Docs: design.md (review loop, merge gate), ADR-0013 addendum, script reference.
+- Fixed in passing: test_sitrep_checks had 9 failures on main since 2a (step 3 fixtures were not git checkouts and lacked records_file.sh).
+
+Suites (each run on its own): test_backport.sh PASS: 75 FAIL: 0; test_worktree_create.sh PASS: 142 FAIL: 0; test_worktree_remove 155 passed, 0 failed; test_worktree_enter_stderr 35/0; test_worktree_main_root 250/0; test_dispatch_phase 290/0; test_merge_pr_gate 281/0; test_merge_pr 187/0; test_merge_pr_skill 294/0; test_merge_pr_root_resolution 6/0; test_package_issue_loop 256/0; test_resolve_work_plans_dir 141/0; test_issue_repo 116/0; test_progress_append 24/0; test_progress_read.sh and test_progress_read.py OK (39 tests); test_records_ref_fallback 172/0; test_records_sandbox 147/0; test_records_write_gate 74/0; test_sitrep_checks 312/0; test_sitrep_carried 78/0; test_sitrep_root 94/0; test_skill_paths 321/0; test_generate_script_reference 72/0; test_script_tests_hook_scope 551/0; test_address_findings 29/0; test_checkpoint_269 43/0; test_cross_model_review 891/0; test_gh_create_pr FAIL: 0; test_issue_review_entry 6/0; test_plan_correlation 18/0; test_precommit_hook_path 30/0; test_project_documents 204/0; test_project_file 954/0; test_project_registry 429/0; test_review_code_convergence 54/0; test_review_viewer OK; test_ros2_colcon 1924/0; test_triage_reviews_integration 70/0; test_user_tier_guard 72/0; test_user_tier_install 358/0; test_validate_workspace_stale 126/0.
+
+Not done: no change-log file found to add an entry to. ADR-0013's Consequences ask a superseding ADR for a new entry type; the plan chose an addendum, noted in it for the owner. The reserved `feature/issue-N-backport-<base>` form may want an AGENTS.md line (branch naming); not made.
