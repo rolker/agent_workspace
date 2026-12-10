@@ -92,9 +92,27 @@
 #   records_dir <N> [<dir>]
 #     records_root + /.agent/work-plans/issue-<N>, through records_path
 #     with <dir> as <from-dir>. A read: a writer passes the file itself to
-#     records_path --write.
+#     records_path --write. On a backport branch (issue 520),
+#     feature/issue-<N>-backport-<base> (prefix case ignored), the answer
+#     is the subfolder issue-<N>/backport-<slug> (records_backport_sub:
+#     <base> in lower case, every / as ~): a backport keeps its own
+#     timeline there, so every writer still writes progress.md and nothing
+#     collides with the source branch's issue-<N>/progress.md when one
+#     branch merges into the other. A symbolic link on the way from the
+#     checkout's top folder to that folder is refused (stderr, return 1):
+#     a backport folder linked to the issue's own folder would read as the
+#     source timeline (_wpd_refuse_link_on_way, the rule the merge gate
+#     applies too).
+#   records_backport_sub <N> <branch>
+#     "/backport-<slug>" for a backport branch name, nothing for any other
+#     (the name alone, no git call). The form is reserved: an ordinary
+#     branch description must not start with backport-.
+#   records_issue_dir <N> [<dir>]
+#     records_root + /.agent/work-plans/issue-<N> on any branch: where the
+#     source branch keeps the timeline. Only records_ref_file uses it.
 #   records_file <N> plan|progress [<dir>]
-#     records_dir + /plan.md or /progress.md, through records_path.
+#     records_dir + /plan.md or /progress.md, through records_path; a
+#     symlinked file is refused as a symlinked folder is.
 #   records_ref_file <N> plan|progress --into <dir> [<from-dir>]
 #     The records fallback (issue 520): a read-only copy of the file from a
 #     ref of origin, for a caller that asks for it. Nothing calls it by
@@ -116,8 +134,15 @@
 #         is fetched by name and read the same way. Found:
 #         "origin/<ref><TAB><copy>", the copy at
 #         <into>/.agent/work-plans/issue-<N>/<kind>.md (mode 0444) beside
-#         a marker <into>/.agent/records-ref ("issue=<N> ref=origin/<ref>
-#         commit=<sha>", mode 0444), each written whole.
+#         a marker <into>/.agent/records-ref ("issue=<N>
+#         repo=<owner/repo|origin-<hash>> ref=origin/<ref> commit=<sha>",
+#         mode 0444; repo= is the repository issue_repo.sh named, or when
+#         the checkout names no GitHub repository origin-<hash>, git's
+#         hash of origin's URL, binding the copy to that origin), each
+#         written whole. The
+#         local answer is records_file's (on a backport branch its
+#         backport folder); on origin's refs the file is read in the
+#         issue's own folder (records_issue_dir).
 #     <into> is required and is the caller's: made by mktemp -d, in no git
 #     checkout and in no package worktree (refused otherwise), removed in
 #     the caller's own EXIT trap; this function removes nothing it did
@@ -126,7 +151,10 @@
 #     Exit 3, a normal outcome (a new issue's records are on no ref): the
 #     file is on none of the refs tried, which the message on stderr
 #     names (no merged closing pull request, its base is the default
-#     branch, or origin has no such branch); also when this checkout
+#     branch, or origin has no such branch, or GitHub answers that the
+#     repository it names has no such issue: nameWithOwner equal to the
+#     repository and every error the issue-level NOT_FOUND, path
+#     ["repository","issue"], gh exiting 1 with that body); also when this checkout
 #     names no GitHub repository (issue_repo.sh exit 4), so only the
 #     default branch was searched, and the message says so. Exit 4, loud:
 #     no origin remote, origin cannot be reached or fetched (timed out
@@ -143,8 +171,18 @@
 #     symbolic link or a submodule rather than a regular file.
 #     The copy's path shape keeps the readers' path-derived issue checks
 #     (review_progress.sh sources), and issue_checkout_guard accepts it
-#     from a package worktree by its marker; records_path --write refuses
-#     it (it is in no git checkout). records_ref_file.sh wraps it.
+#     from a package worktree by its marker when the marker's repo= is the
+#     manifest's repository (a repo=none marker, an origin-<hash> one and
+#     a marker with no repo= are refused there); records_path --write refuses it (it is in no git
+#     checkout). records_ref_file.sh wraps it.
+#   records_ref_check <copy> <N> [<from-dir>]
+#     Whether <copy> is records_ref_file's copy of issue <N>'s plan.md or
+#     progress.md, for the repository a session in <from-dir> keeps
+#     records for (the package worktree's manifest, else origin's GitHub
+#     slug, else origin's origin-<hash> binding; no gh call): its folder is <root>/.agent/work-
+#     plans/issue-<N> and <root>'s marker names issue <N> and that
+#     repository. Prints the marker's origin/<ref>; refuses (1, stderr)
+#     otherwise. dispatch_phase.sh next --read-from uses it.
 #   records_owner [<dir>]
 #     THE ownership step (issue 726): which project, if any, owns <dir>
 #     (default .). The workspace is the scripts folder's grandparent (as
@@ -207,9 +245,13 @@
 # dispatch_phase.sh (resolve_issue_dir, the handoff's implement task and
 # exit contract, the review-code round count, --check-exit and `next`),
 # worktree_create.sh's --workflow scaffold, records_ref_file (records_file
-# for the local answer; records_ref_file.sh wraps it), and merge_pr.sh's gate lookup
-# (records_path; it reads the committed copy by its repository-relative
-# path, so it meets only records inside the PR's own checkout).
+# for the local answer, records_issue_dir for the path on origin's refs;
+# records_ref_file.sh wraps it), records_file.sh (records_file, for skills),
+# cross_model_review.sh --work-dir (records_dir), dispatch_phase.sh next
+# --read-from (records_ref_check), and merge_pr.sh's gate lookup
+# (records_dir for the timeline's repository-relative path, then
+# records_path; it reads the committed copy by that path, so it meets only
+# records inside the PR's own checkout).
 # The ones that change a timeline pass the file to records_path --write:
 # progress_append.sh, review_progress.sh persist (compatibility mode;
 # strict mode writes through progress_append.sh) and review_progress.sh
@@ -345,8 +387,16 @@ issue_checkout_guard() {
     # A read-only copy records_ref_file made for this issue (issue 520) is
     # in no checkout, so the caller's package worktree says nothing about
     # it. Writes stay refused by records_path --write (no git checkout).
-    if [ -z "$wt" ] && [ -z "$top" ] && _wpd_ref_copy_root "$dir" "$issue" >/dev/null; then
-        return 0
+    # From a package worktree, the marker must also name the manifest's
+    # repository: another repository's issue with the same number is not
+    # this one's (issue 520).
+    local croot=""
+    if [ -z "$wt" ] && [ -z "$top" ] && croot=$(_wpd_ref_copy_root "$dir" "$issue"); then
+        if _wpd_ref_marker_repo_ok "$croot" "$other" 1; then
+            return 0
+        fi
+        echo "ERROR: refusing to read issue #${issue}'s records in the copy at $croot: $_WPD_WHY." >&2
+        return 1
     fi
     if [ -z "$wt" ]; then
         local otop=""
@@ -640,10 +690,57 @@ records_root() {
     printf '%s\n' "$top"
 }
 
+# records_backport_sub <N> <branch>: the backport subfolder a branch's
+# timeline lives in, from the branch name alone (no git call), printed as
+# "/backport-<slug>", or nothing for every other branch (issue 520). The
+# backport form is feature/issue-<N>-backport-<base> with a non-empty
+# <base>; the prefix is matched without regard to ASCII case (as
+# feature/ISSUE-<N>-... is), at its fixed length. The form is reserved: an
+# ordinary branch description must not start with backport-.
+# <slug> is <base> in ASCII lower case with every / written ~, so the
+# folder is the same on every file system (a case-insensitive one would
+# merge Jazzy and jazzy anyway) and two bases never share one: git allows
+# no ~ in a branch name, so ros/jazzy (backport-ros~jazzy) and ros-jazzy
+# (backport-ros-jazzy) stay apart. records_dir and merge_pr.sh's gate both
+# take the folder from here.
+records_backport_sub() {
+    local issue="${1:-}" branch="${2:-}" prefix base
+    [[ "$issue" =~ ^[0-9]+$ ]] || return 0
+    prefix="feature/issue-${issue}-backport-"
+    [ "${#branch}" -gt "${#prefix}" ] || return 0
+    [ "$(LC_ALL=C tr 'A-Z' 'a-z' <<< "${branch:0:${#prefix}}")" = "$prefix" ] || return 0
+    base=$(LC_ALL=C tr 'A-Z' 'a-z' <<< "${branch:${#prefix}}")
+    printf '/backport-%s\n' "${base//\//\~}"
+}
+
 records_dir() {
-    local issue="${1:-}" dir="${2:-.}" root
+    local issue="${1:-}" dir="${2:-.}" root branch="" sub=""
     if ! [[ "$issue" =~ ^[0-9]+$ ]]; then
         echo "ERROR: records_dir: a numeric issue number is required (got '${issue}')" >&2
+        return 1
+    fi
+    root=$(records_root "$issue" "$dir") || return 1
+    # A backport branch (issue 520), feature/issue-<N>-backport-<base>,
+    # keeps its own timeline in a subfolder of the issue's folder
+    # (records_backport_sub names it): every writer keeps writing
+    # progress.md, and the file cannot collide with the source branch's
+    # issue-<N>/progress.md when one branch later merges into the other.
+    # Every other branch (a detached HEAD included): the issue's folder
+    # itself.
+    branch=$(git -C "$root" branch --show-current 2>/dev/null) || branch=""
+    sub=$(records_backport_sub "$issue" "$branch")
+    _wpd_refuse_link_on_way records_dir "$issue" "$root" "$root/.agent/work-plans/issue-$issue$sub" || return 1
+    records_path "$root/.agent/work-plans/issue-$issue$sub" "$dir"
+}
+
+# The issue's own folder, issue-<N>, on any branch (a backport branch
+# included): where the source branch keeps the timeline a backport is made
+# from. records_ref_file reads origin's refs at this path; every timeline
+# read and write of the session's own branch goes through records_dir.
+records_issue_dir() {
+    local issue="${1:-}" dir="${2:-.}" root
+    if ! [[ "$issue" =~ ^[0-9]+$ ]]; then
+        echo "ERROR: records_issue_dir: a numeric issue number is required (got '${issue}')" >&2
         return 1
     fi
     root=$(records_root "$issue" "$dir") || return 1
@@ -651,7 +748,7 @@ records_dir() {
 }
 
 records_file() {
-    local issue="${1:-}" kind="${2:-}" dir="${3:-.}" rdir
+    local issue="${1:-}" kind="${2:-}" dir="${3:-.}" rdir root
     case "$kind" in
         plan|progress) ;;
         *)
@@ -660,6 +757,8 @@ records_file() {
             ;;
     esac
     rdir=$(records_dir "$issue" "$dir") || return 1
+    root=$(records_root "$issue" "$dir") || return 1
+    _wpd_refuse_link_on_way records_file "$issue" "$root" "$rdir/$kind.md" || return 1
     records_path "$rdir/$kind.md" "$dir"
 }
 
@@ -676,6 +775,49 @@ records_ref_file() (
 # The marker a copy's root holds, so the records gate can tell a copy made
 # here from a stray folder (issue_checkout_guard reads it).
 _WPD_REF_MARKER=".agent/records-ref"
+
+# The first symbolic link on the way from <top> to <path> under it (each
+# folder below <top>, then the file), printed relative to <top>. Returns 1
+# when there is none or <path> is not under <top>.
+_wpd_link_on_way() {
+    local top="${1:-}" path="${2:-}" rel acc="" part
+    case "$path" in
+        "$top"/*) rel="${path#"$top"/}" ;;
+        *) return 1 ;;
+    esac
+    local -a parts
+    IFS=/ read -ra parts <<< "$rel"
+    for part in "${parts[@]}"; do
+        [ -n "$part" ] || continue
+        acc+="${acc:+/}$part"
+        if [ -L "$top/$acc" ]; then
+            printf '%s\n' "$acc"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# The one symlink rule of the records lookup (issue 520): issue <N>'s
+# timeline is read and written at the place its path names in the
+# checkout, so a symbolic link on the way from the checkout's top folder
+# <top> to <path> (the .agent folders, the issue's or backport folder, the
+# file) is refused: a backport-<slug> folder linked to the issue's own
+# folder would otherwise route the backport by its source timeline.
+# records_dir, records_file (so records_file.sh, resolve_work_plans_dir and
+# records_ref_file's local step) and merge_pr.sh's gate all apply it here.
+# Prints the refusal on stderr (prefixed with <who>) and returns 1.
+_wpd_refuse_link_on_way() {
+    local who="${1:-}" issue="${2:-}" top="${3:-}" path="${4:-}" link
+    link=$(_wpd_link_on_way "$top" "$path") || return 0
+    {
+        echo "ERROR: $who: $link in $top is a symlink, so issue #${issue}'s timeline is not read or written through it."
+        echo "  A timeline is read and written at the place its path names in the checkout, never through a"
+        echo "  link (a backport folder linked to the issue's folder would read as the source timeline)."
+        echo "  Replace the link with the folder or file itself."
+    } >&2
+    return 1
+}
 
 # The root of a copy made by records_ref_file for issue <N> that encloses
 # <dir> (a directory in no git checkout): the nearest directory at or above
@@ -701,6 +843,191 @@ _wpd_ref_copy_root() {
         [ "$p" = "/" ] && return 1
         p=$(dirname "$p")
     done
+}
+
+# Origin's URL as the binding hashes it (issue 520): the user and password
+# part of a <scheme>://<userinfo>@<host> URL dropped (a token in an https
+# URL is not part of which repository it is), and a local path (no colon,
+# or a slash before the first colon, as git reads it) made absolute against
+# the checkout's top folder, where git resolves it; an existing folder is
+# taken with its symbolic links resolved. Anything else is kept as written.
+_wpd_origin_url_key() {
+    local dir="${1:-.}" url="${2:-}" top rest abs
+    case "$url" in
+        *://*@*)
+            rest="${url#*://}"
+            case "${rest%%/*}" in
+                *@*) url="${url%%://*}://${rest#*@}" ;;
+            esac
+            printf '%s\n' "$url"
+            return 0 ;;
+        *://*) printf '%s\n' "$url"; return 0 ;;
+    esac
+    case "${url%%:*}" in
+        "$url" | */*) ;;            # no colon, or a slash before it: a path
+        *) printf '%s\n' "$url"; return 0 ;;   # host:path (scp form)
+    esac
+    case "$url" in
+        /*) printf '%s\n' "$url"; return 0 ;;
+    esac
+    top=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) \
+        || top=$(cd -- "$dir" 2>/dev/null && pwd -P) || top="$dir"
+    if abs=$(cd -- "$top" 2>/dev/null && cd -- "$url" 2>/dev/null && pwd -P); then
+        printf '%s\n' "$abs"
+    else
+        printf '%s/%s\n' "$top" "$url"
+    fi
+}
+
+# The SHA-256 of stdin in hex, whatever the repository's object format
+# (sha256sum, else shasum -a 256). Returns 1 when neither is installed.
+_wpd_sha256() {
+    local h
+    if command -v sha256sum >/dev/null 2>&1; then
+        h=$(sha256sum) || return 1
+    elif command -v shasum >/dev/null 2>&1; then
+        h=$(shasum -a 256) || return 1
+    else
+        return 1
+    fi
+    printf '%s\n' "${h%% *}"
+}
+
+# The binding a copy's marker carries for an origin that names no GitHub
+# repository (issue 520): "origin-" and the SHA-256 of origin's URL as
+# _wpd_origin_url_key gives it, so a copy made from one such origin never
+# passes for another's issue of the same number, and the same origin gives
+# the same binding with or without a token, from any folder of the
+# checkout and in a repository of either object format. "none" with no
+# origin remote. Returns 1 when no SHA-256 tool is installed.
+_wpd_origin_binding() {
+    local url key h
+    url=$(git -C "${1:-.}" remote get-url origin 2>/dev/null) || url=""
+    if [ -z "$url" ]; then
+        echo none
+        return 0
+    fi
+    key=$(_wpd_origin_url_key "${1:-.}" "$url")
+    h=$(printf '%s' "$key" | _wpd_sha256) || {
+        echo "ERROR: neither sha256sum nor shasum is installed, so origin's URL cannot be hashed for a records copy's binding." >&2
+        return 1
+    }
+    printf 'origin-%s\n' "$h"
+}
+
+# The repository whose records a session in <dir> keeps, asked of no
+# service: the enclosing package worktree's manifest header
+# (issue=<owner/repo>#<N>), else origin's GitHub slug, else origin's
+# binding (_wpd_origin_binding), else "none" (no origin). Sets _WPD_REPO
+# to it and _WPD_REPO_FROM to "manifest <path>", "origin", "origin (no
+# GitHub repository)" or "none" (for messages); prints nothing.
+_wpd_records_repo() {
+    local dir="${1:-.}" wt="" hdr="" url="" slug=""
+    _WPD_REPO="none"
+    _WPD_REPO_FROM="none"
+    if wt=$(_wpd_enclosing_manifest "$dir"); then
+        _WPD_REPO_FROM="manifest $wt/.worktree-repos"
+        hdr=$(head -n1 "$wt/.worktree-repos" 2>/dev/null | sed -n 's/.* issue=\([^ ]*\).*/\1/p')
+        case "$hdr" in
+            */*#*) _WPD_REPO="${hdr%#*}" ;;
+        esac
+        return 0
+    fi
+    url=$(git -C "$dir" remote get-url origin 2>/dev/null) || url=""
+    if [ -n "$url" ] && [ -f "$_WPD_SCRIPT_DIR/_issue_helpers.sh" ]; then
+        # shellcheck source=_issue_helpers.sh
+        slug=$(source "$_WPD_SCRIPT_DIR/_issue_helpers.sh" && extract_gh_slug "$url") || slug=""
+    fi
+    if [ -n "$slug" ]; then
+        _WPD_REPO="$slug"
+        _WPD_REPO_FROM="origin"
+    elif [ -n "$url" ]; then
+        _WPD_REPO=$(_wpd_origin_binding "$dir")
+        _WPD_REPO_FROM="origin (no GitHub repository)"
+    fi
+}
+
+# Whether the marker at <copy-root> names the repository a session in
+# <from-dir> keeps records for (issue 520). The marker's repo= field must
+# equal _wpd_records_repo (case ignored); from a package worktree, a marker
+# with repo=none or with no repo= field (the first marker form) is refused,
+# since nothing then ties the copy to the manifest's repository. With
+# <pkg-only> 1 (the records gate's reads) a <from-dir> in no package
+# worktree is not judged: a read from any other checkout is allowed, as
+# before. With 0 (next --read-from) it is: the marker must name origin's
+# repository, or origin's binding when origin names no GitHub repository.
+# repo=none (bound to nothing) is refused either way.
+# Returns 0, or 1 with the reason in _WPD_WHY.
+_wpd_ref_marker_repo_ok() {
+    local root="${1:-}" from="${2:-.}" pkgonly="${3:-0}" line mrepo="" want pkg=0
+    _WPD_WHY=""
+    line=$(head -n1 "$root/$_WPD_REF_MARKER" 2>/dev/null) || line=""
+    case " $line " in
+        *" repo="*) mrepo=$(sed -n 's/.* repo=\([^ ]*\).*/\1/p' <<< " $line ") ;;
+    esac
+    _wpd_records_repo "$from"
+    want="$_WPD_REPO"
+    case "$_WPD_REPO_FROM" in manifest*) pkg=1 ;; esac
+    [ "$pkg" = 0 ] && [ "$pkgonly" = 1 ] && return 0
+    if [ -z "$mrepo" ]; then
+        _WPD_WHY="its marker $root/$_WPD_REF_MARKER names no repository (repo=), so it cannot be tied to ${want} (from $_WPD_REPO_FROM); make a new copy with records_ref_file"
+        return 1
+    fi
+    if [ "${mrepo,,}" = none ]; then
+        _WPD_WHY="its marker is bound to no repository or origin (repo=none), so it cannot be tied to ${want} (from $_WPD_REPO_FROM); make a new copy with records_ref_file"
+        return 1
+    fi
+    if [ "${mrepo,,}" != "${want,,}" ]; then
+        _WPD_WHY="its marker names repository $mrepo, but this checkout's records are ${want}'s (from $_WPD_REPO_FROM)"
+        return 1
+    fi
+    return 0
+}
+
+# records_ref_check <copy> <N> [<from-dir>]: whether <copy> is a copy
+# records_ref_file made of issue <N>'s plan.md or progress.md for the
+# repository a session in <from-dir> (default .) keeps records for: a
+# regular file at <root>/.agent/work-plans/issue-<N>/<kind>.md whose
+# <root>'s marker names issue <N> and that repository
+# (_wpd_ref_marker_repo_ok, strict). Prints the marker's ref
+# (origin/<ref>) and returns 0, or returns 1 with the reason on stderr.
+# No gh call and no fetch: dispatch_phase.sh next --read-from uses it.
+records_ref_check() {
+    local copy="${1:-}" issue="${2:-}" from="${3:-.}" d root line ref
+    if [ -z "$copy" ] || ! [[ "$issue" =~ ^[0-9]+$ ]]; then
+        echo "ERROR: records_ref_check: usage: records_ref_check <copy> <N> [<from-dir>]" >&2
+        return 1
+    fi
+    if [ ! -f "$copy" ] || [ -L "$copy" ]; then
+        echo "ERROR: $copy is not a copy of issue #${issue}'s records: no such regular file." >&2
+        return 1
+    fi
+    d=$(cd -- "$(dirname "$copy")" 2>/dev/null && pwd -P) || {
+        echo "ERROR: $copy is not a copy of issue #${issue}'s records: its folder cannot be entered." >&2
+        return 1
+    }
+    if ! root=$(_wpd_ref_copy_root "$d" "$issue") \
+        || [ "$d" != "$root/.agent/work-plans/issue-$issue" ]; then
+        echo "ERROR: $copy is not a copy records_ref_file made of issue #${issue}'s records (no marker for issue #${issue} at the root of its .agent/work-plans/issue-${issue} folder)." >&2
+        return 1
+    fi
+    case "$(basename "$copy")" in
+        plan.md|progress.md) ;;
+        *)
+            echo "ERROR: $copy is not issue #${issue}'s plan.md or progress.md." >&2
+            return 1 ;;
+    esac
+    if ! _wpd_ref_marker_repo_ok "$root" "$from" 0; then
+        echo "ERROR: refusing the copy $copy of issue #${issue}'s records: $_WPD_WHY." >&2
+        return 1
+    fi
+    line=$(head -n1 "$root/$_WPD_REF_MARKER")
+    ref=$(sed -n 's/.* ref=\(origin\/[^ ][^ ]*\).*/\1/p' <<< " $line ")
+    if [ -z "$ref" ]; then
+        echo "ERROR: the marker of the copy $copy names no ref (ref=origin/<branch>, with a branch)." >&2
+        return 1
+    fi
+    printf '%s\n' "$ref"
 }
 
 _wpd_rrf_usage() {
@@ -746,7 +1073,7 @@ _wpd_records_ref_file() {
         echo "ERROR: records_ref_file: --into $into is inside the package worktree $wtroot; the records gate would refuse every read of a copy there. Use a folder made by mktemp -d." >&2
         return 1
     fi
-    local rel=".agent/work-plans/issue-$issue/$kind.md" local_path top
+    local rel="" idir="" local_path top
     # An empty folder only: anything already there (a copy, or an .agent
     # that is a symbolic link) could be written through or read as the copy.
     if [ -n "$(ls -A -- "$into" 2>/dev/null)" ] || [ ! -r "$into" ]; then
@@ -754,7 +1081,13 @@ _wpd_records_ref_file() {
         return 1
     fi
 
-    # 1. This checkout has the file: nothing is fetched.
+    # 1. This checkout's own timeline (records_file: on a backport branch,
+    # its backport-<slug> folder) has the file: nothing is fetched.
+    # A symbolic link on the way from the checkout's top folder (the .agent
+    # folders, the issue's or backport folder, the file) could put another
+    # timeline there, such as a backport folder linked to the issue's own
+    # folder and its source timeline: refused, as the merge gate refuses it.
+    # records_file refuses it (_wpd_refuse_link_on_way).
     local_path=$(records_file "$issue" "$kind" "$from") || return 1
     if [ -f "$local_path" ]; then
         printf 'local\t%s\n' "$local_path"
@@ -764,6 +1097,14 @@ _wpd_records_ref_file() {
         echo "ERROR: records_ref_file: $from is in no git checkout, so there is no origin to read issue #${issue}'s $kind.md from." >&2
         return 1
     }
+    # On origin's refs the file is read where the source branch keeps it:
+    # the issue's own folder (records_issue_dir), never a backport folder.
+    idir=$(records_issue_dir "$issue" "$from") || return 1
+    rel="${idir#"$top"/}/$kind.md"
+    if [ "$rel" != ".agent/work-plans/issue-$issue/$kind.md" ]; then
+        echo "ERROR: records_ref_file: issue #${issue}'s records folder $idir is not .agent/work-plans/issue-${issue} under $top, so no ref's path for it is known." >&2
+        return 1
+    fi
 
     if ! declare -F wt_bounded_git >/dev/null 2>&1; then
         if [ ! -f "$_WPD_SCRIPT_DIR/_worktree_helpers.sh" ]; then
@@ -798,7 +1139,7 @@ _wpd_records_ref_file() {
     # (exit 5, which happens exactly when gh must tell which repository
     # this is, as for a fork origin with an upstream remote) or timing out:
     # nothing is read, since origin may be a fork (exit 4).
-    local repo="" irc=0 ierr="" errf oslug=""
+    local repo="" irc=0 ierr="" errf oslug="" bind=""
     local -a ibound=()
     command -v timeout >/dev/null 2>&1 && ibound=(timeout -k 5 "$(wt_fetch_limit)")
     errf=$(mktemp) || return 1
@@ -848,7 +1189,9 @@ _wpd_records_ref_file() {
     local hf=0
     _wpd_rrf_has_file "$top" "$defsha" "$rel" "$def" || hf=$?
     case "$hf" in
-        0) _wpd_rrf_copy "$top" "$def" "$defsha" "$rel" "$issue" "$into"; return ;;
+        0)
+            bind=$(_wpd_rrf_binding "$top" "$repo") || return 4
+            _wpd_rrf_copy "$top" "$def" "$defsha" "$rel" "$issue" "$into" "$bind"; return ;;
         2) return 1 ;;
         4) return 4 ;;
     esac
@@ -871,9 +1214,43 @@ _wpd_records_ref_file() {
     errf=$(mktemp) || return 1
     json=$(GH_PROMPT_DISABLED=1 ${bound[@]+"${bound[@]}"} gh api graphql --hostname github.com \
         -f owner="${repo%%/*}" -f name="${repo#*/}" -F number="$issue" \
-        -f query='query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { issue(number: $number) { closedByPullRequestsReferences(first: 100, includeClosedPrs: true) { pageInfo { hasNextPage } nodes { number baseRefName merged mergedAt repository { nameWithOwner } } } } } }' \
+        -f query='query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { nameWithOwner issue(number: $number) { closedByPullRequestsReferences(first: 100, includeClosedPrs: true) { pageInfo { hasNextPage } nodes { number baseRefName merged mergedAt repository { nameWithOwner } } } } } }' \
         </dev/null 2>"$errf") || grc=$?
     gerr=$(cat "$errf"); rm -f "$errf"
+    # A definite "no such issue" (issue 520): GitHub names the repository
+    # asked about (nameWithOwner equal to it, case ignored) and every error
+    # is the issue-level NOT_FOUND (type NOT_FOUND, path
+    # ["repository","issue"]), as for a number that is a pull request or
+    # was never used. gh prints that body and exits 1, and only that is
+    # read so: gh exiting otherwise, an answer with no "issue" key (null
+    # only when GitHub writes it), a repository-level NOT_FOUND, any other
+    # error, or an answer that is not that JSON stays exit 4 below.
+    if [ "$grc" -eq 1 ] && printf '%s' "$json" | REPO="$repo" python3 -I -c '
+import json, os, sys
+try:
+    doc = json.loads(sys.stdin.read())
+except ValueError:
+    sys.exit(1)
+if not isinstance(doc, dict):
+    sys.exit(1)
+errs = doc.get("errors")
+data = doc.get("data")
+if not isinstance(errs, list) or not errs or not isinstance(data, dict):
+    sys.exit(1)
+repo_obj = data.get("repository")
+if not isinstance(repo_obj, dict) or "issue" not in repo_obj or repo_obj["issue"] is not None:
+    sys.exit(1)
+name = repo_obj.get("nameWithOwner")
+if not isinstance(name, str) or name.lower() != os.environ["REPO"].lower():
+    sys.exit(1)
+for e in errs:
+    if not isinstance(e, dict) or e.get("type") != "NOT_FOUND" or e.get("path") != ["repository", "issue"]:
+        sys.exit(1)
+sys.exit(0)
+'; then
+        echo "records_ref_file: issue #${issue}'s $kind.md is not on ${tried[*]}, and GitHub has no issue #${issue} in $repo (NOT_FOUND: a pull request's number, or never used)." >&2
+        return 3
+    fi
     if [ "$grc" -ne 0 ]; then
         gerr="${gerr%%$'\n'*}"
         echo "ERROR: records_ref_file: issue #${issue}'s $kind.md is not on ${tried[*]}, and GitHub could not be asked which pull requests of $repo close issue #${issue} (gh exit $grc${gerr:+: $gerr})." >&2
@@ -958,7 +1335,9 @@ if best:
     hf=0
     _wpd_rrf_has_file "$top" "$basesha" "$rel" "$base" || hf=$?
     case "$hf" in
-        0) _wpd_rrf_copy "$top" "$base" "$basesha" "$rel" "$issue" "$into"; return ;;
+        0)
+            bind=$(_wpd_rrf_binding "$top" "$repo") || return 4
+            _wpd_rrf_copy "$top" "$base" "$basesha" "$rel" "$issue" "$into" "$bind"; return ;;
         2) return 1 ;;
         4) return 4 ;;
     esac
@@ -986,12 +1365,34 @@ _wpd_rrf_fetch() {
     fi
 }
 
+# The repo= binding a copy's marker carries: <repo> (the repository
+# issue_repo.sh named) when given, else origin's binding
+# (_wpd_origin_binding). Returns 1, with the missing tool named on stderr,
+# when origin's URL cannot be hashed, so the caller writes nothing rather
+# than a copy bound to "none".
+_wpd_rrf_binding() {
+    local top="$1" repo="$2" bind
+    if [ -n "$repo" ]; then
+        printf '%s\n' "$repo"
+        return 0
+    fi
+    bind=$(_wpd_origin_binding "$top") || {
+        echo "ERROR: records_ref_file: the copy was not written, since its marker could not be bound to origin (install sha256sum or shasum)." >&2
+        return 1
+    }
+    printf '%s\n' "$bind"
+}
+
 # Write the copy at <into>/<rel> from commit <sha> of origin/<ref>,
-# read-only, with the marker at <into>, and print "origin/<ref><TAB><copy>".
+# read-only, with the marker at <into> ("issue=<N> repo=<binding>
+# ref=origin/<ref> commit=<sha>": the repository issue_repo.sh named, or
+# origin's binding (_wpd_origin_binding) when the checkout names no GitHub
+# repository), and print
+# "origin/<ref><TAB><copy>".
 # Refuses an <into> that already holds one (checked empty up front; this
 # check stays for a folder filled since).
 _wpd_rrf_copy() {
-    local top="$1" ref="$2" sha="$3" rel="$4" issue="$5" into="$6" dest
+    local top="$1" ref="$2" sha="$3" rel="$4" issue="$5" into="$6" repo="${7:-none}" dest
     dest="$into/$rel"
     if [ -e "$dest" ] || [ -e "$into/$_WPD_REF_MARKER" ]; then
         echo "ERROR: records_ref_file: $into already holds a copy; pass a new folder (mktemp -d)." >&2
@@ -1007,7 +1408,7 @@ _wpd_rrf_copy() {
     # content that is not in the commit the marker names.
     local tmp="$dest.part.$$" mtmp="$into/$_WPD_REF_MARKER.part.$$"
     if ! GIT_NO_REPLACE_OBJECTS=1 git -C "$top" show "$sha:$rel" > "$tmp" \
-        || ! printf 'issue=%s ref=origin/%s commit=%s\n' "$issue" "$ref" "$sha" > "$mtmp" \
+        || ! printf 'issue=%s repo=%s ref=origin/%s commit=%s\n' "$issue" "$repo" "$ref" "$sha" > "$mtmp" \
         || ! chmod 0444 "$tmp" "$mtmp" \
         || ! mv -f "$tmp" "$dest" \
         || ! mv -f "$mtmp" "$into/$_WPD_REF_MARKER"; then

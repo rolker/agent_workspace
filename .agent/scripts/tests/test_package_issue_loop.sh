@@ -652,7 +652,7 @@ for i, b in enumerate(blocks, 1):
 print(len(blocks))
 PY
 nblocks=$(find "$BLOCKS" -name '*.sh' | wc -l)
-check "SKILL.md has four blocks that use where (step 1, step 4, step 6, step 9a)" "$([[ "$nblocks" -eq 4 ]]; echo $?)" "n=$nblocks"
+check "SKILL.md has five blocks that use where (step 1, step 3, step 4, step 6, step 9a)" "$([[ "$nblocks" -eq 5 ]]; echo $?)" "n=$nblocks"
 run_block() {  # <block-file> <ref> -- prints the block's output, then rc= and cwd=
     local body
     body=$(sed -e "s|<ref>|$2|g" -e 's| \[--project <project>\]||g' -e 's|<type>|project|g' -e 's|<N>|7|g' \
@@ -680,8 +680,47 @@ check "the stopped blocks changed nothing" "$([[ "$before" == "$after" ]]; echo 
 
 out=$(run_block "$BLOCKS/1.sh" 'owner/pkg_a#7')
 check "step 1's block with where answering: moves into A" "$([[ "$out" == *"cwd=$A"$'\n'"rc=0" ]]; echo $?)" "$out"
+# Step 3's block (issue 520): the issue checkout's own timeline is named
+# through the records lookup; with none, records_ref_file is asked, and its
+# exit is printed for the host to route on (never read as "no records").
+out=$(run_block "$BLOCKS/2.sh" 'owner/pkg_a#7')
+check "step 3's block with a timeline in A: names A's own progress.md, asks origin nothing" \
+    "$([[ "$out" == *"own timeline: $A/.agent/work-plans/issue-7/progress.md"* && "$out" != *"records_ref_file exit="* && "$out" == *"rc=0" ]]; echo $?)" "$out"
 out=$(sed -e 's|<ref>|owner/pkg_a#8|g' -e 's| \[--project <project>\]||g' -e 's|<type>|project|g' -e 's|<N>|8|g' \
-    -e 's|<entry-type>|Issue Review|g' "$BLOCKS/2.sh" | (cd "$H" && bash 2>&1); echo "rc=$?")
+    "$BLOCKS/2.sh" | (cd "$H" && bash 2>&1); echo "rc=$?")
+rd=$(sed -n 's/^records_ref_file exit=.* dir=//p' <<< "$out")
+check "step 3's block with no timeline: asks records_ref_file and prints its exit for routing" \
+    "$([[ "$out" == *"records_ref_file exit="* && -n "$rd" && "$out" != *"own timeline"* ]]; echo $?)" "$out"
+check "... and the copy folder is outside every checkout (removed here, as the host does)" \
+    "$([[ -d "$rd" && "$rd" != "$SANDBOX"* ]]; echo $?)" "$rd"
+[[ -n "$rd" && -d "$rd" ]] && rm -rf "$rd"
+# With no user tier (WS_ROOT falls back to "."), run from the workspace:
+# the block still reaches records_ref_file.sh, never a relative path looked
+# up inside the issue checkout (exit 127).
+mv "$HOME/.claude/agent-workspace-root" "$HOME/.claude/agent-workspace-root.off"
+out=$(sed -e 's|<ref>|owner/pkg_a#8|g' -e 's|\[--project <project>\]|--project demo|g' -e 's|<type>|project|g' -e 's|<N>|8|g' \
+    "$BLOCKS/2.sh" | (cd "$WS" && bash 2>&1); echo "rc=$?")
+mv "$HOME/.claude/agent-workspace-root.off" "$HOME/.claude/agent-workspace-root"
+rd=$(sed -n 's/^records_ref_file exit=.* dir=//p' <<< "$out")
+check "step 3's block with WS_ROOT=. (no user tier): records_ref_file.sh is found (exit not 127)" \
+    "$([[ "$out" == *"records_ref_file exit="* && "$out" != *"records_ref_file exit=127"* && "$out" != *"No such file"* ]]; echo $?)" "$out"
+[[ -n "$rd" && -d "$rd" ]] && rm -rf "$rd"
+# A WS_ROOT that cannot be entered stops the block before mktemp, so no
+# copy folder is left behind (round 2's suggestion 6).
+STEP3_TMP="$SANDBOX/step3_tmp"
+mkdir -p "$STEP3_TMP"
+cp "$HOME/.claude/agent-workspace-root" "$SANDBOX/ws_root.saved"
+printf '%s\n' "$SANDBOX/no-such-workspace" > "$HOME/.claude/agent-workspace-root"
+out=$(sed -e 's|<ref>|owner/pkg_a#8|g' -e 's| \[--project <project>\]||g' -e 's|<type>|project|g' -e 's|<N>|8|g' \
+    "$BLOCKS/2.sh" | (cd "$H" && WS_ROOT_REAL="$WS" TMPDIR="$STEP3_TMP" bash -c \
+        "$(sed 's|^D="\$(\$WS_ROOT/|D="$($WS_ROOT_REAL/|; s|^PF="\$(\$WS_ROOT/|PF="$($WS_ROOT_REAL/|' /dev/stdin)" 2>&1); echo "rc=$?")
+cp "$SANDBOX/ws_root.saved" "$HOME/.claude/agent-workspace-root"
+check "step 3's block with a WS_ROOT that cannot be entered: STOP, non-zero" \
+    "$([[ "$out" == *"STOP: $SANDBOX/no-such-workspace cannot be entered"* && "$out" != *"rc=0" && "$out" != *"records_ref_file exit="* ]]; echo $?)" "$out"
+check "... and no copy folder was made (mktemp runs after WS_ABS)" \
+    "$([[ -z "$(ls -A "$STEP3_TMP")" ]]; echo $?)" "$(ls -A "$STEP3_TMP")"
+out=$(sed -e 's|<ref>|owner/pkg_a#8|g' -e 's| \[--project <project>\]||g' -e 's|<type>|project|g' -e 's|<N>|8|g' \
+    -e 's|<entry-type>|Issue Review|g' "$BLOCKS/3.sh" | (cd "$H" && bash 2>&1); echo "rc=$?")
 check "step 4's block for a package issue with no timeline yet: BEFORE=0" "$([[ "$out" == *"BEFORE=0"$'\n'"rc=0" ]]; echo $?)" "$out"
 out=$(dp "$H" --check-exit --issue 'owner/pkg_a#8' --skill review-issue --type project --before 0)
 check "check-exit on that missing timeline: MISSING, not OK" "$([[ "$out" == "status=MISSING"$'\n'"rc=0" ]]; echo $?)" "$out"
@@ -689,7 +728,7 @@ check "... and A8 has no timeline (so nothing was counted elsewhere)" "$([[ ! -e
 # Step 9a's cold-read block (issue 452) reads the timeline where `where`
 # puts it and stops on a missing one, never a silent cold_read=no.
 out=$(sed -e 's|<ref>|owner/pkg_a#8|g' -e 's| \[--project <project>\]||g' -e 's|<type>|project|g' -e 's|<N>|8|g' \
-    -e 's|<M>|5|g' "$BLOCKS/4.sh" | (cd "$H" && bash 2>&1); echo "rc=$?")
+    -e 's|<M>|5|g' "$BLOCKS/5.sh" | (cd "$H" && bash 2>&1); echo "rc=$?")
 check "step 9a's block for a package issue with no timeline: STOP, never cold_read=no" \
     "$([[ "$out" == *"STOP: no progress.md at "* && "$out" != *"cold_read="* && "$out" != *"rc=0" ]]; echo $?)" "$out"
 
@@ -1343,14 +1382,15 @@ check "workflow: the same sibling-only worktree without --workflow is still made
 # ------------------------------------------------------------------ case 19
 echo "TEST: a handoff whose exit-contract timeline the records lookup refuses prints nothing on stdout"
 # issue-40's progress.md, a symlink to issue 41's: the folder passes the
-# records lookup (resolve_issue_dir), the file does not (records_file).
+# records lookup (resolve_issue_dir), the file does not (records_file
+# refuses a timeline reached through a symlink, issue 520).
 A40="$C40/l1_ws/src/pkg_a"
 mkdir -p "$A40/.agent/work-plans/issue-41"
 mv "$P40" "$A40/.agent/work-plans/issue-41/progress.md"
 ln -s ../issue-41/progress.md "$P40"
 rc=0; stdout=$(cd "$H" && "$S/dispatch_phase.sh" --issue 'owner/pkg_a#40' --skill review-plan --type project 2>"$SANDBOX/handoff.err") || rc=$?
 check "handoff: the lookup's refusal exits 2 with an empty stdout (no partial handoff)" \
-    "$([[ "$rc" -eq 2 && -z "$stdout" && "$(cat "$SANDBOX/handoff.err")" == *"resolves to issue #41's"* ]]; echo $?)" \
+    "$([[ "$rc" -eq 2 && -z "$stdout" && "$(cat "$SANDBOX/handoff.err")" == *"progress.md in "*" is a symlink"* ]]; echo $?)" \
     "rc=$rc stdout=[$stdout] stderr=$(cat "$SANDBOX/handoff.err")"
 rm "$P40"
 mv "$A40/.agent/work-plans/issue-41/progress.md" "$P40"

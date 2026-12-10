@@ -47,6 +47,9 @@ printf '%s\n' "$*" >> "$GH_STUB_LOG"
 # gh repo view: the repository gh resolves here (GH_STUB_REPO).
 [ "${1:-}" = repo ] && [ "${2:-}" = view ] && { echo "${GH_STUB_REPO:-}"; exit 0; }
 cat "$GH_STUB_JSON"
+# GH_STUB_EXIT: gh api graphql prints GitHub's body and exits 1 when the
+# body carries errors.
+exit "${GH_STUB_EXIT:-0}"
 STUB
 chmod +x "$T/bin/gh"
 export PATH="$T/bin:$PATH"
@@ -141,7 +144,7 @@ check "copy has main's content" grep -q "Issue 10 timeline on main" "$COPY"
 mode_of() { python3 -c 'import os, sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777)[2:])' "$1"; }
 check "copy is read-only (0444)" [ "$(mode_of "$COPY")" = 444 ]
 check "marker is read-only (0444)" [ "$(mode_of "$D/.agent/records-ref")" = 444 ]
-check "marker names the issue and ref" grep -q "^issue=10 ref=origin/main commit=" "$D/.agent/records-ref"
+check "marker names the issue, repository and ref" grep -q "^issue=10 repo=acme/lib ref=origin/main commit=[0-9a-f]\{40\}$" "$D/.agent/records-ref"
 check "gh not asked when the default branch has it" [ ! -s "$GH_STUB_LOG" ]
 
 # ---- found via the merged pull request's base; stale ref refreshed ----
@@ -269,6 +272,33 @@ D=$(newdir)
 RC=0
 OUT=$(cd "$WK2" && source "$HELPER" && records_ref_file 10 progress --into "$D" 2>/dev/null) || RC=$?
 check "the default branch is still read with no GitHub repository" [ "$RC:${OUT%%$'\t'*}" = "0:origin/main" ]
+PLAIN_BIND="origin-$(printf '%s' "$(git -C "$WK2" remote get-url origin)" | sha256sum | cut -d' ' -f1)"
+check "no GitHub repository: the marker binds the copy to origin (repo=origin-<SHA-256 of its URL>)" grep -q "^issue=10 repo=$PLAIN_BIND ref=origin/main commit=" "$D/.agent/records-ref"
+PLAIN_COPY="$D/.agent/work-plans/issue-10/progress.md"
+
+echo "TEST: no SHA-256 tool: exit 4, nothing written (not a copy bound to none)"
+# A PATH of links to every command on PATH but sha256sum and shasum.
+NOSHA="$T/nosha-bin"
+mkdir -p "$NOSHA"
+IFS=: read -ra _pdirs <<< "$PATH"
+for _pd in "${_pdirs[@]}"; do
+    [ -d "$_pd" ] || continue
+    for _f in "$_pd"/*; do
+        _n="${_f##*/}"
+        case "$_n" in sha256sum|shasum) continue ;; esac
+        [ -x "$_f" ] && [ ! -e "$NOSHA/$_n" ] && ln -s "$_f" "$NOSHA/$_n"
+    done
+done
+check "fixture: no SHA-256 tool on the reduced PATH" \
+    bash -c 'PATH="$1"; ! command -v sha256sum && ! command -v shasum' _ "$NOSHA"
+D=$(newdir)
+RC=0
+OUT=$(cd "$WK2" && PATH="$NOSHA" && source "$HELPER" && records_ref_file 10 progress --into "$D" 2>"$T/err") || RC=$?
+ERR=$(cat "$T/err")
+check "no SHA-256 tool: exit 4" [ "$RC" = 4 ]
+check "no SHA-256 tool: names the missing tools" grep -q "sha256sum nor shasum" <<<"$ERR"
+check "no SHA-256 tool: prints nothing on stdout" [ -z "$OUT" ]
+check "no SHA-256 tool: writes nothing (no copy, no marker)" [ ! -e "$D/.agent" ]
 
 # ---- a package worktree whose issue checkout's origin is a fork ----
 echo "TEST: origin is a fork of the repository that owns the issue"
@@ -365,6 +395,41 @@ for shape in 'null' '[]' '{"message":"API rate limit exceeded"}' '"text"' '{"dat
 done
 pr_json </dev/null
 
+# ---- GitHub answers NOT_FOUND for the issue: a definite "no such issue" ----
+echo "TEST: GitHub NOT_FOUND for the issue is exit 3; anything else stays exit 4"
+nf_issue='{"data":{"repository":{"nameWithOwner":"acme/lib","issue":null}},"errors":[{"type":"NOT_FOUND","path":["repository","issue"],"locations":[{"line":1,"column":90}],"message":"Could not resolve to an Issue with the number of 20."}]}'
+D=$(newdir)
+printf '%s\n' "$nf_issue" > "$GH_STUB_JSON"
+GH_STUB_EXIT=1 run_rrf "$D" 20 progress
+check "issue-level NOT_FOUND (gh exit 1): exit 3" [ "$RC" = 3 ]
+check "issue-level NOT_FOUND: says GitHub has no such issue" grep -q "GitHub has no issue #20 in acme/lib" <<<"$ERR"
+check "issue-level NOT_FOUND: nothing copied" [ ! -e "$D/.agent" ]
+D=$(newdir)
+printf '%s\n' "${nf_issue/acme\/lib/ACME\/Lib}" > "$GH_STUB_JSON"
+GH_STUB_EXIT=1 run_rrf "$D" 20 progress
+check "issue-level NOT_FOUND, repository named in another case: exit 3" [ "$RC" = 3 ]
+for gexit in 0 2; do
+    D=$(newdir)
+    printf '%s\n' "$nf_issue" > "$GH_STUB_JSON"
+    GH_STUB_EXIT=$gexit run_rrf "$D" 20 progress
+    check "the issue-level NOT_FOUND body with gh exit $gexit (not 1): exit 4, not 3" [ "$RC" = 4 ]
+done
+for shape in \
+    '{"data":{"repository":null},"errors":[{"type":"NOT_FOUND","path":["repository"],"message":"Could not resolve to a Repository"}]}' \
+    '{"data":{"repository":{"nameWithOwner":"acme/other","issue":null}},"errors":[{"type":"NOT_FOUND","path":["repository","issue"]}]}' \
+    '{"data":{"repository":{"issue":null}},"errors":[{"type":"NOT_FOUND","path":["repository","issue"]}]}' \
+    '{"data":{"repository":{"nameWithOwner":"acme/lib","issue":null}},"errors":[{"type":"NOT_FOUND","path":["repository","issue"]},{"type":"RATE_LIMITED","path":null}]}' \
+    '{"data":{"repository":{"nameWithOwner":"acme/lib","issue":null}},"errors":[{"type":"FORBIDDEN","path":["repository","issue"]}]}' \
+    '{"data":{"repository":{"nameWithOwner":"acme/lib","issue":null}},"errors":[]}' \
+    '{"data":{"repository":{"nameWithOwner":"acme/lib"}},"errors":[{"type":"NOT_FOUND","path":["repository","issue"]}]}' \
+    '' 'not json'; do
+    D=$(newdir)
+    printf '%s\n' "$shape" > "$GH_STUB_JSON"
+    GH_STUB_EXIT=1 run_rrf "$D" 20 progress
+    check "gh exit 1 with body (${shape:-empty}): exit 4, not 3" [ "$RC" = 4 ]
+done
+pr_json </dev/null
+
 # ---- usage and --into ----
 echo "TEST: usage and --into"
 RC=0; (cd "$WK" && source "$HELPER" && records_ref_file 20 progress) >/dev/null 2>&1 || RC=$?
@@ -395,10 +460,10 @@ D=$(newdir)
 run_rrf "$D" 10 plan
 check "plan kind: not on any ref (exit 3)" [ "$RC" = 3 ]
 
-# ---- dispatch_phase.sh's default reads are unchanged ----
+# ---- records_file's default read is unchanged ----
+# (dispatch_phase.sh next is run on fixtures in test_dispatch_phase.sh:
+# without --read-from no gh call and no fetch, with it action=backport.)
 echo "TEST: no default read goes through the fallback"
-check "dispatch_phase.sh does not call records_ref_file" \
-    bash -c '! grep -q records_ref_file "$1"' _ "$S/dispatch_phase.sh"
 check "records_file still answers the missing local path, no fetch" \
     [ "$(cd "$WK" && source "$HELPER" && records_file 20 progress)" = "$WK/.agent/work-plans/issue-20/progress.md" ]
 
@@ -440,6 +505,61 @@ mkdir -p "$D/nested/.agent/work-plans/issue-10"
 echo stray > "$D/nested/.agent/work-plans/issue-10/progress.md"
 RC=0; (cd "$PKG/sib" && source "$HELPER" && records_path "$D/nested/.agent/work-plans/issue-10/progress.md" >/dev/null 2>&1) || RC=$?
 check "records nested elsewhere under the copy's root are refused from the package worktree" [ "$RC" = 1 ]
+
+echo "TEST: from a package worktree, the copy's marker must name the manifest's repository"
+mkcopy() {  # <marker line>: a copy of issue 10's progress.md with that marker; prints its path
+    local root
+    root=$(newdir)
+    mkdir -p "$root/.agent/work-plans/issue-10"
+    cp "$COPY" "$root/.agent/work-plans/issue-10/progress.md"
+    printf '%s\n' "$1" > "$root/.agent/records-ref"
+    echo "$root/.agent/work-plans/issue-10/progress.md"
+}
+C_OTHER=$(mkcopy "issue=10 repo=acme/other ref=origin/main commit=0")
+C_CASE=$(mkcopy "issue=10 repo=ACME/Lib ref=origin/main commit=0")
+C_OLD=$(mkcopy "issue=10 ref=origin/main commit=0")
+C_NONE=$(mkcopy "issue=10 repo=none ref=origin/main commit=0")
+RC=0; ERR=$(cd "$PKG/lib" && source "$HELPER" && records_path "$C_OTHER" 2>&1 >/dev/null) || RC=$?
+check "another repository's copy of the same issue number: refused (1)" [ "$RC" = 1 ]
+check "the refusal names both repositories" bash -c 'grep -q "acme/other" <<<"$1" && grep -q "acme/lib" <<<"$1"' _ "$ERR"
+RC=0; (cd "$PKG/lib" && source "$HELPER" && records_path "$C_CASE" >/dev/null 2>&1) || RC=$?
+check "the manifest's repository, named in another case: allowed" [ "$RC" = 0 ]
+RC=0; (cd "$PKG/sib" && source "$HELPER" && records_path "$C_OLD" >/dev/null 2>&1) || RC=$?
+check "an old-form marker (no repo=): refused from the package worktree" [ "$RC" = 1 ]
+RC=0; (cd "$PKG/sib" && source "$HELPER" && records_path "$C_NONE" >/dev/null 2>&1) || RC=$?
+check "a repo=none marker: refused from the package worktree" [ "$RC" = 1 ]
+RC=0; (cd "$WK" && source "$HELPER" && records_path "$C_OLD" >/dev/null 2>&1) || RC=$?
+check "outside a package worktree the records gate does not judge the marker's repository (old form read)" [ "$RC" = 0 ]
+
+echo "TEST: records_ref_check (next --read-from's check)"
+RC=0; OUT=$(cd "$WK" && source "$HELPER" && records_ref_check "$COPY" 10 "$WK" 2>"$T/err") || RC=$?
+check "a copy made here for this issue and origin's repository: origin/main" [ "$RC:$OUT" = "0:origin/main" ]
+RC=0; (cd "$WK" && source "$HELPER" && records_ref_check "$COPY" 11 "$WK" >/dev/null 2>&1) || RC=$?
+check "the copy checked for another issue: refused" [ "$RC" = 1 ]
+RC=0; ERR=$(cd "$WK" && source "$HELPER" && records_ref_check "$C_OTHER" 10 "$WK" 2>&1 >/dev/null) || RC=$?
+check "a copy for another repository: refused, naming it" bash -c '[ "$1" = 1 ] && grep -q "acme/other" <<<"$2"' _ "$RC" "$ERR"
+RC=0; (cd "$WK" && source "$HELPER" && records_ref_check "$C_OLD" 10 "$WK" >/dev/null 2>&1) || RC=$?
+check "an old-form marker: refused by records_ref_check" [ "$RC" = 1 ]
+RC=0; (cd "$WK" && source "$HELPER" && records_ref_check "$C_NONE" 10 "$WK" >/dev/null 2>&1) || RC=$?
+check "repo=none from a checkout whose origin is a GitHub repository: refused" [ "$RC" = 1 ]
+RC=0; (cd "$WK2" && source "$HELPER" && records_ref_check "$C_NONE" 10 "$WK2" >/dev/null 2>&1) || RC=$?
+check "repo=none (bound to nothing) from a checkout whose origin names no GitHub repository: refused" [ "$RC" = 1 ]
+RC=0; OUT=$(cd "$WK2" && source "$HELPER" && records_ref_check "$PLAIN_COPY" 10 "$WK2" 2>/dev/null) || RC=$?
+check "a copy bound to this checkout's non-GitHub origin: origin/main" [ "$RC:$OUT" = "0:origin/main" ]
+WK3="$T/wk3"
+git clone -q "$PLAIN" "$WK3" 2>/dev/null
+git -C "$WK3" remote set-url origin "$T/another-plain.git"
+RC=0; ERR=$(cd "$WK3" && source "$HELPER" && records_ref_check "$PLAIN_COPY" 10 "$WK3" 2>&1 >/dev/null) || RC=$?
+check "the same copy from a checkout with another non-GitHub origin (same issue number): refused" [ "$RC" = 1 ]
+C_NOREF=$(mkcopy "issue=10 repo=acme/lib ref=origin/ commit=0")
+RC=0; OUT=$(cd "$WK" && source "$HELPER" && records_ref_check "$C_NOREF" 10 "$WK" 2>/dev/null) || RC=$?
+check "a marker with ref=origin/ (no branch): refused" [ "$RC:$OUT" = "1:" ]
+RC=0; OUT=$(cd "$PKG/lib" && source "$HELPER" && records_ref_check "$COPY" 10 "$PKG/lib" 2>/dev/null) || RC=$?
+check "from the package worktree, a copy for the manifest's repository: accepted" [ "$RC:$OUT" = "0:origin/main" ]
+RC=0; (cd "$WK" && source "$HELPER" && records_ref_check "$STRAY/progress.md" 10 "$WK" >/dev/null 2>&1) || RC=$?
+check "a stray folder with no marker: refused" [ "$RC" = 1 ]
+RC=0; (cd "$WK" && source "$HELPER" && records_ref_check "$D/nested/.agent/work-plans/issue-10/progress.md" 10 "$WK" >/dev/null 2>&1) || RC=$?
+check "records nested below the copy's root: refused" [ "$RC" = 1 ]
 
 # review_progress.sh sources: the path shape keeps coverage checks working.
 echo "TEST: review_progress.sh sources reads the copy's path shape"
@@ -569,6 +689,58 @@ git -C "$WK" remote set-url origin "$ORIGIN"
 check "an unreachable HTTPS origin with a token: exit 4" [ "$RC" = 4 ]
 check "the message names the host" grep -q "https://127.0.0.1:1/acme/lib.git" <<<"$ERR"
 check "the message does not print the token" bash -c '! grep -q "s3cr3t" <<<"$1"' _ "$ERR"
+
+# ---- a backport branch reads the source's folder on origin ----
+echo "TEST: from a backport branch, the source timeline is read from the issue's own folder"
+WKB="$T/wkb"
+git clone -q -b jazzy "$ORIGIN" "$WKB" 2>/dev/null
+git -C "$WKB" checkout -q -b feature/issue-20-backport-jazzy
+printf '6 rolling 2026-02-01T00:00:00Z acme/lib\n' | pr_json
+D=$(newdir)
+RC=0
+OUT=$(cd "$WKB" && source "$HELPER" && records_ref_file 20 progress --into "$D" 2>"$T/err") || RC=$?
+check "backport branch with no records: found at origin/rolling" [ "$RC:${OUT%%$'\t'*}" = "0:origin/rolling" ]
+check "backport branch: the copy is the source's issue-20/progress.md" grep -q "rolling v2" "$D/.agent/work-plans/issue-20/progress.md"
+# The source's folder merged into the backport branch is not this branch's
+# own timeline: the lookup still goes to origin.
+mkdir -p "$WKB/.agent/work-plans/issue-20"
+echo "# merged-in source timeline" > "$WKB/.agent/work-plans/issue-20/progress.md"
+D=$(newdir)
+RC=0
+OUT=$(cd "$WKB" && source "$HELPER" && records_ref_file 20 progress --into "$D" 2>"$T/err") || RC=$?
+check "backport branch holding issue-20/progress.md but no backport folder: not local, origin/rolling" [ "$RC:${OUT%%$'\t'*}" = "0:origin/rolling" ]
+mkdir -p "$WKB/.agent/work-plans/issue-20/backport-jazzy"
+echo "# backport timeline" > "$WKB/.agent/work-plans/issue-20/backport-jazzy/progress.md"
+D=$(newdir)
+RC=0
+OUT=$(cd "$WKB" && source "$HELPER" && records_ref_file 20 progress --into "$D" 2>"$T/err") || RC=$?
+check "backport branch with its own backport folder: local, that file" \
+    [ "$RC:$OUT" = "0:$(printf 'local\t%s' "$WKB/.agent/work-plans/issue-20/backport-jazzy/progress.md")" ]
+# A backport folder that is a symbolic link to the issue's own folder would
+# read the source timeline as this branch's own: refused, as the merge gate
+# refuses it, and nothing is copied or fetched.
+rm -rf "$WKB/.agent/work-plans/issue-20/backport-jazzy"
+ln -s . "$WKB/.agent/work-plans/issue-20/backport-jazzy"
+rm -f "$WKB/.git/FETCH_HEAD"
+D=$(newdir)
+RC=0
+OUT=$(cd "$WKB" && source "$HELPER" && records_ref_file 20 progress --into "$D" 2>"$T/err") || RC=$?
+ERR=$(cat "$T/err")
+check "backport folder that is a symlink to the issue's folder: refused (1), not local" [ "$RC:$OUT" = "1:" ]
+check "... the message names the link" grep -q "backport-jazzy in $WKB is a symlink" <<<"$ERR"
+check "... nothing copied or fetched" [ "$(ls -A "$D"):$([ -e "$WKB/.git/FETCH_HEAD" ] && echo fetched)" = ":" ]
+# The file itself a symbolic link: refused the same way.
+rm -f "$WKB/.agent/work-plans/issue-20/backport-jazzy"
+mkdir -p "$WKB/.agent/work-plans/issue-20/backport-jazzy"
+ln -s ../progress.md "$WKB/.agent/work-plans/issue-20/backport-jazzy/progress.md"
+D=$(newdir)
+RC=0
+OUT=$(cd "$WKB" && source "$HELPER" && records_ref_file 20 progress --into "$D" 2>"$T/err") || RC=$?
+ERR=$(cat "$T/err")
+check "backport progress.md that is a symlink: refused (1)" [ "$RC" = 1 ]
+check "... the message names the file" grep -q "backport-jazzy/progress.md in $WKB is a symlink" <<<"$ERR"
+rm -rf "$WKB/.agent/work-plans/issue-20/backport-jazzy"
+pr_json </dev/null
 
 # ---- the wrapper ----
 echo "TEST: records_ref_file.sh"

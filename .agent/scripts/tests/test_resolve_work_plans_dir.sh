@@ -343,6 +343,85 @@ test_records_lookup() {
         "$pkg/lib/.agent/work-plans/issue-77" "$out"
 }
 
+# ---- Test: a backport branch's records folder (issue 520) ----
+# records_dir answers issue-<N>/backport-<slug>/ on
+# feature/issue-<N>-backport-<base> (prefix case ignored; <slug> is <base>
+# in lower case with every / as ~, so no two bases share a folder), and
+# issue-<N>/ on every other branch; records_issue_dir is the issue's own
+# folder on any branch; progress_append.sh writes into the backport folder
+# and never creates issue-<N>/progress.md there; _bookkeeping.sh's
+# issue-<N>/* pattern covers the subfolder.
+# shellcheck disable=SC1090 # HELPER is fixed above; each case sources it in a subshell
+test_records_backport_dir() {
+    echo "TEST: records_dir on a backport branch (issue 520)"
+
+    local repo out rc
+    repo=$(make_temp_repo "issue-workspace-88-bp" "feature/issue-88-backport-jazzy")
+    out=$( source "${HELPER}" && records_dir 88 "$repo" )
+    assert_eq "records_dir on feature/issue-N-backport-jazzy is issue-N/backport-jazzy" \
+        "$repo/.agent/work-plans/issue-88/backport-jazzy" "$out"
+    out=$( source "${HELPER}" && records_file 88 progress "$repo" )
+    assert_eq "records_file follows it" \
+        "$repo/.agent/work-plans/issue-88/backport-jazzy/progress.md" "$out"
+    out=$( source "${HELPER}" && records_issue_dir 88 "$repo" )
+    assert_eq "records_issue_dir is the issue's own folder on a backport branch" \
+        "$repo/.agent/work-plans/issue-88" "$out"
+
+    git -C "$repo" checkout -q -b Feature/Issue-88-Backport-release/Jazzy
+    out=$( source "${HELPER}" && records_dir 88 "$repo" )
+    assert_eq "case ignored in the branch form, base in lower case, / as ~" \
+        "$repo/.agent/work-plans/issue-88/backport-release~jazzy" "$out"
+    git -C "$repo" checkout -q -b feature/issue-88-backport-release-jazzy
+    out=$( source "${HELPER}" && records_dir 88 "$repo" )
+    assert_eq "release-jazzy and release/jazzy get different folders" \
+        "$repo/.agent/work-plans/issue-88/backport-release-jazzy" "$out"
+    out=$( source "${HELPER}" && records_backport_sub 88 "FEATURE/ISSUE-88-BACKPORT-Release/JAZZY" )
+    assert_eq "records_backport_sub from the name alone: prefix at its fixed length, base lowered" \
+        "/backport-release~jazzy" "$out"
+    out=$( source "${HELPER}" && records_backport_sub 88 "feature/issue-88-fix" )
+    assert_eq "records_backport_sub on an ordinary branch prints nothing" "" "$out"
+
+    git -C "$repo" checkout -q -b feature/issue-88-backport-
+    out=$( source "${HELPER}" && records_dir 88 "$repo" )
+    assert_eq "an empty base is no backport branch" "$repo/.agent/work-plans/issue-88" "$out"
+    git -C "$repo" checkout -q -b feature/issue-88-backports-fix
+    out=$( source "${HELPER}" && records_dir 88 "$repo" )
+    assert_eq "feature/issue-N-backports-... is no backport branch" "$repo/.agent/work-plans/issue-88" "$out"
+    git -C "$repo" checkout -q -b feature/issue-888-backport-jazzy
+    rc=0; out=$( source "${HELPER}" && records_dir 88 "$repo" 2>&1 ) || rc=$?
+    assert_eq "another issue's backport branch: the issue's folder, not a backport folder" \
+        "0:$repo/.agent/work-plans/issue-88" "$rc:$out"
+    git -C "$repo" checkout -q -b feature/issue-88
+    out=$( source "${HELPER}" && records_dir 88 "$repo" )
+    assert_eq "an ordinary issue branch is unchanged" "$repo/.agent/work-plans/issue-88" "$out"
+
+    # The write rule accepts the backport branch, and progress_append.sh
+    # lands in the backport folder.
+    git -C "$repo" checkout -q -b feature/issue-88-backport-jazzy-2
+    git -C "$repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+    rc=0; out=$( source "${HELPER}" && records_path --write "$repo/.agent/work-plans/issue-88/backport-jazzy-2/progress.md" "$repo" 2>&1 ) || rc=$?
+    assert_eq "records_path --write accepts the backport folder on its branch" "0" "$rc"
+    rc=0
+    out=$(cd "$repo" && printf '## Checkpoint\n**Status**: complete\n**When**: 2026-12-10 10:00 -05:00\n**By**: t (m)\n**Decided-by**: owner\n**After**: merge\n**Decision**: proceed\n' \
+        | AGENT_NAME=t AGENT_EMAIL=t@t GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t \
+          bash "${RS_WS}/.agent/scripts/progress_append.sh" 88 2>&1) || rc=$?
+    assert_eq "progress_append.sh on a backport branch (rc)" "0" "$rc"
+    assert_eq "the entry lands in issue-N/backport-<base>/progress.md" "yes" \
+        "$([[ -f "$repo/.agent/work-plans/issue-88/backport-jazzy-2/progress.md" ]] && echo yes || echo no)"
+    assert_eq "issue-N/progress.md is not created on the backport branch" "no" \
+        "$([[ -e "$repo/.agent/work-plans/issue-88/progress.md" ]] && echo yes || echo no)"
+    assert_eq "the commit holds only the backport folder's file" \
+        ".agent/work-plans/issue-88/backport-jazzy-2/progress.md" \
+        "$(git -C "$repo" show --name-only --format= HEAD)"
+
+    # The merge gate's bookkeeping pattern covers the subfolder.
+    local from to
+    from=$(git -C "$repo" rev-parse HEAD~1)
+    to=$(git -C "$repo" rev-parse HEAD)
+    rc=0; out=$( source "${RS_WS}/.agent/scripts/_bookkeeping.sh" && _review_bookkeeping_between "$repo" "$from" "$to" 88 2>&1 ) || rc=$?
+    assert_eq "_bookkeeping.sh's issue-N/* covers issue-N/backport-<base>/progress.md" "0" "$rc"
+}
+
 # ---- Test: the ownership step and the home lookup (issue 726) ----
 # A sandbox workspace (a git repository holding copies of the helper, the
 # registry helpers and the project types, with its own projects.local),
@@ -658,6 +737,58 @@ test_direct_execution_refused() {
     assert_contains "error mentions 'must be sourced'" "must be sourced" "$stderr"
 }
 
+# ---- Test: a copy's origin binding (issue 520, round 2) ----
+# The binding hashes origin's URL with a token dropped and a relative path
+# made absolute against the checkout, with SHA-256 whatever the
+# repository's object format.
+binding_of() {  # <dir>: _wpd_origin_binding there, in this subshell
+    # shellcheck source=../_resolve_work_plans_dir.sh
+    source "${HELPER}" && _wpd_origin_binding "$1"
+}
+
+test_origin_binding() {
+    echo "TEST: _wpd_origin_binding normalizes origin's URL and hashes it with SHA-256"
+    local a b c d e bind_a bind_b bind_sub bind_tok bind_plain bind_s1 bind_s256 key
+    a=$(make_temp_repo "bind-a/clone" "main")
+    b=$(make_temp_repo "bind-b/clone" "main")
+    mkdir -p "$a/sub"
+    git -C "$a" remote add origin ../x.git
+    git -C "$b" remote add origin ../x.git
+    bind_a=$(binding_of "$a")
+    bind_b=$(binding_of "$b")
+    bind_sub=$(binding_of "$a/sub")
+    key="$(cd "$a" && pwd -P)/../x.git"
+    assert_eq "a relative origin hashes the path made absolute against the checkout" \
+        "origin-$(printf '%s' "$key" | sha256sum | cut -d' ' -f1)" "$bind_a"
+    assert_eq "the same relative origin from a subfolder of the checkout: the same binding" "$bind_a" "$bind_sub"
+    if [[ "$bind_a" != "$bind_b" ]]; then
+        echo "  PASS: the same relative origin in clones at different places: different bindings"; PASS=$((PASS + 1))
+    else
+        echo "  FAIL: the same relative origin in clones at different places: different bindings ($bind_a)"; FAIL=$((FAIL + 1))
+    fi
+    c=$(make_temp_repo "bind-c" "main")
+    git -C "$c" remote add origin "https://user:s3cr3t@git.example.org/acme/x.git"
+    bind_tok=$(binding_of "$c")
+    git -C "$c" remote set-url origin "https://git.example.org/acme/x.git"
+    bind_plain=$(binding_of "$c")
+    assert_eq "an https origin with a token: the same binding as without it" "$bind_plain" "$bind_tok"
+    git -C "$c" remote set-url origin "git@git.example.org:acme/x.git"
+    assert_eq "an scp-form origin is hashed as written" \
+        "origin-$(printf '%s' "git@git.example.org:acme/x.git" | sha256sum | cut -d' ' -f1)" \
+        "$(binding_of "$c")"
+    d=$(make_temp_repo "bind-s1" "main")
+    git -C "$d" remote add origin "/srv/git/x.git"
+    bind_s1=$(binding_of "$d")
+    e="${TMP_ROOT}/bind-s256"
+    if git init -q --object-format=sha256 -b main "$e" 2>/dev/null; then
+        git -C "$e" remote add origin "/srv/git/x.git"
+        bind_s256=$(binding_of "$e")
+        assert_eq "a SHA-256 repository gives the same binding as a SHA-1 one" "$bind_s1" "$bind_s256"
+    fi
+    git -C "$a" remote remove origin
+    assert_eq "no origin: none" "none" "$(binding_of "$a")"
+}
+
 # ---- Run all tests ----
 echo "=== _resolve_work_plans_dir.sh tests ==="
 echo ""
@@ -673,7 +804,9 @@ test_rule2b_refuses_outside_worktree
 test_rule2b_number_boundary
 test_mismatched_env_still_refuses_in_matching_dir
 test_records_lookup
+test_records_backport_dir
 test_records_owner
+test_origin_binding
 test_direct_execution_refused
 
 echo ""

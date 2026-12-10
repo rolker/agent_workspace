@@ -387,7 +387,11 @@ while IFS= read -r w; do
     fi
     f=""
     while IFS= read -r d; do
-        [ -n "$d" ] && [ -f "$d/.agent/work-plans/issue-$issue/progress.md" ] && { f="$d/.agent/work-plans/issue-$issue/progress.md"; break; }
+        # The records lookup names the file (a backport branch keeps its
+        # own, issue-<N>/backport-<slug>/progress.md); never a built path.
+        [ -n "$d" ] || continue
+        rf="$("$WS_ROOT/.agent/scripts/records_file.sh" "$issue" progress "$d" 2>/dev/null)" || continue
+        [ -f "$rf" ] && { f="$rf"; break; }
     done <<< "$dirs"
     if [ -n "$f" ]; then
         latest="$(python3 "$WS_ROOT/.agent/scripts/progress_read.py" "$f" 2>/dev/null | python3 -c '

@@ -160,15 +160,20 @@ reviews, comments, or prior entries" and stop only if both sides are empty.
 is one source; the issue's own `progress.md` is the other. `<issue>` is
 the issue number resolved from the PR head branch (`feature/issue-<N>`),
 not the PR number. One call, run from the PR's worktree, correlates both
-sides by head SHA. The timeline is the one step 7 persists to,
-`<worktree>/.agent/work-plans/issue-<issue>/progress.md` (not the
-main checkout's, which does not carry an in-flight branch's timeline):
+sides by head SHA. The timeline is the one step 7 persists to, the PR
+worktree's file as the records lookup names it (`records_file.sh`:
+`<worktree>/.agent/work-plans/issue-<issue>/progress.md`, or on a backport branch
+`feature/issue-<issue>-backport-<base>` its own
+`issue-<issue>/backport-<slug>/progress.md`), never a path built by hand
+and never the main checkout's, which does not carry an in-flight branch's
+timeline:
 
 ```bash
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
+PF="$($WS_ROOT/.agent/scripts/records_file.sh <issue> progress)" \
+  || { echo "STOP: the records lookup refused this checkout (see above)"; exit 1; }
 $WS_ROOT/.agent/scripts/review_progress.sh sources --head <head_sha> \
-    --reviews <saved fetch_pr_reviews.json> \
-    --progress "$(git rev-parse --show-toplevel)/.agent/work-plans/issue-<issue>/progress.md"
+    --reviews <saved fetch_pr_reviews.json> --progress "$PF"
 ```
 
 It prints JSON with `local_findings` (unchecked findings, never the
@@ -194,8 +199,9 @@ may touch only this issue's work-plan directory, `ROADMAP.md`,
 setting names (in a checkout of the project root's own repository) — the
 merge gate's shared rule (`_bookkeeping.sh`). So the loop's own `## Checkpoint` / review commits no
 longer age a review out. The issue number comes from the canonical
-`--progress` path (one ending `/.agent/work-plans/issue-<N>/progress.md`); the file may
-be stored outside the target repository. Nothing is fetched.
+`--progress` path (one ending `/.agent/work-plans/issue-<N>/progress.md` or
+`/.agent/work-plans/issue-<N>/backport-<slug>/progress.md`, the shapes
+`records_file.sh` prints); the file may be stored outside the target repository. Nothing is fetched.
 
 Each retained local finding includes its original `sha`, `covers_head: true`,
 and `coverage` (`exact` or `bookkeeping`). For bookkeeping coverage, report

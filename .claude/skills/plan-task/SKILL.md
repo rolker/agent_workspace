@@ -545,8 +545,11 @@ misalignment between the plan and the PR. If drift becomes a recurring
 finding across multiple PRs, that's a signal the rule needs more teeth,
 not that the rule is wrong.
 
-The plan path under this rule is `$WS_ROOT/.agent/work-plans/issue-<N>/plan.md`
-(the local convention; upstream uses `PLAN_ISSUE-<N>.md`). `review-plan`
+The plan path under this rule is the one the records lookup names
+(`records_file.sh <N> plan`, as step 4's resolver does):
+`<checkout>/.agent/work-plans/issue-<N>/plan.md`, or on a backport branch its own
+`issue-<N>/backport-<slug>/plan.md` (the local convention; upstream uses
+`PLAN_ISSUE-<N>.md`). `review-plan`
 already supports `--issue` / file-path forms, so it reads the live plan
 file rather than the snapshotted PR body — inline plan edits stay
 visible to plan review without further wiring.

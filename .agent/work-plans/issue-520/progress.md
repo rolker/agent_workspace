@@ -562,3 +562,480 @@ No pull-request reviews or conversation comments on the PR (no Copilot review re
 **Decision**: merge
 
 "Yes" (owner, 2026-12-09, to "Merge the backport-fix part 1 pull request (#744) into main?"). Part 1 of issue 520; the issue stays open for part 2.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 15:37 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (step 13: part 1 merged as PR 744; the plan's part 2 must answer the second plan review's open part-2 findings and the deferrals part 1 handed on)
+**After**: plan
+**Decision**: revise
+
+Revise part 2: every timeline writer still writes progress.md; the owner's merge is recorded as a Checkpoint. Also take up what part 1 deferred to part 2: the marker names the repository, not only the issue number; a NOT_FOUND from the closing-PR query gives a definite answer; the next-on-a-fixture test of the no-folder route.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-09 15:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `abe734eb`
+
+Part 2 revision after part 1 merged (PR 744, marked delivered). Every timeline writer still writes progress.md: on a feature/issue-N-backport-<base> branch records_dir names issue-N/backport-<base>/, so writers follow without change (merge_pr.sh's hand-built _gate_rel and cross_model_review.sh's override move to records_dir), and none writes the read-only copy. The owner's merge is a Checkpoint, not a Merge entry. Part 1 deferrals: the marker carries repo= and the guard and next --read-from check it; an issue-level NOT_FOUND with the repository resolved is exit 3, everything else stays exit 4; run-issue runs records_ref_file before next (next keeps no gh call) and next is tested on fixtures; the SSH-alias refusal stays, with an owner question. Backport worktree directory and --backport lookup answer the second review's finding 2.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-09 15:44 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #520 — The review loop cannot backport a merged fix to a second branch
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `abe734eb`
+**Branch**: `feature/issue-520`
+**Serves**: Quality of the work and Trust, control and information, under `docs/design.md#review-loop-and-timeline` and `docs/design.md#merge-gate` (both goals under README.md#workspace-goals, lines 33 and 50; both anchors in docs/design.md, lines 935 and 1079)
+
+Third plan review: part 2 (steps 8-18) after part 1 merged as PR 744. Part 1's summary in the plan matches main (`records_ref_file` at `_resolve_work_plans_dir.sh` 671, marker `.agent/records-ref`, the three `records_file` calls in `dispatch_phase.sh` 554/705/980 unchanged). The second review's part-2 findings are answered. The must-fix below is new: it comes from what the merge gate actually enforces today.
+
+### Earlier findings and deferrals, checked against the code
+
+| Item | Answered? |
+|---|---|
+| R2 #1: every writer still writes progress.md, none reaches the copy | Yes. Step 8 moves `records_dir` on a `feature/issue-N-backport-<base>` branch to `issue-N/backport-<base>/`; `progress_append.sh` (100), `review_progress.sh` (168, 337, 375) and `dispatch_phase.sh` (554, 560, 705, 980) all go through `records_dir`/`records_file`, so they follow without change. The hand-built `_gate_rel` (`merge_pr.sh` 1390) and `cross_model_review.sh`'s override are named for change. `records_path --write` refuses the copy (part 1). The acceptance test asserts no `issue-N/progress.md` on the backport branch. |
+| R2 #1: owner's merge is a Checkpoint | Yes (step 10; the `## Merge` claim withdrawn). |
+| R2 #2: worktree lookup | Yes. Directory `<DIR_PREFIX>-backport-<slug>`; `find_worktree_by_issue`'s glob `issue-*-<N>` (`_worktree_helpers.sh` 446) does not match it; `--backport` on dispatch, enter, remove; `merge_pr.sh` left alone (`find_worktree_for_branch`, 340). |
+| Deferral: marker names the repository | Yes (step 16, `repo=`; old-form marker refused from a package worktree). |
+| Deferral: NOT_FOUND | Yes (issue-level NOT_FOUND with `nameWithOwner` matching is exit 3; all else exit 4). |
+| Deferral: `next` on a fixture | Yes (step 15, logging `gh` stub, missing origin; replaces the grep). |
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Concern | About 25 files: 12 scripts (one new), 7 suites (one new), 5 docs. Past one reviewable pull request; split (finding 2). |
+| Issue alignment | Good | The issue's "Wanted" first option, with the owner's roadmap line (docs/roadmap.md 68). Host decisions listed for veto. |
+| File targeting | Good | Writers and readers named with lines that match main (merge_pr.sh "~1164" for condition (a) is stale: the gate text is at 1234 and the check at 1449; note). |
+| Consequences | Needs work | `merge_pr.sh`'s other steps on a backport PR (roadmap update, Step 1 ~1155, would tick issue N on the base's roadmap for a workspace backport) are not in the table (finding 4). |
+| Principle alignment | Concern | "Only what's needed": the patch-id acceptance changes no merge outcome today (finding 1). |
+| ADR compliance | Good | 0013 addendum, 0017 design sections, 0002, 0010. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Principle alignment / must-fix]** The patch-id acceptance (step 14) changes no merge anywhere today. The gate enforces only workspace PRs (`merge_pr.sh` 1244: "project/package PRs stay report-only until #265 settles", 2063), and the workspace runs no CI on pull requests, so a workspace backport is always refused to a normal review. The motivating project (its `ci.yml` runs on `pull_request` into `jazzy`, checked) is a package PR, so the gate there is report-only: acceptance only turns a `## Merge (report-only)` "would have refused" into "would have accepted", while `merge_pr.sh` already waits for that CI (`ci_wait`). Drop step 14's acceptance from part 2 and open a follow-up tied to project enforcement; keep `backport.sh` recording Source-Commits with patch-ids so the later gate has its evidence. If it is kept, it also needs finding 3.
+2. **[Scope / should-fix]** Split part 2. Suggested: part 2a = steps 8-10 and 16, plus step 15's `next` fixture tests and the run-issue fallback read (records folder, writers, `_gate_rel`, marker, NOT_FOUND, `--read-from` and `action=backport`); part 2b = steps 11-13 and 17 (worktree `--backport`, `backport.sh`, `## Backport` entry, acceptance test), with docs (18) split to match. Each is mergeable alone: 2a changes no route for an ordinary branch.
+3. **[Approach / must-fix if step 14 stays]** The gate as written accepts a backport of a source that was itself merged unreviewed. Nothing checks that the source PR passed review: this very timeline opens with `## Merge (unreviewed)` for PR 716, and a project source merged under report-only may have no review at all. The gate (and `backport.sh`) must require the source timeline's review to cover the source head and no `## Merge (unreviewed|report-only)` refusal for that PR. It must also recompute the source's commits from the source PR's merge commit (same repository, closing or "Part of" issue N), never from the entry's `**Source-Commits**`, which the backport branch writes itself.
+4. **[Consequences / should-fix]** On a backport PR, `merge_pr.sh` Step 1 runs `update_roadmap.sh --issue N` in the backport worktree (package PRs skip it). For a workspace backport that marks issue N on the base branch's roadmap. Say what a backport PR does at Step 1 (skip, as for package PRs, is the plain answer) and test it.
+5. **[Approach / note]** `git patch-id --stable` hashes context lines, so a pick onto a branch whose surrounding lines differ (the usual distro-branch case) does not match and is refused. That is the safe side, but the short route may rarely fire. When the gate is built, say which diff is compared and test a pick with changed context.
+6. **[Open questions / note]** The SSH-alias question is answered by the host's check (every clone in the project root has an `https://github.com` origin; the one SSH alias is a file share), so it can leave the owner's list; the refusal blocks no known checkout. The three host decisions (folder `issue-N/backport-<base>/`, reserved branch form, squash/rebase sources to normal review) are sound: the folder avoids add/add and needs no writer change; the reserved form is needed because `_wpd_checkout_is_issue` already treats it as issue N's branch; refusing squash/rebase keeps the commit match one to one.
+
+### Summary
+
+Part 2 answers the second review's findings and part 1's deferrals at code level. It is too large for one pull request, and its riskiest piece, the patch-id gate, buys nothing today: the workspace has no PR CI and project merges are report-only. Split part 2, defer the gate (or add the source-review check if kept), and settle the roadmap step for a backport PR.
+
+### Recommended Actions
+
+- [ ] Drop step 14's acceptance from part 2 (follow-up issue tied to project gate enforcement), or keep it with the source-review and recomputed-commits checks.
+- [ ] Split part 2 into 2a (steps 8-10, 16, `next` fixture tests and fallback read) and 2b (steps 11-13, 17).
+- [ ] Say what `merge_pr.sh` Step 1 (roadmap) does on a backport PR, with a test.
+- [ ] Remove the answered SSH-alias question; fix the "~1164" reference.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-09 15:44 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (part-2 plan review needs-work; second host revise in a row, so the next plan answer is the owner's)
+**After**: plan
+**Decision**: revise
+
+Revise per the Plan Review at fc85c337: drop the patch-id merge gate from part 2 (merge_pr.sh enforces the gate only for workspace PRs, which have no CI, and a project PR's gate is report-only, so it changes no merge today); keep backport.sh recording the source PR, its commits and their patch-ids in the ## Backport entry as evidence for a later gate, and name that follow-up (tied to project gate enforcement, issue 265) without opening it. The owner's roadmap line ("CI as its check, the owner's merge recorded") is still met: merge_pr.sh waits for CI and the merge is a Checkpoint. Split part 2 into 2a (records_dir and next routing, run-issue reading the fallback, next fixture tests; no route change for an ordinary branch) and 2b (worktree --backport, backport.sh, the ## Backport entry, acceptance test), docs split to match. Say that merge_pr.sh Step 1's roadmap update is skipped on a backport PR, with a test. Refresh the merge_pr.sh line citations. Drop the SSH-alias question (no project clone on this machine uses an alias). The three host decisions (folder, branch form, squash/rebase to normal review) stand.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-09 15:46 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `d9f1c8b9`
+
+Revised per the Plan Review at fc85c337 and the host checkpoint. Part 2 is split: 2a (records_dir per backport branch with every writer following, merge_pr.sh's hand-built record paths via records_dir, marker repo=, NOT_FOUND exit 3, run-issue reads the fallback before next, next --read-from answering backport, next tested on fixtures; ordinary branches unchanged) and 2b (worktree --backport, backport.sh, the ## Backport entry with source PR, commits and patch-ids, merge_pr.sh skipping Step 1's roadmap update on a backport PR and requiring CI that ran when no review stands in, acceptance test), each its own pull request; 2b closes the issue. The patch-id merge gate is dropped and named as a follow-up tied to issue 265, not opened. SSH-alias question dropped; merge_pr.sh citations refreshed.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-09 15:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #520 — The review loop cannot backport a merged fix to a second branch
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `d9f1c8b9`
+**Branch**: `feature/issue-520`
+**Serves**: Quality of the work and Trust, control and information, under `docs/design.md#review-loop-and-timeline` and `docs/design.md#merge-gate` (unchanged from the last review, anchors checked there)
+
+Fourth plan review: the revision after the Plan Review at fc85c337 and the host's revise Checkpoint. Every item of that checkpoint is answered; nothing below changes the plan's shape. The next plan answer is the owner's, so the findings are suggestions implementation can settle, plus the cost of the new CI rule for his decision.
+
+### Earlier findings, checked
+
+| Item (fc85c337 / checkpoint) | Answered? |
+|---|---|
+| #1 drop the patch-id gate, keep the evidence | Yes. No gate step remains; step 11 records `**Source-Commits**` with `git patch-id --stable`; the follow-up is named, tied to issue 265, not opened, and carries #3 (source review checked, commits recomputed from the merge commit) and #5 (context-line test). Rejected list says why. |
+| #2 split into 2a / 2b | Yes. 2a = steps 1-8 (records folder, writers, marker, NOT_FOUND, run-issue fallback read, `--read-from`, fixtures, docs); 2b = 9-14. 2a ships alone: no 2a step creates a backport branch, and an ordinary branch's `records_dir` answer is unchanged. |
+| #4 roadmap step on a backport PR | Yes. Step 12: Step 1 (`merge_pr.sh` 1154) skipped with a message, tested on a workspace fixture. |
+| #6 SSH-alias question removed | Yes (kept as a "not a question" line). |
+| Line citations | Checked against this branch (scripts equal `origin/main` 147cc033): `merge_pr.sh` 340, 1154, 1244, 1390, 1589, 1597-1601, 1671, 1681, 1800-1801, 1822-1823, 2624 all match, and grep finds no other hand-built `issue-${ISSUE_NUM}` path in it. `_resolve_work_plans_dir.sh` 643/671, `progress_append.sh` 100, `review_progress.sh` 168/337/339/375/498, `dispatch_phase.sh` 375/554/560/705/980, `cross_model_review.sh` 737, `_bookkeeping.sh` 239, `progress_read.py` 67, `_worktree_helpers.sh` 446, `test_records_ref_fallback.sh` 398-401 match. One miss: finding 3. |
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | 2a: 5 scripts, 4 suites, 3 docs; 2b: 1 new script plus 7, 5 suites, 4 docs. Each is one reviewable PR. |
+| Issue alignment | Good | The owner's roadmap line (CI as the check, merge recorded as a Checkpoint) is met in 2b; 2b closes the issue. |
+| File targeting | Needs work | Skill texts that hand-build the progress path are missing (finding 2); one cited check does not exist (finding 3). |
+| Consequences | Good | Table covers records_dir, `next`, marker, merge_pr.sh, worktree naming, entry type; follow-up named. |
+| Principle alignment | Good | "Only what's needed": the gate that changes no merge is gone. "Test what breaks": `next` on fixtures, acceptance asserts no `issue-N/progress.md` on the backport branch. |
+| ADR compliance | Good | 0013 addendum (2b), 0017 design sections per part, 0002, 0010. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Approach / suggestion] The interim `action=backport` is sensible, but give the stop an exit, and say the offline case.** Before 2a, an issue whose records sit only on another branch gets `review-issue` and starts a second, unlinked timeline; a stop is strictly better, and emitting the token now lets 2a test it and 2b add one step. Two things to settle in run-issue's text: (a) the stop should offer the owner "treat as new work here" (run `next` without `--read-from`, i.e. `review-issue`); otherwise, until 2b, a reopened issue that needs a fresh fix on another branch has no way into the loop, since every start without a local `progress.md` re-reads the fallback. (b) Step 6's exit 4 → stop applies to every new issue's first start: offline, with `gh` failing, or a fetch error, run-issue now stops where it used to answer `review-issue`. That is a route change for an ordinary branch, contrary to 2a's heading. It is the safe side; say it in the plan/design and give that stop the same "start as new" choice.
+2. **[File targeting / suggestion] Skill texts that pass a hand-built `--progress` path.** `triage-reviews/SKILL.md` 171 (and the canonical-path rule at 197) and `address-findings/SKILL.md` 97 pass `$(git rev-parse --show-toplevel)/.agent/work-plans/issue-<N>/progress.md`; on a backport branch that names the source's folder (absent there, or, after a later merge, the wrong timeline). 2b's CI rule sends an unreviewed backport through `review-code`, so triage and address-findings do run there. Have them take the path from `records_file` (or `records_path`), in 2a with the folder change; `review-code/SKILL.md` 773 and `sitrep/SKILL.md` 390 (a backport worktree's timeline is invisible to sitrep) belong to the same sweep.
+3. **[File targeting / note] `progress_read.py` has no path-derived issue check.** It takes the issue from the file's frontmatter (`parse_progress`, 317-321); the only path regex is `review_progress.sh` 498. Drop it from step 2 or name what was meant. Separately, `_bookkeeping.sh` 239's `issue-${issue}/*` is a git pathspec, where `*` crosses `/`, so the subfolder is likely covered already; step 2's assertion settles it.
+4. **[Approach / for the owner] The new CI rule (2b step 12) is sound; its costs.** Sound because it is the roadmap line itself: without a review, CI is the only check, so a merge with no CI is a merge with no check. Where it bites: a workspace backport is already refused by the enforced gate, so the rule matters only for project backports and for `--force-unreviewed`, which overrides it. Costs: (a) it is the first refusal `merge_pr.sh` enforces on a project PR before issue 265 settles (project gates are otherwise report-only), narrow to the reserved branch form; (b) it overrides the owner's own `ci_wait=never` root setting for backports; (c) a project whose CI does not run on PRs into the backport base (workflow `on:` limited to the default branch) gets `no-ci` or `never-registered` and every backport there goes to `review-code`; (d) the existing refusal texts point at `--no-wait` and `ci_wait=never` (`merge_pr.sh` near 2636-2650), which the rule now refuses, so those messages need a backport variant; (e) "CI ran" counts any check run, so a lone bot check would satisfy it; implementation should say which checks count (all registered checks on the target SHA succeeded, at least one) and test the `never-registered` and `timeout` results too.
+5. **[Approach / note] 2a without 2b leaves `action=backport` documented as a stop.** Fine as long as 2a's run-issue and design text say plainly that 2b adds the step, so a reader of main between the two PRs is not told of a route that does nothing.
+
+### Summary
+
+The revision does what the checkpoint asked: gate dropped with its evidence kept and its follow-up spelled out, part 2 split so 2a ships alone, Step 1's roadmap skip planned and tested, citations accurate except one. Ready for implementation of 2a; the suggestions (an escape from the interim and offline stops, and the skills' hand-built progress paths) fit inside 2a without changing its shape. The CI rule is sound; the owner should accept it knowing it is the first enforced refusal on project PRs and that it overrides `ci_wait=never` for backports.
+
+### Recommended Actions
+
+- [ ] run-issue's backport and exit-4 stops offer "start as new work here"; state the exit-4 route change (finding 1).
+- [ ] Route `triage-reviews` and `address-findings`' `--progress`, `review-code` 773 and `sitrep` 390 through the records lookup (finding 2).
+- [ ] Drop or correct the `progress_read.py` path-check citation (finding 3).
+- [ ] Owner: approve or veto the CI rule with costs (a)-(e) in view; implementation adjusts the `--no-wait`/`ci_wait=never` hints and defines which checks count (finding 4).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 06:34 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: plan
+**Decision**: proceed
+**Owner's words**: "Yes" (to "proceed with the backport part 2 plan, and adopt the backport CI rule?")
+
+Directions for implementation, from the plan review's suggestions the owner accepted with the plan:
+- run-issue's backport stop and its exit-4 stop (offline, gh failing, fetch error) offer "start as new work here"; the exit-4 route change for a new issue's first start is stated in run-issue and the design (review finding 1).
+- triage-reviews and address-findings take their --progress path from the records lookup; review-code (~773) and sitrep (~390) go through it too (finding 2).
+- Drop or correct the progress_read.py path-check citation (finding 3).
+- The backport CI rule (2b) is adopted: "CI ran" means at least one check registered on the target commit and every one succeeded; the --no-wait and ci_wait=never refusal texts get a backport variant; never-registered and timeout are tested (finding 4).
+- 2a's run-issue and design text say plainly that 2b adds the backport step (finding 5).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-10 07:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-520 at `92c28000`
+
+Part 2a only (plan steps 1-8); 2b not started. Commits 2875ea78, 052734fc, 92c28000 (after merging origin/main).
+
+- `records_dir` answers `issue-N/backport-<base-slug>/` on `feature/issue-N-backport-<base>` (case ignored, / as -); new `records_issue_dir` (issue folder on any branch) gives `records_ref_file` its path on origin's refs. Writers follow without change (`progress_append.sh`, `review_progress.sh`); changed: `merge_pr.sh` `_gate_rel`/`_gate_rel_dir` from `records_dir` (unsafe check, snapshot, record messages), `cross_model_review.sh --work-dir` via `records_dir` when it is a checkout top, `review_progress.sh sources` path regex and the strict-mode message. `_bookkeeping.sh` unchanged: its `issue-N/*` already covers the subfolder (asserted). `progress_read.py` dropped from step 2 (no path check there; finding 3).
+- Marker `issue=N repo=<owner/repo|none> ref=... commit=...`; from a package worktree a copy is read only when `repo=` is the manifest's repository (repo=none and the old form refused there). New `records_ref_check` (no gh): copy shape, issue and repository (origin slug, manifest, or none).
+- Issue-level GraphQL NOT_FOUND with `nameWithOwner` equal to the repository: exit 3; repository-level NOT_FOUND, other errors, empty or non-JSON: exit 4.
+- `dispatch_phase.sh next --read-from <copy>`: `action=backport`, `read_from=origin/<ref>`; exit 2 without --issue, when the branch has its own progress.md, or the copy fails `records_ref_check`. Without it nothing changes.
+- New `records_file.sh <N> [plan|progress] [<dir>]` (command form of records_file). triage-reviews, address-findings, sitrep and run-issue's three hand-built PF lines use it; review-code's text names the lookup (finding 2).
+- run-issue step 3: records_ref_file.sh before `next` when the branch has no progress.md; exit 3 plain next, copy → `--read-from`, exit 4 stop offering retry or "start as new work here" (route change for every new issue's first start stated), exit 1 stop. `backport` token: a stop offering start as new work; says the last part of 520 adds the step (findings 1, 5). Step 13 paragraph and token list updated.
+- docs/design.md Review loop and timeline: backport folder, the read-before-next, `--read-from`, the exit-4 route change, backport as a stop until the last part. No design change log exists any more (#734), so no entry. CI rule (finding 4) left for 2b.
+- Tests: fixtures for next --read-from (backport, own file, other issue/repository, old marker, no gh call and no fetch with a logging gh stub and a missing origin), backport records_dir/writers, gate on a backport branch, marker/NOT_FOUND/records_ref_check cases, records_file.sh; test_records_ref_fallback's grep replaced; test_package_issue_loop counts the new step-3 where block.
+
+Suites run (each alone, SKIP=validate-script-tests on commits):
+- test_resolve_work_plans_dir.sh: 127 passed, 0 failed
+- test_records_ref_fallback.sh: 156 passed, 0 failed
+- test_dispatch_phase.sh: 264 passed, 0 failed
+- test_merge_pr_gate.sh: 262 passed, 0 failed
+- test_records_file.sh: 11 passed, 0 failed
+- test_package_issue_loop.sh: 243 passed, 0 failed (3 failed before the suite was updated for the new block)
+- test_skill_paths.sh: 321 passed, 0 failed (4 failed before skill text was fixed to `<worktree>/.agent/...`)
+- test_address_findings.sh 24/0; test_checkpoint_269.sh 43/0; test_cross_model_review.sh 891/0; test_gh_create_pr.sh FAIL: 0; test_issue_review_entry.sh 6/0; test_merge_pr_root_resolution.sh 6/0; test_merge_pr.sh 187/0; test_merge_pr_skill.sh 294/0; test_plan_correlation.sh 18/0; test_progress_append.sh 23/0; test_project_documents.sh 204/0; test_project_file.sh 954/0; test_project_registry.sh 429/0; test_records_sandbox.sh 146/0; test_records_write_gate.sh 68/0; test_review_code_convergence.sh 54/0; test_ros2_colcon.sh 1924/0; test_sitrep_carried.sh 78/0; test_triage_reviews_integration.sh 70/0; test_user_tier_guard.sh 72/0; test_worktree_create.sh FAIL: 0; test_worktree_main_root.sh 250/0
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-10 07:16 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-520 at `df63b60d`
+**Base**: origin/main
+**Depth**: Deep (reason: ~1230 lines across 24 files, governance files touched (skills, docs/design.md), merge gate change)
+**Must-fix**: 3 | **Suggestions**: 7
+**Round**: 1 | **Ship**: continue — round 1: 3 must-fix; first round always re-reviews after fixes
+
+Part 2a reviewed against the plan's steps 1-8 and the owner's plan checkpoint (2026-12-10 06:34): directions 1, 2, 3 and 5 are met; 4 (the CI rule) belongs to 2b. Specialists: shellcheck (clean), governance, plan drift, Claude adversarial, gemini and codex (both complete).
+
+### Findings
+- [x] (must-fix) `next --progress <missing file> --issue N --read-from <copy>`: `from_dir=$(dirname "$progress")` is usually a missing folder, so `_wpd_records_repo` answers `none` and every valid `repo=owner/repo` copy is refused (reproduced; tests cover only the `--issue` form with a non-GitHub origin); nothing checks `--progress` is the issue's records file either. Take the checkout top / nearest existing ancestor, require the path `records_file` names, add a github.com-origin test — `.agent/scripts/dispatch_phase.sh:972-980`
+- [x] (must-fix) Merge gate fails open: when `records_dir` refuses on a backport branch (e.g. a working-tree symlink at the backport folder), `_gate_rel_dir` silently falls back to `issue-N/` and the gate reads the source's committed timeline, against the gate's "the working copy cannot change what it reads" rule; `_gate_rtop` also not canonicalized. Derive the backport folder from `PR_BRANCH` (string only) or refuse — `.agent/scripts/merge_pr.sh:1396-1403`
+- [x] (must-fix) run-issue step 3 runs `(cd "$D" && $WS_ROOT/.agent/scripts/records_ref_file.sh ...)`; with the `WS_ROOT=.` fallback the relative path is looked up inside `$D` (exit 127, not in the routing). Make WS_ROOT absolute before the cd and quote it — `.claude/skills/run-issue/SKILL.md:390`
+- [x] (suggestion) `records_dir` claims every `feature/issue-N-backport-*` branch, including an ordinary description such as `backport-fix-docs`; state the reserved form where branch naming is documented now, not only in 2b's worktree_create check — `.agent/scripts/_resolve_work_plans_dir.sh:696`
+- [x] (suggestion) Base slug: `/`→`-` maps `ros/jazzy` and `ros-jazzy` to one folder, and case is kept in the folder while ignored in the match; slice by the fixed prefix length too (lowercasing can change length) — `.agent/scripts/_resolve_work_plans_dir.sh:695-698`
+- [x] (suggestion) review-plan and plan-task still hand-build `issue-<N>/plan.md`, which disagrees with `records_file plan` on a backport branch — `.claude/skills/review-plan/SKILL.md:218-241`
+- [x] (suggestion) NOT_FOUND classifier runs whatever gh's exit status and treats a missing `issue` key as null; require gh exit 1 and an explicit `"issue": null`, as documented — `.agent/scripts/_resolve_work_plans_dir.sh:1068-1092`
+- [x] (suggestion) `records_ref_check` accepts `ref=origin/` (empty branch), and `next --read-from` accepts a `plan.md` copy — `.agent/scripts/_resolve_work_plans_dir.sh:872`, `.agent/scripts/dispatch_phase.sh:1019`
+- [x] (suggestion) Every non-GitHub origin shares `repo=none`, so a copy from one local origin passes for another with the same issue number; bind the marker to the origin or refuse unbound copies for routing — `.agent/scripts/_resolve_work_plans_dir.sh:827`
+- [x] (suggestion) `--read-from` header says it answers backport "after --pr merged (row 1)"; say "for every --pr but merged (row 1 first)" — `.agent/scripts/dispatch_phase.sh:133`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-10 07:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-520 at `ade9d550`
+**Addressed**: Local Review (Pre-Push) at `df63b60d` (2026-12-10 07:16 -05:00)
+**Commits**: 60e7388c, 896cf9fa, 08843940, 3316b401, 2db66f3a, dd874038, ade9d550
+
+### Actions
+- [x] (must-fix) next --progress <missing> --read-from: the checkout is the nearest existing folder of --progress, --progress must be the file records_file names, github.com-origin test added — `.agent/scripts/dispatch_phase.sh`
+- [x] (must-fix) merge gate: the backport folder comes from PR_BRANCH alone (records_backport_sub), and the working-copy read refuses a symlink anywhere on the timeline's path; test bp-4 (symlinked backport folder) — `.agent/scripts/merge_pr.sh`
+- [x] (must-fix) run-issue step 3: records_ref_file.sh by an absolute WS_ROOT, quoted; package-loop test runs the block with WS_ROOT=. — `.claude/skills/run-issue/SKILL.md`
+- [x] (suggestion) backport- branch form reserved, stated in WORKTREE_GUIDE.md, docs/design.md and the resolver header (AGENTS.md branch-naming line not edited: instruction file, ask first) — `.agent/WORKTREE_GUIDE.md`
+- [x] (suggestion) base slug: lower case, / as ~ (no branch name has ~), prefix sliced at its fixed length; records_backport_sub shared by records_dir and the gate — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] (suggestion) review-plan --issue form and plan-task path text go through records_file.sh; Plan field template no longer hand-built — `.claude/skills/review-plan/SKILL.md` (deferred in part: the PR-number form still reads issue-<issue>/plan.md at the PR head, since it has no checkout of the head branch for the lookup; whether a backport PR carries a plan is 2b's backport step)
+- [x] (suggestion) NOT_FOUND needs gh exit 1 and an explicit "issue": null — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] (suggestion) records_ref_check needs a branch after origin/; next --read-from takes only a progress.md copy — `.agent/scripts/_resolve_work_plans_dir.sh`, `.agent/scripts/dispatch_phase.sh`
+- [x] (suggestion) a non-GitHub origin's copy is bound to origin (repo=origin-<git hash of its URL>); repo=none refused for routing and by the package gate — `.agent/scripts/_resolve_work_plans_dir.sh`
+- [x] (suggestion) --read-from header: "for every --pr but merged (row 1, done, is decided first)" — `.agent/scripts/dispatch_phase.sh`
+
+### Suites (each run on its own)
+test_checkpoint_269 43/0; test_cross_model_review 891/0; test_dispatch_phase 271/0; test_gh_create_pr 131/0; test_merge_pr_gate 263/0; test_merge_pr_root_resolution 6/0; test_merge_pr 187/0; test_merge_pr_skill 294/0; test_package_issue_loop 244/0; test_project_documents 204/0; test_project_file 954/0; test_project_registry 429/0; test_records_file 11/0; test_records_ref_fallback 162/0; test_records_sandbox 146/0; test_records_write_gate 68/0; test_resolve_work_plans_dir 130/0; test_review_code_convergence 54/0; test_ros2_colcon 1924/0; test_sitrep_carried 78/0; test_skill_paths 321/0; test_user_tier_guard 72/0; test_worktree_create 135/0; test_worktree_main_root 250/0; test_address_findings 24/0; test_issue_review_entry 6/0; test_plan_correlation 18/0; test_progress_append 23/0; test_triage_reviews_integration 70/0. New tests were checked to fail on the pre-fix code (dispatch_phase 3, records_ref_fallback 7, package_issue_loop 1, merge_pr_gate bp-4).
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-10 07:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-520 at `08c9a968`
+**Base**: origin/main
+**Depth**: Deep (reason: ~1485 lines across 27 files, governance files touched (skills, docs/design.md), merge gate change)
+**Must-fix**: 0 | **Suggestions**: 6
+**Round**: 2 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+All three round-1 must-fix findings and the seven suggestions are fixed as the fix pass says (read in fd546ebc..ade9d550): next --read-from takes the nearest existing folder and requires records_file's path; the gate takes the backport folder from PR_BRANCH via records_backport_sub and refuses a symlink on the timeline's path; run-issue step 3 uses an absolute, quoted WS_ABS. The review-plan PR-number form's deferral to 2b is accepted. Specialists: shellcheck (non-test scripts clean; test files only show the suites' existing SC2319 pattern), governance, plan drift, Claude adversarial, gemini and codex (both complete). Suites rerun: test_resolve_work_plans_dir 130/0, test_dispatch_phase 271/0, test_merge_pr_gate 263/0, test_records_ref_fallback 162/0, test_records_file 11/0, test_package_issue_loop 244/0.
+
+### Findings
+- [x] (suggestion) Origin binding hashes the URL as configured: a relative origin (`../x.git`) hashes alike in clones that point at different repositories, a token in an https URL changes it, and `git hash-object` follows the cwd repository's object format; hash the credential-stripped URL with a relative path made absolute against the checkout, with a fixed hash (claude adversarial, codex) — `.agent/scripts/_resolve_work_plans_dir.sh:802`
+- [x] (suggestion) records_ref_file step 1 takes a symlinked backport folder (e.g. backport-jazzy -> .) as the branch's own timeline, so `next` routes on the source timeline; the gate refuses this case, the shared lookup does not (codex, gemini) — `.agent/scripts/_resolve_work_plans_dir.sh:980`
+- [x] (suggestion) A closed issue ends run-issue at step 2, before step 3's read-before-next, and a merge with `Closes #N` closes it, so the usual backport case never reaches the `backport` stop; 2b's plan should say where a closed issue enters (codex) — `.claude/skills/run-issue/SKILL.md:342`
+- [x] (suggestion) `next --read-from` answers backport for any matching copy, including a stale branch of an open issue whose base predates the merged timeline; the stop could say so, or check whether the copy's ref is the branch's own base (codex) — `.agent/scripts/dispatch_phase.sh:1044` (deferred: the stop now says next cannot tell a branch for another base from one cut before the merge and asks the owner, whose 'start as new work here' covers a later part or stale branch; checking the branch's own base needs the base, which next cannot know without gh)
+- [x] (suggestion) `_wpd_ref_marker_repo_ok` compares `none` case-sensitively, so a hand-written `repo=NONE` passes when the checkout has no origin; compare lower-cased (gemini) — `.agent/scripts/_resolve_work_plans_dir.sh:869`
+- [x] (suggestion) step 3 runs `mktemp -d` before WS_ABS, so a failed cd leaves the folder; compute WS_ABS first (gemini) — `.claude/skills/run-issue/SKILL.md:388`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 07:55 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 2 approved with 0 must-fix, but suggestions 1, 2, 5 and 6 are cheap fixes for silent wrong reads or leftovers; Quality Standard: fix before publishing)
+**After**: publish
+**Decision**: address
+
+Address suggestions 1 (origin hash from the URL as written: relative URLs, tokens, hash format), 2 (records_ref_file treats a symlinked backport folder as the branch's own timeline), 5 (repo=NONE passes a case-sensitive check), 6 (temp folder left when cd fails). Suggestion 4 (a stale branch of an open issue offered a backport): fix if cheap, else record why the "start as new work here" choice covers it. Suggestion 3 (a closed issue stops at run-issue step 2 before the backport check) is input for 2b's plan: note it in the plan's 2b section, no code in 2a.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-10 08:07 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-520 at `9a5df933`
+**Addressed**: Local Review (Pre-Push) at `08c9a968` (2026-12-10 07:54 -05:00)
+**Commits**: 74d51d4c, c73a5e54, 9bcadf58, 656e275f, 401c0a4a, 9a5df933
+
+As the checkpoint of 2026-12-10 07:55 asked: suggestions 1, 2, 5 and 6 fixed, each with a test that fails on the old code (checked by running the suites against the previous helper and SKILL.md: 4, 4 and 2 failures); 4 answered in the stop's text, its code check deferred; 3 written into the plan's 2b section only.
+
+### Actions
+- [x] Origin binding: origin's URL with the userinfo of a `<scheme>://` URL dropped and a local path made absolute against the checkout's top folder, hashed with SHA-256 (sha256sum, else shasum -a 256) whatever the repository's object format — `.agent/scripts/_resolve_work_plans_dir.sh` (`_wpd_origin_url_key`, `_wpd_sha256`, `_wpd_origin_binding`); tests in `test_resolve_work_plans_dir.sh` (`test_origin_binding`), expectations updated in `test_dispatch_phase.sh` and `test_records_ref_fallback.sh`
+- [x] records_ref_file step 1 refuses (exit 1) a local timeline reached through a symlink on its path from the checkout's top (a backport folder linked to `.`, or a linked progress.md), as the merge gate does — `.agent/scripts/_resolve_work_plans_dir.sh` (`_wpd_link_on_way`); tests in `test_records_ref_fallback.sh`
+- [x] Step 3 of run-issue makes WS_ROOT absolute before `mktemp -d`, so a stop there leaves no folder behind — `.claude/skills/run-issue/SKILL.md`; test in `test_package_issue_loop.sh`
+- [x] `repo=none` is compared without regard to case, so `repo=NONE` with no origin is refused — `.agent/scripts/_resolve_work_plans_dir.sh` (`_wpd_ref_marker_repo_ok`); test in `test_dispatch_phase.sh`
+- [x] A stale or earlier-cut branch offered a backport — `.agent/scripts/dispatch_phase.sh:1044` (deferred: the backport stop in run-issue now says `next` cannot tell a branch for another base from one cut before the merge and asks the owner, whose "start as new work here" covers a later part or a stale branch; checking the branch's own base needs that base, which `next` cannot know without gh)
+- [x] A closed issue ends run-issue at step 2 before the backport check — `.agent/work-plans/issue-520/plan.md` step 11 (text only, input for 2b's plan; no code in 2a)
+
+### Suites run
+- test_resolve_work_plans_dir.sh: === Results: 137 passed, 0 failed ===
+- test_records_ref_fallback.sh: === Results: 167 passed, 0 failed ===
+- test_dispatch_phase.sh: test_dispatch_phase: 272 passed, 0 failed
+- test_package_issue_loop.sh: test_package_issue_loop: 246 passed, 0 failed
+- test_skill_paths.sh: test_skill_paths: 321 passed, 0 failed
+- the other suites naming `_resolve_work_plans_dir.sh`: test_cross_model_review 891/0, test_records_sandbox 146/0, test_merge_pr_skill 294/0, test_gh_create_pr PASS 131 FAIL 0, test_project_file 954/0, test_worktree_create PASS 135 FAIL 0, test_merge_pr_gate 263/0, test_merge_pr 187/0, test_ros2_colcon 1924/0/0 skipped, test_records_write_gate 68/0
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-10 08:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-520 at `8e672a44`
+**Base**: origin/main
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+**Round**: 3 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Narrow check of the six fix commits after round 2 (74d51d4c..9a5df933); cross-model skipped (round-3 convergence check, per handoff). Origin key: userinfo is dropped only from the authority part (an @ in the path is kept), scp form kept as written, a relative path made absolute against the checkout top (where records_ref_file's own fetch runs), SHA-256 via sha256sum/shasum independent of object format; write side (`_wpd_rrf_copy` with `$top`) and read side (`_wpd_records_repo` with `$dir`) normalise through the same toplevel. `_wpd_link_on_way` compares against the same `git rev-parse --show-toplevel` that records_root builds local_path from, so the prefix always matches; no tracked symlinks under .agent, so no legitimate checkout is refused. `${mrepo,,}` and step 3's WS_ABS-before-mktemp are correct; the backport stop text and plan 2b note read clearly. shellcheck clean; suites rerun here: test_resolve_work_plans_dir 137/0, test_records_ref_fallback 167/0, test_dispatch_phase 272/0, test_package_issue_loop 246/0. A scratch-repo probe of git's relative-URL resolution was denied by the permission classifier and not run; judged from the code instead.
+
+### Findings
+- [ ] (suggestion) With no SHA-256 tool, `_wpd_origin_binding` returns 1 but the copy callers use `${repo:-$(_wpd_origin_binding "$top")}`, so the copy is still written (exit 0) with `repo=none` and refused later as "bound to nothing"; fail the copy (exit 4/1) when the binding fails — `.agent/scripts/_resolve_work_plans_dir.sh:1168,1312`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 08:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 3 approved, 0 must-fix; the one suggestion, no SHA-256 tool, already fails closed, and sha256sum ships with coreutils)
+**After**: publish
+**Decision**: publish
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-10 08:13 -05:00
+**By**: Claude Code Agent (opus)
+**Reviews-read**: none
+
+**PR**: #747 at `813fc09`
+**Sources**: 2 (Local Review (Pre-Push) @ `8e672a4` (covers 813fc09 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No pull-request reviews or conversation comments; no check-runs on the head (the workspace runs no CI on pull requests). Rounds 1 and 2's findings are all ticked; round 3 carries one open suggestion, confirmed against the code: at `_resolve_work_plans_dir.sh:1168,1312` the command substitution inside `${repo:-...}` drops `_wpd_origin_binding`'s exit status, so with no SHA-256 tool the copy is written and exits 0 with `repo=none` (the ERROR line is printed, but the exit says success). Downstream it fails closed (`_wpd_ref_marker_repo_ok` refuses `repo=none`), but the later refusal names the wrong cause ("bound to no repository or origin"). Low impact (sha256sum ships with coreutils), small fix; kept open rather than dismissed.
+
+### Findings
+- [x] (suggestion, Local Review (Pre-Push) @ `8e672a4`) With no SHA-256 tool the copy callers still write the copy with `repo=none` and exit 0; compute the binding before `_wpd_rrf_copy` and return 4 when it fails, with a test that hides sha256sum/shasum — `.agent/scripts/_resolve_work_plans_dir.sh`
+
+### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 08:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (one open suggestion: a lost exit status writes a copy that is later refused for the wrong reason; small fix with a test, Quality Standard)
+**After**: findings
+**Decision**: address
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-10 08:20 -05:00
+**By**: Claude Code Agent (opus)
+
+**PR**: #747 at `46e16f0`
+**Addressed**: Integrated Review at `813fc09` (2026-12-10 08:13 -05:00)
+**Commits**: 46e16f0
+
+### Actions
+- [x] With no SHA-256 tool the copy was written with `repo=none` and exit 0: the binding is now computed first (`_wpd_rrf_binding`) at both copy sites; on failure records_ref_file names sha256sum/shasum on stderr, writes nothing and returns 4. New test hides both tools behind a PATH of links (fails 3 checks on the old code) — `.agent/scripts/_resolve_work_plans_dir.sh`, `.agent/scripts/tests/test_records_ref_fallback.sh`
+
+### Suites
+- test_records_ref_fallback.sh: === Results: 172 passed, 0 failed ===
+- test_resolve_work_plans_dir.sh: === Results: 137 passed, 0 failed ===
+- test_cross_model_review.sh: 891 passed, 0 failed; test_dispatch_phase.sh: 272 passed, 0 failed; test_merge_pr_skill.sh: 294 passed, 0 failed; test_package_issue_loop.sh: 246 passed, 0 failed; test_gh_create_pr.sh: PASS 131 FAIL 0; test_project_file.sh: 954 passed, 0 failed; test_merge_pr.sh: 187 passed, 0 failed; test_records_sandbox.sh: 146 passed, 0 failed; test_records_write_gate.sh: 68 passed, 0 failed; test_merge_pr_gate.sh: 263 passed, 0 failed; test_worktree_create.sh: PASS 135 FAIL 0; test_ros2_colcon.sh: 1924 passed, 0 failed, 0 skipped
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-10 08:21 -05:00
+**By**: Claude Code Agent (opus)
+**Verdict**: approved
+
+**PR**: #747 at `a6ce7dcb`
+**Depth**: Standard (reason: round 3 convergence check per handoff; scope commit 46e16f09 and its test)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Narrow check of 46e16f09: both copy paths in `_wpd_records_ref_file` now compute the binding through `_wpd_rrf_binding` before `_wpd_rrf_copy`, returning 4 with nothing written when `_wpd_origin_binding` fails (its only failure is the missing SHA-256 tool; no origin still yields `none` with exit 0, unchanged). `bind` is declared local; exit 4 is already a documented records_ref_file exit. Verified: test_records_ref_fallback.sh 172 passed, 0 failed (the five new no-SHA-256 checks included); shellcheck --severity=warning clean on both files. Cross-model skipped (round-3 convergence check, per handoff). Commits after it (a6ce7dcb) touch progress.md only.
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-10 08:22 -05:00
+**By**: Claude Code Agent (opus)
+**Reviews-read**: none
+
+**PR**: #747 at `a4eecaf`
+**Sources**: 2 (Local Review @ `a6ce7dcb` (covers a4eecaf via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No pull-request reviews or conversation comments; no check-runs on the head (the workspace runs no CI on pull requests). The one open finding from the Integrated Review at `813fc09` (with no SHA-256 tool the copy was written with `repo=none` and exit 0) is fixed by 46e16f0 and confirmed against the code: both copy sites in `_wpd_records_ref_file` (`_resolve_work_plans_dir.sh:1169,1315`) now call `_wpd_rrf_binding` before `_wpd_rrf_copy` and return 4 with nothing written when the binding fails. test_records_ref_fallback.sh re-run here: 172 passed, 0 failed. The Local Review at `a6ce7dcb` approved it with 0 findings; the only stale entry with an open box (Local Review (Pre-Push) @ `8e672a4`) is that same finding, now fixed. No open findings.
+
+### Findings
+
+### False positives
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-10 08:24 -05:00
+**By**: Claude Code Agent (opus)
+**Verdict**: changes-requested
+
+**PR**: #747 at `70dc10a`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 1 | **Suggestions**: 5
+
+### Findings
+- [x] (must-fix) The symlink refusal is only in records_ref_file and the merge gate: records_file / records_file.sh (so run-issue step 3's `[[ -f "$PF" ]]`, every reader and writer) follow a backport-<slug> folder linked to its parent, so the source timeline routes the backport while the gate refuses the same path; the PR body says "the lookup" refuses it — `.agent/scripts/_resolve_work_plans_dir.sh:744`
+- [x] (suggestion) Merge gate's issue parse is greedy: `feature/issue-520-backport-jazzy-issue-42` parses as issue 42 (verified with the sed); match the owning `feature/issue-<N>` form first — `.agent/scripts/merge_pr.sh:865`
+- [x] (suggestion) A package worktree's owning checkout is picked by an exact `feature/issue-<N>` branch match (issue_checkout_of, merge_pr.sh package lookup), so a package backport branch has no owning checkout; nothing creates one in 2a, so 2b must handle it — `.agent/scripts/_resolve_work_plans_dir.sh:351`
+- [x] (suggestion) `next --progress ... --read-from` drops the owner/repo of `--issue owner/repo#N` and binds the copy to the --progress checkout's repository; check the named repository matches — `.agent/scripts/dispatch_phase.sh:983`
+- [x] (suggestion) Lower-casing the base folds `Jazzy` and `jazzy` into one folder (a documented trade-off; reject or encode a case-only clash if it matters) — `.agent/scripts/_resolve_work_plans_dir.sh:707` (deferred: host direction: leave; folding Jazzy and jazzy is the documented trade-off (records_backport_sub header, design.md))
+- [x] (suggestion) Step 3 passes `--project` to `where` but not to `next`; pass the same project option to both — `.claude/skills/run-issue/SKILL.md:421`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-10 08:45 -05:00
+**By**: Claude Code Agent (opus)
+
+**PR**: #747 at `f543dd30`
+**Addressed**: Local Review at `70dc10a` (2026-12-10 08:24 -05:00)
+**Commits**: f60d3b21, 2e95da9f, 78ac73c9, a764a20c, f543dd30
+
+### Actions
+- [x] (must-fix) records_dir and records_file (so records_file.sh, resolve_work_plans_dir, run-issue step 3, every reader and writer) refuse a symlink on the way from the checkout's top folder, one helper `_wpd_refuse_link_on_way` over `_wpd_link_on_way`, which records_ref_file and the merge gate now share; tests: a backport-jazzy folder linked to issue-9 refused by records_file.sh and by next (both fail on the old code); write-gate suites now expect the lookup's refusal and check `records_path --write` on each shape directly — `.agent/scripts/_resolve_work_plans_dir.sh`, `.agent/scripts/merge_pr.sh`
+- [x] (suggestion) Merge gate matches the owning `feature/issue-<N>` form first; test bp-5 (`feature/issue-7-backport-jazzy-issue-42` reads as 7; fails on the old parse) — `.agent/scripts/merge_pr.sh:865`
+- [x] (suggestion) Package backport branch's owning checkout recorded as a 2b input in the plan's step 9 — `.agent/work-plans/issue-520/plan.md`
+- [x] (suggestion) `next --progress --read-from` refuses `--issue owner/repo#N` naming another repository than the checkout's; tests both ways — `.agent/scripts/dispatch_phase.sh`
+- [x] (suggestion) Lower-casing the base — `.agent/scripts/_resolve_work_plans_dir.sh:707` (deferred: host direction, the documented trade-off)
+- [x] (suggestion) run-issue step 3 passes `next` the same `--type`/`--project` as `where` — `.claude/skills/run-issue/SKILL.md`
+
+### Suites
+- test_dispatch_phase: 276 passed, 0 failed
+- test_merge_pr_gate: 264 passed, 0 failed
+- test_records_write_gate: 74 passed, 0 failed
+- test_records_ref_fallback: 172 passed, 0 failed
+- test_resolve_work_plans_dir: 137 passed, 0 failed
+- test_records_sandbox: 146 passed, 0 failed
+- test_package_issue_loop: 246 passed, 0 failed
+- test_worktree_create: PASS 135, FAIL 0
+- test_merge_pr: 187 passed, 0 failed; test_merge_pr_skill: 294 passed, 0 failed; test_merge_pr_root_resolution: 6 passed, 0 failed
+- test_checkpoint_269 43/0; test_cross_model_review 891/0; test_gh_create_pr PASS 131 FAIL 0; test_project_documents 204/0; test_project_file 954/0; test_project_registry 429/0; test_review_code_convergence 54/0; test_ros2_colcon 1924/0; test_sitrep_carried 78/0; test_skill_paths 321/0; test_user_tier_guard 72/0; test_worktree_main_root 250/0
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-10 08:50 -05:00
+**By**: Claude Code Agent (opus)
+**Verdict**: approved
+
+**PR**: #747 at `f6d2708e`
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Narrow check of the fixes after the cold read (f60d3b21, 2e95da9f, 78ac73c9, a764a20c, f543dd30). The symlink refusal now sits in records_dir and records_file through `_wpd_refuse_link_on_way`; it walks only the folders below git's top level (physical), so a checkout reached through a symlinked path to its root is not refused (checked by hand: records_file.sh 520 from a symlink to this worktree, and records_path --write on the result, both pass; test_records_write_gate's "linked parent folder of its worktree: allowed" covers it). No `.agent` or `.agent/work-plans` symlink exists in the main checkout or any worktree, and no script creates one. The merge gate's walk is the same walk over `_gate_wt/_gate_rel`. The write gate keeps its own coverage: gate_refused checks `records_path --write` on each link shape, and the dangling-link "cannot be resolved" case stays. The owning `feature/issue-<N>` parse is matched first (bp-5); `next --read-from` compares `--issue owner/repo#N` against `_wpd_records_repo` (case ignored); run-issue step 3 and the plan text match the findings. Verified: test_dispatch_phase 276/0, test_merge_pr_gate 264/0, test_records_write_gate 74/0, test_package_issue_loop 246/0, test_worktree_create FAIL 0, test_records_ref_fallback 172/0, test_resolve_work_plans_dir 137/0 (run with 4 jobs); shellcheck --severity=warning clean on the three changed scripts (the test files carry the suite's existing SC2319 idiom only). Cross-model skipped (round-3 convergence check, per handoff).
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-10 08:51 -05:00
+**By**: Claude Code Agent (opus)
+**Reviews-read**: none
+
+**PR**: #747 at `bd6ab43`
+**Sources**: 2 (Local Review @ `f6d2708e` (covers bd6ab43 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No pull-request reviews or conversation comments; no check-runs on the head (the workspace runs no CI on pull requests). The cold read (Local Review @ `70dc10a`, codex) raised 1 must-fix and 5 suggestions; the Implementation at `f543dd30` addressed all six (the case-folding suggestion deferred by host direction as the documented trade-off) and every box is ticked. Spot-checked against the code: records_dir and records_file call `_wpd_refuse_link_on_way` (`_resolve_work_plans_dir.sh:732,761`); merge_pr.sh matches the owning `feature/issue-<N>` form first (`merge_pr.sh:857-867`). The Local Review @ `f6d2708e` approved with 0 findings; bd6ab43 adds only progress.md. The only stale entry with an open box (Local Review (Pre-Push) @ `8e672a4`) was ruled fixed in the Integrated Review at `a4eecaf`. No open findings.
+
+### Findings
+
+### False positives

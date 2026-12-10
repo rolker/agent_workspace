@@ -1608,7 +1608,7 @@ ws16_left() {  # <issue>: prints what a refused run left behind, empty when noth
 for attempt in first retry; do
     run_create "$SB16" "$SB16/.agent/scripts/worktree_create.sh" --issue 61 --type workspace --workflow standard
     if [[ "$RC" -ne 0 && -z "$(ws16_left 61)" && "$OUT" != *"Worktree already exists"* \
-          && "$OUT" == *"refusing to write issue #61's records"*"cannot be initialized: the records lookup refused"*"The worktree is rolled back."* ]] \
+          && "$OUT" == *"issue-61/progress.md in "*" is a symlink"*"cannot be initialized: the records lookup refused"*"The worktree is rolled back."* ]] \
        && has_branch "$SB16" feature/issue-61; then
         pass "workspace --workflow, symlinked progress.md on an existing branch ($attempt): refused, worktree rolled back, branch kept"
     else

@@ -114,7 +114,7 @@
 #
 #   dispatch_phase.sh next --issue <N> --pr <none|draft|open|merged>
 #                      [--type workspace|project] [--project <name>]
-#                      [--progress <file>]
+#                      [--progress <file>] [--read-from <copy>]
 #     The run-issue decision table (28 rows; see the plan for #276 PR 2),
 #     plus row 3a (issue 459): after a merge answer with no pull request
 #     open (--pr none), when the newest entry is that answer or a Merge
@@ -125,12 +125,29 @@
 #     `mode=inline` when the action is to be run by the host itself (row 27,
 #     a takeover, is the only row that still prints it — `implement` is
 #     dispatched like every other phase since issue #314). No
-#     `gh` call inside `next`, ever — `--pr` is the only non-timeline input.
+#     `gh` call inside `next`, ever — `--pr` and `--read-from` are the only
+#     non-timeline inputs.
+#     --read-from <copy> (issue 520): the copy records_ref_file.sh made of
+#     the issue's progress.md from another branch of origin, which
+#     run-issue reads before `next` when this branch has no progress.md of
+#     its own. With it, `next` answers `action=backport`, a reason, and
+#     `read_from=origin/<ref>` (the copy's marker) for every --pr but
+#     merged (row 1, done, is decided first). Refused (exit 2) without
+#     --issue, when --progress is not the file the records lookup names
+#     for the issue in its checkout (the nearest existing folder of it),
+#     when --issue owner/repo#N names another repository than the one that
+#     checkout keeps records for, when the branch has its own progress.md, when the copy is not of a
+#     progress.md, or when the copy is not records_ref_check's: not marked
+#     for this issue, or bound to another repository or origin than this
+#     checkout's (records_ref_check, _resolve_work_plans_dir.sh). Until
+#     the backport step lands (issue 520's last part), run-issue stops at
+#     `backport` and asks the owner. Without --read-from nothing changes:
+#     a branch with no timeline is row 4, `review-issue`.
 #
 # Exit codes:
 #   next:        0 action decided; 2 usage (including no worktree for
 #                --issue, a --progress path that does not exist, or one the
-#                records gate refuses; with --pr none the no-worktree error
+#                records gate refuses, or a --read-from refused; with --pr none the no-worktree error
 #                also says a run is over after its own merge and the next
 #                part starts with a fresh /run-issue <N>); 3 the
 #                timeline could not be parsed (progress_read.py's message
@@ -198,7 +215,7 @@ Usage (--issue takes <N> or <owner/repo#N> in every mode):
                      [--pr <M>] --before <count>
   dispatch_phase.sh next --issue <N> --pr <none|draft|open|merged>
                      [--type workspace|project] [--project <name>]
-                     [--progress <file>]
+                     [--progress <file>] [--read-from <copy>]
 
 --project <name> names the registered project for --type project; when
 omitted it is derived from $PWD via the registry (longest-prefix match).
@@ -929,10 +946,11 @@ cmd_base() {
 
 # ------------------------------------------------------------------ next ---
 cmd_next() {
-    local issue="" pr="" type="workspace" project="" progress=""
+    local issue="" pr="" type="workspace" project="" progress="" read_from=""
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --issue)    [[ $# -ge 2 ]] || usage; issue="$2"; shift 2 ;;
+            --read-from) [[ $# -ge 2 ]] || usage; read_from="$2"; shift 2 ;;
             --pr)       [[ $# -ge 2 ]] || usage; pr="$2"; shift 2 ;;
             --type)     [[ $# -ge 2 ]] || usage; type="$2"; shift 2 ;;
             --project)  [[ $# -ge 2 ]] || usage; project="$2"; shift 2 ;;
@@ -954,9 +972,45 @@ cmd_next() {
         return 0
     fi
 
+    local from_dir=""
     if [[ -n "$progress" ]]; then
         records_path "$progress" >/dev/null || { echo "error: next: the records gate refused $progress — see above" >&2; exit 2; }
-        [[ -f "$progress" ]] || { echo "error: next: --progress file not found: $progress" >&2; exit 2; }
+        if [[ -n "$read_from" ]]; then
+            # --read-from asks about a branch with no timeline of its own; a
+            # named --progress file must then be that missing file.
+            [[ -n "$issue" ]] || { echo "error: next: --read-from needs --issue <N>" >&2; exit 2; }
+            local issue_ref="$issue"
+            issue=$(parse_issue_ref "$issue" next) || exit 2
+            # The checkout is the nearest folder of --progress that exists
+            # (a branch with no timeline usually has no records folder
+            # either), and --progress must be the file the records lookup
+            # names there for the issue: a copy is judged against this
+            # checkout's repository, never a missing folder's "none".
+            from_dir=$(_wpd_existing_dir "$(dirname "$progress")")
+            local want_pf want_phys got_phys
+            want_pf=$(records_file "$issue" progress "$from_dir") \
+                || { echo "error: next: the records lookup refused $from_dir — see above" >&2; exit 2; }
+            want_phys=$(_wpd_physical "$want_pf") || want_phys=""
+            got_phys=$(_wpd_physical "$progress") || got_phys=""
+            if [[ -z "$got_phys" || "$got_phys" != "$want_phys" ]]; then
+                echo "error: next: --progress $progress is not issue #$issue's timeline in its checkout ($want_pf, from the records lookup)" >&2
+                exit 2
+            fi
+            # --issue owner/repo#N names the repository too: the copy is
+            # judged against the checkout's repository (records_ref_check),
+            # so that must be the one named, or another repository's issue
+            # with the same number would pass.
+            if [[ "$issue_ref" == */*#* ]]; then
+                local named_repo="${issue_ref%#*}"
+                _wpd_records_repo "$from_dir"
+                if [[ "${_WPD_REPO,,}" != "${named_repo,,}" ]]; then
+                    echo "error: next: --issue $issue_ref names $named_repo, but the checkout of $progress keeps records for $_WPD_REPO (from $_WPD_REPO_FROM)" >&2
+                    exit 2
+                fi
+            fi
+        else
+            [[ -f "$progress" ]] || { echo "error: next: --progress file not found: $progress" >&2; exit 2; }
+        fi
     else
         [[ -n "$issue" ]] || { echo "error: next: --issue <N> is required (or pass --progress <file>)" >&2; exit 2; }
         local ref="$issue" wt resolved rc=0
@@ -978,6 +1032,33 @@ cmd_next() {
         }
         wt=$(sed -n 1p <<< "$resolved")
         progress=$(records_file "$issue" progress "$wt") || exit 2
+        from_dir="$wt"
+    fi
+
+    # --read-from <copy> (issue 520): run-issue found no timeline on this
+    # branch and records_ref_file found the issue's merged timeline on
+    # another branch of origin (<copy>). Answered from the copy's marker
+    # alone: no gh call, no fetch. Refused when this branch has its own
+    # progress.md (its own timeline decides) or the copy is not marked for
+    # this issue and this checkout's repository.
+    if [[ -n "$read_from" ]]; then
+        if [[ -f "$progress" ]]; then
+            echo "error: next: --read-from is for a branch with no timeline of its own, and $progress exists; run next without it" >&2
+            exit 2
+        fi
+        if [[ "$(basename -- "$read_from")" != progress.md ]]; then
+            echo "error: next: --read-from $read_from is not a copy of a progress.md (the timeline); a plan.md copy decides nothing" >&2
+            exit 2
+        fi
+        local rf_ref
+        rf_ref=$(records_ref_check "$read_from" "$issue" "$from_dir") || {
+            echo "error: next: --read-from $read_from refused — see above" >&2
+            exit 2
+        }
+        echo "action=backport"
+        echo "reason=no timeline on this branch; issue #$issue has merged work on $rf_ref -- carry it to this branch (a backport), or start it here as new work"
+        echo "read_from=$rf_ref"
+        return 0
     fi
 
     local json
