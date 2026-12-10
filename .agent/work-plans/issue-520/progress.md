@@ -911,3 +911,20 @@ No pull-request reviews or conversation comments; no check-runs on the head (the
 **Decided-by**: host (one open suggestion: a lost exit status writes a copy that is later refused for the wrong reason; small fix with a test, Quality Standard)
 **After**: findings
 **Decision**: address
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-10 08:20 -05:00
+**By**: Claude Code Agent (opus)
+
+**PR**: #747 at `46e16f0`
+**Addressed**: Integrated Review at `813fc09` (2026-12-10 08:13 -05:00)
+**Commits**: 46e16f0
+
+### Actions
+- [x] With no SHA-256 tool the copy was written with `repo=none` and exit 0: the binding is now computed first (`_wpd_rrf_binding`) at both copy sites; on failure records_ref_file names sha256sum/shasum on stderr, writes nothing and returns 4. New test hides both tools behind a PATH of links (fails 3 checks on the old code) — `.agent/scripts/_resolve_work_plans_dir.sh`, `.agent/scripts/tests/test_records_ref_fallback.sh`
+
+### Suites
+- test_records_ref_fallback.sh: === Results: 172 passed, 0 failed ===
+- test_resolve_work_plans_dir.sh: === Results: 137 passed, 0 failed ===
+- test_cross_model_review.sh: 891 passed, 0 failed; test_dispatch_phase.sh: 272 passed, 0 failed; test_merge_pr_skill.sh: 294 passed, 0 failed; test_package_issue_loop.sh: 246 passed, 0 failed; test_gh_create_pr.sh: PASS 131 FAIL 0; test_project_file.sh: 954 passed, 0 failed; test_merge_pr.sh: 187 passed, 0 failed; test_records_sandbox.sh: 146 passed, 0 failed; test_records_write_gate.sh: 68 passed, 0 failed; test_merge_pr_gate.sh: 263 passed, 0 failed; test_worktree_create.sh: PASS 135 FAIL 0; test_ros2_colcon.sh: 1924 passed, 0 failed, 0 skipped
