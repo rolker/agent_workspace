@@ -1434,9 +1434,13 @@ cleanly) — it does not re-derive or restate the table.
 
 `backport` (only with `--read-from`, step 3) is a stop for now: tell the
 owner that issue <N> has merged work on `read_from` (the branch `next`
-printed) and this branch has no timeline of its own. Offer: **start as new
-work here** (ask `next` without `--read-from`, `review-issue`; the owner's
-words go in that dispatch's prompt, as in step 3), or stop. The backport
+printed) and this branch has no timeline of its own. `next` answers this
+from the copy alone and cannot tell a branch for another base from a
+branch of the same line cut before that merge (a later part of an open
+issue, or a stale branch): say so, and ask which this branch is. Offer:
+**start as new work here** (ask `next` without `--read-from`,
+`review-issue`; the owner's words go in that dispatch's prompt, as in
+step 3), the answer for a later part or a stale branch, or stop. The backport
 step itself (ask the owner which merged pull request goes to which base,
 then make the backport branch and its pull request) is added by the last
 part of issue 520; until it lands, `backport` never dispatches anything.
