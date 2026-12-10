@@ -943,3 +943,20 @@ Narrow check of 46e16f09: both copy paths in `_wpd_records_ref_file` now compute
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-10 08:22 -05:00
+**By**: Claude Code Agent (opus)
+**Reviews-read**: none
+
+**PR**: #747 at `a4eecaf`
+**Sources**: 2 (Local Review @ `a6ce7dcb` (covers a4eecaf via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No pull-request reviews or conversation comments; no check-runs on the head (the workspace runs no CI on pull requests). The one open finding from the Integrated Review at `813fc09` (with no SHA-256 tool the copy was written with `repo=none` and exit 0) is fixed by 46e16f0 and confirmed against the code: both copy sites in `_wpd_records_ref_file` (`_resolve_work_plans_dir.sh:1169,1315`) now call `_wpd_rrf_binding` before `_wpd_rrf_copy` and return 4 with nothing written when the binding fails. test_records_ref_fallback.sh re-run here: 172 passed, 0 failed. The Local Review at `a6ce7dcb` approved it with 0 findings; the only stale entry with an open box (Local Review (Pre-Push) @ `8e672a4`) is that same finding, now fixed. No open findings.
+
+### Findings
+
+### False positives
