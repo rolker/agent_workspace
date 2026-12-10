@@ -1117,3 +1117,19 @@ The owning_branch_of rule, the stale-branch handling (owner's answer plus a git-
 - [ ] Step 7: define "succeeded" (at least one `success`, all-skipped refused) and test it (finding 3).
 - [ ] backport.sh: refuse an already-landed backport to the same base (finding 4).
 - [ ] Guard the `issue-*-<N>` glob against backport directories (finding 5).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 15:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan review: 3 must-fix, 2 should-fix; all mechanism, no scope change)
+**After**: plan
+**Decision**: revise
+
+Address every Plan Review finding:
+1. Closed-issue entry: specify one path that reaches the backport step: who creates the backport worktree (one place only), how step 1 avoids recreating the ordinary feature/issue-N worktree, how step 2's PR probe is supplied for a closed issue, and how a resume finds the backport directory.
+2. Package backport creation: name the step that names the owning branch feature/issue-N-backport-<base> from origin/<base>, writes backport= and a matching base= in the header, and what happens to sibling repositories.
+3. CI rule (host decision, listed for the owner's veto): "CI ran and passed" means at least one check concluded success, and no check concluded anything but success, skipped or neutral (failure, cancelled, timed out, action required, stale, still pending all refuse). Skipped and neutral neither count toward the one nor block. Tests: all-skipped refused, success+skipped passes, one failure refused.
+4. Refuse a second backport of the same source PR to the same base (git-only: origin/<base> already holds the backport records folder or the branch exists).
+5. Make the worktree glob unambiguous when the base ends in -<N>.
+6. Step 2 states that a backport worktree always records base=, which keeps dispatch_phase.sh's other exact-branch checks (886, 932) correct; add a test that pins it.
