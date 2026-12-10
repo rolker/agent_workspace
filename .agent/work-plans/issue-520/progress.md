@@ -724,3 +724,30 @@ Directions for implementation, from the plan review's suggestions the owner acce
 - Drop or correct the progress_read.py path-check citation (finding 3).
 - The backport CI rule (2b) is adopted: "CI ran" means at least one check registered on the target commit and every one succeeded; the --no-wait and ci_wait=never refusal texts get a backport variant; never-registered and timeout are tested (finding 4).
 - 2a's run-issue and design text say plainly that 2b adds the backport step (finding 5).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-10 07:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-520 at `92c28000`
+
+Part 2a only (plan steps 1-8); 2b not started. Commits 2875ea78, 052734fc, 92c28000 (after merging origin/main).
+
+- `records_dir` answers `issue-N/backport-<base-slug>/` on `feature/issue-N-backport-<base>` (case ignored, / as -); new `records_issue_dir` (issue folder on any branch) gives `records_ref_file` its path on origin's refs. Writers follow without change (`progress_append.sh`, `review_progress.sh`); changed: `merge_pr.sh` `_gate_rel`/`_gate_rel_dir` from `records_dir` (unsafe check, snapshot, record messages), `cross_model_review.sh --work-dir` via `records_dir` when it is a checkout top, `review_progress.sh sources` path regex and the strict-mode message. `_bookkeeping.sh` unchanged: its `issue-N/*` already covers the subfolder (asserted). `progress_read.py` dropped from step 2 (no path check there; finding 3).
+- Marker `issue=N repo=<owner/repo|none> ref=... commit=...`; from a package worktree a copy is read only when `repo=` is the manifest's repository (repo=none and the old form refused there). New `records_ref_check` (no gh): copy shape, issue and repository (origin slug, manifest, or none).
+- Issue-level GraphQL NOT_FOUND with `nameWithOwner` equal to the repository: exit 3; repository-level NOT_FOUND, other errors, empty or non-JSON: exit 4.
+- `dispatch_phase.sh next --read-from <copy>`: `action=backport`, `read_from=origin/<ref>`; exit 2 without --issue, when the branch has its own progress.md, or the copy fails `records_ref_check`. Without it nothing changes.
+- New `records_file.sh <N> [plan|progress] [<dir>]` (command form of records_file). triage-reviews, address-findings, sitrep and run-issue's three hand-built PF lines use it; review-code's text names the lookup (finding 2).
+- run-issue step 3: records_ref_file.sh before `next` when the branch has no progress.md; exit 3 plain next, copy → `--read-from`, exit 4 stop offering retry or "start as new work here" (route change for every new issue's first start stated), exit 1 stop. `backport` token: a stop offering start as new work; says the last part of 520 adds the step (findings 1, 5). Step 13 paragraph and token list updated.
+- docs/design.md Review loop and timeline: backport folder, the read-before-next, `--read-from`, the exit-4 route change, backport as a stop until the last part. No design change log exists any more (#734), so no entry. CI rule (finding 4) left for 2b.
+- Tests: fixtures for next --read-from (backport, own file, other issue/repository, old marker, no gh call and no fetch with a logging gh stub and a missing origin), backport records_dir/writers, gate on a backport branch, marker/NOT_FOUND/records_ref_check cases, records_file.sh; test_records_ref_fallback's grep replaced; test_package_issue_loop counts the new step-3 where block.
+
+Suites run (each alone, SKIP=validate-script-tests on commits):
+- test_resolve_work_plans_dir.sh: 127 passed, 0 failed
+- test_records_ref_fallback.sh: 156 passed, 0 failed
+- test_dispatch_phase.sh: 264 passed, 0 failed
+- test_merge_pr_gate.sh: 262 passed, 0 failed
+- test_records_file.sh: 11 passed, 0 failed
+- test_package_issue_loop.sh: 243 passed, 0 failed (3 failed before the suite was updated for the new block)
+- test_skill_paths.sh: 321 passed, 0 failed (4 failed before skill text was fixed to `<worktree>/.agent/...`)
+- test_address_findings.sh 24/0; test_checkpoint_269.sh 43/0; test_cross_model_review.sh 891/0; test_gh_create_pr.sh FAIL: 0; test_issue_review_entry.sh 6/0; test_merge_pr_root_resolution.sh 6/0; test_merge_pr.sh 187/0; test_merge_pr_skill.sh 294/0; test_plan_correlation.sh 18/0; test_progress_append.sh 23/0; test_project_documents.sh 204/0; test_project_file.sh 954/0; test_project_registry.sh 429/0; test_records_sandbox.sh 146/0; test_records_write_gate.sh 68/0; test_review_code_convergence.sh 54/0; test_ros2_colcon.sh 1924/0; test_sitrep_carried.sh 78/0; test_triage_reviews_integration.sh 70/0; test_user_tier_guard.sh 72/0; test_worktree_create.sh FAIL: 0; test_worktree_main_root.sh 250/0
