@@ -1050,3 +1050,13 @@ No pull-request reviews or conversation comments; no check-runs on the head (the
 **Owner's words**: merged PR 747 himself on GitHub (2026-12-10 20:39 UTC), then "yes, start 2b"
 
 Recorded after the fact: the merge went around merge_pr.sh, so the gate wrote no  record; the worktree and the local branch were cleaned up by hand and recreated from main.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 15:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan.md changed since its last review, d9f1c8b9 → f543dd30: three 2b inputs were added during 2a; step 13 allows only revise)
+**After**: plan
+**Decision**: revise
+
+Refresh the 2b part against main as merged (2a's records_file.sh, records_backport_sub, the ~ slug, the symlink helper) and fold in the three inputs now in the plan: a closed issue stops at run-issue step 2 before the backport check; a stale branch of an open issue can't be told from a backport without gh; a package worktree's owning checkout must be on exactly feature/issue-<N>. Keep the owner-approved CI rule ("CI ran" = at least one check, all succeeded; backport variants of the --no-wait / ci_wait=never refusals; never-registered and timeout tested) and review-plan's PR-number form, deferred from 2a.
