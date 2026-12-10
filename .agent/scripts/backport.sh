@@ -15,6 +15,8 @@
 # (records_backport_sub), never issue-<N>/progress.md.
 #
 # Refused, with nothing made or written (exit 1):
+#   - a qualified --issue owner/repo#N whose repository is not origin's
+#     (case aside) in the checkout the backport is made in;
 #   - <M> is not merged, or not issue <N>'s (its head branch is not
 #     feature/issue-<N>[-...]), or not of the issue's repository (gh reads
 #     it with -R <the issue's repository>), or merged into <base> itself;
@@ -204,12 +206,15 @@ fi
 git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1 || refuse "$REPO is not a git checkout"
 
 # --- The source pull request, from GitHub, in the issue's repository.
-if [[ -n "$QUAL_REPO" ]]; then
-    GH_SLUG="$QUAL_REPO"
-else
-    GH_SLUG="$(extract_gh_slug "$(git -C "$REPO" remote get-url origin 2>/dev/null)")"
+ORIGIN_SLUG="$(extract_gh_slug "$(git -C "$REPO" remote get-url origin 2>/dev/null)")"
+[[ -n "$ORIGIN_SLUG" ]] || refuse "origin of $REPO names no GitHub repository, and the source pull request is read from GitHub"
+# The branch is pushed to origin of $REPO and its pull request opened in
+# the issue's repository: the two must be one (a fork or a mirror as
+# origin would push to one repository and open the pull request in another).
+if [[ -n "$QUAL_REPO" && "${QUAL_REPO,,}" != "${ORIGIN_SLUG,,}" ]]; then
+    refuse "--issue $ISSUE_REF names $QUAL_REPO, but origin of $REPO is $ORIGIN_SLUG; the backport is pushed to origin and its pull request opened in the issue's repository, so the two must be the same repository"
 fi
-[[ -n "$GH_SLUG" ]] || refuse "origin of $REPO names no GitHub repository, and the source pull request is read from GitHub"
+GH_SLUG="${QUAL_REPO:-$ORIGIN_SLUG}"
 PR_JSON="$(gh pr view "$SRC_PR" -R "$GH_SLUG" --json number,state,mergeCommit,baseRefName,headRefName,title,url 2>"$TMP/gh.err")" || {
     echo "ERROR: backport.sh: gh could not read pull request #$SRC_PR of $GH_SLUG: $(head -c 400 "$TMP/gh.err" | tr '\n' ' ')" >&2
     exit 4

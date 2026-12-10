@@ -195,6 +195,12 @@ bp --issue 12 --pr 46 --base jazzy --type workspace --no-push
 check "another issue's pull request is refused" "$([[ "$RC" -eq 1 && "$OUT" == *"is not issue #12's"* ]]; echo $?)" "$OUT"
 bp --issue 12 --pr 47 --base jazzy --type workspace --no-push
 check "a pull request gh cannot read stops (exit 4)" "$([[ "$RC" -eq 4 ]]; echo $?)" "$OUT"
+bp --issue acme/other#12 --pr 40 --base jazzy --type workspace --no-push
+check "a qualified issue of another repository than origin's: refused before GitHub is asked" \
+    "$([[ "$RC" -eq 1 && "$OUT" == *"names acme/other, but origin of"*"is acme/ws"* ]]; echo $?)" "$OUT"
+bp --issue ACME/ws#12 --pr 47 --base jazzy --type workspace --no-push
+check "a qualified issue of origin's repository (case aside) is not refused there: gh is asked (exit 4)" \
+    "$([[ "$RC" -eq 4 ]]; echo $?)" "$OUT"
 bp --issue 12 --pr 40 --base rolling --type workspace --no-push
 check "the source's own base is refused" "$([[ "$RC" -eq 1 && "$OUT" == *"merged into rolling itself"* ]]; echo $?)" "$OUT"
 check "no refusal made a branch" \
