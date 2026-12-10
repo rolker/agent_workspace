@@ -1397,12 +1397,29 @@ later.
   in the project's home repository. When the home lookup refuses, the entry is shown and goes to the
   inbox instead, and the owner is told the setting. A project session writes to its project's digest by
   default (`.claude/skills/research/SKILL.md`, Scope and Project digest).
-- `inspiration-tracker` follows external git repositories listed in the root's registry,
-  `inspiration_registry.yml`, with one digest per repository kept beside it: in
+- `inspiration-tracker` follows the sources listed in the root's registry,
+  `inspiration_registry.yml`, with one digest per source kept beside it: in
   `.agent/knowledge/` for the workspace, in `.agents/workspace-context/` of the home repository for a
-  project (decided by the run's host on issue 728, open to the owner's veto). A repository sharing the
-  root's layout (a fork) is compared file by file; any other is surveyed
+  project (decided by the run's host on issue 728, open to the owner's veto). A source is one of three
+  kinds (issue 730). A git repository, on GitHub or any other host: one sharing the root's layout (a
+  fork) is compared file by file, any other is surveyed; off GitHub it is read through plain git, its
+  clone keeping history. An account on a forge, followed to catch new repositories: its repositories
+  are listed from GitHub, from GitLab and from Gitea or Forgejo hosts (Codeberg among them), and
+  compared with the digest's known list, forks and archived ones left out unless the entry asks for
+  them; an account on any other host is followed as a website on its public page. A website, which has
+  no history to compare against: each visit leaves a dated summary of what it shows in the source's
+  digest (a public source's beside the public registry, a private one's in the private folder), and no
+  page text is stored. The tested parts are `inspiration_sources.sh`
   (`.claude/skills/inspiration-tracker/SKILL.md`).
+- **New sources are suggested, never added unasked.** A run the owner starts may look for sources
+  related to the root's work and lists each one it finds as a suggestion, in the run's summary and
+  in the checked source's digest under Pending Review (one drawn from a private source or topic in
+  the private folder's `suggestions.md`, never committed). Nothing joins a tracked list without the
+  owner's yes for that source: the registry is written only through the add flow, and a dispatched or
+  unattended run adds none. A declined suggestion is kept as declined and not suggested again.
+  A web search for sources never carries a private item; what counts as private for a search, and
+  how a private source's suggestions are found without one, is defined in
+  `.agent/knowledge/private_research.md` (Searching).
 - **The owner gets summaries.** Agents read the digests. A run the owner starts, of either skill, ends
   with a summary for him, and he gets one whenever he asks: what is new and what it means for the
   root's work, not a list of sources. A summary that draws on a private item stays in the conversation
@@ -1453,14 +1470,6 @@ The owner decided this on #723 (2026-12-08); the reasons are in that issue's com
   not a linked worktree; `records_home_root` resolves it (#726, see [Worktrees](#worktrees), Target).
 - **Public text about others' work is diplomatic.** It describes what their work does and what can be
   learned from it, never competition or criticism (#378 carries this for the tracker's public digests).
-- **Sources beyond git repositories.** A tracked source is a git repository, an account on a forge
-  (followed to catch new repositories as well as changes to known ones), or a website. A website has
-  no history to compare against, so each visit leaves a dated summary of what it shows, kept in the
-  private folder for a private source; no page text is stored. Whether a source is public or private
-  is decided per source, as above.
-- **New sources are suggested, never added unasked.** A run may look for sources related to the root's
-  work and lists each one it finds as a suggestion; nothing joins a tracked list without the owner's
-  yes.
 
 ## Decision register
 
