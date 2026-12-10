@@ -2,9 +2,9 @@
 
 One page for "what happens to an issue, in what order, and who writes what"
 — read this instead of six `SKILL.md` files. See ADR-0013 for the entry
-vocabulary, ADR-0014 for the handoff contract, and
-`.claude/skills/run-issue/SKILL.md` for the orchestrator that drives this
-by script rather than by hand.
+vocabulary (ADR-0025 adds `## Backport`), ADR-0014 for the handoff
+contract, and `.claude/skills/run-issue/SKILL.md` for the orchestrator
+that drives this by script rather than by hand.
 
 ## Phase order
 
@@ -37,6 +37,7 @@ answers that skill's table allows it (never `merge`, `merge-refused`, or
 | a human's answer to an `AskUserQuestion` checkpoint | `## Checkpoint` | `/run-issue`, on the owner's behalf (`**Decided-by**: owner`) |
 | the host's own answer to a checkpoint, within `/orchestrator`'s table | `## Checkpoint` | `/run-issue` (`**Decided-by**: host (<reason>)`) |
 | `merge_pr.sh`'s gate under `--report-only` (or `--force-unreviewed`), when a precondition is unmet — the default (enforce, #300) on a workspace PR refuses with no entry | `## Merge (report-only)` / `## Merge (unreviewed)` | `merge_pr.sh` |
+| the backport step (`run-issue --backport <base>`: an issue's merged fix carried to a second branch) | `## Backport` (ADR-0025) | `.agent/scripts/backport.sh` |
 
 Both `## Implementation` writers are dispatched sub-agents (issue #314);
 one case still runs inline, and only one — a `checkpoint:phase-failed`
@@ -44,7 +45,10 @@ answered `takeover`, where the host finishes *any* failed phase itself and
 writes that phase's own entry. A taken-over implement pass adds
 `**Mode**: inline` as a record of who wrote it; nothing reads the field.
 
-Every entry lives on `.agent/work-plans/issue-<N>/progress.md`, appended
+Every entry lives on the issue's timeline:
+`.agent/work-plans/issue-<N>/progress.md`, or, on a backport branch `feature/issue-<N>-backport-<base>`, that branch's
+own `.agent/work-plans/issue-<N>/backport-<slug>/progress.md` (ADR-0025;
+`records_file.sh <N> progress` names the right one). Each is appended
 via `.agent/scripts/progress_append.sh` and read back via
 `.agent/scripts/progress_read.py`. This is the only place loop state lives
 — not the conversation, not a separate lock file.
