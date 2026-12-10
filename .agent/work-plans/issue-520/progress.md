@@ -801,3 +801,25 @@ Part 2a reviewed against the plan's steps 1-8 and the owner's plan checkpoint (2
 
 ### Suites (each run on its own)
 test_checkpoint_269 43/0; test_cross_model_review 891/0; test_dispatch_phase 271/0; test_gh_create_pr 131/0; test_merge_pr_gate 263/0; test_merge_pr_root_resolution 6/0; test_merge_pr 187/0; test_merge_pr_skill 294/0; test_package_issue_loop 244/0; test_project_documents 204/0; test_project_file 954/0; test_project_registry 429/0; test_records_file 11/0; test_records_ref_fallback 162/0; test_records_sandbox 146/0; test_records_write_gate 68/0; test_resolve_work_plans_dir 130/0; test_review_code_convergence 54/0; test_ros2_colcon 1924/0; test_sitrep_carried 78/0; test_skill_paths 321/0; test_user_tier_guard 72/0; test_worktree_create 135/0; test_worktree_main_root 250/0; test_address_findings 24/0; test_issue_review_entry 6/0; test_plan_correlation 18/0; test_progress_append 23/0; test_triage_reviews_integration 70/0. New tests were checked to fail on the pre-fix code (dispatch_phase 3, records_ref_fallback 7, package_issue_loop 1, merge_pr_gate bp-4).
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-10 07:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-520 at `08c9a968`
+**Base**: origin/main
+**Depth**: Deep (reason: ~1485 lines across 27 files, governance files touched (skills, docs/design.md), merge gate change)
+**Must-fix**: 0 | **Suggestions**: 6
+**Round**: 2 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+All three round-1 must-fix findings and the seven suggestions are fixed as the fix pass says (read in fd546ebc..ade9d550): next --read-from takes the nearest existing folder and requires records_file's path; the gate takes the backport folder from PR_BRANCH via records_backport_sub and refuses a symlink on the timeline's path; run-issue step 3 uses an absolute, quoted WS_ABS. The review-plan PR-number form's deferral to 2b is accepted. Specialists: shellcheck (non-test scripts clean; test files only show the suites' existing SC2319 pattern), governance, plan drift, Claude adversarial, gemini and codex (both complete). Suites rerun: test_resolve_work_plans_dir 130/0, test_dispatch_phase 271/0, test_merge_pr_gate 263/0, test_records_ref_fallback 162/0, test_records_file 11/0, test_package_issue_loop 244/0.
+
+### Findings
+- [ ] (suggestion) Origin binding hashes the URL as configured: a relative origin (`../x.git`) hashes alike in clones that point at different repositories, a token in an https URL changes it, and `git hash-object` follows the cwd repository's object format; hash the credential-stripped URL with a relative path made absolute against the checkout, with a fixed hash (claude adversarial, codex) — `.agent/scripts/_resolve_work_plans_dir.sh:802`
+- [ ] (suggestion) records_ref_file step 1 takes a symlinked backport folder (e.g. backport-jazzy -> .) as the branch's own timeline, so `next` routes on the source timeline; the gate refuses this case, the shared lookup does not (codex, gemini) — `.agent/scripts/_resolve_work_plans_dir.sh:980`
+- [ ] (suggestion) A closed issue ends run-issue at step 2, before step 3's read-before-next, and a merge with `Closes #N` closes it, so the usual backport case never reaches the `backport` stop; 2b's plan should say where a closed issue enters (codex) — `.claude/skills/run-issue/SKILL.md:342`
+- [ ] (suggestion) `next --read-from` answers backport for any matching copy, including a stale branch of an open issue whose base predates the merged timeline; the stop could say so, or check whether the copy's ref is the branch's own base (codex) — `.agent/scripts/dispatch_phase.sh:1044`
+- [ ] (suggestion) `_wpd_ref_marker_repo_ok` compares `none` case-sensitively, so a hand-written `repo=NONE` passes when the checkout has no origin; compare lower-cased (gemini) — `.agent/scripts/_resolve_work_plans_dir.sh:869`
+- [ ] (suggestion) step 3 runs `mktemp -d` before WS_ABS, so a failed cd leaves the folder; compute WS_ABS first (gemini) — `.claude/skills/run-issue/SKILL.md:388`
