@@ -860,3 +860,20 @@ As the checkpoint of 2026-12-10 07:55 asked: suggestions 1, 2, 5 and 6 fixed, ea
 - test_package_issue_loop.sh: test_package_issue_loop: 246 passed, 0 failed
 - test_skill_paths.sh: test_skill_paths: 321 passed, 0 failed
 - the other suites naming `_resolve_work_plans_dir.sh`: test_cross_model_review 891/0, test_records_sandbox 146/0, test_merge_pr_skill 294/0, test_gh_create_pr PASS 131 FAIL 0, test_project_file 954/0, test_worktree_create PASS 135 FAIL 0, test_merge_pr_gate 263/0, test_merge_pr 187/0, test_ros2_colcon 1924/0/0 skipped, test_records_write_gate 68/0
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-10 08:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-520 at `8e672a44`
+**Base**: origin/main
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+**Round**: 3 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Narrow check of the six fix commits after round 2 (74d51d4c..9a5df933); cross-model skipped (round-3 convergence check, per handoff). Origin key: userinfo is dropped only from the authority part (an @ in the path is kept), scp form kept as written, a relative path made absolute against the checkout top (where records_ref_file's own fetch runs), SHA-256 via sha256sum/shasum independent of object format; write side (`_wpd_rrf_copy` with `$top`) and read side (`_wpd_records_repo` with `$dir`) normalise through the same toplevel. `_wpd_link_on_way` compares against the same `git rev-parse --show-toplevel` that records_root builds local_path from, so the prefix always matches; no tracked symlinks under .agent, so no legitimate checkout is refused. `${mrepo,,}` and step 3's WS_ABS-before-mktemp are correct; the backport stop text and plan 2b note read clearly. shellcheck clean; suites rerun here: test_resolve_work_plans_dir 137/0, test_records_ref_fallback 167/0, test_dispatch_phase 272/0, test_package_issue_loop 246/0. A scratch-repo probe of git's relative-URL resolution was denied by the permission classifier and not run; judged from the code instead.
+
+### Findings
+- [ ] (suggestion) With no SHA-256 tool, `_wpd_origin_binding` returns 1 but the copy callers use `${repo:-$(_wpd_origin_binding "$top")}`, so the copy is still written (exit 0) with `repo=none` and refused later as "bound to nothing"; fail the copy (exit 4/1) when the binding fails — `.agent/scripts/_resolve_work_plans_dir.sh:1168,1312`
