@@ -1210,3 +1210,11 @@ Address the newest Plan Review's findings:
 3. Say what retry and takeover do at checkpoint:phase-failed phase=backport when the branch is left after a conflict (resume the existing backport worktree, or remove it and start over, without the "branch exists" refusal looping).
 4. The backport CI rule accepts only success, skipped and neutral; any other or unknown conclusion refuses.
 Sweep for any other call that looks a worktree up by issue number and would now skip or mis-find a backport worktree, and list each with its handling.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-10 16:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `4bc959e9`
+
+Part 2b revised for the sixth plan review (owner's "yes, revise"). (1) `--backport <base>` on all five `dispatch_phase.sh` modes through `resolve_worktree`, passed by run-issue on every `base`/`where`/`next`/`--check-exit`/handoff call of the route. (2) `merge_pr.sh` Step 4 removes a backport PR's own worktree: by branch and `--path` (single repository), `--issue --backport <base>` from the header (package). (3) After a failed backport, rerunning `backport.sh` finishes a hand-resolved pick, starts over in place when the base moved (failed entry kept), or refuses with nothing written; takeover is the host resolving by hand; a `**Hand-Resolved**` entry goes to `review-code` (host decision, listed for veto). (4) The backport CI rule is an allow-list (`success`, `skipped`, `neutral`). Lookup sweep: 24 issue-number lookup sites listed with each one's handling.
