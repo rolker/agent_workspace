@@ -1393,3 +1393,28 @@ Part 2b, whole diff origin/main...HEAD, with the round-1 fixes (5dfa9883..825de2
 - [x] (suggestion) A local merge of the source PR that changed code itself (an evil merge) is replayed without that change; compare `git merge-tree --write-tree M^1 M^2` with M^{tree} and refuse when they differ (codex) — `.agent/scripts/backport.sh:255`
 - [x] (suggestion) A qualified --issue is not checked against the checkout's origin, so a fork or mirror could push to one repo and open the PR in another (codex) — `.agent/scripts/backport.sh:204`
 - [x] (suggestion) The `review` answer is accepted on non-backport merge/findings/merge-refused checkpoints too; harmless, but say so or limit it (adversarial) — `.agent/scripts/dispatch_phase.sh`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-10 18:53 -05:00
+**By**: Claude Code Agent (opus)
+
+**Branch**: feature/issue-520 at `00279f4a0`
+**Addressed**: Local Review (Pre-Push) at `2a6a1efb` (2026-12-10 18:09 -05:00)
+**Commits**: 6a462168a 48874a434 f672a76b2 d47ef11fe 3923e35aa d67ee64d8 da3ab26f6 773e496ad 00279f4a0
+
+### Actions
+- [x] (must-fix) Restart: an untracked file now makes the worktree not resumable; the copy-aside, the reset and the carry-back are checked, a failed reset or carry goes to undo_and_fail; tests: an untracked file the moved base tracks, a failing reset (stub git) — `.agent/scripts/backport.sh:638` (48874a434)
+- [x] (must-fix) find_backport_worktree matches a qualified issue before the case-fold refusal, and refuses a case clash only when nothing matches exactly; test: owner/pkg_b#12 release beside owner/pkg_a#12's Release (fails on the old code) — `.agent/scripts/_worktree_helpers.sh:484` (6a462168a)
+- [x] (must-fix) ADR-0025's three tables carry ADR-0013's rows word for word (links into ADR-0013 pointed at it), and its Status names the one change and the required-field note — `docs/decisions/0025-backport-entry-type.md:33` (da3ab26f6)
+- [x] (must-fix) review_loop_lifecycle.md: a `## Backport` row (backport.sh) and the timeline sentence names the backport folder — `.agent/knowledge/review_loop_lifecycle.md:27` (773e496ad)
+- [x] (suggestion) The resume-mode undo test is in test_backport.sh: the entry write fails after a restart, the branch is back where the run found it — `.agent/scripts/tests/test_backport.sh` (48874a434)
+- [x] (suggestion) _backport_ci_bar fetches origin's backport branch and needs the head present before judging; test bp-enf-9b (a records-only commit made in another clone; fails on the old code) — `.agent/scripts/merge_pr.sh:1688` (3923e35aa)
+- [x] (suggestion) A backport PR whose base differs from its branch's, or cannot be read, is refused (exit 1) before anything is pushed, in every mode; tests bp-enf-7/8 updated, bp-enf-8b (--report-only --force-unreviewed); merge_pr header and design.md say so — `.agent/scripts/merge_pr.sh:1644` (d67ee64d8)
+- [x] (suggestion) Backport-Commits checked against Source-Commits by cherry-picked-from line and patch-id — `.agent/scripts/merge_pr.sh:1656` (deferred: dropped from this plan as a follow-up tied to issue 265, host direction; Source-Commits already records each patch-id)
+- [x] (suggestion) A source whose merge commit changed code itself (tree differs from git merge-tree --write-tree of its parents, outside the records folder) is refused; a merge that changed only the records is not; tests #50/#51 — `.agent/scripts/backport.sh:255` (f672a76b2)
+- [x] (suggestion) A qualified --issue must name origin's repository (case aside), refused before GitHub is asked; tests — `.agent/scripts/backport.sh:204` (d47ef11fe)
+- [x] (suggestion) The review answer routes to review-code only on a timeline holding a `## Backport`; elsewhere it falls through to row 28; tests — `.agent/scripts/dispatch_phase.sh` (00279f4a0)
+
+### Suites (each on its own, SKIP=validate-script-tests on every commit)
+test_backport PASS 97 FAIL 0; test_checkpoint_269 43/0; test_dispatch_phase 295/0; test_merge_pr_gate 293/0; test_merge_pr_root_resolution 6/0; test_merge_pr 187/0; test_merge_pr_skill 294/0; test_package_issue_loop 256/0; test_precommit_hook_path 30/0; test_project_documents 204/0; test_project_registry 429/0; test_records_ref_fallback 172/0; test_records_sandbox 147/0; test_records_write_gate 74/0; test_review_code_convergence 54/0; test_ros2_colcon 1924/0; test_sitrep_carried 78/0; test_sitrep_checks 312/0; test_skill_paths 321/0; test_user_tier_guard 72/0; test_worktree_create PASS 144 FAIL 0; test_worktree_enter_stderr 35/0; test_worktree_main_root 250/0; test_worktree_remove 155/0 (passed/failed).
