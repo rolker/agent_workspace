@@ -1838,6 +1838,67 @@ else
 fi
 
 echo
+echo "=== Backport worktrees are skipped by every lookup by issue number (issue 520, lookup sweep rows 1-4) ==="
+# A synthetic repository with worktrees under worktrees/workspace: issue 12's
+# ordinary one, issue 12's backport to base v1-12 (its directory name ends
+# in -12 too), and issue 5's backport to v1-12. The lookups decide by state
+# (branch or manifest header), never by name.
+BPW="$SANDBOX/bpw"
+gitq init -q -b main "$BPW"
+gitq -C "$BPW" commit -q --allow-empty -m init
+mkdir -p "$BPW/worktrees/workspace"
+bp_lookup() {  # <fn> <args...> -- run a helper from _worktree_helpers.sh in a subshell
+    (
+        # shellcheck source=/dev/null
+        source "$SB/.agent/scripts/_worktree_helpers.sh" >/dev/null 2>&1
+        "$@" 2>/dev/null
+    )
+}
+gitq -C "$BPW" worktree add -q -b feature/issue-12-backport-v1-12 "$BPW/worktrees/workspace/issue-bpw-12-backport-v1-12"
+gitq -C "$BPW" worktree add -q -b feature/issue-5-backport-v1-12 "$BPW/worktrees/workspace/issue-bpw-5-backport-v1-12"
+out="$(bp_lookup find_worktree_by_issue "$BPW/worktrees/workspace" 12 bpw)"
+[[ -z "$out" ]] \
+    && pass "lookup: issue 12 with only its backport (base v1-12) open finds no worktree" \
+    || fail "lookup: issue 12, backport only, found '$out'"
+gitq -C "$BPW" worktree add -q -b feature/issue-12 "$BPW/worktrees/workspace/issue-bpw-12"
+out="$(bp_lookup find_worktree_by_issue "$BPW/worktrees/workspace" 12 bpw)"
+[[ "$out" == "$BPW/worktrees/workspace/issue-bpw-12" ]] \
+    && pass "lookup: issue 12 with its backport open beside it finds the ordinary worktree" \
+    || fail "lookup: issue 12 beside its backport found '$out'"
+out="$(bp_lookup find_worktree "$BPW/worktrees/workspace" 12 "")"
+[[ "$out" == "$BPW/worktrees/workspace/issue-bpw-12" ]] \
+    && pass "lookup: find_worktree 12 skips the backport worktree too" \
+    || fail "lookup: find_worktree 12 found '$out'"
+out="$(bp_lookup find_backport_worktree "$BPW/worktrees/workspace" 12 v1-12)"
+[[ "$out" == "$BPW/worktrees/workspace/issue-bpw-12-backport-v1-12" ]] \
+    && pass "lookup: find_backport_worktree 12 v1-12 finds issue 12's backport, not issue 5's" \
+    || fail "lookup: find_backport_worktree found '$out'"
+out="$(bp_lookup find_backport_worktree "$BPW/worktrees/workspace" 5 v1-12)"
+[[ "$out" == "$BPW/worktrees/workspace/issue-bpw-5-backport-v1-12" ]] \
+    && pass "lookup: issue 5's backport to v1-12 is issue 5's" \
+    || fail "lookup: issue 5's backport found '$out'"
+# A repository slug that contains "backport" is not taken for a backport:
+# the state decides, not the name.
+gitq -C "$BPW" worktree add -q -b feature/issue-31 "$BPW/worktrees/workspace/issue-my-backport-tool-31"
+out="$(bp_lookup find_worktree_by_issue "$BPW/worktrees/workspace" 31 my-backport-tool)"
+[[ "$out" == "$BPW/worktrees/workspace/issue-my-backport-tool-31" ]] \
+    && pass "lookup: an ordinary worktree whose slug holds 'backport' is found (decided by its branch)" \
+    || fail "lookup: slug with backport found '$out'"
+# worktree_enter's current-top fallback is tested in test_backport.sh (it
+# needs a registered workspace).
+# Package header: backport= marks the backport; a mismatch with base= is refused.
+mkdir -p "$SANDBOX/pkghdr/a" "$SANDBOX/pkghdr/b" "$SANDBOX/pkghdr/c"
+printf '# project=demo issue=owner/pkg_a#12 layer=l1 base=jazzy backport=jazzy\n' > "$SANDBOX/pkghdr/a/.worktree-repos"
+printf '# project=demo issue=owner/pkg_a#12 layer=l1 base=jazzy\n' > "$SANDBOX/pkghdr/b/.worktree-repos"
+printf '# project=demo issue=owner/pkg_a#12 layer=l1 base=humble backport=jazzy\n' > "$SANDBOX/pkghdr/c/.worktree-repos"
+ra="$(bp_lookup wt_backport_base_of "$SANDBOX/pkghdr/a"; echo "rc=$?")"
+rb="$(bp_lookup wt_backport_base_of "$SANDBOX/pkghdr/b"; echo "rc=$?")"
+rc_="$(bp_lookup wt_backport_base_of "$SANDBOX/pkghdr/c"; echo "rc=$?")"
+[[ "$ra" == $'jazzy\nrc=0' && "$rb" == "rc=1" && "$rc_" == "rc=2" ]] \
+    && pass "header: backport= marks a package backport (base=jazzy alone does not); backport= differing from base= is refused" \
+    || fail "header: a='$ra' b='$rb' c='$rc_'"
+
+echo
 echo "=== Summary ==="
 echo "  PASS: $PASS"
 echo "  FAIL: $FAIL"

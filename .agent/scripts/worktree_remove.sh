@@ -3,7 +3,7 @@
 # Summary: Remove a worktree found by --issue or --skill (the newest of that name), or named by --path
 #
 # Usage:
-#   ./worktree_remove.sh --issue <number> --type workspace|project [--project <name>] [--repo-slug <slug>] [--force]
+#   ./worktree_remove.sh --issue <number> --type workspace|project [--project <name>] [--repo-slug <slug>] [--backport <base>] [--force]
 #   ./worktree_remove.sh --skill <name> --type workspace|project [--project <name>] [--repo-slug <slug>] [--force]
 #   ./worktree_remove.sh --path <worktree> --type workspace|project [--project <name>] [--force]
 #
@@ -17,6 +17,10 @@
 # --type project, the project's home repository (records_home_root, issue
 # 726) when that is another checkout, where research and
 # inspiration-tracker make a project's skill worktree (issue 728).
+#
+# --backport <base> (issue 520) removes the issue's backport worktree for
+# <base> (find_backport_worktree), never its ordinary one; without it,
+# --issue never finds a backport worktree (the ordinary lookups skip them).
 #
 # Examples:
 #   ./worktree_remove.sh --issue 123 --type workspace
@@ -71,6 +75,7 @@ WORKTREE_TYPE=""
 FORCE=false
 REPO_SLUG=""
 PROJECT_REPO=""
+BACKPORT_BASE=""
 
 show_usage() {
     echo "Usage: $0 (--issue <number> | --skill <name> | --path <worktree>) --type workspace|project [options]"
@@ -83,6 +88,7 @@ show_usage() {
     echo "  --type <type>           Worktree type: 'workspace' or 'project' (required)"
     echo "  --project <name>        Registered project name (for multi-project disambiguation; alias: --repo)"
     echo "  --repo-slug <slug>      Repository slug (optional, for disambiguation)"
+    echo "  --backport <base>       With --issue: the issue's backport worktree for <base>"
     echo "  --force                 Force removal even with uncommitted changes"
 }
 
@@ -120,6 +126,14 @@ while [[ $# -gt 0 ]]; do
             ;;
         --repo-slug)
             REPO_SLUG="$2"
+            shift 2
+            ;;
+        --backport)
+            if [[ -z "${2:-}" || "$2" == -* ]]; then
+                echo "Error: --backport requires a branch name"
+                exit 1
+            fi
+            BACKPORT_BASE="$2"
             shift 2
             ;;
         --force|-f)
@@ -186,6 +200,10 @@ _SELECTORS=0
 if [ "$_SELECTORS" -gt 1 ]; then
     echo "Error: --issue, --skill and --path are mutually exclusive"
     show_usage
+    exit 1
+fi
+if [ -n "$BACKPORT_BASE" ] && [ -z "$ISSUE_NUM" ]; then
+    echo "Error: --backport goes with --issue"
     exit 1
 fi
 if [ "$_SELECTORS" -eq 0 ]; then
@@ -407,7 +425,16 @@ elif [ -n "$SKILL_NAME" ]; then
         exit 1
     fi
 else
-    if [ -n "$NEW_BASE" ] && FOUND=$(find_worktree_by_issue "$NEW_BASE" "$ISSUE_REF" "$REPO_SLUG"); then
+    if [ -n "$BACKPORT_BASE" ]; then
+        if [ -n "$NEW_BASE" ] && FOUND=$(find_backport_worktree "$NEW_BASE" "$ISSUE_REF" "$BACKPORT_BASE" "$REPO_SLUG"); then
+            WORKTREE_DIR="$FOUND"
+        else
+            echo "Error: No $WORKTREE_TYPE backport worktree found for issue #$ISSUE_NUM and base $BACKPORT_BASE"
+            echo ""
+            echo "List worktrees with: ./.agent/scripts/worktree_list.sh"
+            exit 1
+        fi
+    elif [ -n "$NEW_BASE" ] && FOUND=$(find_worktree_by_issue "$NEW_BASE" "$ISSUE_REF" "$REPO_SLUG"); then
         WORKTREE_DIR="$FOUND"
     else
         echo "Error: No $WORKTREE_TYPE worktree found for issue #$ISSUE_NUM"

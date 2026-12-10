@@ -11,7 +11,8 @@
 # skill_uses_home_repo, wt_home_lookup_dir), wt_main_root (the main checkout
 # git names for a script's location, issue 585), worktree lookup
 # (find_worktree, find_worktree_by_issue, find_worktree_by_skill,
-# wt_find_skill_worktree), the
+# wt_find_skill_worktree; backport worktrees, issue 520:
+# find_backport_worktree, wt_backport_base_of, wt_backport_slug), the
 # .worktree-repos manifest (wt_write_manifest, wt_read_manifest,
 # wt_set_manifest_base, wt_is_package_worktree), branch checks and bounded
 # fetches (wt_valid_branch_name, wt_check_named_base, wt_fetch_named_branch,
@@ -339,9 +340,148 @@ wt_ensure_exclusion() {
     fi
 }
 
+# --- Backport worktrees (issue 520) ---
+# A backport worktree carries issue <N>'s merged fix to a second branch
+# <base> of the same repository. Branch feature/issue-<N>-backport-<base>
+# (the form is reserved for it), started from origin/<base>; directory the
+# issue's ordinary directory name plus -backport-<slug>; made only by
+# backport.sh, through worktree_create.sh --backport <base>. A package
+# backport worktree's .worktree-repos header records backport=<base>
+# beside base=<base>.
+#
+# Whether a worktree is a backport one is decided by its state, never by
+# its name (a repository slug may contain "backport"): the header's
+# backport= field, else the checked-out branch of the directory, when the
+# directory is the top of its own checkout.
+
+# wt_backport_slug <base>: <base> in ASCII lower case with every / written
+# ~, the rule records_backport_sub (_resolve_work_plans_dir.sh) names the
+# records folder by, so the directory and the records folder agree
+# (test_backport.sh checks the two give the same slug).
+wt_backport_slug() {
+    local s
+    s=$(LC_ALL=C tr 'A-Z' 'a-z' <<< "${1:-}")
+    printf '%s\n' "${s//\//\~}"
+}
+
+# wt_backport_branch <N> <base>: the backport branch's name.
+wt_backport_branch() {
+    printf 'feature/issue-%s-backport-%s\n' "$1" "$2"
+}
+
+# wt_branch_backport_base <branch>: the <base> of a backport branch name
+# (feature/issue-<N>-backport-<base>, the prefix matched without regard to
+# ASCII case, as records_backport_sub does), printed; 1 for any other name.
+wt_branch_backport_base() {
+    local branch="${1:-}" lower
+    lower=$(LC_ALL=C tr 'A-Z' 'a-z' <<< "$branch")
+    if [[ "$lower" =~ ^feature/issue-[0-9]+-backport-. ]]; then
+        local head="${BASH_REMATCH[0]}"
+        printf '%s\n' "${branch:$((${#head} - 1))}"
+        return 0
+    fi
+    return 1
+}
+
+# wt_backport_base_of <dir>: the backport base of the worktree at <dir>,
+# printed. Status: 0 a backport worktree; 1 not one; 2 a .worktree-repos
+# header whose backport= differs from its base= (every reader refuses it:
+# a backport's owning branch starts from and targets its base), the reason
+# on stderr.
+wt_backport_base_of() {
+    local dir="${1:-}" header bp base top phys branch
+    if [ -f "$dir/.worktree-repos" ]; then
+        header=$(head -n1 "$dir/.worktree-repos")
+        bp=$(sed -n 's/.* backport=\([^ ]*\).*/\1/p' <<< "$header")
+        if [ -n "$bp" ]; then
+            base=$(sed -n 's/.* base=\([^ ]*\).*/\1/p' <<< "$header")
+            if [ "$base" != "$bp" ]; then
+                echo "ERROR: $dir/.worktree-repos records backport=$bp but base=${base:-(none)}; a backport's branch starts from and targets its base, so the two must agree. Remove this worktree and make the backport again with backport.sh." >&2
+                return 2
+            fi
+            printf '%s\n' "$bp"
+            return 0
+        fi
+    fi
+    # The directory's own branch, only when it is the top of a checkout: a
+    # package worktree's top folder is none, and git would answer for an
+    # enclosing repository.
+    top=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) || return 1
+    top=$(cd "$top" 2>/dev/null && pwd -P) || return 1
+    phys=$(cd "$dir" 2>/dev/null && pwd -P) || return 1
+    [ "$top" = "$phys" ] || return 1
+    branch=$(git -C "$dir" symbolic-ref -q --short HEAD 2>/dev/null) || return 1
+    wt_branch_backport_base "$branch"
+}
+
+# _wt_is_backport <dir>: succeeds when <dir> is a backport worktree (or a
+# refused one, rc 2 above): the ordinary issue lookups skip both.
+_wt_is_backport() {
+    local rc=0
+    wt_backport_base_of "$1" >/dev/null 2>&1 || rc=$?
+    [ "$rc" -ne 1 ]
+}
+
+# find_backport_worktree <base_dir> <issue_ref> <backport_base> [<repo_slug>]:
+# issue <N>'s backport worktree for <backport_base>: a directory named
+# issue-*-<N>-backport-<slug> (issue-<repo_slug>-<N>-backport-<slug> with
+# <repo_slug>) that is a backport worktree for that base by its state
+# (wt_backport_base_of, the bases compared by their slug). A qualified
+# <issue_ref> (owner/repo#N) also needs the header's issue= to be exactly
+# it. Same contract as find_worktree: the path on stdout, else 1 with any
+# guidance on stderr (a header refused by wt_backport_base_of, or two
+# matches).
+find_backport_worktree() {
+    local base_dir="$1" issue_ref="$2" bp="$3" repo_slug="${4:-}"
+    local num slug path got rc
+    if [[ "$issue_ref" == *#* ]]; then
+        num="${issue_ref##*#}"
+    else
+        num="$issue_ref"
+    fi
+    slug=$(wt_backport_slug "$bp")
+    local -a cands=() matches=()
+    if [ -n "$repo_slug" ]; then
+        cands=( "$base_dir/issue-${repo_slug}-${num}-backport-${slug}" )
+    else
+        for path in "$base_dir"/issue-*-"${num}-backport-${slug}"; do
+            cands+=( "$path" )
+        done
+    fi
+    for path in "${cands[@]}"; do
+        [ -d "$path" ] || continue
+        rc=0
+        got=$(wt_backport_base_of "$path") || rc=$?
+        if [ "$rc" -eq 2 ]; then
+            wt_backport_base_of "$path" >/dev/null || true
+            return 1
+        fi
+        [ "$rc" -eq 0 ] || continue
+        [ "$(wt_backport_slug "$got")" = "$slug" ] || continue
+        if [[ "$issue_ref" == *#* ]] && [ "$(_wt_manifest_issue_field "$path")" != "$issue_ref" ]; then
+            continue
+        fi
+        matches+=( "$path" )
+    done
+    if [ "${#matches[@]}" -eq 1 ]; then
+        echo "${matches[0]}"
+        return 0
+    elif [ "${#matches[@]}" -gt 1 ]; then
+        echo "Error: multiple backport worktrees found for issue ${issue_ref} and base ${bp}:" >&2
+        for path in "${matches[@]}"; do
+            echo "  - $(basename "$path")" >&2
+        done
+        echo "Use the qualified --issue owner/repo#N form, or --repo-slug, to name one." >&2
+        return 1
+    fi
+    return 1
+}
+
 # Find an issue worktree in a given base directory.
 # Returns the path if found, returns 1 if not found.
 # On multiple matches, prints disambiguation help to stderr and returns 1.
+# A backport worktree (wt_backport_base_of) is never an issue's ordinary
+# worktree: it is skipped here and found by find_backport_worktree.
 # Usage: path=$(find_worktree "$base_dir" "$issue_num" "$repo_slug")
 find_worktree() {
     local base_dir="$1"
@@ -350,7 +490,7 @@ find_worktree() {
 
     if [ -n "$repo_slug" ]; then
         local exact_path="$base_dir/issue-${repo_slug}-${issue_num}"
-        if [ -d "$exact_path" ]; then
+        if [ -d "$exact_path" ] && ! _wt_is_backport "$exact_path"; then
             echo "$exact_path"
             return 0
         fi
@@ -359,14 +499,15 @@ find_worktree() {
 
     local matches=()
     for path in "$base_dir"/issue-*-"${issue_num}"; do
-        if [ -d "$path" ] && [ "$path" != "$base_dir/issue-*-${issue_num}" ]; then
+        if [ -d "$path" ] && [ "$path" != "$base_dir/issue-*-${issue_num}" ] \
+            && ! _wt_is_backport "$path"; then
             matches+=( "$path" )
         fi
     done
 
     # Legacy format: issue-{NUMBER}
     local legacy_path="$base_dir/issue-${issue_num}"
-    if [ -d "$legacy_path" ]; then
+    if [ -d "$legacy_path" ] && ! _wt_is_backport "$legacy_path"; then
         matches+=( "$legacy_path" )
     fi
 
@@ -432,7 +573,7 @@ find_worktree_by_issue() {
 
     if [ -n "$repo_slug" ]; then
         local exact_path="$base_dir/issue-${repo_slug}-${issue_num}"
-        if [ -d "$exact_path" ]; then
+        if [ -d "$exact_path" ] && ! _wt_is_backport "$exact_path"; then
             if [[ "$issue_ref" == *#* ]] && [ "$(_wt_manifest_issue_field "$exact_path")" != "$issue_ref" ]; then
                 return 1
             fi
@@ -442,14 +583,16 @@ find_worktree_by_issue() {
         return 1
     fi
 
+    # A backport worktree is skipped, as in find_worktree.
     local matches=()
     for path in "$base_dir"/issue-*-"${issue_num}"; do
-        if [ -d "$path" ] && [ "$path" != "$base_dir/issue-*-${issue_num}" ]; then
+        if [ -d "$path" ] && [ "$path" != "$base_dir/issue-*-${issue_num}" ] \
+            && ! _wt_is_backport "$path"; then
             matches+=( "$path" )
         fi
     done
     local legacy_path="$base_dir/issue-${issue_num}"
-    [ -d "$legacy_path" ] && matches+=( "$legacy_path" )
+    [ -d "$legacy_path" ] && ! _wt_is_backport "$legacy_path" && matches+=( "$legacy_path" )
 
     if [[ "$issue_ref" == *#* ]]; then
         # Qualified: manifest-exact matches only.
@@ -511,7 +654,7 @@ find_worktree_by_issue() {
 #
 # A package worktree (multiple git worktrees composed under one aggregate
 # directory) records a manifest at <worktree_dir>/.worktree-repos:
-#   # project=<name> issue=<owner/repo#N|N> layer=<l>[ base=<branch>][ distro=<d>]
+#   # project=<name> issue=<owner/repo#N|N> layer=<l>[ base=<branch>][ distro=<d>][ backport=<branch>]
 #   <origin_repo_abs_path>\t<rel_path_in_worktree>\t<branch>
 #   ...
 # Every worktree script reads this file (never the adapter, never the
@@ -532,14 +675,16 @@ find_worktree_by_issue() {
 # ignores fields it does not know.
 
 # Write the manifest. Entry lines (worktree_repos output) are read from
-# stdin. <base> and <distro> are optional; without one the header has no
-# base= or distro= field (pass "" for <base> to give a distro alone).
+# stdin. <base>, <distro> and <backport> are optional; without one the
+# header has no base=, distro= or backport= field (pass "" for those before
+# the one given). <backport> (issue 520) marks a backport worktree and is
+# always its <base>; wt_backport_base_of refuses a header where they differ.
 # Usage:
-#   printf '%s\n' "$repo_lines" | wt_write_manifest "$dir" "$project" "$issue" "$layer" ["$base"] ["$distro"]
+#   printf '%s\n' "$repo_lines" | wt_write_manifest "$dir" "$project" "$issue" "$layer" ["$base"] ["$distro"] ["$backport"]
 wt_write_manifest() {
-    local worktree_dir="$1" project="$2" issue="$3" layer="$4" base="${5:-}" distro="${6:-}"
+    local worktree_dir="$1" project="$2" issue="$3" layer="$4" base="${5:-}" distro="${6:-}" backport="${7:-}"
     {
-        printf '# project=%s issue=%s layer=%s%s%s\n' "$project" "$issue" "$layer" "${base:+ base=$base}" "${distro:+ distro=$distro}"
+        printf '# project=%s issue=%s layer=%s%s%s%s\n' "$project" "$issue" "$layer" "${base:+ base=$base}" "${distro:+ distro=$distro}" "${backport:+ backport=$backport}"
         cat
     } > "$worktree_dir/.worktree-repos"
 }

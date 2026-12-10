@@ -7,6 +7,30 @@
 #   ./worktree_create.sh --issue <owner/repo#N> --type project --layer <l> --package-repos <a,b> [--base <branch>]
 #   ./worktree_create.sh --skill <name> --type workspace
 #   ./worktree_create.sh --skill <name> --type project --project <name>
+#   ./worktree_create.sh --issue <N|owner/repo#N> --type <t> --backport <base> [...]
+#
+# Backport worktrees (issue 520): --backport <base> makes the worktree a
+# merged fix of the issue is carried to a second branch <base> of the same
+# repository in. backport.sh is its one caller in the review loop (it
+# checks the source pull request, picks its commits and writes the
+# `## Backport` entry); /start-task does not take it. Branch
+# feature/issue-<N>-backport-<base>, a form reserved for backports (a
+# --branch of that form without --backport is refused), started from
+# origin/<base>, fetched now (origin lacking it or not answering stops
+# creation, also with --allow-unverified-branch); directory the ordinary
+# one plus -backport-<slug> (<slug>: <base> lower-cased, every / as ~,
+# wt_backport_slug, the records folder's rule). Refused: with --skill,
+# --parent-issue, --workflow, --plan-file or --branch; a --base other than
+# <base>; a backport branch that already exists locally or on origin (a
+# backport is made fresh; backport.sh says what to do with one that
+# exists). A package worktree (--layer) keeps only the owning
+# repository's entry, renamed to the backport branch (--package-repos
+# naming any other repository is refused; a sibling's adapter branch would
+# collide with the ordinary worktree's, and a backport is checked by CI,
+# not a local build against siblings), and its header records base=<base>
+# and backport=<base>. The ordinary issue lookups skip a backport worktree;
+# worktree_enter.sh, worktree_remove.sh and dispatch_phase.sh find it with
+# --backport <base>.
 #
 # Worktree Types:
 #   workspace - For infrastructure work (.agent/, docs/, skills/)
@@ -208,6 +232,8 @@ PARENT_ISSUE_NUM=""
 # `dispatch_phase.sh base` printed (the project's pin, or the owner's
 # --base override).
 BASE_BRANCH=""
+# --backport <base> (issue 520): see the header.
+BACKPORT_BASE=""
 WORKFLOW=""
 PRINT_PATH_ONLY=false
 # --allow-unverified-branch: start a new branch even when origin cannot
@@ -269,6 +295,9 @@ show_usage() {
     echo "                        the start then; an owning branch that already exists is accepted"
     echo "                        with no base= recorded, and dispatch_phase.sh base --base <branch>"
     echo "                        records one later)"
+    echo "  --backport <base>     A backport worktree (backport.sh's): branch"
+    echo "                        feature/issue-<N>-backport-<base> from origin/<base>, directory"
+    echo "                        <ordinary name>-backport-<slug>; see the header"
     echo "  --plan-file <path>    Path to approved plan file; creates draft PR (a relative path is"
     echo "                        relative to the directory the script is run from)"
     echo "  --workflow <name>     Workflow template; initializes progress.md (e.g., collaborative)"
@@ -364,6 +393,18 @@ while [[ $# -gt 0 ]]; do
             BASE_BRANCH="$2"
             shift 2
             ;;
+        --backport)
+            if [[ $# -lt 2 || -z "$2" ]]; then
+                echo "Error: --backport requires a branch name"
+                exit 1
+            fi
+            if ! wt_valid_branch_name "$2" || [[ "$2" == *[[:space:]]* ]]; then
+                echo "Error: --backport '$2' is not a valid branch name"
+                exit 1
+            fi
+            BACKPORT_BASE="$2"
+            shift 2
+            ;;
         --plan-file)
             PLAN_FILE="$2"
             # A relative path is relative to the caller's directory: made
@@ -423,6 +464,36 @@ fi
 # parent's branch.
 if [ -n "$BASE_BRANCH" ] && [ -n "$PARENT_ISSUE_NUM" ]; then
     echo "Error: --base cannot be used with --parent-issue (each names the branch's start point)"
+    exit 1
+fi
+
+# A backport worktree (issue 520): its branch and start point are fixed by
+# --backport, so nothing else may name them; and the branch form is
+# reserved, so it is not made by --branch alone.
+if [ -n "$BACKPORT_BASE" ]; then
+    if [ -z "$ISSUE_NUM" ]; then
+        echo "Error: --backport needs --issue (a backport carries an issue's merged fix)"
+        exit 1
+    fi
+    _bp_conflict=""
+    [ -n "$PARENT_ISSUE_NUM" ] && _bp_conflict="--parent-issue"
+    [ -n "$WORKFLOW" ] && _bp_conflict="--workflow"
+    [ -n "$PLAN_FILE" ] && _bp_conflict="--plan-file"
+    [ -n "$BRANCH_NAME" ] && _bp_conflict="--branch"
+    if [ -n "$_bp_conflict" ]; then
+        echo "Error: --backport cannot be used with $_bp_conflict (a backport branch is feature/issue-<N>-backport-<base>, started from origin/<base>; backport.sh writes its records and opens its pull request)"
+        exit 1
+    fi
+    unset _bp_conflict
+    if [ -n "$BASE_BRANCH" ] && [ "$BASE_BRANCH" != "$BACKPORT_BASE" ]; then
+        echo "Error: --base $BASE_BRANCH differs from --backport $BACKPORT_BASE: a backport's branch starts from and targets its backport base"
+        exit 1
+    fi
+    # The base comes from --backport; a --base naming the same branch is
+    # dropped here so the package-only check below does not refuse it.
+    BASE_BRANCH=""
+elif [ -n "$BRANCH_NAME" ] && wt_branch_backport_base "$BRANCH_NAME" >/dev/null; then
+    echo "Error: --branch $BRANCH_NAME has the form feature/issue-<N>-backport-<base>, which is reserved for backport worktrees; backport.sh makes those (worktree_create.sh --backport <base>)"
     exit 1
 fi
 
@@ -694,6 +765,29 @@ resolve_worktree_repos() {
     done <<< "$REPO_LINES"
 }
 
+# A backport worktree's repositories (issue 520), from REPO_LINES as the
+# adapter gave them: only the owning entry is kept (the one on
+# feature/issue-<N>; for a single repository its "." entry), its branch
+# renamed to the backport branch. A sibling named by --package-repos is
+# refused, not dropped in silence: its adapter branch would collide with
+# the ordinary worktree's, and a backport is checked by CI, not by a local
+# build against siblings.
+backport_repo_lines() {
+    local own="feature/issue-${ISSUE_NUM}" kept n others
+    kept="$(awk -F'\t' -v b="$own" 'NF && $3 == b' <<< "$REPO_LINES")"
+    n="$(grep -c . <<< "$kept" || true)"
+    if [ "${n:-0}" -ne 1 ]; then
+        echo "Error: --backport carries the repository that owns $ISSUE_DISPLAY_REF, and $n of this worktree's repositories are on $own${PACKAGE_REPOS:+ (--package-repos $PACKAGE_REPOS)}; one is needed. Nothing was made."
+        exit 1
+    fi
+    others="$(awk -F'\t' -v b="$own" 'NF && $3 != b { n = split($2, p, "/"); print p[n] }' <<< "$REPO_LINES" | paste -sd, -)"
+    if [ -n "$others" ]; then
+        echo "Error: --backport carries only the repository that owns $ISSUE_DISPLAY_REF; --package-repos also names $others. Name the owning repository alone. Nothing was made."
+        exit 1
+    fi
+    REPO_LINES="$(awk -F'\t' -v OFS='\t' -v nb="$(wt_backport_branch "$ISSUE_NUM" "$BACKPORT_BASE")" '{ $3 = nb; print }' <<< "$kept")"
+}
+
 # The --workflow scaffold's records gate (issue 393): sets PROGRESS_FILE to
 # the place the records lookup puts the issue's progress.md, in the issue's
 # own checkout (issue_checkout_of; a package worktree's owning repository),
@@ -927,6 +1021,9 @@ fi
 echo ""
 
 # --- Set default branch name ---
+if [ -n "$BACKPORT_BASE" ]; then
+    BRANCH_NAME="$(wt_backport_branch "$ISSUE_NUM" "$BACKPORT_BASE")"
+fi
 if [ -z "$BRANCH_NAME" ]; then
     if [ -n "$SKILL_NAME" ]; then
         BRANCH_NAME="skill/${SYNTHETIC_ID}"
@@ -971,6 +1068,9 @@ elif [ "$WORKTREE_TYPE" == "project" ]; then
     if [ -z "$REPO_LINES" ]; then
         resolve_worktree_repos
     fi
+    if [ -n "$BACKPORT_BASE" ]; then
+        backport_repo_lines
+    fi
     # --base is the owning repository's base: without an entry on
     # $BRANCH_NAME it would be recorded for a branch this worktree does not
     # have.
@@ -1008,7 +1108,11 @@ elif [ "$WORKTREE_TYPE" == "project" ]; then
         OWN_REL="$(awk -F'\t' -v b="$BRANCH_NAME" '$3 == b && $2 != "." { print $2; exit }' <<< "$REPO_LINES")"
     fi
     BASE_SOURCE=""
-    if [ -n "$OWN_REL" ] && [ -z "$BASE_BRANCH" ] && [ -z "$PARENT_ISSUE_NUM" ]; then
+    if [ -n "$OWN_REL" ] && [ -n "$BACKPORT_BASE" ]; then
+        # A backport's base is its --backport branch (set below, after the
+        # branch-exists check); the pin is not read.
+        BASE_SOURCE="--backport"
+    elif [ -n "$OWN_REL" ] && [ -z "$BASE_BRANCH" ] && [ -z "$PARENT_ISSUE_NUM" ]; then
         # The main checkout's copy: pr_base_for calls the adapter beside it
         # (see resolve_worktree_repos).
         # shellcheck source=_pr_base.sh
@@ -1025,6 +1129,40 @@ elif [ "$WORKTREE_TYPE" == "project" ]; then
     fi
 fi
 
+# A backport branch is made fresh from origin/<base>: one that already
+# exists (locally or on origin) is refused before anything is made, in the
+# repository it would be made in (issue 520). backport.sh says what to do
+# with it (resume a failed backport, or remove it for a fresh start).
+if [ -n "$BACKPORT_BASE" ]; then
+    if [ "$WORKTREE_TYPE" == "project" ]; then
+        _BP_REPO="$(awk -F'\t' -v b="$BRANCH_NAME" '$3 == b { print $1; exit }' <<< "$REPO_LINES")"
+    else
+        _BP_REPO="$ROOT_DIR"
+    fi
+    if git -C "$_BP_REPO" show-ref --verify --quiet "refs/heads/$BRANCH_NAME"; then
+        echo "Error: the backport branch '$BRANCH_NAME' already exists in $_BP_REPO; a backport worktree starts a new one from origin/$BACKPORT_BASE. Nothing was made. To resume a backport that failed, run backport.sh again; to start over, remove its worktree (worktree_remove.sh --backport $BACKPORT_BASE) and the branch (git branch -D)."
+        exit 1
+    fi
+    _bp_rc=0
+    wt_bounded_git -C "$_BP_REPO" ls-remote --exit-code --heads origin "refs/heads/$BRANCH_NAME" >/dev/null 2>&1 || _bp_rc=$?
+    case "$_bp_rc" in
+        0)
+            echo "Error: origin already has the backport branch '$BRANCH_NAME' (in $_BP_REPO): a backport of issue $ISSUE_DISPLAY_REF to $BACKPORT_BASE was pushed before. Nothing was made. Resume it with /run-issue $ISSUE_NUM --backport $BACKPORT_BASE."
+            exit 1
+            ;;
+        2) ;;
+        *)
+            echo "Error: cannot tell whether origin has the backport branch '$BRANCH_NAME' (in $_BP_REPO; git ls-remote exited $_bp_rc). Nothing was made; retry when origin answers."
+            exit 1
+            ;;
+    esac
+    unset _BP_REPO _bp_rc
+    if [ "$WORKTREE_TYPE" == "project" ]; then
+        BASE_BRANCH="$BACKPORT_BASE"
+        [ -z "$BASE_SOURCE" ] && BASE_SOURCE="--backport"
+    fi
+fi
+
 # --- Determine worktree path ---
 if [ -n "$SKILL_NAME" ]; then
     DIR_PREFIX="skill-${REPO_SLUG}-${SYNTHETIC_ID}"
@@ -1035,6 +1173,11 @@ elif [ -n "$LAYER" ]; then
     DIR_PREFIX="issue-${REPO_SLUG}-${ISSUE_OWNER_REPO/\//-}-${ISSUE_NUM}"
 else
     DIR_PREFIX="issue-${REPO_SLUG}-${ISSUE_NUM}"
+fi
+# A backport worktree's directory: the ordinary one plus -backport-<slug>,
+# the slug the records folder is named by (issue 520).
+if [ -n "$BACKPORT_BASE" ]; then
+    DIR_PREFIX="${DIR_PREFIX}-backport-$(wt_backport_slug "$BACKPORT_BASE")"
 fi
 
 if [ "$WORKTREE_TYPE" == "project" ]; then
@@ -1052,8 +1195,9 @@ if [ -d "$WORKTREE_DIR" ]; then
         echo "Use 'worktree_enter.sh --skill $SKILL_NAME --type $WORKTREE_TYPE' to enter it"
         echo "Or  'worktree_remove.sh --skill $SKILL_NAME --type $WORKTREE_TYPE' to remove it"
     else
-        echo "Use 'worktree_enter.sh --issue $ISSUE_NUM --type $WORKTREE_TYPE' to enter it"
-        echo "Or  'worktree_remove.sh --issue $ISSUE_NUM --type $WORKTREE_TYPE' to remove it"
+        _BP_FLAG="${BACKPORT_BASE:+ --backport $BACKPORT_BASE}"
+        echo "Use 'worktree_enter.sh --issue $ISSUE_NUM --type $WORKTREE_TYPE$_BP_FLAG' to enter it"
+        echo "Or  'worktree_remove.sh --issue $ISSUE_NUM --type $WORKTREE_TYPE$_BP_FLAG' to remove it"
     fi
     exit 1
 fi
@@ -1074,6 +1218,7 @@ echo "  Type:       $WORKTREE_TYPE"
 echo "  Branch:     $BRANCH_NAME"
 [ -n "$PARENT_BRANCH" ] && echo "  Parent:     #$PARENT_ISSUE_NUM ($PARENT_BRANCH)"
 [ -n "$BASE_BRANCH" ] && echo "  Base:       $BASE_BRANCH (from $BASE_SOURCE; a new owning branch starts from origin/$BASE_BRANCH)"
+[ -n "$BACKPORT_BASE" ] && echo "  Backport:   to $BACKPORT_BASE (the branch starts from origin/$BACKPORT_BASE)"
 [ -n "$LAYER" ] && [ -n "$PARENT_BRANCH" ] && [ -n "$OWN_REL" ] \
     && echo "  Base:       $PARENT_BRANCH (the parent's branch: a new owning branch starts from it, and base= records it when found, as a sub-issue's draft PR targets it)"
 echo "  Path:       $WORKTREE_DIR"
@@ -1155,6 +1300,9 @@ if [ "$WORKTREE_TYPE" == "project" ]; then
         # starts as it always has (its repository's default branch).
         WR_BASE=""
         [ "$WR_BRANCH" = "$BRANCH_NAME" ] && [ "$WR_REL" != "." ] && WR_BASE="$BASE_BRANCH"
+        # A backport's single repository ("." entry) starts from its base
+        # too (issue 520).
+        [ -n "$BACKPORT_BASE" ] && [ "$WR_BRANCH" = "$BRANCH_NAME" ] && WR_BASE="$BACKPORT_BASE"
         if ! _wt_add_repo "$WR_ORIGIN" "$WR_DEST" "$WR_BRANCH" "$PARENT_BRANCH" "$WR_BASE"; then
             if [ "${#WT_ADDED_ENTRIES[@]}" -eq 0 ]; then
                 rm -rf "$WORKTREE_DIR"
@@ -1246,7 +1394,7 @@ if [ "$WORKTREE_TYPE" == "project" ]; then
         fi
     fi
     if [ "$_WRITE_MANIFEST" = true ]; then
-        printf '%s\n' "$REPO_LINES" | wt_write_manifest "$WORKTREE_DIR" "${PROJECT_NAME:-project}" "$ISSUE_REF" "$LAYER" "$MANIFEST_BASE" "$SESSION_DISTRO"
+        printf '%s\n' "$REPO_LINES" | wt_write_manifest "$WORKTREE_DIR" "${PROJECT_NAME:-project}" "$ISSUE_REF" "$LAYER" "$MANIFEST_BASE" "$SESSION_DISTRO" "$BACKPORT_BASE"
     fi
 
     # Generate env.sh/build.sh/test.sh for a package worktree when
@@ -1329,7 +1477,18 @@ TEST_EOF
 
 else
     # Workspace worktrees are git worktrees of the workspace repo
-    if git show-ref --verify --quiet "refs/heads/$BRANCH_NAME"; then
+    if [ -n "$BACKPORT_BASE" ]; then
+        # A backport branch (issue 520), refused above when it exists:
+        # started from origin/<base>, fetched now, or nothing is made.
+        wt_fetch_named_branch "$ROOT_DIR" "$BACKPORT_BASE" || true
+        if [ "$WT_FETCH_OUTCOME" != present ]; then
+            echo "Error: the backport branch '$BRANCH_NAME' starts from origin/$BACKPORT_BASE, and it could not be fetched: $WT_FETCH_REASON. Nothing was made (--allow-unverified-branch does not apply to a base)." >&2
+            exit 1
+        fi
+        echo "Creating backport branch '$BRANCH_NAME' from 'origin/$BACKPORT_BASE'..."
+        wt_add_new_branch "$ROOT_DIR" "$WORKTREE_DIR" "$BRANCH_NAME" "origin/$BACKPORT_BASE" --no-track \
+            || undo_new_branch_checkout $? "origin/$BACKPORT_BASE"
+    elif git show-ref --verify --quiet "refs/heads/$BRANCH_NAME"; then
         echo "Using existing local branch '$BRANCH_NAME'..."
         git worktree add "$WORKTREE_DIR" "$BRANCH_NAME"
         WS_BRANCH_EXISTED=true
@@ -1707,11 +1866,12 @@ if [ -n "$SKILL_NAME" ]; then
     echo "When done, remove with:"
     echo "  $SCRIPT_DIR/worktree_remove.sh --skill $SKILL_NAME --type $WORKTREE_TYPE"
 else
+    _NEXT_STEPS_BP="${BACKPORT_BASE:+ --backport $BACKPORT_BASE}"
     echo "To enter this worktree:"
-    echo "  source $SCRIPT_DIR/worktree_enter.sh --issue $_NEXT_STEPS_ISSUE --type $WORKTREE_TYPE$_NEXT_STEPS_PROJECT_FLAG"
+    echo "  source $SCRIPT_DIR/worktree_enter.sh --issue $_NEXT_STEPS_ISSUE --type $WORKTREE_TYPE$_NEXT_STEPS_PROJECT_FLAG$_NEXT_STEPS_BP"
     echo ""
     echo "When done, remove with:"
-    echo "  $SCRIPT_DIR/worktree_remove.sh --issue $_NEXT_STEPS_ISSUE --type $WORKTREE_TYPE$_NEXT_STEPS_PROJECT_FLAG"
+    echo "  $SCRIPT_DIR/worktree_remove.sh --issue $_NEXT_STEPS_ISSUE --type $WORKTREE_TYPE$_NEXT_STEPS_PROJECT_FLAG$_NEXT_STEPS_BP"
 fi
 echo ""
 
