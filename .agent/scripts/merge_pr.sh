@@ -1387,20 +1387,17 @@ _gate_progress_label=""
 _gate_refusal=""
 _GATE_TMP_DIR=""
 _gate_tmp_cleanup() { [[ -n "$_GATE_TMP_DIR" ]] && rm -rf -- "$_GATE_TMP_DIR"; return 0; }
-# The timeline's path relative to the checkout, from the records lookup
-# (records_dir): issue-<N>/progress.md, or on a backport branch
-# (feature/issue-<N>-backport-<base>, issue 520) its own
-# issue-<N>/backport-<slug>/progress.md. A lookup the records gate
-# refuses (a sibling package checkout, say) keeps the issue's folder; the
-# checks below refuse that checkout and say why.
+# The timeline's path relative to the checkout: issue-<N>/progress.md, or
+# on a backport branch (feature/issue-<N>-backport-<base>, issue 520) its
+# own issue-<N>/backport-<slug>/progress.md. The folder comes from the PR's
+# branch name alone (records_backport_sub, the rule records_dir applies),
+# never from the working copy: a symbolic link or anything else in the
+# checkout cannot turn a backport branch's read into the issue's folder,
+# where the source branch's merged timeline would pass the gate. The
+# checks below (records_path, _gate_rec_unsafe) refuse an unsafe folder.
 _gate_rel_dir=".agent/work-plans/issue-${ISSUE_NUM}"
-if [[ -n "$_gate_wt" && "$SKILL_PR" != true ]]; then
-    _gate_rd=$(records_dir "$ISSUE_NUM" "$_gate_wt" 2>/dev/null || true)
-    _gate_rtop=$(git -C "$_gate_wt" rev-parse --show-toplevel 2>/dev/null || true)
-    if [[ -n "$_gate_rd" && -n "$_gate_rtop" && ( "$_gate_rd" == "$_gate_rtop/.agent/work-plans/issue-${ISSUE_NUM}" || "$_gate_rd" == "$_gate_rtop/.agent/work-plans/issue-${ISSUE_NUM}/"* ) ]]; then
-        _gate_rel_dir="${_gate_rd#"$_gate_rtop"/}"
-    fi
-    unset _gate_rd _gate_rtop
+if [[ "$SKILL_PR" != true ]]; then
+    _gate_rel_dir+="$(records_backport_sub "$ISSUE_NUM" "$PR_BRANCH")"
 fi
 _gate_rel="$_gate_rel_dir/progress.md"
 if [[ -n "$_GATE_OWN_SHA" ]]; then
@@ -1436,7 +1433,21 @@ elif [[ "$SKILL_PR" != true && -n "$_gate_wt" && -z "$_GATE_OWN_PROBLEM" && -z "
     # target's local history). The path passes the records gate (records_path) like every other
     # records read.
     _gate_cand="$_gate_wt/$_gate_rel"
-    if _gate_refusal=$(records_path "$_gate_cand" "$_gate_wt" 2>&1 >/dev/null); then
+    # The working copy is read at the place the path names: a symbolic link
+    # on the way (the .agent folders, the issue's or backport folder, the
+    # file) could put another timeline there, such as a backport folder
+    # linked to the issue's own folder and its source timeline (issue 520).
+    _gate_link=""
+    _gate_acc=""
+    IFS=/ read -ra _gate_parts <<< "$_gate_rel"
+    for _gate_part in "${_gate_parts[@]}"; do
+        _gate_acc+="${_gate_acc:+/}$_gate_part"
+        if [[ -L "$_gate_wt/$_gate_acc" ]]; then _gate_link="$_gate_acc"; break; fi
+    done
+    unset _gate_acc _gate_parts _gate_part
+    if [[ -n "$_gate_link" ]]; then
+        _gate_refusal="$_gate_link in $_gate_wt is a symlink, so the timeline $_gate_rel is not read through it"
+    elif _gate_refusal=$(records_path "$_gate_cand" "$_gate_wt" 2>&1 >/dev/null); then
         _gate_refusal=""
         [[ -f "$_gate_cand" ]] && _gate_progress="$_gate_cand" && _gate_progress_label="$_gate_cand"
     else

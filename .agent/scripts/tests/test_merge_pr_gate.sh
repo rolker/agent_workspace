@@ -496,6 +496,17 @@ fi
 [[ "$(git -C "${sb}.remote.git" show --name-only --format= feature/issue-7-backport-jazzy)" == ".agent/work-plans/issue-7/backport-jazzy/progress.md" ]] \
     && pass "(bp-3) the pushed record commit holds only the backport folder's progress.md" \
     || fail "(bp-3) record commit paths ($(git -C "${sb}.remote.git" show --name-only --format= feature/issue-7-backport-jazzy))"
+# A symbolic link at the backport folder (working copy only) to the issue's
+# folder, which holds the source's approved timeline: the gate takes the
+# folder from the branch name, so it never reads issue-7/progress.md.
+sb="$(make_bp_sandbox "" "$APPROVED_AT_HEAD" with_summary)"
+ln -s . "$sb/worktrees/workspace/issue-workspace-7/.agent/work-plans/issue-7/backport-jazzy"
+out="$(run_merge "$sb" 2>&1)" || true
+if ! merged_called "$sb" && [[ "$out" != *"Review gate: approved review at head"* && "$out" == *"issue-7/backport-jazzy in "*" is a symlink"* ]]; then
+    pass "(bp-4) a symlinked backport folder does not make the gate read the source's issue-7/progress.md: refused"
+else
+    fail "(bp-4) symlinked backport folder (merged=$(merged_called "$sb" && echo y); out=$(grep -iE "gate|refus|symlink|timeline" <<< "$out" | head -8))"
+fi
 
 # ================================================= enforce is the default (#300) =====
 echo "TEST: default mode (no flag) enforces on a workspace PR — a gap refuses, all-good merges, --report-only opts out"
