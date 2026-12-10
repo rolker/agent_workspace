@@ -1218,3 +1218,58 @@ Sweep for any other call that looks a worktree up by issue number and would now 
 **Plan**: `.agent/work-plans/issue-520/plan.md` at `4bc959e9`
 
 Part 2b revised for the sixth plan review (owner's "yes, revise"). (1) `--backport <base>` on all five `dispatch_phase.sh` modes through `resolve_worktree`, passed by run-issue on every `base`/`where`/`next`/`--check-exit`/handoff call of the route. (2) `merge_pr.sh` Step 4 removes a backport PR's own worktree: by branch and `--path` (single repository), `--issue --backport <base>` from the header (package). (3) After a failed backport, rerunning `backport.sh` finishes a hand-resolved pick, starts over in place when the base moved (failed entry kept), or refuses with nothing written; takeover is the host resolving by hand; a `**Hand-Resolved**` entry goes to `review-code` (host decision, listed for veto). (4) The backport CI rule is an allow-list (`success`, `skipped`, `neutral`). Lookup sweep: 24 issue-number lookup sites listed with each one's handling.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-10 16:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #520 — The review loop cannot backport a merged fix to a second branch
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `4bc959e9`
+**Branch**: `feature/issue-520`
+
+Seventh plan review: part 2b after the owner's "yes, revise" (Checkpoint 2026-12-10 16:04). Citations checked against main (c9a0dd8d): all spot-checked lines hold (`dispatch_phase.sh` 310/353/387/563/719/795/837/1018, 1285-1294; `merge_pr.sh` 340, 1028, 1161-1167, 1593, 2162, 2297, 3049/3055, 3124-3165, 3224; `worktree_enter.sh` 300/304; `worktree_remove.sh` 313-320, 410; `worktree_create.sh` 1048, 1711/1714; `worktree_list.sh` 137, 287; `register_project.sh` 638; `run-issue` 262/290/380/421/458/516/748/1119, 1438-1449; `triage-reviews` 88-103).
+
+### The checkpoint's four items and the sweep
+
+1. `--backport` on `next` and `--check-exit`: resolved. All five modes go through `resolve_worktree`; run-issue passes it on every call of the route; tested with both worktrees open.
+2. `merge_pr.sh` Step 4: resolved. Single repository by `find_worktree_for_branch` + `--path` (the skill-PR path), package by `--issue --backport <base>` from the header, rerun text 3049 included; tested both ways in both suites.
+3. Retry and takeover: defined (finish / start over / refuse), but the resume test as written does not fire on the route run-issue actually takes (finding 1), and start-over can discard hand work (finding 2).
+4. CI allow-list: resolved (`success`, `skipped`, `neutral`; unknown refuses; tested with `foo`).
+5. Sweep: checked by grepping main for `find_worktree*`, `resolve_worktree`, `resolve_issue_dir`, `issue_checkout_of`, `issue-*`, `feature/issue-…`, `--head`, and every `worktree_*.sh --issue` / `dispatch_phase.sh` call outside tests. The 24 rows are correct. Not listed, none of them must-fix: `merge_pr.sh` 1497 (the gate's `issue_checkout_of`, covered by row 15 through `owning_branch_of`); `worktree_create.sh` 712 (same, covered); `_resolve_work_plans_dir.sh` 1800-1801 (rule-3 abort hint names `worktree_enter.sh --issue`, which now skips a backport worktree; a text site like row 18); `sitrep/SKILL.md` 796 (work in flight matches PRs by `headRefName == feature/issue-$n`, so an open backport PR is not shown). Records-path sites (`cross_model_review.sh` 735-750, `_bookkeeping.sh` 239, `merge_pr.sh` 1405/1616/1710) already go through `records_dir` or match `issue-N/*`, which contains the backport folder.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR, steps 1-9 (large but one kind of work; split already done in 1/2a). |
+| Issue alignment | Good | Serves: "Quality of the work and Trust, control and information (a fix reaches every branch that needs it, with a check and a recorded merge), under `docs/design.md#review-loop-and-timeline` and `docs/design.md#merge-gate`". |
+| File targeting | Good | Sweep complete for lookups; four text/reporting sites to add (item 5). |
+| Consequences | Needs work | Resume rule vs. the Checkpoint run-issue writes first (finding 1). |
+| Principle alignment | Good | One owning-branch rule; tests named per step; design sections named. |
+| ADR compliance | Good | 0013 addendum, 0017, 0002, 0010. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Consequences / must-fix] The resume test never matches after a phase-failed answer.** Step 3 makes a backport worktree resumable only when "its newest entry is a failed `## Backport`". But `next` reaches retry/takeover only through the owner's `## Checkpoint` (After: phase-failed, Decision: retry|takeover; `dispatch_phase.sh` 1290-1294), which run-issue appends before dispatching. At that point the newest entry is the Checkpoint, so `backport.sh` falls through to the "branch exists" refusal on both retry and takeover: the loop the checkpoint asked to avoid. Make the test "the newest `## Backport` entry is failed for this Source-PR, with only `## Checkpoint` entries (or records-only commits) after it", and test it through the real sequence: failed entry, owner Checkpoint retry, rerun.
+2. **[Approach / must-fix] Start-over (b) can discard hand-resolved work.** (b) resets the unpushed branch to the new `origin/<base>` when the base moved. If the host has committed a hand resolution that (a) does not recognise (for example committed with `git commit -m`, which replaces the message and drops the `(cherry picked from commit …)` line; `cherry-pick --continue` keeps it), or the precedence of (a) over (b) is not kept, the reset throws away that commit with nothing but the reflog to recover it. State that (a) is checked before (b), and that (b) refuses (writes nothing) when any non-records commit follows the failed entry that (a) did not account for; the takeover text should say `git cherry-pick --continue`. Test: base moved and a hand commit present, rerun does not reset.
+3. **[Approach / suggestion] Which arguments a retry reruns with.** `action=backport` now means two things: the 2a stop (ask the owner which PR and base) and, after a phase-failed answer, rerun `backport.sh`. Say that on the retry/takeover path run-issue takes `--pr` and `--base` from the failed entry's `**Source-PR**` and `**Base**`/branch, without asking again, and that the failed-entry type map (`dispatch_phase.sh` 178) gains `"Backport": "backport"`.
+4. **[Approach / suggestion] Takeover that also drops records.** A hand `git cherry-pick -x <sha>` of a mixed source commit brings `.agent/work-plans/issue-N/` onto the backport branch, the add/add the folder rule exists to avoid. The takeover text should say to unstage that folder (as `backport.sh` does), or (a) should drop it when it finishes.
+5. **[Approach / suggestion] `**Hand-Resolved**` across several retries.** If (a) hits a later conflict, writes a new failed entry, and is resumed again, the final entry should list every hand-resolved SHA, not only the last; otherwise a hand pick could reach `checkpoint:merge` without `review-code`.
+6. **[File targeting / suggestion] Four unlisted sites** (item 5 above): `_resolve_work_plans_dir.sh` 1800-1801 hint and `sitrep/SKILL.md` 796 are worth a line each; 1497 and 712 need only a mention as covered by row 15.
+7. **[Approach / note] review-code on a hand-resolved backport.** Its plan-drift sub-review looks for `issue-*/plan.md`; on a backport branch that is the base's plan or none. Say in the review-code handoff that a backport has no plan of its own (as step 6 does for review-plan).
+
+The host decision that a hand-resolved backport goes to `review-code` is sound: CI alone was approved for clean picks, and a hand resolution is unreviewed code. It is correctly listed for the owner's veto. Nothing here needs the owner beyond the two vetoes the plan already lists; both must-fix items are mechanism.
+
+### Summary
+
+The four checkpoint items are resolved in substance and the lookup sweep holds (four minor unlisted sites, none a mis-find). Two must-fix items remain in the retry semantics: the resume test ignores the owner's Checkpoint that always precedes a retry, so retry/takeover loop into the "branch exists" refusal; and start-over can reset away an unrecognised hand resolution.
+
+### Recommended Actions
+
+- [ ] Resume test reads the newest `## Backport` entry, allowing Checkpoints after it; test through failed entry, Checkpoint, rerun (finding 1).
+- [ ] (a) before (b); (b) refuses when an unaccounted non-records commit follows the failed entry; takeover text uses `cherry-pick --continue`; test (finding 2).
+- [ ] Retry arguments from the failed entry; `"Backport": "backport"` in the failed-type map (finding 3).
+- [ ] Takeover drops the records folder; `**Hand-Resolved**` accumulates; list the four extra sites; review-code told there is no plan (findings 4-7).
