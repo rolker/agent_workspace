@@ -263,6 +263,49 @@ check "is-private: unlisted exits 1" "$([[ $RC -eq 1 && -z "$OUT" ]]; echo $?)" 
 run "$WS" add public "example open topic"
 run "$WS" is-private "Example Open Topic"
 check "is-private: a recorded public answer exits 3, prints nothing" "$([[ $RC -eq 3 && -z "$OUT" ]]; echo $?)" "rc=$RC out=$OUT"
+run "$WS" is-private --within "tools on Example Topic About Boatsheds"
+check "is-private --within: a topic inside longer text, case ignored, exits 0" "$([[ $RC -eq 0 && -z "$OUT" ]]; echo $?)" "rc=$RC out=$OUT"
+run "$WS" is-private --within "my-example-sourcefork"
+check "is-private --within: a source inside a longer word exits 0" "$([[ $RC -eq 0 ]]; echo $?)" "rc=$RC"
+run "$WS" is-private "tools on example topic about boats"
+check "is-private without --within: a topic inside longer text exits 1" "$([[ $RC -eq 1 ]]; echo $?)" "rc=$RC"
+run "$WS" is-private --within "example boats and topics"
+check "is-private --within: text holding no whole entry exits 1" "$([[ $RC -eq 1 ]]; echo $?)" "rc=$RC"
+run "$WS" is-private --within "more on example open topic"
+check "is-private --within: a public entry inside longer text is no answer (1)" "$([[ $RC -eq 1 ]]; echo $?)" "rc=$RC"
+run "$WS" is-private --within "Example Open Topic"
+check "is-private --within: a whole public entry still exits 3" "$([[ $RC -eq 3 ]]; echo $?)" "rc=$RC"
+# python3 hidden: a PATH holding only symlinks to the tools the script needs.
+NOPY="$SANDBOX/nopy-bin"
+mkdir -p "$NOPY"
+for t in bash git grep sed dirname basename cat tr cut sort mkdir stat readlink realpath head tail wc mktemp env uname id awk date; do
+    tp="$(command -v "$t" 2>/dev/null)" && [[ "$tp" == /* ]] && ln -sf "$tp" "$NOPY/$t"
+done
+RC=0
+OUT="$(cd "$WS" && PATH="$NOPY" HOME="$FAKE_HOME" "$BASH" "$PF" is-private --within "tools on example topic about boats" 2>&1)" || RC=$?
+check "is-private --within without python3: exit 2" "$([[ $RC -eq 2 ]]; echo $?)" "rc=$RC out=$OUT"
+check "is-private --within without python3: one stderr line naming python3" "$([[ "$OUT" == *python3* && "$OUT" != *$'\n'* ]]; echo $?)" "out=$OUT"
+check "is-private --within without python3: no list text on either stream" "$([[ "$OUT" != *boats* && "$OUT" != *example* && "$OUT" != *sourcefork* ]]; echo $?)" "out=$OUT"
+# Any separator between a topic's words, or none, still matches.
+for sep in "  " $'\t' "-" "_" "" $'\xc2\xa0'; do
+    run "$WS" is-private --within "tools on example${sep}topic${sep}about${sep}boats"
+    check "is-private --within: topic words joined by '$(printf '%q' "$sep")' exit 0, print nothing" "$([[ $RC -eq 0 && -z "$OUT" ]]; echo $?)" "rc=$RC out=$OUT"
+done
+run "$WS" add topic "example   spaced    topic"
+run "$WS" is-private --within "on example spaced topic today"
+check "is-private --within: a topic stored with inner runs of blanks matches single spaces" "$([[ $RC -eq 0 ]]; echo $?)" "rc=$RC"
+run "$WS" add topic "Ärger Über"
+RC=0
+OUT="$(cd "$WS" && LC_ALL=C HOME="$FAKE_HOME" bash "$PF" is-private --within "viel ärger über boote" 2>&1)" || RC=$?
+check "is-private --within under LC_ALL=C: non-ASCII letters fold (Ärger Über in ärger über)" "$([[ $RC -eq 0 && -z "$OUT" ]]; echo $?)" "rc=$RC out=$OUT"
+run "$WS" is-private --within $'viel A\xcc\x88rger U\xcc\x88ber'
+check "is-private --within: decomposed accents match a composed topic" "$([[ $RC -eq 0 ]]; echo $?)" "rc=$RC"
+run "$WS" add topic $'example cafe\xcc\x81 topic'
+run "$WS" is-private --within $'the example caf\xc3\xa9-topic'
+check "is-private --within: composed accents match a decomposed topic" "$([[ $RC -eq 0 ]]; echo $?)" "rc=$RC"
+run "$WS" add topic "--"
+run "$WS" is-private --within "boats - and _ tools"
+check "is-private --within: a public term with no topic exits 1 (a topic folding to nothing is skipped)" "$([[ $RC -eq 1 && -z "$OUT" ]]; echo $?)" "rc=$RC out=$OUT"
 run "$WS" add public "example open topic"
 check "add public is idempotent" "$([[ $RC -eq 0 && "$(grep -c 'example open topic' "$LIST")" == 1 ]]; echo $?)" "rc=$RC"
 run "$WS" add public "Example Topic About Boats"

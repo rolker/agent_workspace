@@ -57,6 +57,7 @@ Scripts marked **(source)** must be sourced; the others are run.
 | `.agent/scripts/gh_create_pr.sh` | Create a pull request with AI signature injection and repo-safety checks (wraps gh pr create) |
 | `.agent/scripts/git_bug_setup.sh` | Configure the git-bug identity and GitHub bridge for the workspace repo (idempotent, optional) |
 | `.agent/scripts/identity_base.py` | Derive agent commit emails from the checkout's configured git email. |
+| `.agent/scripts/inspiration_sources.sh` | The inspiration tracker's file work for accounts, websites and suggested sources: new repositories, visits, suggestions, clone paths and the confirmed registry append (issue 730) |
 | `.agent/scripts/issue_repo.sh` | Print the GitHub repository (owner/repo) of an issue of this checkout, refusing an issue that is not this checkout's |
 | `.agent/scripts/lib/__init__.py` | Library for Agent Workspace Scripts |
 | `.agent/scripts/lib/git_helpers.sh` | Git wrappers for CLI agents that never open an interactive editor **(source)** |

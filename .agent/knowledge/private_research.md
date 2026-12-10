@@ -53,8 +53,13 @@ What the folder holds:
   the item is not asked about again) per line, `#` for comments. No script prints it.
 - `research_digest.md`: private research entries, in the public digest's format.
 - `inspiration_registry.yml`: private tracked sources, in the public registry's schema.
-- `inspiration_<name>_digest.md`: the digest of a private source.
-- `clones/<name>/`: the clone of a private source.
+- `inspiration_<name>_digest.md`: the digest of a private source; for a private website it holds the
+  dated summaries of its visits, for a private account its known repositories.
+- `clones/<name>/`: the clone of a private repository source. A private account or website has no
+  clone.
+- `suggestions.md`: sources the inspiration tracker suggested from a private source or topic, under
+  Pending Review until the owner says yes (the add flow) or no (moved to Skipped, not suggested
+  again). Written by `inspiration_sources.sh suggest`, never committed.
 
 Nothing in the folder is in a repository of the workspace or a project, so a private write needs no
 worktree, issue, branch or pull request.
@@ -74,6 +79,28 @@ one) stops the write.
 The private folder is read only when the owner's request asks for it. No skill or agent loads it by
 default; `brainstorm`'s context does not include it, and the sit-rep reads only the tracked
 `.agent/knowledge/research_digest.md`, so private entries never reach it.
+
+## Searching
+
+A private source's name, URL and interest areas, and a private topic, never go into a web search or
+any other request that leaves this machine. A search for new sources (the inspiration tracker's
+step 7a) uses only public entries; suggestions drawn from a private source come only from what the
+run already read of it.
+
+This is the one definition of what counts as private for a search; the skills and the design refer
+to it. An entry counts as private when `private_folder.sh is-private` says so (exit 0) or does not
+answer it as public: an entry with no answer on the list (exit 1) is public only when the root's
+public registry has an entry of that name, since a public source's answer is its registry entry. An
+entry answered public (exit 3) is searchable. Exit 2 (a list that cannot be read) stops the search.
+The search terms themselves are checked too: a term that contains a private topic or source
+anywhere in it, or that names any root's private source, stops the search. The containment check
+ignores letter case in any locale, Unicode composition, and every character that is no letter or
+digit, so `secret-plans`, `secret_plans` or `secretplans` all hold the topic `secret plans`.
+`inspiration_sources.sh searchable` applies this rule (exit 0 search, 1 counts as private, 2
+stop); when in doubt, no search.
+
+A private website is fetched with `curl`, straight from this machine to the site, never through a
+hosted fetch tool, which would send its URL to a third party.
 
 ## Writing public text
 
