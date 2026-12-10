@@ -751,3 +751,29 @@ Suites run (each alone, SKIP=validate-script-tests on commits):
 - test_package_issue_loop.sh: 243 passed, 0 failed (3 failed before the suite was updated for the new block)
 - test_skill_paths.sh: 321 passed, 0 failed (4 failed before skill text was fixed to `<worktree>/.agent/...`)
 - test_address_findings.sh 24/0; test_checkpoint_269.sh 43/0; test_cross_model_review.sh 891/0; test_gh_create_pr.sh FAIL: 0; test_issue_review_entry.sh 6/0; test_merge_pr_root_resolution.sh 6/0; test_merge_pr.sh 187/0; test_merge_pr_skill.sh 294/0; test_plan_correlation.sh 18/0; test_progress_append.sh 23/0; test_project_documents.sh 204/0; test_project_file.sh 954/0; test_project_registry.sh 429/0; test_records_sandbox.sh 146/0; test_records_write_gate.sh 68/0; test_review_code_convergence.sh 54/0; test_ros2_colcon.sh 1924/0; test_sitrep_carried.sh 78/0; test_triage_reviews_integration.sh 70/0; test_user_tier_guard.sh 72/0; test_worktree_create.sh FAIL: 0; test_worktree_main_root.sh 250/0
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-10 07:16 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-520 at `df63b60d`
+**Base**: origin/main
+**Depth**: Deep (reason: ~1230 lines across 24 files, governance files touched (skills, docs/design.md), merge gate change)
+**Must-fix**: 3 | **Suggestions**: 7
+**Round**: 1 | **Ship**: continue — round 1: 3 must-fix; first round always re-reviews after fixes
+
+Part 2a reviewed against the plan's steps 1-8 and the owner's plan checkpoint (2026-12-10 06:34): directions 1, 2, 3 and 5 are met; 4 (the CI rule) belongs to 2b. Specialists: shellcheck (clean), governance, plan drift, Claude adversarial, gemini and codex (both complete).
+
+### Findings
+- [ ] (must-fix) `next --progress <missing file> --issue N --read-from <copy>`: `from_dir=$(dirname "$progress")` is usually a missing folder, so `_wpd_records_repo` answers `none` and every valid `repo=owner/repo` copy is refused (reproduced; tests cover only the `--issue` form with a non-GitHub origin); nothing checks `--progress` is the issue's records file either. Take the checkout top / nearest existing ancestor, require the path `records_file` names, add a github.com-origin test — `.agent/scripts/dispatch_phase.sh:972-980`
+- [ ] (must-fix) Merge gate fails open: when `records_dir` refuses on a backport branch (e.g. a working-tree symlink at the backport folder), `_gate_rel_dir` silently falls back to `issue-N/` and the gate reads the source's committed timeline, against the gate's "the working copy cannot change what it reads" rule; `_gate_rtop` also not canonicalized. Derive the backport folder from `PR_BRANCH` (string only) or refuse — `.agent/scripts/merge_pr.sh:1396-1403`
+- [ ] (must-fix) run-issue step 3 runs `(cd "$D" && $WS_ROOT/.agent/scripts/records_ref_file.sh ...)`; with the `WS_ROOT=.` fallback the relative path is looked up inside `$D` (exit 127, not in the routing). Make WS_ROOT absolute before the cd and quote it — `.claude/skills/run-issue/SKILL.md:390`
+- [ ] (suggestion) `records_dir` claims every `feature/issue-N-backport-*` branch, including an ordinary description such as `backport-fix-docs`; state the reserved form where branch naming is documented now, not only in 2b's worktree_create check — `.agent/scripts/_resolve_work_plans_dir.sh:696`
+- [ ] (suggestion) Base slug: `/`→`-` maps `ros/jazzy` and `ros-jazzy` to one folder, and case is kept in the folder while ignored in the match; slice by the fixed prefix length too (lowercasing can change length) — `.agent/scripts/_resolve_work_plans_dir.sh:695-698`
+- [ ] (suggestion) review-plan and plan-task still hand-build `issue-<N>/plan.md`, which disagrees with `records_file plan` on a backport branch — `.claude/skills/review-plan/SKILL.md:218-241`
+- [ ] (suggestion) NOT_FOUND classifier runs whatever gh's exit status and treats a missing `issue` key as null; require gh exit 1 and an explicit `"issue": null`, as documented — `.agent/scripts/_resolve_work_plans_dir.sh:1068-1092`
+- [ ] (suggestion) `records_ref_check` accepts `ref=origin/` (empty branch), and `next --read-from` accepts a `plan.md` copy — `.agent/scripts/_resolve_work_plans_dir.sh:872`, `.agent/scripts/dispatch_phase.sh:1019`
+- [ ] (suggestion) Every non-GitHub origin shares `repo=none`, so a copy from one local origin passes for another with the same issue number; bind the marker to the origin or refuse unbound copies for routing — `.agent/scripts/_resolve_work_plans_dir.sh:827`
+- [ ] (suggestion) `--read-from` header says it answers backport "after --pr merged (row 1)"; say "for every --pr but merged (row 1 first)" — `.agent/scripts/dispatch_phase.sh:133`
