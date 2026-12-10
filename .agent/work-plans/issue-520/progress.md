@@ -1039,3 +1039,14 @@ No pull-request reviews or conversation comments; no check-runs on the head (the
 ### Findings
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 15:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+**Owner's words**: merged PR 747 himself on GitHub (2026-12-10 20:39 UTC), then "yes, start 2b"
+
+Recorded after the fact: the merge went around merge_pr.sh, so the gate wrote no  record; the worktree and the local branch were cleaned up by hand and recreated from main.
