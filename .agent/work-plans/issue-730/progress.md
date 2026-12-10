@@ -734,3 +734,12 @@ No pull-request reviews or conversation comments (no Copilot review requested; n
 - (Local Review @ b19b3e40, deferred, not a defect to fix now) Non-GitHub clone dirs nest by path — GitLab forbids a project and subgroup sharing a path, and any clash fails loudly at clone, so no silent failure. Not reopened.
 - (Local Review @ b19b3e40, deferred, not a defect to fix now) `norm_url` case folding dedupes case-only distinct pages — only an optional suggestion is withheld and `add <url>` still works; no data lost. Not reopened.
 - (Local Review (Pre-Push) @ 2a2d5cf, stale entry) Its two open suggestions were fixed in f6e45f7a and ruled in the Integrated Review at `ee04c47`; the helper lists the entry as stale only because code changed since.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 06:34 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+**Owner's words**: "Yes" (to "Merge tracker sources (#746)?")
