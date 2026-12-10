@@ -32,7 +32,7 @@ Each entry::
       "when_has_offset": true,       # ADR-0013 requires an explicit offset
       "by": "...",
       "correlation": {...} or null,
-      "findings": [ {"section","checked","source_hint","text"}, ... ]
+      "findings": [ {"section","checked","source_hint","text","continued","line"}, ... ]
     }
 
 Correlation by entry type (ADR-0013 "Consume by entry-type filter"):
@@ -101,6 +101,8 @@ _PLAN_TYPES = {"Plan Authored", "Plan Review"}
 _ENTRY_HEADING = re.compile(r"^## ([^#].*)$")
 _SUBSECTION = re.compile(r"^### (.+)$")
 _CHECKBOX = re.compile(r"^- \[([ xX])\]\s+(.*)$")
+# A line that starts a block of its own rather than continuing a list item.
+_NEW_BLOCK = re.compile(r"^(?:[-*+]\s|\d+[.)]\s|#|\||>|```|~~~)")
 _LEADING_PAREN = re.compile(r"^\(([^)]*)\)")
 _OFFSET = re.compile(r"(?:[+-]\d{2}:\d{2}|Z)$")
 # Fenced code block delimiter (``` or ~~~, optionally indented / with info string).
@@ -213,6 +215,18 @@ def _parse_correlation(entry_type, header_lines):
     return None
 
 
+def _continues(next_line):
+    """True when ``next_line`` belongs to the checkbox item above it: an
+    indented line (a wrapped annotation or a nested list), or an unindented
+    lazy continuation. A blank line, a new list item or a heading ends the
+    item."""
+    if not next_line.strip():
+        return False
+    if next_line[0] in " \t":
+        return True
+    return not _NEW_BLOCK.match(next_line)
+
+
 def _parse_findings(body_lines, linenos=None):
     """Collect checkbox items appearing under a ``### `` sub-section of an entry.
 
@@ -224,7 +238,7 @@ def _parse_findings(body_lines, linenos=None):
     section = None
     if linenos is None:
         linenos = [None] * len(body_lines)
-    for line, lineno in zip(body_lines, linenos):
+    for i, (line, lineno) in enumerate(zip(body_lines, linenos)):
         sub = _SUBSECTION.match(line)
         if sub:
             section = sub.group(1).strip()
@@ -239,6 +253,10 @@ def _parse_findings(body_lines, linenos=None):
                     "checked": box.group(1).lower() == "x",
                     "source_hint": hint.group(1) if hint else None,
                     "text": text,
+                    # True when the box's text carries on past its own line
+                    # (issue 362): ``text`` holds the first line only, so a
+                    # reader that trusts the text alone must not trust it then.
+                    "continued": _continues(body_lines[i + 1] if i + 1 < len(body_lines) else ""),
                     # 1-based file line of the checkbox: the authoritative target
                     # for a writer that flips it (review_progress.sh check), so no
                     # second parser has to agree with this one.

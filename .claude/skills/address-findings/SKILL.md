@@ -89,7 +89,10 @@ qualifies), in file order — never merges findings across entries, never falls
 back to an older one. The `No issues found. LGTM.` box an approved review
 leaves unchecked is not listed as open when the entry's summary line counts
 `**Must-fix**: 0 | **Suggestions**: 0`; otherwise (a count above zero, or
-no summary line) it is listed like any other box:
+no summary line) it is listed like any other box. An Integrated Review
+counts nothing, so there the box is not listed only when its text is
+exactly `No issues found. LGTM.` and it is the one open box under
+`### Findings`:
 
 ```bash
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"

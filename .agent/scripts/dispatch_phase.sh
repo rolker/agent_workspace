@@ -996,7 +996,7 @@ cmd_next() {
 import json, os, sys
 sys.dont_write_bytecode = True  # a read leaves no __pycache__ beside the scripts
 sys.path.insert(0, os.environ["PR_START_DIR"])
-from pr_start import round_start, merge_armed
+from pr_start import round_start, merge_armed, is_lgtm_placeholder
 
 MAX_ROUNDS = 3
 PR = os.environ["PR_STATE"]
@@ -1251,7 +1251,11 @@ if base == "Local Review":
     emit("address-findings", "PR-mode re-review not approved")
 
 if base == "Integrated Review":
-    if open_findings(E, "Findings"):
+    # Rows 19-21 route on open boxes, but not on the "No issues found.
+    # LGTM." placeholder a clean triage can leave unchecked (issue 362):
+    # pr_start.is_lgtm_placeholder, the predicate review_progress.sh
+    # findings and sources use too.
+    if [f for f in open_findings(E, "Findings") if not is_lgtm_placeholder(E, f)]:
         emit("checkpoint:findings", "Integrated Review has open findings")
     emit("checkpoint:merge", "Integrated Review has no open findings")
 

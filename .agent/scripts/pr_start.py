@@ -92,7 +92,8 @@ Scan = namedtuple("Scan", "round_start pr_start armed")
 # template), with any annotation after it ("No issues found. LGTM. Suite
 # 48/48."). That text, not a prefix of it: "No issues found in x but y
 # breaks" is a finding. The marker alone is not enough (see
-# is_lgtm_placeholder): the entry must also count no findings.
+# is_lgtm_placeholder): the entry must also count no findings, or, in an
+# Integrated Review, which counts nothing, be the only open box.
 _LGTM = re.compile(r"No issues found\. LGTM\.(\s|$)")
 # The review's summary line as the timeline writes it:
 # "**Must-fix**: 0 | **Suggestions**: 0" (progress_read.py gives the rest of
@@ -199,14 +200,36 @@ def _counts_no_findings(fields):
 
 
 def is_lgtm_placeholder(entry, finding):
-    """The ``- [ ] No issues found. LGTM.`` box review-code leaves unchecked
-    on an approved review: not an open finding. All three must hold: the
-    verdict is approved, the entry's own summary line counts no must-fix and
-    no suggestion (absent line: the box stays listed), and the box text
-    opens with the marker."""
+    """The ``- [ ] No issues found. LGTM.`` box a review leaves unchecked
+    when it found nothing: not an open finding.
+
+    A review-code entry (any type but Integrated Review): all three must
+    hold: the verdict is approved, the entry's own summary line counts no
+    must-fix and no suggestion (absent line: the box stays listed), and the
+    box text opens with the marker.
+
+    An Integrated Review (issue 362) writes no verdict and no summary
+    counts, so the box itself must say there is nothing: its text is the
+    marker and nothing after it, on its line or wrapped onto the next
+    (progress_read.py ``continued``), it sits under ``### Findings``, and no
+    other box under ``### Findings`` is open. "No issues found. LGTM.
+    except the race in x", or the marker beside an open finding, stays
+    listed."""
     fields = entry.get("fields") or {}
+    text = (finding.get("text") or "").strip()
+    if entry.get("base_type") == "Integrated Review":
+        if (
+            text != "No issues found. LGTM."
+            or finding.get("continued")
+            or finding.get("section") != "Findings"
+        ):
+            return False
+        return all(
+            f is finding or f.get("checked") or f.get("section") != "Findings"
+            for f in entry.get("findings") or []
+        )
     return (
         _norm(fields.get("Verdict")) == "approved"
         and _counts_no_findings(fields)
-        and bool(_LGTM.match((finding.get("text") or "").strip()))
+        and bool(_LGTM.match(text))
     )

@@ -5,6 +5,7 @@
 #     / Local Review (Pre-Push) / post-publish Local Review entry (never a
 #     legacy External Review; issue 459 added the Local Review) and lists its
 #     open findings with indexes, never an approved review's LGTM placeholder
+#     nor a clean Integrated Review's (issue 362)
 #   review_progress.sh check — flips exactly one box, optionally with a
 #     (deferred: reason) annotation; refuses re-checks and bad indexes
 #   the closing ## Implementation entry, written through persist, carries
@@ -246,6 +247,38 @@ got=$(lgtm_review "" "No issues found. LGTM.")
 [[ "$got" == "[0]" ]] \
     && pass "findings: with no summary line the placeholder stays listed (no zero count to read)" \
     || fail "findings: marker with no summary line (got $got)"
+# An Integrated Review counts nothing, so its placeholder is filtered only
+# when it is exactly the marker and the one open box under ### Findings
+# (issue 362): a clean triage that left the box unchecked has no open
+# finding; an annotated box, or the marker beside an open finding, stays.
+ir_review() {  # <box>...
+    cp "$PROG" "$TMPD/lgtm.md"
+    printf '\n## Integrated Review\n**Status**: complete\n**When**: 2026-09-18 10:00 -04:00\n**By**: t (m)\n\n**PR**: #70 at `aaaaaaa`\n\n### Findings\n' >> "$TMPD/lgtm.md"
+    printf -- '- [ ] %s\n' "$@" >> "$TMPD/lgtm.md"
+    "$RP" findings --progress "$TMPD/lgtm.md" | jq -c '[.source.type, [.open[].index]]'
+}
+got=$(ir_review "No issues found. LGTM.")
+[[ "$got" == '["Integrated Review",[]]' ]] \
+    && pass "findings: a clean Integrated Review whose only box is the unchecked placeholder has no open finding (issue 362)" \
+    || fail "findings: Integrated Review placeholder (got $got)"
+got=$(ir_review "No issues found. LGTM. except the race in x")
+[[ "$got" == '["Integrated Review",[0]]' ]] \
+    && pass "findings: an annotated placeholder in an Integrated Review stays open (it counts nothing to vouch for it)" \
+    || fail "findings: annotated Integrated Review placeholder (got $got)"
+got=$(ir_review "No issues found. LGTM." "(must-fix, Copilot) the race — \`x.sh:3\`")
+[[ "$got" == '["Integrated Review",[0,1]]' ]] \
+    && pass "findings: the placeholder beside an open finding in an Integrated Review stays listed with it" \
+    || fail "findings: Integrated Review placeholder beside a finding (got $got)"
+# A wrapped annotation: progress_read.py keeps a box's first line as its
+# text, so the box reads as the bare marker; its "continued" flag keeps it open.
+got=$(ir_review "No issues found. LGTM."$'\n'"  except the race in x")
+[[ "$got" == '["Integrated Review",[0]]' ]] \
+    && pass "findings: an Integrated Review placeholder whose annotation wraps onto the next line stays open" \
+    || fail "findings: wrapped Integrated Review placeholder (got $got)"
+got=$(ir_review "No issues found. LGTM."$'\n'"### False positives")
+[[ "$got" == '["Integrated Review",[]]' ]] \
+    && pass "findings: a heading straight after the placeholder does not count as a wrapped annotation" \
+    || fail "findings: placeholder followed by a heading (got $got)"
 rm -f "$TMPD/lgtm.md"
 
 git -C "$REPO" add -A && git -C "$REPO" -c user.name=t -c user.email=t@t commit -q -m "fix: findings"
