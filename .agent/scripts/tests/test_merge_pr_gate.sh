@@ -637,16 +637,22 @@ $CHANGES_REQUESTED"
 sb="$(BP_PR_BASE=humble bp_ci_sandbox)"; head="$(bp_head "$sb")"
 write_checkruns "$sb" "$head" "$(cr success)"; write_mergeable_fixture "$sb" "MERGEABLE"
 rc=0; out="$(GH_MERGE_EXIT=0 run_merge_wait_enforce "$sb" 2>&1)" || rc=$?
-! merged_called "$sb" && [[ "$rc" -ne 0 && "$out" == *"targets humble, but its branch feature/issue-7-backport-jazzy is a backport to jazzy"* \
-    && "$out" == *"CI does not stand in"*"does not target jazzy"* ]] \
-    && pass "(bp-enf-7) a backport pull request into another base than its branch names: refused, CI does not stand in" \
+! merged_called "$sb" && [[ "$rc" -eq 1 && "$out" == *"targets 'humble', but its branch feature/issue-7-backport-jazzy is a backport to 'jazzy'"*"Nothing was merged"* ]] \
+    && pass "(bp-enf-7) a backport pull request into another base than its branch names: refused before the gate" \
     || fail "(bp-enf-7) (rc=$rc out=$(grep -iE "CI|backport|refus|  - " <<< "$out" | head -8))"
-# A reviewed backport into the wrong base is refused too.
+# A reviewed backport into the wrong base is refused too, and so is one run
+# with --report-only and --force-unreviewed (the mode a project pull request
+# is gated in): the base is never a report-only reason.
 sb="$(BP_PR_BASE=humble make_bp_sandbox "$APPROVED_AT_HEAD" "" with_summary)"
 rc=0; out="$(run_merge "$sb" 2>&1)" || rc=$?
-! merged_called "$sb" && [[ "$out" == *"review gate refused"*"is a backport to jazzy"* ]] \
+! merged_called "$sb" && [[ "$rc" -eq 1 && "$out" == *"is a backport to 'jazzy'"* ]] \
     && pass "(bp-enf-8) a reviewed backport into another base than its branch names: refused" \
     || fail "(bp-enf-8) (rc=$rc out=$(grep -iE "gate|backport|refus|  - " <<< "$out" | head -8))"
+sb="$(BP_PR_BASE=humble make_bp_sandbox "$APPROVED_AT_HEAD" "" with_summary)"
+rc=0; out="$(run_merge "$sb" --report-only --force-unreviewed 2>&1)" || rc=$?
+! merged_called "$sb" && [[ "$rc" -eq 1 && "$out" == *"is a backport to 'jazzy'"* && "$out" != *"Merge (unreviewed)"* ]] \
+    && pass "(bp-enf-8b) --report-only --force-unreviewed: a backport into another base is still refused, nothing recorded" \
+    || fail "(bp-enf-8b) (rc=$rc out=$(grep -iE "gate|backport|refus|  - " <<< "$out" | head -8))"
 # Code pushed after the clean ## Backport: CI alone does not cover it.
 sb="$(bp_ci_sandbox)"
 _w="$sb/worktrees/workspace/issue-workspace-7"

@@ -1028,8 +1028,9 @@ sessions walk the same order by hand, one `SKILL.md` at a time
   of a backport worktree (`worktree_create.sh --backport <base>`: branch `feature/issue-<N>-backport-<base>`
   from `origin/<base>`, directory `<ordinary name>-backport-<slug>`; a package backport worktree holds the
   owning repository only, its header recording `backport=<base>` beside `base=<base>`). It refuses a
-  source not merged by `--merge`, of another issue, whose branch holds a merge commit of its own (a change
-  made in that merge is not carried by the picks), already in `origin/<base>`, or already backported
+  source not merged by `--merge`, of another issue, whose branch holds a merge commit of its own or whose
+  merge commit changed code itself (a change made in a merge is not carried by the picks), of another
+  repository than the checkout's `origin` (a qualified `--issue`), already in `origin/<base>`, or already backported
   there (a `## Backport` naming it on `origin/<base>`, or the branch on origin), and a base that differs
   only in case from an existing backport's (one worktree and one records folder per slug). It picks the source's
   non-merge commits with `git cherry-pick -x`, drops the issue's `issue-<N>/` records from each and
@@ -1040,7 +1041,8 @@ sessions walk the same order by hand, one `SKILL.md` at a time
   pick was resolved by hand (`**Hand-Resolved**`: code no one reviewed) or the root's merges read no CI
   (`ci_wait` not `wait`; the workspace's CI runs on no pull request, so every workspace backport gets a
   full review). A merge refused for want of CI writes no entry; the merge checkpoint answered `review`
-  routes to `review-code`. A conflict, or a pick git refuses, aborts that pick, writes a failed entry
+  routes to `review-code`. `merge_pr.sh` refuses a backport pull request whose base is not the one its
+  branch names in every mode, a project's included. A conflict, or a pick git refuses, aborts that pick, writes a failed entry
   (`**Conflict**`, `**Not-Picked**`, `**Base**`) and pushes nothing; the `phase-failed` checkpoint's
   retry reruns `backport.sh` with the entry's pull request and base (it starts over when `origin/<base>`
   has moved, keeping the failed entry, and otherwise refuses, so a retry cannot loop), and a takeover is

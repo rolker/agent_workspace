@@ -36,7 +36,10 @@
 #     made by backport.sh. Its timeline is the backport folder
 #     (issue-<N>/backport-<slug>/). The roadmap step is skipped (the
 #     issue's roadmap row belongs to its default-branch merge). Its base
-#     must be the one its branch names, exactly. Without a review meeting
+#     must be the one its branch names, exactly: any other base, or one
+#     that cannot be read, is refused before anything is pushed (exit 1),
+#     in every mode, --report-only and --force-unreviewed included, for a
+#     project pull request too. Without a review meeting
 #     condition (a), CI stands in for the review only for a clean
 #     backport (_backport_ci_bar: newest ## Backport complete, no
 #     **Hand-Resolved**, no review entry after it, only records changed
@@ -1188,6 +1191,21 @@ HEAD_REVIEWED=""
 # could not be read.
 PR_BASE_REF=""
 [[ -n "$_head_json" ]] && PR_BASE_REF=$(jq -r '.baseRefName // empty' <<<"$_head_json" 2>/dev/null || echo "")
+# A backport pull request (issue 520) targets the base its branch names,
+# exactly: feature/issue-<N>-backport-<base> into <base>. The branch name is
+# reserved for that form, so any other base, or one that cannot be read, is
+# refused before anything is pushed or merged, in every mode (workspace or
+# project, --report-only and --force-unreviewed included): merging it would
+# put the backport's picks into another branch.
+if [[ "$BACKPORT_PR" == true ]]; then
+    if [[ -z "$PR_BASE_REF" ]]; then
+        echo "ERROR: backport PR #${PR_NUMBER}'s base branch could not be read, so it was not compared with '$BACKPORT_BASE', the base its branch $PR_BRANCH names. Nothing was merged." >&2
+        exit 1
+    elif [[ "$PR_BASE_REF" != "$BACKPORT_BASE" ]]; then
+        echo "ERROR: backport PR #${PR_NUMBER} targets '$PR_BASE_REF', but its branch $PR_BRANCH is a backport to '$BACKPORT_BASE'. Retarget it to '$BACKPORT_BASE' (gh pr edit ${PR_NUMBER} --base '$BACKPORT_BASE'). Nothing was merged." >&2
+        exit 1
+    fi
+fi
 
 # Paths this run's own steps commit, so the Step 3 CI-target decision can
 # tell "the head moved because this script updated a document it owns" from
@@ -1634,16 +1652,6 @@ fi
 _GATE_A_MET=false
 _gate_n_after_a=${#_gate_reasons[@]}
 [[ -n "$_gate_review" && "$_gate_n_after_a" -eq "$_gate_n_before_a" ]] && _GATE_A_MET=true
-# A backport pull request (issue 520) targets the base its branch names,
-# exactly: feature/issue-<N>-backport-<base> into <base>, whatever else the
-# gate finds.
-if [[ "$BACKPORT_PR" == true ]]; then
-    if [[ -z "$PR_BASE_REF" ]]; then
-        _gate_reasons+=("the backport pull request's base branch could not be read, so it was not compared with $(_bk_display "$BACKPORT_BASE"), the base its branch $(_bk_display "$PR_BRANCH") names")
-    elif [[ "$PR_BASE_REF" != "$BACKPORT_BASE" ]]; then
-        _gate_reasons+=("the backport pull request targets $(_bk_display "$PR_BASE_REF"), but its branch $(_bk_display "$PR_BRANCH") is a backport to $(_bk_display "$BACKPORT_BASE")")
-    fi
-fi
 # _backport_ci_bar: why CI may not stand in for a review on this backport
 # pull request (issue 520), or nothing when it may. CI stands in only for a
 # clean backport as backport.sh made it: the PR's base is the one its branch
