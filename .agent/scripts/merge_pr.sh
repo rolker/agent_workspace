@@ -1690,6 +1690,13 @@ _backport_ci_bar() {
     if [[ -z "$_ci_wt" ]]; then
         echo "no local worktree to check that only records changed after its ## Backport at \`$(_bk_display "${sha:0:12}")\`"; return
     fi
+    # The head is origin's: fetch the branch first, as the review path
+    # does, so a local worktree behind origin is not judged on a head it
+    # does not hold.
+    (cd "$_ci_wt" && wt_bounded_git fetch --quiet origin -- "+refs/heads/$PR_BRANCH:refs/remotes/origin/$PR_BRANCH") 2>/dev/null || true
+    if ! git -C "$_ci_wt" rev-parse --verify --quiet "${_gate_head}^{commit}" >/dev/null 2>&1; then
+        echo "the PR head \`$(_bk_display "${_gate_head:0:12}")\` is not present in $(_bk_display "$_ci_wt") after a fetch, so the commits after its ## Backport could not be read"; return
+    fi
     full=$(_review_bookkeeping_between "$_ci_wt" "$sha" "$_gate_head" "$ISSUE_NUM") \
         || echo "commits after its ## Backport at \`$(_bk_display "${sha:0:12}")\` change more than the issue's records: ${full}"
 }

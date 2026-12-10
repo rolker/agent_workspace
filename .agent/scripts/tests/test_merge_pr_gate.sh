@@ -658,6 +658,24 @@ rc=0; out="$(GH_MERGE_EXIT=0 run_merge_wait_enforce "$sb" 2>&1)" || rc=$?
 ! merged_called "$sb" && [[ "$rc" -ne 0 && "$out" == *"CI does not stand in"*"change more than the issue's records"* ]] \
     && pass "(bp-enf-9) a code commit after the clean ## Backport: CI does not stand in, refused" \
     || fail "(bp-enf-9) (rc=$rc out=$(grep -iE "CI|backport|refus|  - " <<< "$out" | head -8))"
+# A records-only commit after the clean ## Backport that origin has and the
+# local worktree does not (it is behind): the branch is fetched before the
+# commits since the entry are judged, so CI still stands in.
+# The commit is made in another clone, so the local worktree does not hold it.
+sb="$(bp_ci_sandbox)"
+_oc="$sb.otherclone"
+git clone --quiet --branch feature/issue-7-backport-jazzy "${sb}.remote.git" "$_oc" 2>/dev/null
+printf '\nA note.\n' >> "$_oc/.agent/work-plans/issue-7/backport-jazzy/progress.md"
+git -C "$_oc" -c user.name=t -c user.email=t@t commit --quiet -am "progress: a note"
+git -C "$_oc" push --quiet origin HEAD
+_pushed="$(git -C "$_oc" rev-parse HEAD)"
+rm -rf "$_oc"
+sed -i "s#\"headRefOid\":\"[0-9a-f]*\"#\"headRefOid\":\"$_pushed\"#" "$sb"/gh_fixtures/pr_view_*_"${PR}".json
+write_checkruns "$sb" "$_pushed" "$(cr success)"; write_mergeable_fixture "$sb" "MERGEABLE"
+rc=0; out="$(GH_MERGE_EXIT=0 run_merge_wait_enforce "$sb" 2>&1)" || rc=$?
+merged_called "$sb" && [[ "$out" == *"a clean, complete backport is checked by CI"* ]] \
+    && pass "(bp-enf-9b) a local worktree behind origin by a records-only commit: fetched first, CI stands in, merged" \
+    || fail "(bp-enf-9b) (rc=$rc out=$(grep -iE "CI|backport|refus|  - " <<< "$out" | head -8))"
 # No decision summary: the gate still refuses a clean backport.
 sb="$(make_bp_sandbox "$CLEAN_BP" "")"
 sed -i "s#\"headRefOid\":\"[0-9a-f]*\"#\"headRefOid\":\"$(bp_head "$sb")\"#" "$sb"/gh_fixtures/pr_view_*_"${PR}".json
