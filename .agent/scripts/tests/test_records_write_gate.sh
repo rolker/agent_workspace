@@ -261,25 +261,47 @@ R17="$W17/.agent/work-plans/issue-17"
 EXTRA_WATCH=("$M17/progress.md" "$WS/notes/progress.md")
 unlink_all() { rm -rf "$R17" "$SANDBOX/hop.md"; }
 # both writers, from W17, refused with <want> in the message
-both_refused() {  # <shape> <want>
-    refused "progress_append.sh 17, $1" "$W17" "$2" "$S/progress_append.sh" 17
-    refused "persist (compatibility mode) 17, $1" "$W17" "$2" "$S/review_progress.sh" persist --issue 17
+# link_refused <label> <cwd> <link> <command...>: like refused, for a link
+# inside the issue's own checkout: the records lookup (records_file) refuses
+# it before any write is tried (issue 520), naming the link and the way out.
+link_refused() {
+    local label="$1" cwd="$2" link="$3"; shift 3
+    local before after out rc
+    before=$(state)
+    out=$(cd "$cwd" && ckpt | "$@" 2>&1); rc=$?
+    after=$(state)
+    check "$label: refused (exit 4) by the lookup, naming the link and the way out, nothing written or committed anywhere" \
+        "$([[ "$rc" -eq 4 && "$out" == *"$link in "*" is a symlink"*"Replace the link"* && "$before" == "$after" ]]; echo $?)" \
+        "rc=$rc out=$out$(diff <(echo "$before") <(echo "$after"))"
+}
+# The write gate (records_path --write) behind the lookup still refuses
+# each shape on its own, naming the way out.
+gate_refused() {  # <shape> <want>
+    local out rc
+    out=$(cd "$W17" && source "$S/_resolve_work_plans_dir.sh" && records_path --write "$R17/progress.md" 2>&1); rc=$?
+    check "records_path --write, $1: refused naming the way out" \
+        "$([[ "$rc" -ne 0 && "$out" == *"refusing to write issue #"*"Reads are not refused"* && "$out" == *"$2"* ]]; echo $?)" \
+        "rc=$rc out=$out"
+}
+both_refused() {  # <shape> <link, relative to the checkout> <write gate's want-text>
+    link_refused "progress_append.sh 17, $1" "$W17" "$2" "$S/progress_append.sh" 17
+    link_refused "persist (compatibility mode) 17, $1" "$W17" "$2" "$S/review_progress.sh" persist --issue 17
+    gate_refused "$1" "$3"
 }
 mkdir -p "$R17"
 ln -s "$M17/progress.md" "$R17/progress.md"
-both_refused "progress.md a symlink to the main checkout's" "in $WS: it is on its default branch"
+both_refused "progress.md a symlink to the main checkout's" ".agent/work-plans/issue-17/progress.md" "in $WS: it is on its default branch"
 unlink_all
 ln -s "$M17" "$R17"
-both_refused "the records folder a symlink to the main checkout's issue-17 folder" "in $WS: it is on its default branch"
+both_refused "the records folder a symlink to the main checkout's issue-17 folder" ".agent/work-plans/issue-17" "in $WS: it is on its default branch"
 unlink_all
 ln -s "$WS/notes" "$R17"
-both_refused "the records folder a symlink to a main-checkout folder not named for the issue" \
-    "in $WS: it is on its default branch"
+both_refused "the records folder a symlink to a main-checkout folder not named for the issue" ".agent/work-plans/issue-17" "in $WS: it is on its default branch"
 unlink_all
 mkdir -p "$R17"
 ln -s "$M17/progress.md" "$SANDBOX/hop.md"
 ln -s "$SANDBOX/hop.md" "$R17/progress.md"
-both_refused "progress.md a chain of two symlinks ending in the main checkout" "in $WS: it is on its default branch"
+both_refused "progress.md a chain of two symlinks ending in the main checkout" ".agent/work-plans/issue-17/progress.md" "in $WS: it is on its default branch"
 unlink_all
 # Inside the issue's own checkout, a link still puts the write and the
 # commit in different places (git would commit the link, not the entry).
@@ -287,7 +309,7 @@ mkdir -p "$R17"
 printf -- '---\nissue: 17\n---\n\n# Issue #17\n' > "$R17/real.md"
 EXTRA_WATCH+=("$R17/real.md")
 ln -s real.md "$R17/progress.md"
-both_refused "progress.md a symlink to another file in its own records folder" "not to the place it names"
+both_refused "progress.md a symlink to another file in its own records folder" ".agent/work-plans/issue-17/progress.md" "not to the place it names"
 EXTRA_WATCH=("$M17/progress.md" "$WS/notes/progress.md")
 unlink_all
 mkdir -p "$R17"
@@ -295,10 +317,13 @@ ln -s missing.md "$R17/progress.md"
 before=$(state)
 for cmd in "$S/progress_append.sh 17" "$S/review_progress.sh persist --issue 17"; do
     out=$(cd "$W17" && ckpt | $cmd 2>&1); rc=$?
-    check "${cmd##*/}, progress.md a dangling symlink: refused as unresolvable, nothing created" \
-        "$([[ "$rc" -eq 4 && "$out" == *"cannot be resolved"* && ! -e "$R17/missing.md" && "$before" == "$(state)" ]]; echo $?)" \
+    check "${cmd##*/}, progress.md a dangling symlink: refused by the lookup, nothing created" \
+        "$([[ "$rc" -eq 4 && "$out" == *"progress.md in "*" is a symlink"* && ! -e "$R17/missing.md" && "$before" == "$(state)" ]]; echo $?)" \
         "rc=$rc out=$out"
 done
+out=$(cd "$W17" && source "$S/_resolve_work_plans_dir.sh" && records_path --write "$R17/progress.md" 2>&1); rc=$?
+check "records_path --write, progress.md a dangling symlink: refused as unresolvable" \
+    "$([[ "$rc" -ne 0 && "$out" == *"cannot be resolved"* && ! -e "$R17/missing.md" ]]; echo $?)" "rc=$rc out=$out"
 unlink_all
 rm -rf "$M17" "$WS/notes"
 EXTRA_WATCH=()

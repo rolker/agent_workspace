@@ -1382,14 +1382,15 @@ check "workflow: the same sibling-only worktree without --workflow is still made
 # ------------------------------------------------------------------ case 19
 echo "TEST: a handoff whose exit-contract timeline the records lookup refuses prints nothing on stdout"
 # issue-40's progress.md, a symlink to issue 41's: the folder passes the
-# records lookup (resolve_issue_dir), the file does not (records_file).
+# records lookup (resolve_issue_dir), the file does not (records_file
+# refuses a timeline reached through a symlink, issue 520).
 A40="$C40/l1_ws/src/pkg_a"
 mkdir -p "$A40/.agent/work-plans/issue-41"
 mv "$P40" "$A40/.agent/work-plans/issue-41/progress.md"
 ln -s ../issue-41/progress.md "$P40"
 rc=0; stdout=$(cd "$H" && "$S/dispatch_phase.sh" --issue 'owner/pkg_a#40' --skill review-plan --type project 2>"$SANDBOX/handoff.err") || rc=$?
 check "handoff: the lookup's refusal exits 2 with an empty stdout (no partial handoff)" \
-    "$([[ "$rc" -eq 2 && -z "$stdout" && "$(cat "$SANDBOX/handoff.err")" == *"resolves to issue #41's"* ]]; echo $?)" \
+    "$([[ "$rc" -eq 2 && -z "$stdout" && "$(cat "$SANDBOX/handoff.err")" == *"progress.md in "*" is a symlink"* ]]; echo $?)" \
     "rc=$rc stdout=[$stdout] stderr=$(cat "$SANDBOX/handoff.err")"
 rm "$P40"
 mv "$A40/.agent/work-plans/issue-41/progress.md" "$P40"

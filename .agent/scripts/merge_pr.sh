@@ -1437,14 +1437,8 @@ elif [[ "$SKILL_PR" != true && -n "$_gate_wt" && -z "$_GATE_OWN_PROBLEM" && -z "
     # on the way (the .agent folders, the issue's or backport folder, the
     # file) could put another timeline there, such as a backport folder
     # linked to the issue's own folder and its source timeline (issue 520).
-    _gate_link=""
-    _gate_acc=""
-    IFS=/ read -ra _gate_parts <<< "$_gate_rel"
-    for _gate_part in "${_gate_parts[@]}"; do
-        _gate_acc+="${_gate_acc:+/}$_gate_part"
-        if [[ -L "$_gate_wt/$_gate_acc" ]]; then _gate_link="$_gate_acc"; break; fi
-    done
-    unset _gate_acc _gate_parts _gate_part
+    # The same rule as the records lookup (_wpd_link_on_way, issue 520).
+    _gate_link=$(_wpd_link_on_way "$_gate_wt" "$_gate_cand") || _gate_link=""
     if [[ -n "$_gate_link" ]]; then
         _gate_refusal="$_gate_link in $_gate_wt is a symlink, so the timeline $_gate_rel is not read through it"
     elif _gate_refusal=$(records_path "$_gate_cand" "$_gate_wt" 2>&1 >/dev/null); then

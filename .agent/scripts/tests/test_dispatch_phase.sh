@@ -274,6 +274,21 @@ out=$(cd "$SB0_BP" && bash "$SB0/.agent/scripts/dispatch_phase.sh" next --pr non
 RF_OTHER2=$(rf_copy 9 "issue=9 repo=acme/other ref=origin/rolling commit=0")
 out=$(bash "$SB0/.agent/scripts/dispatch_phase.sh" next --pr none --issue 9 --progress "$BP_FILE" --read-from "$RF_OTHER2" 2>&1 </dev/null); rc=$?
 [[ "$rc" -eq 2 && "$out" == *"acme/other"* ]] && pass "backport branch, GitHub origin: a copy for another repository refused (rc 2)" || fail "backport other repo (rc=$rc out=$out)"
+# A backport folder linked to the issue's own folder (its source timeline)
+# is refused by the ordinary lookup, records_file.sh and next alike.
+BP_LINKDIR="$SB0_BP/.agent/work-plans/issue-9"
+mkdir -p "$BP_LINKDIR"
+printf '%s\n' "$(issue_review complete 0)" > "$BP_LINKDIR/progress.md"
+ln -s . "$BP_LINKDIR/backport-jazzy"
+out=$(bash "$SB0/.agent/scripts/records_file.sh" 9 progress "$SB0_BP" 2>&1); rc=$?
+[[ "$rc" -eq 1 && "$out" == *"backport-jazzy"*"symlink"* ]] \
+    && pass "records_file.sh: a backport-jazzy folder linked to issue-9 is refused (rc 1), naming the link" \
+    || fail "records_file.sh linked backport folder (rc=$rc out=$out)"
+out=$(bash "$SB0/.agent/scripts/dispatch_phase.sh" next --pr none --issue 9 --progress "$BP_FILE" --read-from "$RF_OK2" 2>&1 </dev/null); rc=$?
+[[ "$rc" -eq 2 && "$out" == *"symlink"* && "$out" != *"action="* ]] \
+    && pass "next: a backport-jazzy folder linked to issue-9 is refused (rc 2), not routed by the source timeline" \
+    || fail "next linked backport folder (rc=$rc out=$out)"
+rm -rf "$BP_LINKDIR"
 out=$(cd "$SB0_BP" && printf '## Checkpoint\n**Status**: complete\n**When**: %s\n**By**: t (m)\n**Decided-by**: owner\n**After**: merge\n**Decision**: proceed\n' "$NOW" \
     | AGENT_NAME=t AGENT_EMAIL=t@t GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t \
       bash "$SB0/.agent/scripts/progress_append.sh" -C "$SB0_BP" 9 2>&1); rc=$?

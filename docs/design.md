@@ -963,6 +963,8 @@ sessions walk the same order by hand, one `SKILL.md` at a time
   folder): the records lookup (`records_dir`) answers that folder there, so every writer and reader follows it and the file
   cannot collide with the source branch's `issue-<N>/progress.md` when one branch merges into the other
   (issue 520). The form is reserved: an ordinary branch's description never starts with `backport-`.
+  The lookup refuses a timeline reached through a symlink inside the checkout (a backport folder linked
+  to the issue's folder would read as the source timeline); the merge gate applies the same rule.
   `publish` writes no entry, and
   `merge` writes one only when the gate finds a gap and does not refuse it (a relaxing flag, or a project
   pull request); a gate that passes records nothing (`merge_pr.sh`, Step 1.5; `run-issue/SKILL.md` step

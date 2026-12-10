@@ -98,7 +98,11 @@
 #     <base> in lower case, every / as ~): a backport keeps its own
 #     timeline there, so every writer still writes progress.md and nothing
 #     collides with the source branch's issue-<N>/progress.md when one
-#     branch merges into the other.
+#     branch merges into the other. A symbolic link on the way from the
+#     checkout's top folder to that folder is refused (stderr, return 1):
+#     a backport folder linked to the issue's own folder would read as the
+#     source timeline (_wpd_refuse_link_on_way, the rule the merge gate
+#     applies too).
 #   records_backport_sub <N> <branch>
 #     "/backport-<slug>" for a backport branch name, nothing for any other
 #     (the name alone, no git call). The form is reserved: an ordinary
@@ -107,7 +111,8 @@
 #     records_root + /.agent/work-plans/issue-<N> on any branch: where the
 #     source branch keeps the timeline. Only records_ref_file uses it.
 #   records_file <N> plan|progress [<dir>]
-#     records_dir + /plan.md or /progress.md, through records_path.
+#     records_dir + /plan.md or /progress.md, through records_path; a
+#     symlinked file is refused as a symlinked folder is.
 #   records_ref_file <N> plan|progress --into <dir> [<from-dir>]
 #     The records fallback (issue 520): a read-only copy of the file from a
 #     ref of origin, for a caller that asks for it. Nothing calls it by
@@ -724,6 +729,7 @@ records_dir() {
     # itself.
     branch=$(git -C "$root" branch --show-current 2>/dev/null) || branch=""
     sub=$(records_backport_sub "$issue" "$branch")
+    _wpd_refuse_link_on_way records_dir "$issue" "$root" "$root/.agent/work-plans/issue-$issue$sub" || return 1
     records_path "$root/.agent/work-plans/issue-$issue$sub" "$dir"
 }
 
@@ -742,7 +748,7 @@ records_issue_dir() {
 }
 
 records_file() {
-    local issue="${1:-}" kind="${2:-}" dir="${3:-.}" rdir
+    local issue="${1:-}" kind="${2:-}" dir="${3:-.}" rdir root
     case "$kind" in
         plan|progress) ;;
         *)
@@ -751,6 +757,8 @@ records_file() {
             ;;
     esac
     rdir=$(records_dir "$issue" "$dir") || return 1
+    root=$(records_root "$issue" "$dir") || return 1
+    _wpd_refuse_link_on_way records_file "$issue" "$root" "$rdir/$kind.md" || return 1
     records_path "$rdir/$kind.md" "$dir"
 }
 
@@ -787,6 +795,27 @@ _wpd_link_on_way() {
             return 0
         fi
     done
+    return 1
+}
+
+# The one symlink rule of the records lookup (issue 520): issue <N>'s
+# timeline is read and written at the place its path names in the
+# checkout, so a symbolic link on the way from the checkout's top folder
+# <top> to <path> (the .agent folders, the issue's or backport folder, the
+# file) is refused: a backport-<slug> folder linked to the issue's own
+# folder would otherwise route the backport by its source timeline.
+# records_dir, records_file (so records_file.sh, resolve_work_plans_dir and
+# records_ref_file's local step) and merge_pr.sh's gate all apply it here.
+# Prints the refusal on stderr (prefixed with <who>) and returns 1.
+_wpd_refuse_link_on_way() {
+    local who="${1:-}" issue="${2:-}" top="${3:-}" path="${4:-}" link
+    link=$(_wpd_link_on_way "$top" "$path") || return 0
+    {
+        echo "ERROR: $who: $link in $top is a symlink, so issue #${issue}'s timeline is not read or written through it."
+        echo "  A timeline is read and written at the place its path names in the checkout, never through a"
+        echo "  link (a backport folder linked to the issue's folder would read as the source timeline)."
+        echo "  Replace the link with the folder or file itself."
+    } >&2
     return 1
 }
 
@@ -1058,14 +1087,9 @@ _wpd_records_ref_file() {
     # folders, the issue's or backport folder, the file) could put another
     # timeline there, such as a backport folder linked to the issue's own
     # folder and its source timeline: refused, as the merge gate refuses it.
+    # records_file refuses it (_wpd_refuse_link_on_way).
     local_path=$(records_file "$issue" "$kind" "$from") || return 1
     if [ -f "$local_path" ]; then
-        local link=""
-        if top=$(git -C "$from" rev-parse --show-toplevel 2>/dev/null) \
-            && link=$(_wpd_link_on_way "$top" "$local_path"); then
-            echo "ERROR: records_ref_file: $link in $top is a symlink, so issue #${issue}'s $kind.md is not read through it as this checkout's own timeline." >&2
-            return 1
-        fi
         printf 'local\t%s\n' "$local_path"
         return 0
     fi
