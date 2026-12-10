@@ -1133,3 +1133,11 @@ Address every Plan Review finding:
 4. Refuse a second backport of the same source PR to the same base (git-only: origin/<base> already holds the backport records folder or the branch exists).
 5. Make the worktree glob unambiguous when the base ends in -<N>.
 6. Step 2 states that a backport worktree always records base=, which keeps dispatch_phase.sh's other exact-branch checks (886, 932) correct; add a test that pins it.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-10 16:00 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `fbafec75`
+
+Part 2b revised for the fifth plan review's six items. (1) `/run-issue N --backport <base>` is the one way in for a closed issue and for a resume: step 1 enters the backport worktree via `where --backport` or makes none (no ordinary feature/issue-N), step 2 probes `--head feature/issue-N-backport-<base>` for open and closed alike, step 3 goes straight to `backport.sh`, the only creator. (2) A package backport keeps only the owning entry, renamed to the backport branch from origin/<base>, with base= and backport= (must agree); siblings dropped. (3) Host decision, listed for the owner's veto: CI passes on at least one `success` and nothing but success/skipped/neutral; `_ci_poll_state` gains `no-success`, ordinary PRs unchanged. (4) Duplicate backport refused with git only (records folder on origin/<base> naming the same Source-PR, or the branch exists). (5) `find_worktree`/`find_worktree_by_issue` skip backport worktrees by header or branch, not name. (6) dispatch_phase.sh 886/932 named as unreached, pinned by a test.
