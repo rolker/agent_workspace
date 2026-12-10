@@ -274,6 +274,16 @@ out=$(cd "$SB0_BP" && bash "$SB0/.agent/scripts/dispatch_phase.sh" next --pr non
 RF_OTHER2=$(rf_copy 9 "issue=9 repo=acme/other ref=origin/rolling commit=0")
 out=$(bash "$SB0/.agent/scripts/dispatch_phase.sh" next --pr none --issue 9 --progress "$BP_FILE" --read-from "$RF_OTHER2" 2>&1 </dev/null); rc=$?
 [[ "$rc" -eq 2 && "$out" == *"acme/other"* ]] && pass "backport branch, GitHub origin: a copy for another repository refused (rc 2)" || fail "backport other repo (rc=$rc out=$out)"
+# --issue owner/repo#N keeps its repository with --progress: it must be
+# the one the checkout keeps records for.
+out=$(bash "$SB0/.agent/scripts/dispatch_phase.sh" next --pr none --issue acme/other#9 --progress "$BP_FILE" --read-from "$RF_OK2" 2>&1 </dev/null); rc=$?
+[[ "$rc" -eq 2 && "$out" == *"names acme/other"* && "$out" != *"action="* ]] \
+    && pass "next --progress --read-from with --issue acme/other#9 in an acme/ws checkout: refused (rc 2), naming both" \
+    || fail "next --issue other repo with --progress (rc=$rc out=$out)"
+out=$(bash "$SB0/.agent/scripts/dispatch_phase.sh" next --pr none --issue ACME/ws#9 --progress "$BP_FILE" --read-from "$RF_OK2" 2>&1 </dev/null); rc=$?
+[[ "$rc" -eq 0 && "$out" == "action=backport"* ]] \
+    && pass "next --progress --read-from with --issue ACME/ws#9 (the checkout's repository, case ignored): backport" \
+    || fail "next --issue own repo with --progress (rc=$rc out=$out)"
 # A backport folder linked to the issue's own folder (its source timeline)
 # is refused by the ordinary lookup, records_file.sh and next alike.
 BP_LINKDIR="$SB0_BP/.agent/work-plans/issue-9"

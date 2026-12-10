@@ -135,7 +135,8 @@
 #     merged (row 1, done, is decided first). Refused (exit 2) without
 #     --issue, when --progress is not the file the records lookup names
 #     for the issue in its checkout (the nearest existing folder of it),
-#     when the branch has its own progress.md, when the copy is not of a
+#     when --issue owner/repo#N names another repository than the one that
+#     checkout keeps records for, when the branch has its own progress.md, when the copy is not of a
 #     progress.md, or when the copy is not records_ref_check's: not marked
 #     for this issue, or bound to another repository or origin than this
 #     checkout's (records_ref_check, _resolve_work_plans_dir.sh). Until
@@ -978,6 +979,7 @@ cmd_next() {
             # --read-from asks about a branch with no timeline of its own; a
             # named --progress file must then be that missing file.
             [[ -n "$issue" ]] || { echo "error: next: --read-from needs --issue <N>" >&2; exit 2; }
+            local issue_ref="$issue"
             issue=$(parse_issue_ref "$issue" next) || exit 2
             # The checkout is the nearest folder of --progress that exists
             # (a branch with no timeline usually has no records folder
@@ -993,6 +995,18 @@ cmd_next() {
             if [[ -z "$got_phys" || "$got_phys" != "$want_phys" ]]; then
                 echo "error: next: --progress $progress is not issue #$issue's timeline in its checkout ($want_pf, from the records lookup)" >&2
                 exit 2
+            fi
+            # --issue owner/repo#N names the repository too: the copy is
+            # judged against the checkout's repository (records_ref_check),
+            # so that must be the one named, or another repository's issue
+            # with the same number would pass.
+            if [[ "$issue_ref" == */*#* ]]; then
+                local named_repo="${issue_ref%#*}"
+                _wpd_records_repo "$from_dir"
+                if [[ "${_WPD_REPO,,}" != "${named_repo,,}" ]]; then
+                    echo "error: next: --issue $issue_ref names $named_repo, but the checkout of $progress keeps records for $_WPD_REPO (from $_WPD_REPO_FROM)" >&2
+                    exit 2
+                fi
             fi
         else
             [[ -f "$progress" ]] || { echo "error: next: --progress file not found: $progress" >&2; exit 2; }
