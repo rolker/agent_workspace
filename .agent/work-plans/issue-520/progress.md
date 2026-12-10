@@ -1007,3 +1007,18 @@ No pull-request reviews or conversation comments; no check-runs on the head (the
 - test_worktree_create: PASS 135, FAIL 0
 - test_merge_pr: 187 passed, 0 failed; test_merge_pr_skill: 294 passed, 0 failed; test_merge_pr_root_resolution: 6 passed, 0 failed
 - test_checkpoint_269 43/0; test_cross_model_review 891/0; test_gh_create_pr PASS 131 FAIL 0; test_project_documents 204/0; test_project_file 954/0; test_project_registry 429/0; test_review_code_convergence 54/0; test_ros2_colcon 1924/0; test_sitrep_carried 78/0; test_skill_paths 321/0; test_user_tier_guard 72/0; test_worktree_main_root 250/0
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-10 08:50 -05:00
+**By**: Claude Code Agent (opus)
+**Verdict**: approved
+
+**PR**: #747 at `f6d2708e`
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Narrow check of the fixes after the cold read (f60d3b21, 2e95da9f, 78ac73c9, a764a20c, f543dd30). The symlink refusal now sits in records_dir and records_file through `_wpd_refuse_link_on_way`; it walks only the folders below git's top level (physical), so a checkout reached through a symlinked path to its root is not refused (checked by hand: records_file.sh 520 from a symlink to this worktree, and records_path --write on the result, both pass; test_records_write_gate's "linked parent folder of its worktree: allowed" covers it). No `.agent` or `.agent/work-plans` symlink exists in the main checkout or any worktree, and no script creates one. The merge gate's walk is the same walk over `_gate_wt/_gate_rel`. The write gate keeps its own coverage: gate_refused checks `records_path --write` on each link shape, and the dangling-link "cannot be resolved" case stays. The owning `feature/issue-<N>` parse is matched first (bp-5); `next --read-from` compares `--issue owner/repo#N` against `_wpd_records_repo` (case ignored); run-issue step 3 and the plan text match the findings. Verified: test_dispatch_phase 276/0, test_merge_pr_gate 264/0, test_records_write_gate 74/0, test_package_issue_loop 246/0, test_worktree_create FAIL 0, test_records_ref_fallback 172/0, test_resolve_work_plans_dir 137/0 (run with 4 jobs); shellcheck --severity=warning clean on the three changed scripts (the test files carry the suite's existing SC2319 idiom only). Cross-model skipped (round-3 convergence check, per handoff).
+
+### Findings
+- [ ] No issues found. LGTM.
