@@ -284,6 +284,11 @@ out=$(bash "$SB0/.agent/scripts/dispatch_phase.sh" next --pr none --issue 9 --pr
 [[ "$rc" -eq 2 ]] && pass "backport branch with its own timeline: --read-from refused (rc 2)" || fail "backport own timeline --read-from (rc=$rc out=$out)"
 git -C "$SB0" worktree remove --force "$SB0_BP" >/dev/null 2>&1
 git -C "$SB0" remote remove origin
+# No origin at all: a marker that says repo=NONE (any case) is bound to
+# nothing and refused, never read as this checkout's "none".
+RF_NONEU=$(rf_copy 9 "issue=9 repo=NONE ref=origin/rolling commit=0")
+out=$(cd "$SB0" && bash .agent/scripts/dispatch_phase.sh next --pr none --issue 9 --read-from "$RF_NONEU" 2>&1); rc=$?
+[[ "$rc" -eq 2 && "$out" != *"action="* ]] && pass "next --read-from with no origin and a repo=NONE marker: refused (rc 2), case ignored" || fail "next --read-from repo=NONE (rc=$rc out=$out)"
 
 out=$(run_next none $'## Implementation\n```\nunterminated fence'); rc=$?
 [[ "$rc" -eq 3 && "$out" == *"malformed"* ]] && pass "next: an unparseable fixture is rc 3 (progress_read.py's exit 2 propagated)" || fail "next malformed (rc=$rc out=$out)"

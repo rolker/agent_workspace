@@ -944,7 +944,7 @@ _wpd_ref_marker_repo_ok() {
         _WPD_WHY="its marker $root/$_WPD_REF_MARKER names no repository (repo=), so it cannot be tied to ${want} (from $_WPD_REPO_FROM); make a new copy with records_ref_file"
         return 1
     fi
-    if [ "$mrepo" = none ]; then
+    if [ "${mrepo,,}" = none ]; then
         _WPD_WHY="its marker is bound to no repository or origin (repo=none), so it cannot be tied to ${want} (from $_WPD_REPO_FROM); make a new copy with records_ref_file"
         return 1
     fi
