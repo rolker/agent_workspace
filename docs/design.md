@@ -956,7 +956,12 @@ sessions walk the same order by hand, one `SKILL.md` at a time
 | `merge` | The merge by `merge_pr.sh`, its worktree removal and branch cleanup | The owner decides at the `merge` checkpoint. The gate in `merge_pr.sh` refuses a gap on a workspace PR; a merge that does not end merged, after the run recorded a merge entry, goes to `merge-refused`. A merge on an issue that stays open was an earlier part: with no pull request open, the `plan` checkpoint plans or implements the next one |
 
 - **One entry per dispatched phase, in `progress.md`.** `.agent/work-plans/issue-<N>/progress.md` is the
-  only place loop state lives: not the conversation, not a lock file. `publish` writes no entry, and
+  only place loop state lives: not the conversation, not a lock file. On a backport branch,
+  `feature/issue-<N>-backport-<base>`, it is that branch's own
+  `.agent/work-plans/issue-<N>/backport-<base>/progress.md` (`/` in `<base>` written `-`): the records
+  lookup (`records_dir`) answers that folder there, so every writer and reader follows it and the file
+  cannot collide with the source branch's `issue-<N>/progress.md` when one branch merges into the other
+  (issue 520). `publish` writes no entry, and
   `merge` writes one only when the gate finds a gap and does not refuse it (a relaxing flag, or a project
   pull request); a gate that passes records nothing (`merge_pr.sh`, Step 1.5; `run-issue/SKILL.md` step
   11). When no worktree on the pull request's branch can commit and push that entry (none open, a
@@ -971,7 +976,8 @@ sessions walk the same order by hand, one `SKILL.md` at a time
   issue, a plan or a commit; ADR-0013), are written by `progress_append.sh`, checked by
   `_progress_entry.sh` and read by `progress_read.py`.
 - **The next step is routed on the newest entry.** `dispatch_phase.sh next` routes on the newest entry
-  and, as its one other input, the pull request state; it reads earlier entries for three things only:
+  and, as its one other input, the pull request state (and, on a branch with no timeline, the copy
+  `--read-from` names, below); it reads earlier entries for three things only:
   the count of completed pre-push reviews on the branch of the current pull request (`round_count`),
   whether a failed `Implementation` entry belongs to `address-findings` (`skill_for`), both from where
   the current pull request's work starts, and whether a `merge` answer stands with no new work after it.
@@ -989,19 +995,30 @@ sessions walk the same order by hand, one `SKILL.md` at a time
   `proceed` is offered only for a plan unchanged since its review that names a part not yet delivered.
   `--pr merged` (row 1, `done`) is given only by hand. The last part's `Closes #N` closes the issue on
   the default branch; elsewhere the owner closes it; the loop never does (`run-issue/SKILL.md` step 13).
-- **A timeline can be read from another ref, on request** (issue 520, first part). A branch with no
-  records folder of its own, such as a second branch a merged fix must also reach, can read the issue's
-  timeline through `records_ref_file` (`_resolve_work_plans_dir.sh`; the command `records_ref_file.sh`).
-  It answers the checkout's own file when there is one. Otherwise it fetches by name the one branch it
-  reads and copies the file, read-only, from origin's default branch, or from the base of the issue's
-  newest merged pull request closing it (asked of `gh` for the repository `issue_repo.sh` names; an origin
-  that is another repository, a fork, is refused), into a folder the caller makes and removes. No file on any ref is a normal answer (exit
-  3), and so is a checkout that names no GitHub repository after the default branch was searched; origin
-  or GitHub not answering is a loud stop (exit 4), never "no records", and when `gh` cannot say which
-  repository owns the issue nothing is read at all, since origin may be a fork. The records gate refuses a write
-  to the copy and allows a read of it from a package worktree. It is available, not routed: `next`, the
-  handoff and `--check-exit` still read only the branch's own `progress.md`, and nothing in the loop
-  calls it until the backport route, the issue's second part, lands.
+- **A branch with no timeline reads the issue's merged one first** (issue 520). A branch with no
+  `progress.md` of its own, such as a second branch a merged fix must also reach, has its issue's
+  timeline read through `records_ref_file` (`_resolve_work_plans_dir.sh`; the command
+  `records_ref_file.sh`). It answers the checkout's own file when there is one. Otherwise it fetches by
+  name the one branch it reads and copies the file, read-only, from the issue's own folder on origin's
+  default branch, or on the base of the issue's newest merged pull request closing it (asked of `gh` for
+  the repository `issue_repo.sh` names; an origin that is another repository, a fork, is refused), into a
+  folder the caller makes and removes, beside a marker naming the issue, the repository (`none` when the
+  checkout names no GitHub repository), the ref and the commit. No file on any ref is a normal answer
+  (exit 3), and so is GitHub answering that the repository has no such issue (the issue-level
+  `NOT_FOUND`), and a checkout that names no GitHub repository after the default branch was searched;
+  origin or GitHub not answering is a loud stop (exit 4), never "no records", and when `gh` cannot say
+  which repository owns the issue nothing is read at all, since origin may be a fork. The records gate
+  refuses a write to the copy, and allows a read of it from a package worktree only when the marker
+  names the manifest's repository. `run-issue` asks for it at the start of a run whose branch has no
+  `progress.md` (step 3), before `next`, so `next` itself never calls `gh` or fetches. Exit 3 goes to
+  `next` as before (`review-issue`); a copy goes to `next --read-from <copy>`, which checks the marker
+  against the issue and the checkout's repository (`records_ref_check`, with no `gh` call) and answers
+  `action=backport` with the ref; exit 4 and exit 1 stop the run. That stop is a change for every new
+  issue's first start: offline, with `gh` failing or a fetch failing, a run used to go straight to
+  `review-issue` and now stops first, offering the owner to retry or to start the issue as new work on
+  this branch. `backport` is a stop too for now, offering the same start as new work; the step it is
+  meant to lead to (the owner names the merged pull request and the base, and a backport branch and its
+  pull request are made) is added by the issue's last part.
 - **Each phase but `publish` and `merge` runs in a fresh sub-agent**, except that a repeat of a phase in
   the same drive may resume the earlier agent (`run-issue/SKILL.md` 4a), and a failed phase the owner
   hands to the host runs in the host (`mode=inline`, step 5). The host does the push and the merge
