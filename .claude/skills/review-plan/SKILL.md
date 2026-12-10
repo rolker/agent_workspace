@@ -43,8 +43,10 @@ workspace session behaves exactly as it did before this idiom existed.
 
 - `<pr-number>` — read the plan file at a PR's head commit
 - `<path-to-plan.md>` — read the plan directly from a local file
-- `--issue <N>` — resolve to `$WS_ROOT/.agent/work-plans/issue-<N>/plan.md`;
-  `--issue <owner/repo#N>` names this checkout's repository explicitly
+- `--issue <N>` — resolve through the records lookup (`records_file.sh <N>
+  plan`): `<checkout>/.agent/work-plans/issue-<N>/plan.md`, or on a backport branch its
+  own `issue-<N>/backport-<slug>/plan.md`; `--issue <owner/repo#N>` names
+  this checkout's repository explicitly
 
 The file path and `--issue` forms enable offline plan review without a PR.
 
@@ -215,7 +217,9 @@ echo "Plan: $PLAN_ARG"
 
 **Issue number** (e.g., `/review-plan --issue 45`):
 
-Resolve to `$(git rev-parse --show-toplevel)/.agent/work-plans/issue-<N>/plan.md`:
+Resolve through the records lookup, `records_file.sh <N> plan` (never a
+path built by hand: on a backport branch, `feature/issue-<N>-backport-<base>`,
+the plan is that branch's own `issue-<N>/backport-<slug>/plan.md`), in
 the repository this phase runs in, which for a dispatched phase is the
 handoff's `worktree=` (for an issue of a package repository, the owning
 checkout inside the package worktree; issue 429). If the file doesn't exist,
@@ -230,15 +234,20 @@ checkout's:
 ```bash
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
 "$WS_ROOT/.agent/scripts/issue_repo.sh" "<ref>" >/dev/null; _rc=$?; case "$_rc" in 0|4|5) ;; *) echo "issue_repo.sh exit $_rc: this block reads and writes no records; see the Repository by exit code table"; exit "$_rc" ;; esac
-# The repository this phase runs in first …
-plan="$(git rev-parse --show-toplevel)/.agent/work-plans/issue-<N>/plan.md"
+# The repository this phase runs in first, through the records lookup …
+plan="$("$WS_ROOT/.agent/scripts/records_file.sh" <N> plan .)" \
+  || { echo "STOP: the records lookup refused this checkout (see above)"; exit 1; }
 if [ -f "$plan" ]; then echo "$plan"; else
 # shellcheck source=../../../.agent/scripts/_worktree_helpers.sh
-source $WS_ROOT/.agent/scripts/_worktree_helpers.sh
-WS_ROOT="$(git rev-parse --show-toplevel)"
+source "$WS_ROOT/.agent/scripts/_worktree_helpers.sh"
 # … then the workspace worktree (a workspace-repo issue's plan lives here),
-# then stop: no other root's worktrees.
-plan2="$(wt_workspace_base "$WS_ROOT")/issue-workspace-<N>/.agent/work-plans/issue-<N>/plan.md"
+# asked of the same lookup, then stop: no other root's worktrees.
+wt2="$(wt_workspace_base "$(git rev-parse --show-toplevel)")/issue-workspace-<N>"
+plan2="$wt2/.agent/work-plans/issue-<N>/plan.md"
+if [ -d "$wt2" ]; then
+    plan2="$("$WS_ROOT/.agent/scripts/records_file.sh" <N> plan "$wt2")" \
+      || { echo "STOP: the records lookup refused $wt2 (see above)"; exit 1; }
+fi
 if [ -f "$plan2" ]; then echo "$plan2"; else
     echo "No plan for issue <N>: looked at $plan and $plan2. An issue of another root is reviewed from a session in that root."
     exit 1
@@ -413,7 +422,7 @@ Assess each dimension and assign a verdict (**Good** / **Needs work** / **Concer
 
 **PR**: <url> — <title>
 **Issue**: #<issue> — <issue-title>
-**Plan**: `$WS_ROOT/.agent/work-plans/issue-<issue>/plan.md` at `<plan-commit-sha>`
+**Plan**: `<the plan path read above>` at `<plan-commit-sha>`
 
 ### Evaluation
 
@@ -477,7 +486,7 @@ replace the PR line:
 **Verdict**: <ready | needs-work>
 
 **Issue**: #<issue> — <issue-title>
-**Plan**: `$WS_ROOT/.agent/work-plans/issue-<issue>/plan.md` at `<plan-commit-sha>`
+**Plan**: `<the plan path read above>` at `<plan-commit-sha>`
 **Branch**: `<branch-name>` (if in a worktree, otherwise omit)
 ```
 
@@ -491,7 +500,7 @@ If no findings, output:
 **Verdict**: ready
 
 **PR**: <url> — <title>
-**Plan**: `$WS_ROOT/.agent/work-plans/issue-<issue>/plan.md` at `<plan-commit-sha>`
+**Plan**: `<the plan path read above>` at `<plan-commit-sha>`
 **Serves**: <the plan's Serves line, as checked>
 Plan looks solid. Ready for implementation.
 ```
