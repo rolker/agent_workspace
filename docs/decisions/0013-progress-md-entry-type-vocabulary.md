@@ -237,3 +237,22 @@ file is rewritten by this ADR's adoption.
   Review` / `## Local Review (Pre-Push)`, open boxes for `## Issue Review`
   / `## Integrated Review` — are defined in ADR-0014's Decision and in
   `dispatch_phase.sh`, not restated here.
+- Issue [#520](https://github.com/rolker/agent_workspace/issues/520) —
+  `## Backport`, written by `.agent/scripts/backport.sh` via
+  `progress_append.sh`: the record of an issue's merged fix carried to a
+  second branch `<base>` of the same repository. It is written only on
+  the backport branch, `feature/issue-<N>-backport-<base>`, in that
+  branch's own timeline `issue-<N>/backport-<slug>/progress.md`, never in
+  `issue-<N>/progress.md`. Correlation key: `` **Branch**: <name> at
+  `<sha>` `` (`progress_read.py` accepts `**PR**` too). Fields:
+  `**Source-PR**` (`#<M>`), `**Source-Commits**` (each picked source
+  commit with its `git patch-id --stable`), `**Backport-Commits**`,
+  `**Base**` (`origin/<base> at <sha>`, the commit picked onto),
+  `**Read-from**` (the source timeline's ref and commit),
+  `**Hand-Resolved**` (every pick resolved by hand, when any), and on a
+  **Status**: failed entry `**Conflict**` (the commit whose pick
+  conflicted) and `**Not-Picked**`. `dispatch_phase.sh next` routes it
+  (`--skill backport` for `--check-exit`). Cross-reference addendum per
+  ADR-0008, as the work plan of issue 520 decided; note that the
+  Consequences above ask a superseding ADR for a new entry type, a
+  conflict left to the owner.

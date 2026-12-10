@@ -1021,9 +1021,30 @@ sessions walk the same order by hand, one `SKILL.md` at a time
   `action=backport` with the ref; exit 4 and exit 1 stop the run. That stop is a change for every new
   issue's first start: offline, with `gh` failing or a fetch failing, a run used to go straight to
   `review-issue` and now stops first, offering the owner to retry or to start the issue as new work on
-  this branch. `backport` is a stop too for now, offering the same start as new work; the step it is
-  meant to lead to (the owner names the merged pull request and the base, and a backport branch and its
-  pull request are made) is added by the issue's last part.
+  this branch. `backport` asks the owner which merged pull request goes to which base (or to start as
+  new work here), then leads to the backport step below.
+- **A backport is its own kind of work** (issue 520). `backport.sh --issue <N> --pr <M> --base <base>`,
+  run by the host after the owner names the merged pull request and the second branch, is the one maker
+  of a backport worktree (`worktree_create.sh --backport <base>`: branch `feature/issue-<N>-backport-<base>`
+  from `origin/<base>`, directory `<ordinary name>-backport-<slug>`; a package backport worktree holds the
+  owning repository only, its header recording `backport=<base>` beside `base=<base>`). It refuses a
+  source not merged by `--merge`, of another issue, already in `origin/<base>`, or already backported
+  there (a `## Backport` naming it on `origin/<base>`, or the branch on origin). It picks the source's
+  non-merge commits with `git cherry-pick -x`, drops the issue's `issue-<N>/` records from each and
+  skips records-only commits, writes a `## Backport` entry (ADR-0013 addendum), pushes and opens the pull
+  request into `<base>`. There is no issue review, plan or plan review: the picked commits were reviewed
+  on the source, and CI is the backport's check. `next` routes the entry: `--pr none|draft` to `publish`,
+  `--pr open` to the `merge` checkpoint, or to `review-code` when a pick was resolved by hand
+  (`**Hand-Resolved**`: code no one reviewed). A conflict aborts that pick, writes a failed entry
+  (`**Conflict**`, `**Not-Picked**`, `**Base**`) and pushes nothing; the `phase-failed` checkpoint's
+  retry reruns `backport.sh` with the entry's pull request and base (it starts over when `origin/<base>`
+  has moved, keeping the failed entry, and otherwise refuses, so a retry cannot loop), and a takeover is
+  the host's hand pick before that rerun. A branch commit it cannot account for stops a start-over, so
+  hand work is never reset away. Every worktree lookup by issue number skips a backport worktree,
+  decided by its state (the header's `backport=`, else its branch), never its name; `--backport <base>`
+  on `worktree_enter.sh`, `worktree_remove.sh` and all five `dispatch_phase.sh` modes names it, and
+  `run-issue --backport <base>` (the one way in for a closed issue, and the way to resume) passes it on
+  every call. `owning_branch_of` gives the three exact-branch checks of a package worktree one rule.
 - **Each phase but `publish` and `merge` runs in a fresh sub-agent**, except that a repeat of a phase in
   the same drive may resume the earlier agent (`run-issue/SKILL.md` 4a), and a failed phase the owner
   hands to the host runs in the host (`mode=inline`, step 5). The host does the push and the merge
@@ -1171,6 +1192,16 @@ Status: `decided`
   settings file with the pull request in the root's own repository stops with exit 2 instead, since
   that merge reads the file. When no repository has the pull request open, the refusal is shown in the
   not-found message.
+- A backport pull request (`feature/issue-<N>-backport-<base>`, issue 520) skips the roadmap step: the
+  issue's roadmap line belongs to its default-branch merge. Without a review that meets condition (a), CI
+  is its check: the merge needs CI that ran, with at least one check concluded `success` (a check run's
+  conclusion or a commit status's state) and every other one `success`, `skipped` or `neutral`; any other
+  value, one GitHub adds later included, refuses ("CI ran but no check succeeded" when all were skipped or
+  neutral). No CI, CI that never registered or timed out, `--no-wait` and `ci_wait=never` refuse it too,
+  saying a backport without CI goes to `review-code` first; `--force-unreviewed` still overrides with its
+  record. Ordinary pull requests read the CI verdict as before. Step 4 removes the backport's own
+  worktree (found by its branch, or for a package by the header's `backport=`), never the issue's
+  ordinary one.
 - After the merge, the head branch is deleted on `origin` the same way for every pull request
   (`delete_remote_branch`): a branch already gone (GitHub's auto-delete) counts as deleted, and any
   other failure prints git's error naming the branch and ends with "cleanup incomplete"; it was
