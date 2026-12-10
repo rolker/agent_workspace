@@ -41,7 +41,7 @@ Correlation by entry type (ADR-0013 "Consume by entry-type filter"):
 * ``Plan Authored`` / ``Plan Review``      -> ``{"kind":"plan","path":..,"sha":..}``
 * ``Local Review`` / ``Local Review (Pre-Push)`` / ``Integrated Review`` /
   ``External Review`` / ``Implementation`` / ``Merge (report-only)`` /
-  ``Merge (unreviewed)`` -> ``{"kind":"pr","pr":N,"sha":..}`` or
+  ``Merge (unreviewed)`` / ``Backport`` -> ``{"kind":"pr","pr":N,"sha":..}`` or
   ``{"kind":"branch","branch":..,"sha":..}``
 * ``Checkpoint`` -> ``None`` (no generic correlation key; see the ADR's
   ``## Checkpoint`` row — consumers check its required fields directly).
@@ -76,6 +76,9 @@ CANONICAL_TYPES = {
     "Checkpoint",
     "Merge (report-only)",
     "Merge (unreviewed)",
+    # Issue 520: backport.sh's record of a merged fix carried to a second
+    # branch (ADR-0013 addendum).
+    "Backport",
 }
 
 # ADR-0013 "Predecessor recognition": new writes use the value, but historical
@@ -91,6 +94,7 @@ _PR_BRANCH_TYPES = {
     "Implementation",
     "Merge (report-only)",
     "Merge (unreviewed)",
+    "Backport",
 }
 _PLAN_TYPES = {"Plan Authored", "Plan Review"}
 # "Checkpoint" is intentionally in neither set above: it has no generic

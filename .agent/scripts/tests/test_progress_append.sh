@@ -176,9 +176,9 @@ fi
 on_issue 7
 
 # 13. this workspace's new writable types (Checkpoint, Merge (report-only),
-#     Merge (unreviewed)) — added for issue #269 PR A/F, not present in the
+#     Merge (unreviewed); Backport, issue 520) — added for issue #269 PR A/F, not present in the
 #     fork's whitelist — are accepted and committed.
-for t in "Checkpoint" "Merge (report-only)" "Merge (unreviewed)"; do
+for t in "Checkpoint" "Merge (report-only)" "Merge (unreviewed)" "Backport"; do
     head_before=$(git -C "$REPO" rev-parse HEAD)
     out=$(printf '## %s\n**Status**: complete\n' "$t" | "$PA" -C "$REPO" 7 2>&1); rc=$?
     head_after=$(git -C "$REPO" rev-parse HEAD)

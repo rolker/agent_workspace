@@ -8,6 +8,12 @@
 #
 # Every mode takes --issue as a bare <N> or, for an issue of a package
 # repository in a multi-repository project (ADR-0012), as <owner/repo#N>.
+# Every mode also takes --backport <base> (issue 520): the worktree is then
+# the issue's backport worktree for <base> (find_backport_worktree, through
+# resolve_worktree, the one lookup), never its ordinary one, which the
+# lookups without it find instead; run-issue passes it on every call of a
+# backport. `base --backport <base>` prints base=<base> from a package
+# backport worktree's header, nothing for any other worktree or none.
 # The ref finds the worktree; the directory a phase and the host work in,
 # and every timeline path, is that worktree, except for a package worktree
 # (a .worktree-repos manifest), where it is the checkout of the repository
@@ -103,6 +109,8 @@
 #   dispatch_phase.sh --check-exit --issue <N> --skill <phase>
 #                      [--type workspace|project] [--project <name>]
 #                      [--pr <M>] --before <count>
+#     --skill backport (issue 520) counts `## Backport` entries: the host's
+#     own backport.sh run, checked like a dispatched phase.
 #     Compares the entry count of the expected type (same table as above)
 #     before and after a dispatch. Prints `status=<OK|PARTIAL|FAILED|MISSING>`
 #     and, only for OK, a second line `sha=<short git sha>` (the worktree's
@@ -139,10 +147,18 @@
 #     checkout keeps records for, when the branch has its own progress.md, when the copy is not of a
 #     progress.md, or when the copy is not records_ref_check's: not marked
 #     for this issue, or bound to another repository or origin than this
-#     checkout's (records_ref_check, _resolve_work_plans_dir.sh). Until
-#     the backport step lands (issue 520's last part), run-issue stops at
-#     `backport` and asks the owner. Without --read-from nothing changes:
-#     a branch with no timeline is row 4, `review-issue`.
+#     checkout's (records_ref_check, _resolve_work_plans_dir.sh). run-issue
+#     asks the owner which merged pull request goes to which base (or to
+#     start the work here as new) and runs backport.sh. Without
+#     --read-from nothing changes: a branch with no timeline is row 4,
+#     `review-issue`.
+#     A `## Backport` entry (backport.sh's, issue 520): complete, with
+#     --pr none or draft `publish`; open, `checkpoint:merge` (CI is a clean
+#     backport's check), or `review-code` when it has **Hand-Resolved**;
+#     failed, row 3 (`checkpoint:phase-failed phase=backport`), whose retry
+#     answer is `action=backport phase=backport` and takeover the same
+#     with `mode=inline`: rerun backport.sh with the failed entry's
+#     Source-PR and base.
 #
 # Exit codes:
 #   next:        0 action decided; 2 usage (including no worktree for
@@ -217,6 +233,8 @@ Usage (--issue takes <N> or <owner/repo#N> in every mode):
                      [--type workspace|project] [--project <name>]
                      [--progress <file>] [--read-from <copy>]
 
+--backport <base> (every mode but next --progress): the issue's backport
+worktree for <base>, never its ordinary one (issue 520).
 --project <name> names the registered project for --type project; when
 omitted it is derived from $PWD via the registry (longest-prefix match).
 See the header comment of this script for what each mode prints.
@@ -306,9 +324,11 @@ derive_project_name() {
 # registered project has a worktree dir. An unregistered name finds nothing
 # ("not found"). Prints the worktree; returns 1 when none was found, 2 when
 # a refusal was printed on stderr (a registry with errors, or ambiguous
-# package worktrees).
+# package worktrees). A 4th argument <base> (--backport <base> of every
+# mode, issue 520) looks up the issue's backport worktree for <base>
+# instead (find_backport_worktree); the one lookup all five modes use.
 resolve_worktree() {
-    local issue="$1" type="$2" project="${3:-}"
+    local issue="$1" type="$2" project="${3:-}" backport="${4:-}"
     local new_base=""
 
     if [[ "$type" == "workspace" ]]; then
@@ -348,9 +368,16 @@ resolve_worktree() {
     # package worktrees for one bare number list their qualified refs), so
     # one capture of both streams tells them apart. That guidance is passed
     # through (return 2) rather than reported as "no worktree found".
+    # <backport> (issue 520): the issue's backport worktree for that base,
+    # never its ordinary one (find_worktree_by_issue skips backport
+    # worktrees, so without it a backport worktree is never found).
     local out
     [[ -n "$new_base" ]] || return 1
-    if out=$(find_worktree_by_issue "$new_base" "$issue" "" 2>&1); then
+    if [[ -n "$backport" ]]; then
+        if out=$(find_backport_worktree "$new_base" "$issue" "$backport" "" 2>&1); then
+            echo "$out"; return 0
+        fi
+    elif out=$(find_worktree_by_issue "$new_base" "$issue" "" 2>&1); then
         echo "$out"; return 0
     fi
     if [[ -n "$out" ]]; then
@@ -385,9 +412,9 @@ resolve_worktree() {
 # worktree's top folder on a second line. Returns 1 when no worktree was
 # found, 2 when a refusal was already printed on stderr.
 resolve_issue_dir() {
-    local ref="$1" num="$2" type="$3" project="$4" check_gh="$5"
+    local ref="$1" num="$2" type="$3" project="$4" check_gh="$5" backport="${6:-}"
     local wt rc=0 dir hdr want got
-    wt=$(resolve_worktree "$ref" "$type" "$project") || { rc=$?; return "$rc"; }
+    wt=$(resolve_worktree "$ref" "$type" "$project" "$backport") || { rc=$?; return "$rc"; }
     dir=$(issue_checkout_of "$wt" "$num") || return 2
     records_dir "$num" "$dir" >/dev/null || return 2
     if [[ "$dir" == "$wt" ]]; then
@@ -437,13 +464,26 @@ parse_issue_ref() {
     return 1
 }
 
-# report_resolve_failure <mode> <rc> <type> <ref> -- rc 1 is "none found";
-# rc 2 was already explained on stderr.
+# report_resolve_failure <mode> <rc> <type> <ref> [<backport base>] -- rc
+# 1 is "none found"; rc 2 was already explained on stderr.
 report_resolve_failure() {
     local shown="$4"
     [[ "$shown" =~ ^[0-9]+$ ]] && shown="#$shown"
-    [[ "$2" -eq 1 ]] && echo "error: $1: no $3 worktree found for issue $shown" >&2
+    if [[ "$2" -eq 1 && -n "${5:-}" ]]; then
+        echo "error: $1: no $3 backport worktree found for issue $shown and base $5" >&2
+    elif [[ "$2" -eq 1 ]]; then
+        echo "error: $1: no $3 worktree found for issue $shown" >&2
+    fi
     exit 2
+}
+
+# check_backport_arg <mode> <base> -- a --backport value must be a branch
+# name (issue 520).
+check_backport_arg() {
+    if ! wt_valid_branch_name "$2"; then
+        echo "error: $1: --backport '$2' is not a valid branch name" >&2
+        exit 2
+    fi
 }
 
 # ------------------------------------------------ per-skill task/entry/model ---
@@ -493,6 +533,9 @@ skill_entry_type() {
         triage-reviews)   echo "Integrated Review" ;;
         address-findings) echo "Implementation" ;;
         implement)        echo "Implementation" ;;
+        # The host's own backport step (backport.sh, issue 520): no handoff
+        # (skill_task_line names none), only --check-exit counts it.
+        backport)         echo "Backport" ;;
         *) return 1 ;;
     esac
 }
@@ -514,10 +557,11 @@ skill_requires_pr() {
 
 # --------------------------------------------------------------- handoff ---
 cmd_handoff() {
-    local issue="" skill="" type="workspace" project="" pr="" prompt_file="" entry_type_override="" model_override="" skill_prefix=""
+    local issue="" skill="" type="workspace" project="" pr="" prompt_file="" entry_type_override="" model_override="" skill_prefix="" backport=""
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --issue)       [[ $# -ge 2 ]] || usage; issue="$2"; shift 2 ;;
+            --backport)    [[ $# -ge 2 ]] || usage; backport="$2"; check_backport_arg dispatch "$2"; shift 2 ;;
             --skill-prefix) [[ $# -ge 2 ]] || usage; skill_prefix="$2"; shift 2 ;;
             --skill)       [[ $# -ge 2 ]] || usage; skill="$2"; shift 2 ;;
             --type)        [[ $# -ge 2 ]] || usage; type="$2"; shift 2 ;;
@@ -560,7 +604,7 @@ cmd_handoff() {
     [[ -n "$model_override" ]] && model="$model_override"
 
     local wt resolved pkg_wt="" pkg_base="" rc=0
-    resolved=$(resolve_issue_dir "$ref" "$issue" "$type" "$project" 1) || { rc=$?; report_resolve_failure dispatch "$rc" "$type" "$ref"; }
+    resolved=$(resolve_issue_dir "$ref" "$issue" "$type" "$project" 1 "$backport") || { rc=$?; report_resolve_failure dispatch "$rc" "$type" "$ref" "$backport"; }
     wt=$(sed -n 1p <<< "$resolved")
     pkg_wt=$(sed -n 2p <<< "$resolved")
     # The timeline the exit contract names and the round count reads: the
@@ -589,6 +633,14 @@ cmd_handoff() {
     # checkout may be absent or stale. No recorded base: unchanged.
     if [[ "$skill" == "review-code" && -z "$pr" && -n "$pkg_base" ]]; then
         task="/${skill_prefix}review-code --branch origin/$pkg_base --issue $issue"
+    fi
+    # A backport (issue 520): the pre-push review diffs against the base it
+    # was picked onto, and the reviewer is told the branch has no plan of
+    # its own, so a missing plan is not a finding and the picks are judged
+    # against the source commits the `## Backport` entry names.
+    if [[ "$skill" == "review-code" && -n "$backport" ]]; then
+        [[ -z "$pr" ]] && task="/${skill_prefix}review-code --branch origin/$backport --issue $issue"
+        task="$task (a backport to $backport: the branch has no plan of its own; review the picks, the hand-resolved ones named in **Hand-Resolved** above all, against the source commits in the newest \`## Backport\` entry of $progress_file)"
     fi
 
     # A pre-push review at round 3 or later is a narrow convergence check
@@ -686,10 +738,11 @@ cmd_handoff() {
 
 # ------------------------------------------------------------ check-exit ---
 cmd_check_exit() {
-    local issue="" skill="" type="workspace" project="" pr="" before=""
+    local issue="" skill="" type="workspace" project="" pr="" before="" backport=""
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --issue)  [[ $# -ge 2 ]] || usage; issue="$2"; shift 2 ;;
+            --backport) [[ $# -ge 2 ]] || usage; backport="$2"; check_backport_arg check-exit "$2"; shift 2 ;;
             --skill)  [[ $# -ge 2 ]] || usage; skill="$2"; shift 2 ;;
             --type)   [[ $# -ge 2 ]] || usage; type="$2"; shift 2 ;;
             --project) [[ $# -ge 2 ]] || usage; project="$2"; shift 2 ;;
@@ -716,7 +769,7 @@ cmd_check_exit() {
     }
 
     local wt resolved rc=0
-    resolved=$(resolve_issue_dir "$ref" "$issue" "$type" "$project" 0) || { rc=$?; report_resolve_failure check-exit "$rc" "$type" "$ref"; }
+    resolved=$(resolve_issue_dir "$ref" "$issue" "$type" "$project" 0 "$backport") || { rc=$?; report_resolve_failure check-exit "$rc" "$type" "$ref" "$backport"; }
     wt=$(sed -n 1p <<< "$resolved")
     local progress
     progress=$(records_file "$issue" progress "$wt") || exit 2
@@ -780,19 +833,20 @@ print(\"1\" if ((e.get(\"correlation\") or {}).get(\"sha\")) else \"0\")")
 # there), and the base of every progress path it builds: the same
 # resolve_issue_dir answer the handoff gives a phase as `worktree=`.
 cmd_where() {
-    local issue="" type="workspace" project=""
+    local issue="" type="workspace" project="" backport=""
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --issue)   [[ $# -ge 2 ]] || usage; issue="$2"; shift 2 ;;
             --type)    [[ $# -ge 2 ]] || usage; type="$2"; shift 2 ;;
             --project) [[ $# -ge 2 ]] || usage; project="$2"; shift 2 ;;
+            --backport) [[ $# -ge 2 ]] || usage; backport="$2"; check_backport_arg where "$2"; shift 2 ;;
             *) usage ;;
         esac
     done
     local ref="$issue" num resolved rc=0
     num=$(parse_issue_ref "$ref" where) || exit 2
     [[ "$type" == "workspace" || "$type" == "project" ]] || { echo "error: where: --type must be workspace or project" >&2; exit 2; }
-    resolved=$(resolve_issue_dir "$ref" "$num" "$type" "$project" 1) || { rc=$?; report_resolve_failure where "$rc" "$type" "$ref"; }
+    resolved=$(resolve_issue_dir "$ref" "$num" "$type" "$project" 1 "$backport") || { rc=$?; report_resolve_failure where "$rc" "$type" "$ref" "$backport"; }
     # Never print an empty or missing directory with exit 0: run-issue
     # `cd`s into this line and builds every progress path on it.
     local dir
@@ -809,10 +863,11 @@ cmd_where() {
 # header comment for the three cases. Prints `base=<branch>`, or nothing
 # for an issue with no package base.
 cmd_base() {
-    local issue="" type="workspace" project="" layer="" package_repos="" override="" base_given=false
+    local issue="" type="workspace" project="" layer="" package_repos="" override="" base_given=false backport=""
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --issue)         [[ $# -ge 2 ]] || usage; issue="$2"; shift 2 ;;
+            --backport)      [[ $# -ge 2 ]] || usage; backport="$2"; check_backport_arg base "$2"; shift 2 ;;
             --type)          [[ $# -ge 2 ]] || usage; type="$2"; shift 2 ;;
             --project)       [[ $# -ge 2 ]] || usage; project="$2"; shift 2 ;;
             --layer)         [[ $# -ge 2 ]] || usage; layer="$2"; shift 2 ;;
@@ -834,8 +889,26 @@ cmd_base() {
     fi
 
     local wt="" rc=0
-    wt=$(resolve_worktree "$ref" "$type" "$project") || rc=$?
+    wt=$(resolve_worktree "$ref" "$type" "$project" "$backport") || rc=$?
     [[ "$rc" -eq 2 ]] && exit 2
+    # A backport (issue 520): its base is the --backport branch, recorded
+    # as base= and backport= in a package backport worktree's header by
+    # backport.sh's worktree_create.sh --backport; nothing else is read or
+    # written. No backport worktree yet: backport.sh makes it, from that
+    # base, so there is nothing to answer before it.
+    if [[ -n "$backport" ]]; then
+        if [[ -n "$layer" || -n "$package_repos" || -n "$override" ]]; then
+            echo "error: base: --backport fixes the base; --base, --layer and --package-repos do not apply" >&2
+            exit 2
+        fi
+        [[ "$rc" -eq 0 ]] || return 0
+        local bdir bp
+        bdir=$(issue_checkout_of "$wt" "$num") || exit 2
+        [[ "$bdir" == "$wt" ]] && return 0
+        bp=$(wt_backport_base_of "$wt") || exit 2
+        echo "base=$bp"
+        return 0
+    fi
 
     # pr_base_for is sourced only where a package base is read below.
     local base
@@ -946,10 +1019,11 @@ cmd_base() {
 
 # ------------------------------------------------------------------ next ---
 cmd_next() {
-    local issue="" pr="" type="workspace" project="" progress="" read_from=""
+    local issue="" pr="" type="workspace" project="" progress="" read_from="" backport=""
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --issue)    [[ $# -ge 2 ]] || usage; issue="$2"; shift 2 ;;
+            --backport) [[ $# -ge 2 ]] || usage; backport="$2"; check_backport_arg next "$2"; shift 2 ;;
             --read-from) [[ $# -ge 2 ]] || usage; read_from="$2"; shift 2 ;;
             --pr)       [[ $# -ge 2 ]] || usage; pr="$2"; shift 2 ;;
             --type)     [[ $# -ge 2 ]] || usage; type="$2"; shift 2 ;;
@@ -1015,20 +1089,20 @@ cmd_next() {
         [[ -n "$issue" ]] || { echo "error: next: --issue <N> is required (or pass --progress <file>)" >&2; exit 2; }
         local ref="$issue" wt resolved rc=0
         issue=$(parse_issue_ref "$ref" next) || exit 2
-        resolved=$(resolve_issue_dir "$ref" "$issue" "$type" "$project" 0) || {
+        resolved=$(resolve_issue_dir "$ref" "$issue" "$type" "$project" 0 "$backport") || {
             rc=$?
             # No worktree with --pr none is what a run that asks `next` again
             # after its own merge sees: merge_pr.sh removed the worktree, and
             # an issue still open probes as none (issue 459). That run is
             # over; say what to do instead of only that nothing was found.
-            if [[ "$rc" -eq 1 && "$pr" == "none" ]]; then
+            if [[ "$rc" -eq 1 && "$pr" == "none" && -z "$backport" ]]; then
                 local shown="$ref"
                 [[ "$shown" =~ ^[0-9]+$ ]] && shown="#$shown"
                 echo "error: next: no $type worktree found for issue $shown" >&2
                 echo "  If a pull request of this issue just merged, this run is over (the merge removed the worktree; run-issue step 11): run /run-issue $ref to start the next part, or nothing if the issue is closed." >&2
                 exit 2
             fi
-            report_resolve_failure next "$rc" "$type" "$ref"
+            report_resolve_failure next "$rc" "$type" "$ref" "$backport"
         }
         wt=$(sed -n 1p <<< "$resolved")
         progress=$(records_file "$issue" progress "$wt") || exit 2
@@ -1120,6 +1194,10 @@ TYPE_TO_SKILL = {
     "Local Review (Pre-Push)": "review-code",
     "Local Review": "review-code",
     "Integrated Review": "triage-reviews",
+    # The host backport step (backport.sh, issue 520): a failed
+    # `## Backport` (a conflict) asks the phase-failed checkpoint, and its
+    # retry or takeover answer reruns backport.sh (rows below).
+    "Backport": "backport",
 }
 
 
@@ -1287,12 +1365,38 @@ if base == "Checkpoint":
             emit("triage-reviews", "checkpoint merge-refused answered retriage")
         if decision == "address":
             emit("address-findings", "checkpoint merge-refused answered address")
+    if after == "phase-failed" and phase == "backport":
+        # Issue 520: the host reruns backport.sh with the Source-PR and the
+        # base of the failed `## Backport` entry, without asking again;
+        # phase=backport tells this rerun from the first ask (no phase).
+        if decision == "retry":
+            emit("backport", "checkpoint phase-failed answered retry -- rerun backport.sh "
+                 "with the Source-PR and base of the failed entry", phase="backport")
+        if decision == "takeover":
+            emit("backport", "checkpoint phase-failed answered takeover -- resolve the conflict "
+                 "by hand in the backport worktree, then rerun backport.sh",
+                 phase="backport", mode="inline")
     if after == "phase-failed" and phase:
         if decision == "retry":
             emit(phase, "checkpoint phase-failed answered retry")
         if decision == "takeover":
             emit(phase, "checkpoint phase-failed answered takeover", mode="inline")
     # anything else under **After**/**Decision** falls through to row 28.
+
+# Issue 520 -- a complete `## Backport` (a failed one is row 3): the
+# backport branch carries the reviewed commits of the source pull request, and
+# CI is its check. Its pull request opened (backport.sh opens it), the
+# merge question; none yet or a draft, publish. A pick resolved by hand
+# (**Hand-Resolved**) is code no one reviewed: review-code first, then the
+# ordinary review rows. Never review-issue or plan.
+if base == "Backport":
+    hand = (fields.get("Hand-Resolved") or "").strip()
+    if PR in ("none", "draft"):
+        emit("publish", "backport complete -- its pull request is not open yet")
+    if hand:
+        emit("review-code", "backport complete with a hand-resolved pick (" + hand
+             + ") -- review it before the merge question (PR mode)")
+    emit("checkpoint:merge", "backport complete with clean picks -- a backport, CI is its check")
 
 if base == "Plan Authored":
     emit("review-plan", "plan committed -- independent review next")
