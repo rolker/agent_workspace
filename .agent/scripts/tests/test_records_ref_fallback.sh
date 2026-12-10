@@ -692,6 +692,30 @@ RC=0
 OUT=$(cd "$WKB" && source "$HELPER" && records_ref_file 20 progress --into "$D" 2>"$T/err") || RC=$?
 check "backport branch with its own backport folder: local, that file" \
     [ "$RC:$OUT" = "0:$(printf 'local\t%s' "$WKB/.agent/work-plans/issue-20/backport-jazzy/progress.md")" ]
+# A backport folder that is a symbolic link to the issue's own folder would
+# read the source timeline as this branch's own: refused, as the merge gate
+# refuses it, and nothing is copied or fetched.
+rm -rf "$WKB/.agent/work-plans/issue-20/backport-jazzy"
+ln -s . "$WKB/.agent/work-plans/issue-20/backport-jazzy"
+rm -f "$WKB/.git/FETCH_HEAD"
+D=$(newdir)
+RC=0
+OUT=$(cd "$WKB" && source "$HELPER" && records_ref_file 20 progress --into "$D" 2>"$T/err") || RC=$?
+ERR=$(cat "$T/err")
+check "backport folder that is a symlink to the issue's folder: refused (1), not local" [ "$RC:$OUT" = "1:" ]
+check "... the message names the link" grep -q "backport-jazzy in $WKB is a symlink" <<<"$ERR"
+check "... nothing copied or fetched" [ "$(ls -A "$D"):$([ -e "$WKB/.git/FETCH_HEAD" ] && echo fetched)" = ":" ]
+# The file itself a symbolic link: refused the same way.
+rm -f "$WKB/.agent/work-plans/issue-20/backport-jazzy"
+mkdir -p "$WKB/.agent/work-plans/issue-20/backport-jazzy"
+ln -s ../progress.md "$WKB/.agent/work-plans/issue-20/backport-jazzy/progress.md"
+D=$(newdir)
+RC=0
+OUT=$(cd "$WKB" && source "$HELPER" && records_ref_file 20 progress --into "$D" 2>"$T/err") || RC=$?
+ERR=$(cat "$T/err")
+check "backport progress.md that is a symlink: refused (1)" [ "$RC" = 1 ]
+check "... the message names the file" grep -q "backport-jazzy/progress.md in $WKB is a symlink" <<<"$ERR"
+rm -rf "$WKB/.agent/work-plans/issue-20/backport-jazzy"
 pr_json </dev/null
 
 # ---- the wrapper ----

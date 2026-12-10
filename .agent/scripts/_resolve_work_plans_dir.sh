@@ -768,6 +768,28 @@ records_ref_file() (
 # here from a stray folder (issue_checkout_guard reads it).
 _WPD_REF_MARKER=".agent/records-ref"
 
+# The first symbolic link on the way from <top> to <path> under it (each
+# folder below <top>, then the file), printed relative to <top>. Returns 1
+# when there is none or <path> is not under <top>.
+_wpd_link_on_way() {
+    local top="${1:-}" path="${2:-}" rel acc="" part
+    case "$path" in
+        "$top"/*) rel="${path#"$top"/}" ;;
+        *) return 1 ;;
+    esac
+    local -a parts
+    IFS=/ read -ra parts <<< "$rel"
+    for part in "${parts[@]}"; do
+        [ -n "$part" ] || continue
+        acc+="${acc:+/}$part"
+        if [ -L "$top/$acc" ]; then
+            printf '%s\n' "$acc"
+            return 0
+        fi
+    done
+    return 1
+}
+
 # The root of a copy made by records_ref_file for issue <N> that encloses
 # <dir> (a directory in no git checkout): the nearest directory at or above
 # it holding the marker, whose issue field is <N>, when <dir> is that root
@@ -1032,8 +1054,18 @@ _wpd_records_ref_file() {
 
     # 1. This checkout's own timeline (records_file: on a backport branch,
     # its backport-<slug> folder) has the file: nothing is fetched.
+    # A symbolic link on the way from the checkout's top folder (the .agent
+    # folders, the issue's or backport folder, the file) could put another
+    # timeline there, such as a backport folder linked to the issue's own
+    # folder and its source timeline: refused, as the merge gate refuses it.
     local_path=$(records_file "$issue" "$kind" "$from") || return 1
     if [ -f "$local_path" ]; then
+        local link=""
+        if top=$(git -C "$from" rev-parse --show-toplevel 2>/dev/null) \
+            && link=$(_wpd_link_on_way "$top" "$local_path"); then
+            echo "ERROR: records_ref_file: $link in $top is a symlink, so issue #${issue}'s $kind.md is not read through it as this checkout's own timeline." >&2
+            return 1
+        fi
         printf 'local\t%s\n' "$local_path"
         return 0
     fi
