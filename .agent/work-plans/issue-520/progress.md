@@ -708,3 +708,19 @@ The revision does what the checkpoint asked: gate dropped with its evidence kept
 - [ ] Route `triage-reviews` and `address-findings`' `--progress`, `review-code` 773 and `sitrep` 390 through the records lookup (finding 2).
 - [ ] Drop or correct the `progress_read.py` path-check citation (finding 3).
 - [ ] Owner: approve or veto the CI rule with costs (a)-(e) in view; implementation adjusts the `--no-wait`/`ci_wait=never` hints and defines which checks count (finding 4).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 06:34 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: plan
+**Decision**: proceed
+**Owner's words**: "Yes" (to "proceed with the backport part 2 plan, and adopt the backport CI rule?")
+
+Directions for implementation, from the plan review's suggestions the owner accepted with the plan:
+- run-issue's backport stop and its exit-4 stop (offline, gh failing, fetch error) offer "start as new work here"; the exit-4 route change for a new issue's first start is stated in run-issue and the design (review finding 1).
+- triage-reviews and address-findings take their --progress path from the records lookup; review-code (~773) and sitrep (~390) go through it too (finding 2).
+- Drop or correct the progress_read.py path-check citation (finding 3).
+- The backport CI rule (2b) is adopted: "CI ran" means at least one check registered on the target commit and every one succeeded; the --no-wait and ci_wait=never refusal texts get a backport variant; never-registered and timeout are tested (finding 4).
+- 2a's run-issue and design text say plainly that 2b adds the backport step (finding 5).
