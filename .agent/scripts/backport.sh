@@ -22,6 +22,9 @@
 #     (squash or rebase merges go through the normal review instead);
 #   - its merge commit (or its whole head) is already in origin/<base>:
 #     nothing to carry;
+#   - its branch holds a merge commit of its own (a merge into it): a change
+#     made in that merge (a conflict resolution) is not carried by picking
+#     the other commits, so it goes through the normal review instead;
 #   - <M> was backported to <base> already: origin/<base> holds
 #     issue-<N>/backport-<slug>/progress.md with a `## Backport` whose
 #     **Source-PR** is #<M> (git only; another pull request of the same
@@ -36,9 +39,12 @@
 # <merge>^2` with `git cherry-pick -x`, one commit at a time. Every path in
 # the issue's own records folder (.agent/work-plans/issue-<N>/) is dropped
 # from a pick (the backport folder keeps the backport's own timeline), and a
-# commit that changes only that folder is skipped. A pick git finds empty
-# (its change is in <base> already) is skipped and named. A conflict aborts
-# that pick (the picks before it stay committed) and writes a failed
+# commit that changes only that folder is skipped (paths are read
+# NUL-delimited, so an unusual file name is matched as it is). A pick git
+# finds empty (its change is in <base> already) is skipped and named. A
+# conflict, or a pick git refuses without applying it (an untracked file in
+# the way, an index.lock), aborts that pick (the picks before it stay
+# committed) and writes a failed
 # `## Backport` entry naming the conflicting commit (**Conflict**), the
 # commits not yet picked (**Not-Picked**) and **Base** (the origin/<base>
 # commit used); nothing is pushed (exit 3). On success it writes a complete
@@ -70,10 +76,21 @@
 #       timeline) and picks again;
 #   (c) otherwise nothing is written, and it refuses: the same picks on the
 #       same base conflict again; take over or stop (the message says how).
-# A code commit after the failed entry that (a) does not account for (it
-# names no listed commit, or not the conflicting one) refuses before (b),
-# so a reset never discards hand work; so does a hand-resolved commit from
-# an earlier entry when the base has moved.
+# A code commit after the failed entry that (a) does not account for (a
+# merge commit, one that names no listed commit, or not the conflicting
+# one) refuses before (b), so a reset never discards hand work; so does a
+# hand-resolved commit from an earlier entry when the base has moved, and a
+# branch that no longer holds the failed entry's **Branch** commit (it was
+# rewritten by hand). A complete entry after (a) names the failed entry's
+# **Base** as its own: the branch is built on it, wherever origin/<base>
+# is now.
+#
+# A step that fails after this run changed the repository (the worktree
+# made has no single checkout of the issue, the restart's or the records
+# removal's commit, or the entry itself cannot be written) undoes what the
+# run did: a fresh run removes its worktree and branch, a resume puts the
+# branch back where it found it; the message says so, or says what is left
+# when that cleanup fails (exit 1).
 #
 # Exit codes: 0 complete (and, without --no-push, pushed with its pull
 # request open); 1 refused, nothing written; 2 usage; 3 a conflict, the
@@ -227,22 +244,39 @@ BASE_SHA="$(git -C "$REPO" rev-parse "origin/$BASE")"
 # The source commits: the merged branch's own commits, oldest first. Each
 # is listed with its `git patch-id --stable` of the change outside the
 # records folder (the evidence a later patch-id gate would check).
+# A merge commit inside the merged branch (a merge of another branch into
+# it) can carry a change of its own, a conflict resolution, that no pick of
+# the non-merge commits reproduces: such a source is refused, never picked
+# in part.
+mapfile -t SRC_MERGES < <(git -C "$REPO" rev-list --merges "$MERGE_SHA^1..$MERGE_SHA^2")
+if [[ "${#SRC_MERGES[@]}" -gt 0 ]]; then
+    refuse "pull request #$SRC_PR's branch holds merge commit(s) of its own (${SRC_MERGES[*]:0:3}); a change made in a merge commit (a conflict resolution) is not carried by picking the other commits, so it is not backported here; it goes through the normal review instead"
+fi
 mapfile -t SOURCE < <(git -C "$REPO" rev-list --reverse --no-merges "$MERGE_SHA^1..$MERGE_SHA^2")
 [[ "${#SOURCE[@]}" -gt 0 ]] || refuse "pull request #$SRC_PR has no commits of its own to pick"
 
 # rec_only <sha>: the commit changes only the issue's records folder.
 # touches_rec <sha>: it changes something in it.
-_changed() { git -C "$REPO" diff-tree --no-commit-id --name-only -r "$1"; }
+# Paths are read NUL-delimited (-z): git quotes an unusual name (a quote,
+# a newline, a byte outside ASCII) in its line output, and a quoted name
+# would not match the folder's prefix.
+_changed() { git -C "$REPO" diff-tree -z --no-commit-id --name-only -r "$1"; }
 rec_only() {
     local f any=false
-    while IFS= read -r f; do
+    while IFS= read -r -d '' f; do
         [[ -z "$f" ]] && continue
         any=true
         [[ "$f" == "$REC_DIR/"* ]] || return 1
     done < <(_changed "$1")
     [[ "$any" == true ]]
 }
-touches_rec() { _changed "$1" | grep -q "^$REC_DIR/"; }
+touches_rec() {
+    local f
+    while IFS= read -r -d '' f; do
+        [[ "$f" == "$REC_DIR/"* ]] && return 0
+    done < <(_changed "$1")
+    return 1
+}
 _n_code=0
 for c in "${SOURCE[@]}"; do
     rec_only "$c" || _n_code=$((_n_code + 1))
@@ -310,10 +344,40 @@ resumable() {
     fi
 }
 
+# undo_and_fail <message>: a step failed after this run changed the
+# repository. A fresh run removes the worktree and the branch it made; a
+# resume puts the branch back at START_HEAD, where this run found it (the
+# hand work there included: the worktree was clean). Says plainly what is
+# left when the cleanup itself fails. Exit 1: nothing was written.
+START_HEAD=""
+undo_and_fail() {
+    echo "ERROR: backport.sh: $*" >&2
+    if [[ "$MODE" == fresh ]]; then
+        if [[ -n "$WT_TOP" && -d "$WT_TOP" ]]; then
+            "$SCRIPT_DIR/worktree_remove.sh" "${WT_ARGS[@]}" --backport "$BASE" --force >/dev/null 2>&1 || true
+        fi
+        git -C "$REPO" branch -D "$BP_BRANCH" >/dev/null 2>&1 || true
+        if [[ -n "$WT_TOP" && -d "$WT_TOP" ]] || git -C "$REPO" show-ref --verify --quiet "refs/heads/$BP_BRANCH"; then
+            echo "  Left behind: the backport worktree ${WT_TOP:-(none)} and/or the branch $BP_BRANCH in $REPO could not be removed. Remove them ($SCRIPT_DIR/worktree_remove.sh ${WT_ARGS[*]} --backport $BASE --force, then git -C $REPO branch -D $BP_BRANCH) and run backport.sh again." >&2
+        else
+            echo "  The backport worktree and the branch $BP_BRANCH this run made were removed; nothing was written or pushed. Run backport.sh again once the cause is fixed." >&2
+        fi
+    else
+        git -C "$CHECKOUT" cherry-pick --quit >/dev/null 2>&1 || true
+        if git -C "$CHECKOUT" reset -q --hard "$START_HEAD" 2>/dev/null; then
+            echo "  $BP_BRANCH in $CHECKOUT is back at ${START_HEAD:0:12}, where this run found it; nothing was written or pushed. Run backport.sh again once the cause is fixed." >&2
+        else
+            echo "  Left behind: $BP_BRANCH in $CHECKOUT could not be put back at ${START_HEAD:0:12} (where this run found it); this run's commits are on it, and no entry names them. Put it back by hand (git -C $CHECKOUT reset --hard ${START_HEAD:0:12}) before running backport.sh again." >&2
+        fi
+    fi
+    exit 1
+}
+
 MODE=fresh
 if [[ "$BRANCH_LOCAL" == true ]]; then
     if resumable; then
         MODE=resume
+        START_HEAD="$(git -C "$CHECKOUT" rev-parse HEAD)"
     else
         refuse "the backport branch $BP_BRANCH exists in $REPO, and $WHY_NOT. To start over: $SCRIPT_DIR/worktree_remove.sh ${WT_ARGS[*]} --backport $BASE, then git -C $REPO branch -D $BP_BRANCH"
     fi
@@ -324,7 +388,8 @@ fi
 # --- The picks ---------------------------------------------------------
 PICKED=()        # backport commits this run made, in order
 SKIPPED=()       # source commits skipped: records-only, or empty here
-CONFLICT=""      # the source commit that conflicted
+CONFLICT=""      # the source commit that conflicted (or whose pick git refused)
+FAIL_WHY=""      # set when git refused a pick rather than conflicting
 NOT_PICKED=()    # the source commits after it
 
 # _drop_records: put every path of the issue's records folder the pick
@@ -332,7 +397,7 @@ NOT_PICKED=()    # the source commits after it
 # has it.
 _drop_records() {
     local p
-    while IFS= read -r p; do
+    while IFS= read -r -d '' p; do
         [[ -z "$p" ]] && continue
         [[ "$p" == "$REC_DIR/"* ]] || continue
         [[ "$p" == "$BP_DIR/"* ]] && continue
@@ -342,7 +407,7 @@ _drop_records() {
             git -C "$CHECKOUT" update-index --force-remove -- "$p"
             rm -f -- "$CHECKOUT/$p"
         fi
-    done < <({ git -C "$CHECKOUT" diff --cached --name-only; git -C "$CHECKOUT" diff --name-only --diff-filter=U; } | sort -u)
+    done < <({ git -C "$CHECKOUT" diff -z --cached --name-only; git -C "$CHECKOUT" diff -z --name-only --diff-filter=U; } | sort -zu)
 }
 _unmerged() { git -C "$CHECKOUT" diff --name-only --diff-filter=U | grep -q .; }
 _abort_pick() {
@@ -366,6 +431,17 @@ pick_all() {
         if touches_rec "$c"; then
             rc=0
             git -C "$CHECKOUT" cherry-pick -x --no-commit "$c" >"$TMP/pick.out" 2>&1 || rc=$?
+            # A nonzero exit is a conflict only when git left unmerged
+            # paths; with none, git refused the pick (an untracked file in
+            # the way, an index.lock) and applied nothing, which is never
+            # "empty here".
+            if [[ "$rc" -ne 0 ]] && ! _unmerged; then
+                FAIL_WHY="git cherry-pick ${c:0:12} failed: $(head -c 400 "$TMP/pick.out" | tr '\n' ' ')"
+                echo "ERROR: backport.sh: $FAIL_WHY" >&2
+                _abort_pick
+                CONFLICT="$c"; NOT_PICKED=("${list[@]:$((i + 1))}")
+                return 1
+            fi
             _drop_records
             if _unmerged; then
                 _abort_pick
@@ -383,7 +459,8 @@ pick_all() {
             if ! git -C "$CHECKOUT" commit -q --cleanup=verbatim -F "$msg" \
                     --author="$(git -C "$REPO" log -1 --format='%an <%ae>' "$c")" \
                     --date="$(git -C "$REPO" log -1 --format=%aD "$c")"; then
-                echo "ERROR: backport.sh: committing the pick of ${c:0:12} failed (above)" >&2
+                FAIL_WHY="committing the pick of ${c:0:12} failed"
+                echo "ERROR: backport.sh: $FAIL_WHY (above)" >&2
                 _abort_pick
                 CONFLICT="$c"; NOT_PICKED=("${list[@]:$((i + 1))}")
                 return 1
@@ -403,7 +480,8 @@ pick_all() {
                     SKIPPED+=("${c:0:12} (empty here)")
                     continue
                 fi
-                echo "ERROR: backport.sh: git cherry-pick ${c:0:12} failed: $(head -c 400 "$TMP/pick.out" | tr '\n' ' ')" >&2
+                FAIL_WHY="git cherry-pick ${c:0:12} failed: $(head -c 400 "$TMP/pick.out" | tr '\n' ' ')"
+                echo "ERROR: backport.sh: $FAIL_WHY" >&2
                 _abort_pick
                 CONFLICT="$c"; NOT_PICKED=("${list[@]:$((i + 1))}")
                 return 1
@@ -429,29 +507,41 @@ full_of() {
     done
     return 1
 }
-# The branch's non-records commits since <from> (oldest first).
+# The branch's non-records commits since <from> (oldest first). A merge
+# commit is always listed: rec_only reads no change from it (diff-tree
+# prints none for a merge), yet a merge can carry a resolution of its own.
 code_commits_since() {
     local c
     while IFS= read -r c; do
         [[ -z "$c" ]] && continue
-        rec_only "$c" && continue
+        if [[ -z "$(git -C "$CHECKOUT" rev-list --no-walk --merges "$c")" ]]; then
+            rec_only "$c" && continue
+        fi
         echo "$c"
-    done < <(git -C "$CHECKOUT" rev-list --reverse --no-merges "$1..HEAD")
+    done < <(git -C "$CHECKOUT" rev-list --reverse "$1..HEAD")
 }
 # The records of a hand pick, outside the backport folder, on the branch.
 stray_records() {
-    git -C "$CHECKOUT" diff --name-only "origin/$BASE" HEAD -- "$REC_DIR" | grep -v "^$BP_DIR/" || true
+    local p
+    while IFS= read -r -d '' p; do
+        [[ "$p" == "$BP_DIR/"* ]] || printf '%s\0' "$p"
+    done < <(git -C "$CHECKOUT" diff -z --name-only "$BUILT_ON" HEAD -- "$REC_DIR")
 }
 
 HAND=()          # hand-resolved commits of the backport (on the branch)
 READ_FROM=""
+# The origin/<base> commit the branch is built on: today's for a fresh
+# start or a restart, the failed entry's **Base** when a takeover finishes
+# on it (origin/<base> may have moved since; the branch has not).
+BUILT_ON="$BASE_SHA"
 
 if [[ "$MODE" == fresh ]]; then
     CR_ARGS=("${WT_ARGS[@]}")
     [[ -n "$LAYER" ]] && CR_ARGS+=(--layer "$LAYER" --package-repos "$PACKAGE_REPOS")
     WT_TOP="$(cd "$CALLER_DIR" && "$SCRIPT_DIR/worktree_create.sh" "${CR_ARGS[@]}" --backport "$BASE" --print-path-only)" \
         || refuse "worktree_create.sh --backport $BASE refused (above)"
-    CHECKOUT="$(issue_checkout_of "$WT_TOP" "$N")" || exit 1
+    CHECKOUT="$(issue_checkout_of "$WT_TOP" "$N")" \
+        || undo_and_fail "the new backport worktree $WT_TOP has no single checkout of issue $ISSUE_REF (above)"
     # The source timeline: the one the source pull request merged, at its
     # merge commit (git only). Where the repository keeps no records of its
     # own (a project whose records are in its home repository), the
@@ -491,6 +581,12 @@ else
         || refuse "the failed ## Backport entry in $CHECKOUT lacks its **Conflict**, **Base** or **Branch** commit; it was not written by backport.sh"
     git -C "$CHECKOUT" cat-file -e "$FAIL_AT^{commit}" 2>/dev/null \
         || refuse "the failed entry's **Branch** commit ${FAIL_AT:0:12} is not in $CHECKOUT"
+    # The commits after the failed entry are read from its **Branch**
+    # commit, so that commit must still be on the branch: a branch
+    # rewritten by hand (a rebase, an amend before it, a reset) holds work
+    # the check below would not see, and a restart would reset it away.
+    git -C "$CHECKOUT" merge-base --is-ancestor "$FAIL_AT" HEAD 2>/dev/null \
+        || refuse "the failed entry's **Branch** commit ${FAIL_AT:0:12} is no longer on $BP_BRANCH (the branch was rewritten by hand); its commits since then cannot be accounted for, so it is not reset or built on; nothing was written. Stop: $SCRIPT_DIR/worktree_remove.sh ${WT_ARGS[*]} --backport $BASE, then git -C $REPO branch -D $BP_BRANCH"
     PENDING=("$FAIL_CONFLICT" ${FAIL_REST[@]+"${FAIL_REST[@]}"})
     # Code commits after the failed entry, each accounted for when its
     # cherry-picked-from line names a listed commit.
@@ -498,7 +594,9 @@ else
     while IFS= read -r c; do
         [[ -z "$c" ]] && continue
         src="$(picked_from "$c")"
-        if full="$(full_of "$src" "${PENDING[@]}")"; then
+        if [[ -n "$(git -C "$CHECKOUT" rev-list --no-walk --merges "$c")" ]]; then
+            UNACCOUNTED+=("$c (a merge commit)")
+        elif full="$(full_of "$src" "${PENDING[@]}")"; then
             HAND_NEW+=("$c"); NAMED+=("$full")
         else
             UNACCOUNTED+=("$c")
@@ -507,7 +605,7 @@ else
     TAKEOVER="in $CHECKOUT: git cherry-pick -x ${FAIL_CONFLICT}, resolve the conflict, unstage any $REC_DIR/ path outside $BP_DIR/ the pick brought in (git restore --staged --worktree, or git rm --cached for a new one), git cherry-pick --continue, then run backport.sh again"
     STOP="$SCRIPT_DIR/worktree_remove.sh ${WT_ARGS[*]} --backport $BASE, then git -C $REPO branch -D $BP_BRANCH"
     if [[ "${#UNACCOUNTED[@]}" -gt 0 ]]; then
-        refuse "the backport branch holds a commit after the failed entry that names none of the commits still to pick in a '(cherry picked from commit <sha>)' line: ${UNACCOUNTED[*]:0:3}. It is not reset or built on; nothing was written. Amend it to name the commit it picks (git cherry-pick --continue keeps the line), or stop: $STOP"
+        refuse "the backport branch holds a commit after the failed entry it cannot account for (a merge commit, or one that names none of the commits still to pick in a '(cherry picked from commit <sha>)' line): ${UNACCOUNTED[*]:0:3}. It is not reset or built on; nothing was written. Amend it to name the commit it picks (git cherry-pick --continue keeps the line; a merge is undone and its change picked or committed by hand), or stop: $STOP"
     fi
     if [[ "${#HAND_NEW[@]}" -gt 0 ]]; then
         full_of "$FAIL_CONFLICT" "${NAMED[@]}" >/dev/null \
@@ -519,6 +617,9 @@ else
             full_of "$c" "${NAMED[@]}" >/dev/null || TO_PICK+=("$c")
         done
         HAND=(${HAND_PREV[@]+"${HAND_PREV[@]}"} "${HAND_NEW[@]}")
+        BUILT_ON="$FAIL_BASE"
+        git -C "$CHECKOUT" merge-base --is-ancestor "$BUILT_ON" HEAD 2>/dev/null \
+            || refuse "the failed entry's **Base** ${FAIL_BASE:0:12} is not on $BP_BRANCH; the branch was not built on it, so the picks cannot be told from the base; nothing was written. Stop: $STOP"
     elif [[ "$BASE_SHA" != "$FAIL_BASE" ]]; then
         # (b) the base moved: start over in place, keeping the timeline.
         if [[ "${#HAND_PREV[@]}" -gt 0 ]]; then
@@ -538,10 +639,10 @@ else
         mkdir -p "$CHECKOUT/$BP_DIR"
         cp -a "$TMP/keep/." "$CHECKOUT/$BP_DIR/"
         records_path --write "$CHECKOUT/$BP_DIR/progress.md" "$CHECKOUT" >/dev/null \
-            || refuse "the records gate refused $CHECKOUT/$BP_DIR/progress.md after the restart (above)"
+            || undo_and_fail "the records gate refused $CHECKOUT/$BP_DIR/progress.md after the restart (above)"
         git -C "$CHECKOUT" add -- "$BP_DIR"
         git -C "$CHECKOUT" commit -q -m "progress: carry the backport timeline for #$N across a restart on origin/$BASE" -- "$BP_DIR" \
-            || refuse "could not commit the backport timeline after the restart in $CHECKOUT (above)"
+            || undo_and_fail "could not commit the backport timeline after the restart in $CHECKOUT (above)"
         TO_PICK=("${SOURCE[@]}")
         echo "origin/$BASE moved from ${FAIL_BASE:0:12} to ${BASE_SHA:0:12}: starting the picks over (the failed entry is kept)" >&2
     else
@@ -557,18 +658,18 @@ fi
 
 # Records a hand pick brought onto the branch go again, in one commit.
 if [[ "$PICK_RC" -eq 0 && "${#HAND[@]}" -gt 0 ]]; then
-    mapfile -t STRAY < <(stray_records)
+    mapfile -d '' -t STRAY < <(stray_records)
     if [[ "${#STRAY[@]}" -gt 0 ]]; then
         for p in "${STRAY[@]}"; do
-            if git -C "$CHECKOUT" cat-file -e "origin/$BASE:$p" 2>/dev/null; then
-                git -C "$CHECKOUT" checkout -q "origin/$BASE" -- "$p"
+            if git -C "$CHECKOUT" cat-file -e "$BUILT_ON:$p" 2>/dev/null; then
+                git -C "$CHECKOUT" checkout -q "$BUILT_ON" -- "$p"
             else
                 git -C "$CHECKOUT" rm -q --cached -- "$p"
                 rm -f -- "$CHECKOUT/$p"
             fi
         done
         git -C "$CHECKOUT" commit -q -m "backport: drop issue #$N's source records a hand pick brought in" -- "${STRAY[@]}" \
-            || refuse "could not commit the removal of the source records ${STRAY[*]} in $CHECKOUT (above)"
+            || undo_and_fail "could not commit the removal of the source records ${STRAY[*]} in $CHECKOUT (above)"
     fi
 fi
 
@@ -581,7 +682,7 @@ for c in "${SOURCE[@]}"; do
     SRC_LIST+=("$c (patch-id ${pid:-none})")
 done
 HEAD_SHA="$(git -C "$CHECKOUT" rev-parse HEAD)"
-mapfile -t ALL_PICKS < <(code_commits_since "origin/$BASE")
+mapfile -t ALL_PICKS < <(code_commits_since "$BUILT_ON")
 WHEN="$(date '+%Y-%m-%d %H:%M %:z')"
 TITLE="$(gh issue view "$N" -R "$GH_SLUG" --json title --jq .title 2>/dev/null)" || TITLE=""
 [[ -n "$TITLE" ]] || TITLE="Issue #$N"
@@ -601,7 +702,7 @@ fi
     _src_joined="$(printf '%s, ' "${SRC_LIST[@]}")"
     echo "**Source-Commits**: ${_src_joined%, }"
     echo "**Backport-Commits**: $(join_sp ${ALL_PICKS[@]+"${ALL_PICKS[@]}"})"
-    echo "**Base**: origin/$BASE at $BASE_SHA"
+    echo "**Base**: origin/$BASE at $BUILT_ON"
     echo "**Read-from**: $READ_FROM"
     [[ "${#HAND[@]}" -gt 0 ]] && echo "**Hand-Resolved**: $(join_sp "${HAND[@]}")"
     if [[ "$STATUS" == failed ]]; then
@@ -618,14 +719,17 @@ fi
             echo "Every pick applied cleanly: CI on the pull request is its check."
         fi
     else
-        echo "The pick of $CONFLICT conflicts with origin/$BASE at ${BASE_SHA:0:12}; the picks before it are committed, nothing is pushed."
+        if [[ -n "$FAIL_WHY" ]]; then
+            echo "Git refused the pick of $CONFLICT on origin/$BASE at ${BUILT_ON:0:12} ($FAIL_WHY); the picks before it are committed, nothing is pushed."
+        else
+            echo "The pick of $CONFLICT conflicts with origin/$BASE at ${BUILT_ON:0:12}; the picks before it are committed, nothing is pushed."
+        fi
         echo "Retry reruns backport.sh (it starts over if origin/$BASE has moved); takeover resolves the pick by hand in $CHECKOUT (git cherry-pick -x $CONFLICT, resolve, unstage any $REC_DIR/ path outside $BP_DIR/, git cherry-pick --continue), then reruns backport.sh."
     fi
 } > "$TMP/entry.md"
 
 if ! "$SCRIPT_DIR/progress_append.sh" -C "$CHECKOUT" "$N" --title "$TITLE" < "$TMP/entry.md"; then
-    echo "ERROR: backport.sh: the ## Backport entry could not be written in $CHECKOUT (above)" >&2
-    exit 1
+    undo_and_fail "the ## Backport entry could not be written in $CHECKOUT (above)"
 fi
 
 if [[ "$STATUS" == failed ]]; then

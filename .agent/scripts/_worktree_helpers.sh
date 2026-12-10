@@ -364,6 +364,25 @@ wt_backport_slug() {
     printf '%s\n' "${s//\//\~}"
 }
 
+# wt_backport_fold_clash <repo> <N> <base>: a local backport branch of
+# issue <N> whose base differs from <base> but folds to the same slug (so
+# the two would share a worktree directory and a records folder), printed;
+# 1 when there is none.
+wt_backport_fold_clash() {
+    local repo="$1" n="$2" bp="$3" slug ref other
+    slug=$(wt_backport_slug "$bp")
+    while IFS= read -r ref; do
+        [ -n "$ref" ] || continue
+        other=$(wt_branch_backport_base "$ref") || continue
+        [[ "$ref" =~ ^[Ff][Ee][Aa][Tt][Uu][Rr][Ee]/[Ii][Ss][Ss][Uu][Ee]-${n}-[Bb][Aa][Cc][Kk][Pp][Oo][Rr][Tt]- ]] || continue
+        if [ "$other" != "$bp" ] && [ "$(wt_backport_slug "$other")" = "$slug" ]; then
+            printf '%s\n' "$ref"
+            return 0
+        fi
+    done < <(git -C "$repo" for-each-ref --format='%(refname:short)' refs/heads 2>/dev/null)
+    return 1
+}
+
 # wt_backport_branch <N> <base>: the backport branch's name.
 wt_backport_branch() {
     printf 'feature/issue-%s-backport-%s\n' "$1" "$2"
@@ -426,7 +445,11 @@ _wt_is_backport() {
 # issue <N>'s backport worktree for <backport_base>: a directory named
 # issue-*-<N>-backport-<slug> (issue-<repo_slug>-<N>-backport-<slug> with
 # <repo_slug>) that is a backport worktree for that base by its state
-# (wt_backport_base_of, the bases compared by their slug). A qualified
+# (wt_backport_base_of, the recorded base equal to <backport_base>
+# exactly). A directory whose recorded base differs from <backport_base>
+# only in case (both fold to one slug, so one directory and one records
+# folder) is not taken: it is refused, naming its base, since two bases
+# never share a backport worktree. A qualified
 # <issue_ref> (owner/repo#N) also needs the header's issue= to be exactly
 # it. Same contract as find_worktree: the path on stdout, else 1 with any
 # guidance on stderr (a header refused by wt_backport_base_of, or two
@@ -458,6 +481,10 @@ find_backport_worktree() {
         fi
         [ "$rc" -eq 0 ] || continue
         [ "$(wt_backport_slug "$got")" = "$slug" ] || continue
+        if [ "$got" != "$bp" ]; then
+            echo "Error: the backport worktree $(basename "$path") is for base '$got', and '$bp' differs from it only in case: the two would share one worktree and one records folder (backport-$slug), so it is not taken for '$bp'. Use --backport '$got' for that one." >&2
+            return 1
+        fi
         if [[ "$issue_ref" == *#* ]] && [ "$(_wt_manifest_issue_field "$path")" != "$issue_ref" ]; then
             continue
         fi

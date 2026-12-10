@@ -334,7 +334,7 @@ else
                 # shellcheck disable=SC2053  # a glob match is meant
                 if [[ "$(basename "$CURRENT_TOPLEVEL")" == $_BP_GLOB ]] \
                     && _CT_BASE="$(wt_backport_base_of "$CURRENT_TOPLEVEL" 2>/dev/null)" \
-                    && [ "$(wt_backport_slug "$_CT_BASE")" = "$(wt_backport_slug "$BACKPORT_BASE")" ]; then
+                    && [ "$_CT_BASE" = "$BACKPORT_BASE" ]; then
                     _CT_OK=true
                 fi
             elif [[ "$(basename "$CURRENT_TOPLEVEL")" == issue-*-"$ISSUE_NUM" ]] \

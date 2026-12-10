@@ -23,7 +23,9 @@
 # --parent-issue, --workflow, --plan-file or --branch; a --base other than
 # <base>; a backport branch that already exists locally or on origin (a
 # backport is made fresh; backport.sh says what to do with one that
-# exists). A package worktree (--layer) keeps only the owning
+# exists); a <base> that differs only in case from an existing backport
+# branch's base or worktree's (the two would share one directory and one
+# records folder), naming the existing one. A package worktree (--layer) keeps only the owning
 # repository's entry, renamed to the backport branch (--package-repos
 # naming any other repository is refused; a sibling's adapter branch would
 # collide with the ordinary worktree's, and a backport is checked by CI,
@@ -1132,7 +1134,9 @@ fi
 # A backport branch is made fresh from origin/<base>: one that already
 # exists (locally or on origin) is refused before anything is made, in the
 # repository it would be made in (issue 520). backport.sh says what to do
-# with it (resume a failed backport, or remove it for a fresh start).
+# with it (resume a failed backport, or remove it for a fresh start). A
+# base that differs only in case from an existing backport branch's is
+# refused too (wt_backport_fold_clash).
 if [ -n "$BACKPORT_BASE" ]; then
     if [ "$WORKTREE_TYPE" == "project" ]; then
         _BP_REPO="$(awk -F'\t' -v b="$BRANCH_NAME" '$3 == b { print $1; exit }' <<< "$REPO_LINES")"
@@ -1156,7 +1160,15 @@ if [ -n "$BACKPORT_BASE" ]; then
             exit 1
             ;;
     esac
-    unset _BP_REPO _bp_rc
+    # A second base that folds onto the same slug as an existing backport
+    # branch of this issue (Release and release): the two would share one
+    # worktree directory and one records folder, so it is refused, naming
+    # the existing one.
+    if _bp_clash="$(wt_backport_fold_clash "$_BP_REPO" "$ISSUE_NUM" "$BACKPORT_BASE")"; then
+        echo "Error: the backport branch '$_bp_clash' exists in $_BP_REPO for a base that differs from '$BACKPORT_BASE' only in case; the two would share one worktree directory and one records folder (backport-$(wt_backport_slug "$BACKPORT_BASE")). Nothing was made. Finish or remove that backport first."
+        exit 1
+    fi
+    unset _BP_REPO _bp_rc _bp_clash
     if [ "$WORKTREE_TYPE" == "project" ]; then
         BASE_BRANCH="$BACKPORT_BASE"
         [ -z "$BASE_SOURCE" ] && BASE_SOURCE="--backport"
@@ -1196,6 +1208,13 @@ if [ -d "$WORKTREE_DIR" ]; then
         echo "Or  'worktree_remove.sh --skill $SKILL_NAME --type $WORKTREE_TYPE' to remove it"
     else
         _BP_FLAG="${BACKPORT_BASE:+ --backport $BACKPORT_BASE}"
+        # A backport worktree there for a base that differs only in case
+        # (issue 520): it is that base's, named here, never this one's.
+        if [ -n "$BACKPORT_BASE" ] && _bp_there="$(wt_backport_base_of "$WORKTREE_DIR" 2>/dev/null)" \
+            && [ "$_bp_there" != "$BACKPORT_BASE" ]; then
+            echo "It is the backport worktree for base '$_bp_there', which differs from '$BACKPORT_BASE' only in case; two such bases would share one worktree and one records folder, so a second is refused."
+            _BP_FLAG=" --backport $_bp_there"
+        fi
         echo "Use 'worktree_enter.sh --issue $ISSUE_NUM --type $WORKTREE_TYPE$_BP_FLAG' to enter it"
         echo "Or  'worktree_remove.sh --issue $ISSUE_NUM --type $WORKTREE_TYPE$_BP_FLAG' to remove it"
     fi

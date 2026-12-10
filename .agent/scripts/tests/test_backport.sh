@@ -253,6 +253,25 @@ out=$(dp next --issue 12 --pr draft --backport jazzy)
 check "next --backport jazzy --pr draft: publish" "$([[ "$out" == "action=publish"* ]]; echo $?)" "$out"
 out=$(dp next --issue 12 --pr open --backport jazzy)
 check "next --backport jazzy --pr open: checkpoint:merge (CI is its check)" "$([[ "$out" == "action=checkpoint:merge"* ]]; echo $?)" "$out"
+# A root whose merges read no CI (ci_wait=never, as the workspace's own
+# setting is): CI cannot be the clean backport's check, so review-code.
+printf 'ci_wait=never\n' > "$WS/.agent/workspace_settings"
+out=$(dp next --issue 12 --pr open --backport jazzy)
+check "next --pr open with ci_wait=never: review-code (a review stands in for CI)" \
+    "$([[ "$out" == "action=review-code"* && "$out" == *"ci_wait=never"* ]]; echo $?)" "$out"
+rm -f "$WS/.agent/workspace_settings"
+out=$(dp next --progress "$P" --pr open)
+check "next --progress (no root named): review-code, not the merge question" \
+    "$([[ "$out" == "action=review-code"* ]]; echo $?)" "$out"
+# The merge refused a clean backport (its pull requests run no CI): the
+# merge checkpoint answered review sends it to review-code.
+for _after in merge merge-refused; do
+    _cp="$SANDBOX/cp-$_after.md"
+    cp "$P" "$_cp"
+    { echo; entry Checkpoint '**Decided-by**: owner' "**After**: $_after" "**Decision**: review"; } >> "$_cp"
+    out=$(dp next --progress "$_cp" --pr open)
+    check "a $_after checkpoint answered review: review-code" "$([[ "$out" == "action=review-code"* ]]; echo $?)" "$out"
+done
 out=$(dp next --issue 12 --pr merged --backport jazzy)
 check "next --pr merged: done" "$([[ "$out" == "action=done"* ]]; echo $?)" "$out"
 out=$(dp --check-exit --issue 12 --skill backport --before 0 --backport jazzy)
@@ -357,6 +376,35 @@ bp --issue 12 --pr 40 --base humble --type workspace --no-push
 check "a hand commit it cannot account for: refused before any reset, nothing written" \
     "$([[ "$RC" -eq 1 && "$OUT" == *"names none of the commits"* && "$(git -C "$HB" rev-parse HEAD)" == "$h_before" && "$(ptypes "$HP" | wc -l)" -eq "$n_before" ]]; echo $?)" "$OUT"
 git -C "$HB" reset -q --hard HEAD~1
+# A hand merge commit after the failed entry: its side branch changes only
+# the backport's records, and the merge adds code of its own. A merge is
+# never accounted for, so the moved base does not reset it away.
+git -C "$HB" checkout -q -b side-hand
+printf 'n\n' > "$HB/$REC/backport-humble/note.md"
+git -C "$HB" add -A; git -C "$HB" commit -q -m "a records-only side commit"
+git -C "$HB" checkout -q feature/issue-12-backport-humble
+git -C "$HB" merge -q --no-ff --no-commit side-hand >/dev/null 2>&1
+printf 'hand2\n' > "$HB/hand2.txt"; git -C "$HB" add hand2.txt
+git -C "$HB" commit -q -m "merge side-hand, with a change of its own"
+git -C "$HB" branch -q -D side-hand
+h_before="$(git -C "$HB" rev-parse HEAD)"; n_before="$(ptypes "$HP" | wc -l)"
+bp --issue 12 --pr 40 --base humble --type workspace --no-push
+check "a hand merge commit after the failed entry: refused before any reset, nothing written, its change kept" \
+    "$([[ "$RC" -eq 1 && "$OUT" == *"(a merge commit)"* && "$(git -C "$HB" rev-parse HEAD)" == "$h_before" && -f "$HB/hand2.txt" && "$(ptypes "$HP" | wc -l)" -eq "$n_before" ]]; echo $?)" "$OUT"
+git -C "$HB" reset -q --hard HEAD~1
+# A branch rewritten past the failed entry's **Branch** commit (here: all
+# of it squashed into one commit naming the conflicting pick): the commits
+# since that entry cannot be read, so it is refused.
+FAT="$(python3 "$S/progress_read.py" "$HP" | jq -r '[.entries[] | select(.base_type == "Backport")][-1].correlation.sha')"
+saved="$(git -C "$HB" rev-parse HEAD)"
+rewritten="$(git -C "$HB" commit-tree "HEAD^{tree}" -p "$FAT^" -m "rewritten by hand
+
+(cherry picked from commit $C3)")"
+git -C "$HB" reset -q --hard "$rewritten"
+bp --issue 12 --pr 40 --base humble --type workspace --no-push
+check "a branch rewritten past the failed entry's commit: refused, nothing written" \
+    "$([[ "$RC" -eq 1 && "$OUT" == *"is no longer on feature/issue-12-backport-humble"* && "$(git -C "$HB" rev-parse HEAD)" == "$rewritten" ]]; echo $?)" "$OUT"
+git -C "$HB" reset -q --hard "$saved"
 # Takeover: the host picks the conflicting commit by hand, keeping the
 # source's progress.md the pick brought in (backport.sh removes it again).
 answer takeover
@@ -375,6 +423,8 @@ bp --issue 12 --pr 40 --base humble --type workspace --no-push
 check "rerun after the hand pick: complete, the rest picked" \
     "$([[ "$RC" -eq 0 && "$(python3 "$S/progress_read.py" "$HP" | jq -r '.entries[-1].status')" == complete && -f "$HB/new.txt" ]]; echo $?)" "$OUT"
 check "its Hand-Resolved names the hand pick" "$([[ "$(pfield "$HP" Hand-Resolved)" == "$HAND1" ]]; echo $?)" "$(pfield "$HP" Hand-Resolved)"
+check "its Base is the commit the branch is built on (the failed entry's), not origin/humble since moved" \
+    "$([[ "$(pfield "$HP" Base)" == "origin/humble at $HB2" && "$(git -C "$BARE" rev-parse humble)" != "$HB2" ]]; echo $?)" "$(pfield "$HP" Base)"
 check "the source's progress.md the hand pick brought is gone again" \
     "$([[ -z "$(git -C "$HB" ls-tree --name-only HEAD -- "$REC/progress.md")" ]]; echo $?)"
 out=$(dp next --issue 12 --pr open --backport humble)
@@ -394,6 +444,84 @@ check "inside the humble backport, --backport jazzy does not take it" "$([[ "$ou
 out=$(dp next --issue 12 --pr open)
 check "next without --backport, no ordinary worktree: no backport worktree is read" \
     "$([[ "$out" != "action=review-code"* && "$out" != "action=checkpoint:merge"* ]]; echo $?)" "$out"
+
+# ------------------------------------------- more sources and bases
+echo "TEST: a source with a merge commit, an odd records name, a refused pick, a failed write, bases differing in case"
+g checkout -q rolling
+# #48: its branch merges a side branch, with a change made in the merge.
+g checkout -q -b feature/issue-12-mrg rolling
+printf 'm1\n' > "$SC/m1.txt"; commit "code: m1"
+g checkout -q -b side12 feature/issue-12-mrg
+printf 's\n' > "$SC/side.txt"; commit "side"
+g checkout -q feature/issue-12-mrg
+g merge -q --no-ff --no-commit side12
+printf 'resolution\n' > "$SC/res.txt"; commit "merge side12, with a change of its own"
+g checkout -q rolling
+g merge -q --no-ff -m "Merge pull request #48 from acme/feature/issue-12-mrg" feature/issue-12-mrg
+M48="$(git -C "$SC" rev-parse HEAD)"
+# #49: one commit with code and a records file whose name git quotes.
+g checkout -q -b feature/issue-12-odd rolling
+printf 'odd\n' > "$SC/odd.txt"; printf 'n\n' > "$SC/$REC/notes-ü.md"; commit "code and an odd records name"
+g checkout -q rolling
+g merge -q --no-ff -m "Merge pull request #49 from acme/feature/issue-12-odd" feature/issue-12-odd
+M49="$(git -C "$SC" rev-parse HEAD)"
+for b in mrgbase oddbase lockbase failbase Release release; do g branch "$b" main; done
+g push -q origin rolling mrgbase oddbase lockbase failbase Release release
+git -C "$WS" fetch -q origin 2>/dev/null
+prjson 48 MERGED "$M48" rolling feature/issue-12-mrg
+prjson 49 MERGED "$M49" rolling feature/issue-12-odd
+
+bp --issue 12 --pr 48 --base mrgbase --type workspace --no-push
+check "a source whose branch holds a merge commit of its own: refused, nothing made" \
+    "$([[ "$RC" -eq 1 && "$OUT" == *"holds merge commit(s) of its own"* && ! -d "$WTB/issue-ws-12-backport-mrgbase" ]]; echo $?)" "$OUT"
+
+bp --issue 12 --pr 49 --base oddbase --type workspace --no-push
+OB="$WTB/issue-ws-12-backport-oddbase"
+check "a records file with a name git quotes is dropped from the pick; the code is carried" \
+    "$([[ "$RC" -eq 0 && -f "$OB/odd.txt" && -z "$(git -C "$OB" ls-tree -r --name-only HEAD -- "$REC" | grep -v '/backport-oddbase/')" ]]; echo $?)" \
+    "$OUT $(git -C "$OB" ls-tree -r --name-only HEAD -- "$REC" 2>&1)"
+
+# A mixed pick git refuses without applying it (an untracked file in the
+# way, an index.lock): a stub git fails every --no-commit pick.
+mkdir -p "$SANDBOX/gitwrap"
+REAL_GIT="$(command -v git)"
+{
+    echo '#!/usr/bin/env bash'
+    echo 'for a in "$@"; do'
+    echo '    [ "$a" = "--no-commit" ] && { echo "error: The following untracked working tree files would be overwritten by merge" >&2; exit 128; }'
+    echo 'done'
+    echo "exec \"$REAL_GIT\" \"\$@\""
+} > "$SANDBOX/gitwrap/git"
+chmod +x "$SANDBOX/gitwrap/git"
+PATH="$SANDBOX/gitwrap:$PATH" bp --issue 12 --pr 40 --base lockbase --type workspace --no-push
+LB="$WTB/issue-ws-12-backport-lockbase"
+LP="$LB/.agent/work-plans/issue-12/backport-lockbase/progress.md"
+check "a mixed pick git refuses: a failed entry naming it (exit 3), never complete with the code left out" \
+    "$([[ "$RC" -eq 3 && "$(python3 "$S/progress_read.py" "$LP" | jq -r '.entries[-1].status')" == failed && "$(pfield "$LP" Conflict)" == "$C3" ]] \
+        && grep -q "Git refused the pick of $C3" "$LP"; echo $?)" "$OUT"
+
+# The entry cannot be written (a progress_append.sh that fails): the run
+# removes the worktree and branch it made, and a rerun is not refused.
+mv "$S/progress_append.sh" "$SANDBOX/progress_append.real"
+printf '#!/usr/bin/env bash\necho "progress_append: simulated failure" >&2\nexit 1\n' > "$S/progress_append.sh"
+chmod +x "$S/progress_append.sh"
+bp --issue 12 --pr 40 --base failbase --type workspace --no-push
+mv "$SANDBOX/progress_append.real" "$S/progress_append.sh"
+check "the entry write fails after the picks: worktree and branch removed, the message says so (exit 1)" \
+    "$([[ "$RC" -eq 1 && "$OUT" == *"were removed; nothing was written or pushed"* && ! -d "$WTB/issue-ws-12-backport-failbase" \
+        && -z "$(git -C "$WS" for-each-ref refs/heads/feature/issue-12-backport-failbase)" ]]; echo $?)" "$OUT"
+bp --issue 12 --pr 40 --base failbase --type workspace --no-push
+check "a rerun after that is not refused: complete" "$([[ "$RC" -eq 0 ]]; echo $?)" "$OUT"
+
+# Two bases that differ only in case fold to one slug: the second is refused.
+bp --issue 12 --pr 40 --base Release --type workspace --no-push
+check "setup: a backport to Release" "$([[ "$RC" -eq 0 && -d "$WTB/issue-ws-12-backport-release" ]]; echo $?)" "$OUT"
+bp --issue 12 --pr 40 --base release --type workspace --no-push
+check "a backport to release beside Release's: refused, naming feature/issue-12-backport-Release" \
+    "$([[ "$RC" -eq 1 && "$OUT" == *"feature/issue-12-backport-Release"*"only in case"* ]]; echo $?)" "$OUT"
+out=$(cd "$WS" && "$S/worktree_enter.sh" --issue 12 --type workspace --backport release --print-path 2>&1); rc=$?
+check "worktree_enter --backport release does not take Release's worktree, and names its base" \
+    "$([[ "$rc" -ne 0 && "$out" != "$WTB/issue-ws-12-backport-release" && "$out" == *"for base 'Release'"* ]]; echo $?)" "$out"
 
 # ------------------------------------------------------ worktree_create
 echo "TEST: worktree_create.sh --backport's refusals"
