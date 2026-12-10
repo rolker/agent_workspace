@@ -22,3 +22,18 @@ Light-level trial (issue 544): one review, no plan.
 **Suites:** `test_dispatch_phase.sh` 247 passed; `test_address_findings.sh` 27 passed (after black's reformat). `run_script_tests.sh --files <the 7 changed files>`: 70 of 71 suites passed; `test_script_tests_hook_scope.sh` failed 2 cases (`test_inspiration_sources.sh` and `test_records_ref_fallback.sh` have no ROOT_READERS entry), and fails the same 2 on `main` unchanged, so not this change's.
 
 **Not checked:** a real `/run-issue` triage writing the new `None open.` line (skill text only); CI.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-10 12:00 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Verdict**: approved
+
+**PR**: #749 at `68e23a5`
+**Depth**: Standard (reason: enforcement scripts and skill files touched)
+**Must-fix**: 0 | **Suggestions**: 3
+
+### Findings
+- [ ] (suggestion, codex) a wrapped annotation on the line after the LGTM box is dropped by the parser, so the box looks bare and routes to merge — `.agent/scripts/pr_start.py:220`
+- [ ] (suggestion, codex) an older clean triage wrote the sole box "No issues found." without "LGTM." (issue-539 progress.md:352) and still routes to findings — `.agent/scripts/pr_start.py:220`
+- [ ] (suggestion, gemini) tests lack the placeholder beside a checked box and two duplicate placeholders — `.agent/scripts/tests/test_dispatch_phase.sh:778`
