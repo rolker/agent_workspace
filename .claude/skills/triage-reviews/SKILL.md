@@ -461,7 +461,12 @@ Under `never` neither waits for CI, and the value is still recorded as
 read.
 
 Findings carry their source(s) in the leading `(...)`; cross-source
-confirmations use `(cross-confirmed)` and come first. False positives are
+confirmations use `(cross-confirmed)` and come first. With no finding to
+list, `### Findings` holds the plain line `None open.`, never a checkbox:
+every unchecked box is an action item to the loop. (An entry whose only
+open box is exactly `- [ ] No issues found. LGTM.`, review-code's
+placeholder, is still read as having no open finding, issue 362, so an
+older entry routes right; new entries write the plain line.) False positives are
 plain bullets, not checkboxes: they are dismissals, not action items, and
 the `sources` helper skips that section when it reads the file back next
 round. One `## ` heading per entry; the helper rejects anything else.
