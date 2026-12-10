@@ -986,8 +986,15 @@ backport_entry() {  # <status> [hand-resolved sha]
 HAND_SHA="$(printf '7%.0s' {1..40})"
 assert_next "backport complete, --pr none: publish" none "$(backport_entry complete)" publish
 assert_next "backport complete, --pr draft: publish" draft "$(backport_entry complete)" publish
-assert_next "backport complete with clean picks, --pr open: the merge checkpoint (CI is its check)" open \
-    "$(backport_entry complete)" checkpoint:merge "CI is its check"
+# --progress alone names no root, so whether its merges read CI is not
+# known: review-code, never the merge question with no check (the --issue
+# form, which reads the root's ci_wait, is in test_backport.sh).
+assert_next "backport complete with clean picks, --pr open, --progress (no root): review-code" open \
+    "$(backport_entry complete)" review-code "ci_wait=not known"
+assert_next "a merge checkpoint answered review: review-code" open \
+    "$(backport_entry complete; echo; checkpoint merge review)" review-code "answered review"
+assert_next "a merge-refused checkpoint answered review: review-code" open \
+    "$(backport_entry complete; echo; checkpoint merge-refused review)" review-code "answered review"
 assert_next "backport complete with a hand-resolved pick, --pr open: review-code" open \
     "$(backport_entry complete "$HAND_SHA")" review-code "hand-resolved"
 assert_next "backport failed: the phase-failed checkpoint at phase=backport" none \
