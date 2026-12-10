@@ -154,7 +154,10 @@
 #     `review-issue`.
 #     A `## Backport` entry (backport.sh's, issue 520): complete, with
 #     --pr none or draft `publish`; open, `checkpoint:merge` (CI is a clean
-#     backport's check), or `review-code` when it has **Hand-Resolved**;
+#     backport's check), or `review-code` when it has **Hand-Resolved** or
+#     the root's merges read no CI (ci_wait.sh not `wait`, or not known:
+#     --progress alone names no root); a `merge`, `findings` or
+#     `merge-refused` checkpoint answered `review` is `review-code` too;
 #     failed, row 3 (`checkpoint:phase-failed phase=backport`), whose retry
 #     answer is `action=backport phase=backport` and takeover the same
 #     with `mode=inline`: rerun backport.sh with the failed entry's
@@ -1038,6 +1041,7 @@ cmd_next() {
         *) echo "error: next: --pr must be one of: none, draft, open, merged" >&2; exit 2 ;;
     esac
     [[ "$type" == "workspace" || "$type" == "project" ]] || { echo "error: next: --type must be workspace or project" >&2; exit 2; }
+    local progress_given="$progress"
 
     # Row 1 — checked before any file is read; the worktree may be gone.
     if [[ "$pr" == "merged" ]]; then
@@ -1147,7 +1151,23 @@ cmd_next() {
         json='{"entries": []}'
     fi
 
-    printf '%s' "$json" | PR_STATE="$pr" PR_START_DIR="$SCRIPT_DIR" "$PYTHON" -c '
+    # The root's ci_wait (ci_wait.sh, the merge script's reader), for a
+    # clean `## Backport` (issue 520): CI is its check only where merges
+    # wait for CI; a root that reads none (`never`), or one whose value
+    # cannot be read (--progress alone names no root), sends it to
+    # review-code instead, so the merge is never left with no check.
+    local root_ci_wait="" cw_project
+    if [[ -n "$issue" && -z "$progress_given" ]]; then
+        if [[ "$type" == workspace ]]; then
+            root_ci_wait=$("$SCRIPT_DIR/ci_wait.sh" --root workspace 2>/dev/null) || root_ci_wait=""
+        else
+            cw_project="$project"
+            [[ -n "$cw_project" ]] || cw_project=$(derive_project_name 2>/dev/null) || cw_project=""
+            [[ -n "$cw_project" ]] && { root_ci_wait=$("$SCRIPT_DIR/ci_wait.sh" --project "$cw_project" 2>/dev/null) || root_ci_wait=""; }
+        fi
+    fi
+
+    printf '%s' "$json" | PR_STATE="$pr" ROOT_CI_WAIT="$root_ci_wait" PR_START_DIR="$SCRIPT_DIR" "$PYTHON" -c '
 import json, os, sys
 sys.dont_write_bytecode = True  # a read leaves no __pycache__ beside the scripts
 sys.path.insert(0, os.environ["PR_START_DIR"])
@@ -1155,6 +1175,7 @@ from pr_start import round_start, merge_armed, is_lgtm_placeholder
 
 MAX_ROUNDS = 3
 PR = os.environ["PR_STATE"]
+ROOT_CI_WAIT = os.environ.get("ROOT_CI_WAIT", "")
 data = json.load(sys.stdin)
 entries = data["entries"]
 
@@ -1355,6 +1376,11 @@ if base == "Checkpoint":
                 emit("triage-reviews", "checkpoint answered publish; PR already exists")
         if decision == "address":
             emit("address-findings", "checkpoint answered address")
+    if after in ("findings", "merge", "merge-refused") and decision == "review":
+        # Issue 520: the merge refused a backport whose CI could not stand
+        # in (no CI on its pull requests, or none passed); the owner sends
+        # it to review-code, whose review then meets the gate.
+        emit("review-code", "checkpoint " + after + " answered review -- a review stands in for CI")
     if after in ("findings", "merge"):
         if decision == "merge":
             emit("merge", "checkpoint answered merge")
@@ -1388,7 +1414,9 @@ if base == "Checkpoint":
 # CI is its check. Its pull request opened (backport.sh opens it), the
 # merge question; none yet or a draft, publish. A pick resolved by hand
 # (**Hand-Resolved**) is code no one reviewed: review-code first, then the
-# ordinary review rows. Never review-issue or plan.
+# ordinary review rows. A root whose merges read no CI (ci_wait never, or
+# not known) has no check for it: review-code too, whose review then
+# stands in for CI at the merge gate. Never review-issue or plan.
 if base == "Backport":
     hand = (fields.get("Hand-Resolved") or "").strip()
     if PR in ("none", "draft"):
@@ -1396,6 +1424,9 @@ if base == "Backport":
     if hand:
         emit("review-code", "backport complete with a hand-resolved pick (" + hand
              + ") -- review it before the merge question (PR mode)")
+    if ROOT_CI_WAIT != "wait":
+        emit("review-code", "backport complete with clean picks, but merges on this root read no CI (ci_wait="
+             + (ROOT_CI_WAIT or "not known") + ") -- a review stands in for CI (PR mode)")
     emit("checkpoint:merge", "backport complete with clean picks -- a backport, CI is its check")
 
 if base == "Plan Authored":

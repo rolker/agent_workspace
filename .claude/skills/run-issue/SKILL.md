@@ -182,7 +182,10 @@ script, not here — see "Action tokens" below for where to read it.
 - `--backport <base>` — carry the issue's merged fix to a second branch
   `<base>` of the same repository, or resume a backport already started
   (see "The backport route" below). The one way in for a closed issue.
-  Not with `--base`, `--layer` or `--package-repos`.
+  Not with `--base`. For a package issue, `--layer` and `--package-repos`
+  go with it and are passed to `backport.sh` alone (the backport step):
+  they name the owning repository's layer and that repository; no other
+  call of the route takes them.
 - `--resume` — re-asks the newest `## Checkpoint` entry when it answered
   `stop` (see "Resume" below). Without it, a `stop` checkpoint ends the run.
 
@@ -1320,7 +1323,8 @@ does not end merged *and* the run recorded a merge entry — a `--report-only`
 run (or `--force-unreviewed`) records its own `## Merge (report-only)` /
 `## Merge (unreviewed)` entry and can still fail later — the next `next`
 call routes to `checkpoint:merge-refused` (row 23) — surface it and record
-the owner's answer (`retriage`, `address`, or `stop`) as a `## Checkpoint`
+the owner's answer (`retriage`, `address`, or `stop`; on a backport also
+`review`, see "The backport route") as a `## Checkpoint`
 entry the same way as any other checkpoint. The entry-less paths do not
 re-route: the default (enforce) refusal on a *workspace* PR exits 1 with no
 entry (on a project PR the gate falls through to the report-only branch),
@@ -1446,7 +1450,8 @@ the same repository: branch `feature/issue-<N>-backport-<base>`, its own
 worktree (`<ordinary worktree name>-backport-<slug>`) and its own
 timeline in `issue-<N>/backport-<slug>/progress.md`. It has no issue
 review, plan or plan review: the source pull request's commits were
-reviewed, and CI on the backport pull request is its check. Two ways in:
+reviewed, and CI on the backport pull request is its check (where the
+root's merges read no CI, a review is: "Merge" below). Two ways in:
 `/run-issue <N> --backport <base>`, and the `backport` token on an
 ordinary run ("Action tokens"). Once the base is known, every
 `dispatch_phase.sh` call of the run carries `--backport <base>` (the
@@ -1481,14 +1486,21 @@ source $WS_ROOT/.agent/scripts/set_git_identity_env.sh --agent claude-code "<mod
 For a package issue `<ref>` is `owner/repo#N` and `--pr` the owning
 repository's pull request number; `--layer` names the owning repository's
 layer and `--package-repos` only the owning repository (a backport
-worktree checks out no sibling; naming one is refused). `backport.sh` creates the worktree, picks `git rev-list --reverse
+worktree checks out no sibling; naming one is refused). The host takes
+both from the run's own `--layer` and `--package-repos` (given with
+`--backport`); when the run has none, it asks the owner for them before
+running `backport.sh`, as it asks for `<M>`. `backport.sh` creates the worktree, picks `git rev-list --reverse
 --no-merges <merge>^1..<merge>^2` with `git cherry-pick -x`, drops the
 issue's `issue-<N>/` records from each pick and skips records-only
 commits, writes a `## Backport` entry, pushes, and opens the pull request
 into `<base>`. Before any of it, it refuses a pull request not merged by
-`--merge`, of another issue, already in `origin/<base>`, or already
-backported there (its `## Backport` on `origin/<base>`, or the branch on
-origin). Exits: 0 done (enter the worktree with `where --backport <base>`,
+`--merge`, of another issue, whose branch holds a merge commit of its own
+(a change made in that merge is not carried by the picks), already in
+`origin/<base>`, or already backported there (its `## Backport` on
+`origin/<base>`, or the branch on origin), and a `<base>` that differs
+only in case from an existing backport's (the two would share one
+worktree and one records folder). A step that fails after it changed
+the repository undoes its own changes and says so (exit 1). Exits: 0 done (enter the worktree with `where --backport <base>`,
 probe again, now `open`, and ask `next --pr open`); 1 refused (stop with
 its message); 3 a conflict, a failed `## Backport` written and nothing
 pushed (ask `next`, which raises `checkpoint:phase-failed phase=backport`);
@@ -1524,11 +1536,23 @@ takeover and stop, recorded with `**Phase**: backport`.
 A commit in the backport worktree that names none of the listed picks
 makes `backport.sh` refuse before any reset, so hand work is never lost.
 
-**Merge.** A clean backport goes from `--pr open` to `checkpoint:merge`.
-`merge_pr.sh` skips the roadmap for a backport pull request and, without a
-review that meets the gate, requires CI that ran with at least one check
-succeeding and none concluding anything but success, skipped or neutral
-(`--no-wait` and `ci_wait=never` are refused for it); Step 4 removes the
+**Merge.** A clean backport goes from `--pr open` to `checkpoint:merge`
+where the root's merges wait for CI (`ci_wait` is `wait`); where they
+read none (`ci_wait=never`, the workspace's own setting, since its CI
+runs on no pull request) `next` sends it to `review-code` instead, and
+the review then stands in for CI, as for a hand-resolved pick.
+`merge_pr.sh` skips the roadmap for a backport pull request and refuses
+one whose base is not the one its branch names. Without a review that
+meets the gate, CI stands in for the review only for a clean backport as
+`backport.sh` made it: its newest `## Backport` complete, with no
+`**Hand-Resolved**`, no review entry after it, and only records changed
+since. It then requires CI that ran with at least one check succeeding
+and none concluding anything but success, skipped or neutral (`--no-wait`
+and `ci_wait=never` are refused for it). When that merge is refused (no
+CI on the pull request, none passed), the refusal writes no entry:
+surface its text at the merge checkpoint, where the owner may answer
+`review` (recorded with `**After**: merge`, or `merge-refused` after a
+Merge record), which `next` routes to `review-code`. Step 4 removes the
 backport worktree, not the ordinary one.
 
 ## Action tokens

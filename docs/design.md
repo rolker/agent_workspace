@@ -1028,19 +1028,26 @@ sessions walk the same order by hand, one `SKILL.md` at a time
   of a backport worktree (`worktree_create.sh --backport <base>`: branch `feature/issue-<N>-backport-<base>`
   from `origin/<base>`, directory `<ordinary name>-backport-<slug>`; a package backport worktree holds the
   owning repository only, its header recording `backport=<base>` beside `base=<base>`). It refuses a
-  source not merged by `--merge`, of another issue, already in `origin/<base>`, or already backported
-  there (a `## Backport` naming it on `origin/<base>`, or the branch on origin). It picks the source's
+  source not merged by `--merge`, of another issue, whose branch holds a merge commit of its own (a change
+  made in that merge is not carried by the picks), already in `origin/<base>`, or already backported
+  there (a `## Backport` naming it on `origin/<base>`, or the branch on origin), and a base that differs
+  only in case from an existing backport's (one worktree and one records folder per slug). It picks the source's
   non-merge commits with `git cherry-pick -x`, drops the issue's `issue-<N>/` records from each and
   skips records-only commits, writes a `## Backport` entry (ADR-0025), pushes and opens the pull
   request into `<base>`. There is no issue review, plan or plan review: the picked commits were reviewed
-  on the source, and CI is the backport's check. `next` routes the entry: `--pr none|draft` to `publish`,
-  `--pr open` to the `merge` checkpoint, or to `review-code` when a pick was resolved by hand
-  (`**Hand-Resolved**`: code no one reviewed). A conflict aborts that pick, writes a failed entry
+  on the source, and CI is the backport's check where the root's merges wait for CI. `next` routes the
+  entry: `--pr none|draft` to `publish`, `--pr open` to the `merge` checkpoint, or to `review-code` when a
+  pick was resolved by hand (`**Hand-Resolved**`: code no one reviewed) or the root's merges read no CI
+  (`ci_wait` not `wait`; the workspace's CI runs on no pull request, so every workspace backport gets a
+  full review). A merge refused for want of CI writes no entry; the merge checkpoint answered `review`
+  routes to `review-code`. A conflict, or a pick git refuses, aborts that pick, writes a failed entry
   (`**Conflict**`, `**Not-Picked**`, `**Base**`) and pushes nothing; the `phase-failed` checkpoint's
   retry reruns `backport.sh` with the entry's pull request and base (it starts over when `origin/<base>`
   has moved, keeping the failed entry, and otherwise refuses, so a retry cannot loop), and a takeover is
-  the host's hand pick before that rerun. A branch commit it cannot account for stops a start-over, so
-  hand work is never reset away. Every worktree lookup by issue number skips a backport worktree,
+  the host's hand pick before that rerun, whose complete entry keeps the failed entry's `**Base**`. A
+  branch commit it cannot account for (a merge commit included), or a branch rewritten past the failed
+  entry, stops a start-over, so hand work is never reset away; a step that fails after the run changed
+  the repository undoes the run's own changes. Every worktree lookup by issue number skips a backport worktree,
   decided by its state (the header's `backport=`, else its branch), never its name; `--backport <base>`
   on `worktree_enter.sh`, `worktree_remove.sh` and all five `dispatch_phase.sh` modes names it, and
   `run-issue --backport <base>` (the one way in for a closed issue, and the way to resume) passes it on
@@ -1193,8 +1200,12 @@ Status: `decided`
   that merge reads the file. When no repository has the pull request open, the refusal is shown in the
   not-found message.
 - A backport pull request (`feature/issue-<N>-backport-<base>`, issue 520) skips the roadmap step: the
-  issue's roadmap line belongs to its default-branch merge. Without a review that meets condition (a), CI
-  is its check: the merge needs CI that ran, with at least one check concluded `success` (a check run's
+  issue's roadmap line belongs to its default-branch merge. Its base must be the one its branch names,
+  exactly. Without a review that meets condition (a), CI stands in for the review (condition (a)'s
+  reasons dropped, the decision summary still required) only for a clean backport as `backport.sh` made
+  it: the newest `## Backport` complete, with no `**Hand-Resolved**` and no review entry after it, and
+  only records and roadmap files changed since its `**Branch**` commit; otherwise (a)'s reasons stand,
+  with why CI does not stand in. Either way, without such a review the merge needs CI that ran, with at least one check concluded `success` (a check run's
   conclusion or a commit status's state) and every other one `success`, `skipped` or `neutral`; any other
   value, one GitHub adds later included, refuses ("CI ran but no check succeeded" when all were skipped or
   neutral). No CI, CI that never registered or timed out, `--no-wait` and `ci_wait=never` refuse it too,
