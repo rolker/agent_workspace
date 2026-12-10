@@ -37,3 +37,18 @@ Light-level trial (issue 544): one review, no plan.
 - [ ] (suggestion, codex) a wrapped annotation on the line after the LGTM box is dropped by the parser, so the box looks bare and routes to merge — `.agent/scripts/pr_start.py:220`
 - [ ] (suggestion, codex) an older clean triage wrote the sole box "No issues found." without "LGTM." (issue-539 progress.md:352) and still routes to findings — `.agent/scripts/pr_start.py:220`
 - [ ] (suggestion, gemini) tests lack the placeholder beside a checked box and two duplicate placeholders — `.agent/scripts/tests/test_dispatch_phase.sh:778`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-10 12:37 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-362 at `dde705f4`
+
+Light-level trial (issue 544): the one fix pass, on the owner's word ("fix then merge", 2026-12-10). Not reviewed again.
+
+**Fixed:** review suggestion S1 (Codex rated it must-fix): an annotation that wraps onto the next line under `- [ ] No issues found. LGTM.` was dropped by `progress_read.py`, so the box read as the bare placeholder and a triage finding routed to the merge checkpoint. Each finding now carries `continued` (the next line is indented, or a lazy continuation; a blank line, list item, heading, table, quote or fence ends the item), and the Integrated Review placeholder rule in `pr_start.py` refuses a continued box. Tests: wrapped (indented) and lazy cases route to checkpoint:findings and stay listed by `findings`; a heading right after the box is not a continuation. The wrapped cases fail without the new check.
+
+**Left (owner's call):** S2, older triage boxes reading "No issues found." without "LGTM." still route to findings; S3, no tests for the placeholder beside a ticked box or two placeholder boxes.
+
+**Suites:** `test_dispatch_phase.sh` 249 passed; `test_address_findings.sh` 29 passed; `test_progress_read.sh` 39 OK. `run_script_tests.sh --files <the 4 changed files>`: 69 of 70 suites passed; `test_script_tests_hook_scope.sh` fails the same 2 cases as on `main` unchanged.
