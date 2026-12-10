@@ -1022,3 +1022,20 @@ Narrow check of the fixes after the cold read (f60d3b21, 2e95da9f, 78ac73c9, a76
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-10 08:51 -05:00
+**By**: Claude Code Agent (opus)
+**Reviews-read**: none
+
+**PR**: #747 at `bd6ab43`
+**Sources**: 2 (Local Review @ `f6d2708e` (covers bd6ab43 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No pull-request reviews or conversation comments; no check-runs on the head (the workspace runs no CI on pull requests). The cold read (Local Review @ `70dc10a`, codex) raised 1 must-fix and 5 suggestions; the Implementation at `f543dd30` addressed all six (the case-folding suggestion deferred by host direction as the documented trade-off) and every box is ticked. Spot-checked against the code: records_dir and records_file call `_wpd_refuse_link_on_way` (`_resolve_work_plans_dir.sh:732,761`); merge_pr.sh matches the owning `feature/issue-<N>` form first (`merge_pr.sh:857-867`). The Local Review @ `f6d2708e` approved with 0 findings; bd6ab43 adds only progress.md. The only stale entry with an open box (Local Review (Pre-Push) @ `8e672a4`) was ruled fixed in the Integrated Review at `a4eecaf`. No open findings.
+
+### Findings
+
+### False positives
