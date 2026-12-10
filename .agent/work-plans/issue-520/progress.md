@@ -1194,3 +1194,19 @@ Five of the six checkpoint items are resolved cleanly and item 1 is resolved for
 - [ ] `merge_pr.sh` Step 4 removes a backport PR's worktree by path or `--backport`, single-repo and package; test (finding 2).
 - [ ] Define retry/takeover for `phase=backport` against the existing-branch refusal; test (finding 3).
 - [ ] Backport CI rule as an allow-list of conclusions (finding 4).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 16:04 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: plan
+**Decision**: revise
+**Owner's words**: "yes, revise" (to "Revise the backport part 2b plan a third time?")
+
+Address the newest Plan Review's findings:
+1. Every next and --check-exit call on the backport route carries --backport <base> (run-issue passes it on each call), so the closed-issue route finds the backport worktree and the action=backport route doesn't loop back to backport.
+2. merge_pr.sh Step 4 removes the merged PR's own worktree (by path, or --backport), for workspace and package worktrees; test with the ordinary and the backport worktree both open, only the backport one removed.
+3. Say what retry and takeover do at checkpoint:phase-failed phase=backport when the branch is left after a conflict (resume the existing backport worktree, or remove it and start over, without the "branch exists" refusal looping).
+4. The backport CI rule accepts only success, skipped and neutral; any other or unknown conclusion refuses.
+Sweep for any other call that looks a worktree up by issue number and would now skip or mis-find a backport worktree, and list each with its handling.
