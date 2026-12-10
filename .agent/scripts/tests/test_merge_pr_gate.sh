@@ -518,6 +518,118 @@ else
     fail "(bp-5) greedy issue parse (out=$(grep -iE "gate|refus|issue-42|timeline" <<< "$out" | head -8))"
 fi
 
+# ---- A backport with no review: CI is its check (issue 520, plan step 7) ----
+# bp_ci_sandbox [<backport-folder body>]: make_bp_sandbox with the PR's
+# headRefOid set to the backport branch's real head, so the CI target is a
+# commit the check-run fixtures can name.
+bp_ci_sandbox() {
+    local sb real
+    sb="$(make_bp_sandbox "${1:-}" "" with_summary)"
+    real=$(git -C "$sb/worktrees/workspace/issue-workspace-7" rev-parse HEAD)
+    sed -i "s#\"headRefOid\":\"[0-9a-f]*\"#\"headRefOid\":\"$real\"#" "$sb"/gh_fixtures/pr_view_*_"${PR}".json
+    echo "$sb"
+}
+bp_head() { git -C "$1/worktrees/workspace/issue-workspace-7" rev-parse HEAD; }
+cr() {  # <conclusion>... -- a check-runs answer with one completed run per conclusion
+    local c out="" sep=""
+    for c in "$@"; do out="$out$sep{\"name\":\"ci-$c\",\"conclusion\":\"$c\",\"status\":\"completed\"}"; sep=","; done
+    printf '{"check_runs":[%s]}' "$out"
+}
+echo "TEST: a backport with no review: CI is its check, an allow-list of success, skipped and neutral with one success"
+bp_ci_case() {  # <label> <expect: merges|refuses> <refusal fragment|""> <conclusion>...
+    local label="$1" expect="$2" frag="$3"; shift 3
+    local sb head out
+    sb="$(bp_ci_sandbox)"; head="$(bp_head "$sb")"
+    write_checkruns "$sb" "$head" "$(cr "$@")"
+    write_mergeable_fixture "$sb" "MERGEABLE"
+    out="$(GH_MERGE_EXIT=0 run_merge_wait "$sb" 2>&1)" || true
+    if [[ "$expect" == merges ]] && merged_called "$sb"; then
+        pass "$label"
+    elif [[ "$expect" == refuses ]] && ! merged_called "$sb" && [[ "$out" == *"$frag"* ]]; then
+        pass "$label"
+    else
+        fail "$label (merged=$(merged_called "$sb" && echo y || echo n) out=$(grep -iE "CI|backport|refus" <<< "$out" | head -6))"
+    fi
+}
+bp_ci_case "(bp-ci-1) all skipped: refused, no check succeeded" refuses "CI ran but no check succeeded (all skipped or neutral)" skipped skipped
+bp_ci_case "(bp-ci-2) success with skipped: merges" merges "" success skipped
+bp_ci_case "(bp-ci-3) one failure beside a success: refused" refuses "CI checks failed" success failure
+bp_ci_case "(bp-ci-4) neutral with one success: merges" merges "" neutral success
+bp_ci_case "(bp-ci-5) an unknown conclusion (foo) beside a success: refused (allow-list)" refuses "outside success, skipped and neutral: ci-foo (foo)" foo success
+bp_ci_case "(bp-ci-6) all neutral: refused" refuses "no check succeeded" neutral
+# The same answers on an ordinary pull request read as before.
+for oc in "skipped skipped" "foo success"; do
+    sb="$(make_ci_sandbox "$CHANGES_REQUESTED" with_summary)"; head="$(git -C "$(ci_wt "$sb")" rev-parse HEAD)"
+    # shellcheck disable=SC2086
+    write_checkruns "$sb" "$head" "$(cr $oc)"
+    write_mergeable_fixture "$sb" "MERGEABLE"
+    out="$(GH_MERGE_EXIT=0 run_merge_wait "$sb" 2>&1)" || true
+    merged_called "$sb" && [[ "$out" == *"CI checks passed"* ]] \
+        && pass "(bp-ci-ord) an ordinary pull request with CI '$oc' merges as before" \
+        || fail "(bp-ci-ord) ordinary '$oc' (out=$(grep -iE "CI|refus" <<< "$out" | head -5))"
+done
+# A review at the head stands in for CI: no CI requirement then.
+sb="$(bp_ci_sandbox "$APPROVED_AT_HEAD")"
+sed -i "s#\"headRefOid\":\"[0-9a-f]*\"#\"headRefOid\":\"$HEAD_SHA\"#" "$sb"/gh_fixtures/pr_view_*_"${PR}".json
+out="$(GH_MERGE_EXIT=0 run_merge "$sb" 2>&1)" || true
+merged_called "$sb" && [[ "$out" != *"is a backport with no review"* ]] \
+    && pass "(bp-ci-7) a backport with an approved review at its head: --no-wait allowed, merged" \
+    || fail "(bp-ci-7) reviewed backport (out=$(grep -iE "CI|backport|refus|gate" <<< "$out" | head -6))"
+
+echo "TEST: a backport with no review: every way of ending without a passing check refuses"
+sb="$(bp_ci_sandbox)"
+out="$(GH_MERGE_EXIT=0 run_merge "$sb" --report-only 2>&1)" || true
+! merged_called "$sb" && [[ "$out" == *"is a backport with no review at its head"*"--no-wait skips the CI wait"* && "$out" == *"goes to review-code first"* ]] \
+    && pass "(bp-nw-1) --no-wait: refused, naming review-code" || fail "(bp-nw-1) (out=$(grep -iE "CI|backport|refus" <<< "$out" | head -6))"
+sb="$(bp_ci_sandbox)"; set_ws_ci_wait_bp() { printf '%s\n' "$2" > "$1/.agent/workspace_settings"; }
+set_ws_ci_wait_bp "$sb" "ci_wait=never"
+out="$(GH_MERGE_EXIT=0 run_merge_wait "$sb" 2>&1)" || true
+! merged_called "$sb" && [[ "$out" == *"ci_wait=never reads no CI"* ]] \
+    && pass "(bp-nw-2) ci_wait=never: refused" || fail "(bp-nw-2) (out=$(grep -iE "CI|backport|refus" <<< "$out" | head -6))"
+sb="$(bp_ci_sandbox)"; head="$(bp_head "$sb")"
+write_workflows "$sb" "$(workflows_json 0)"
+write_checkruns "$sb" "$head" "$CHECKRUNS_NONE"
+out="$(GH_MERGE_EXIT=0 run_merge_wait "$sb" 2>&1)" || true
+! merged_called "$sb" && [[ "$out" == *"has no CI configured"*"No merge attempted"* ]] \
+    && pass "(bp-nw-3) no CI configured: refused" || fail "(bp-nw-3) (out=$(grep -iE "CI|backport|refus" <<< "$out" | head -6))"
+sb="$(bp_ci_sandbox)"; head="$(bp_head "$sb")"
+write_workflows "$sb" "$(workflows_json 1)"
+write_checkruns "$sb" "$head" "$CHECKRUNS_NONE"
+out="$(GH_MERGE_EXIT=0 MERGE_PR_CI_GRACE_SECONDS=0 run_merge_wait "$sb" 2>&1)" || true
+! merged_called "$sb" && [[ "$out" == *"is a backport with no review"*"no checks registered"* ]] \
+    && pass "(bp-nw-4) checks never registered: refused" || fail "(bp-nw-4) (out=$(grep -iE "CI|backport|refus" <<< "$out" | head -6))"
+sb="$(bp_ci_sandbox)"; head="$(bp_head "$sb")"
+write_checkruns "$sb" "$head" "$CHECKRUNS_PENDING"
+out="$(GH_MERGE_EXIT=0 MERGE_PR_CI_TIMEOUT_SECONDS=0 run_merge_wait "$sb" 2>&1)" || true
+! merged_called "$sb" && [[ "$out" == *"is a backport with no review"*"did not complete"* ]] \
+    && pass "(bp-nw-5) CI timeout: refused" || fail "(bp-nw-5) (out=$(grep -iE "CI|backport|refus|time" <<< "$out" | head -6))"
+sb="$(bp_ci_sandbox)"
+out="$(GH_MERGE_EXIT=0 run_merge "$sb" --report-only --force-unreviewed 2>&1)" || true
+merged_called "$sb" && [[ "$out" == *"Merge (unreviewed) entry recorded in "*"/issue-7/backport-jazzy/progress.md and pushed"* ]] \
+    && pass "(bp-nw-6) --force-unreviewed still overrides, with its record in the backport folder" \
+    || fail "(bp-nw-6) (out=$(grep -iE "CI|backport|refus|unreviewed" <<< "$out" | head -6))"
+
+echo "TEST: a backport pull request skips the roadmap step; Step 4 removes only the backport worktree"
+sb="$(make_sandbox "$APPROVED_AT_HEAD" with_summary)"
+ord="$sb/worktrees/workspace/issue-workspace-7"
+bpw="$sb/worktrees/workspace/issue-workspace-7-backport-jazzy"
+git -C "$sb" worktree add --quiet -b feature/issue-7-backport-jazzy "$bpw" main >/dev/null 2>&1
+mkdir -p "$bpw/.agent/work-plans/issue-7/backport-jazzy" "$bpw/docs"
+printf -- '---\nissue: 7\n---\n\n# Issue #7\n\n%s\n' "$APPROVED_AT_HEAD" > "$bpw/.agent/work-plans/issue-7/backport-jazzy/progress.md"
+printf -- '# Roadmap\n\n- [ ] Something (#7)\n' > "$bpw/docs/roadmap.md"
+git -C "$bpw" add -A && git -C "$bpw" -c user.name=t -c user.email=t@t commit --quiet -m "backport"
+git -C "$bpw" push --quiet -u origin feature/issue-7-backport-jazzy
+sed -i "s#\"headRefName\":\"feature/issue-7\"#\"headRefName\":\"feature/issue-7-backport-jazzy\"#" "$sb"/gh_fixtures/pr_view_*_"${PR}".json
+rc=0; out="$(cd "$sb" && PATH="$sb/stubbin:$PATH" GH_FIXTURES_DIR="$sb/gh_fixtures" GH_CALL_LOG="$sb/gh_calls.log" GH_MERGE_EXIT=0 \
+    GH_MERGEABLE_DEFAULT=MERGEABLE MERGE_PR_CI_POLL_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=5 \
+    "$sb/.agent/scripts/merge_pr.sh" --pr "$PR" --type workspace --no-wait 2>&1)" || rc=$?
+[[ "$out" == *"Backport PR: the issue's roadmap row belongs to its default-branch merge"* && "$out" != *"Roadmap updated"* ]] \
+    && pass "(bp-rm-1) the roadmap step is skipped for a backport pull request" \
+    || fail "(bp-rm-1) roadmap (rc=$rc out=$(grep -iE "roadmap|backport" <<< "$out" | head -5))"
+[[ "$rc" -eq 0 ]] && merged_called "$sb" && [[ ! -d "$bpw" && -d "$ord" ]] \
+    && pass "(bp-rm-2) Step 4 removed the backport worktree and kept the issue's ordinary one" \
+    || fail "(bp-rm-2) (rc=$rc bp=$([[ -d "$bpw" ]] && echo kept || echo gone) ord=$([[ -d "$ord" ]] && echo kept || echo gone) out=$(grep -iE "worktree|remov" <<< "$out" | head -6))"
+
 # ================================================= enforce is the default (#300) =====
 echo "TEST: default mode (no flag) enforces on a workspace PR — a gap refuses, all-good merges, --report-only opts out"
 sb="$(make_sandbox "$STALE" with_summary)"

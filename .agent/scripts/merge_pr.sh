@@ -32,6 +32,17 @@
 #     comment. The roadmap step is a stated no-op. Step 4 removes the
 #     worktree that has the PR's head branch checked out
 #     (worktree_remove.sh --path), never the newest of that skill's name.
+#   - backport branches (issue 520): feature/issue-<N>-backport-<base>,
+#     made by backport.sh. Its timeline is the backport folder
+#     (issue-<N>/backport-<slug>/). The roadmap step is skipped (the
+#     issue's roadmap row belongs to its default-branch merge). Without a
+#     review meeting condition (a), CI is its check: at least one check
+#     concluded success and every other success, skipped or neutral (an
+#     allow-list; all skipped or neutral is `no-success`, refused); no CI,
+#     never-registered, timeout, --no-wait and ci_wait=never refuse it;
+#     --force-unreviewed still overrides. Step 4 removes the backport
+#     worktree (by its branch, --path; a package one with --backport
+#     <base> from its header), never the issue's ordinary one.
 #   Any other branch is refused.
 #
 # Limitations:
@@ -1021,11 +1032,16 @@ if [[ -n "$PR_REPO_SLUG" ]]; then
                     continue
                 fi
             fi
-            # The owning entry is the one on feature/issue-<N> (the adapter's
-            # branch rule, the same one issue_checkout_of applies); a sibling
-            # repository's entry (feature/<repo>-issue-<N>) records none.
+            # The owning entry is the one on owning_branch_of's branch
+            # (feature/issue-<N>, or feature/issue-<N>-backport-<base> in a
+            # backport worktree, issue 520: the one rule issue_checkout_of
+            # applies); a sibling repository's entry
+            # (feature/<repo>-issue-<N>) records none.
             _own_rel=""
-            [[ "$_m_branch" == "feature/issue-${ISSUE_NUM}" ]] && _own_rel="$_m_rel"
+            if [[ -n "$ISSUE_NUM" ]] && _own_branch="$(owning_branch_of "$_wtdir" "$ISSUE_NUM")" \
+                && [[ "$_m_branch" == "$_own_branch" ]]; then
+                _own_rel="$_m_rel"
+            fi
             # One tab-separated record per match, read back below with a
             # tab IFS, which collapses empty fields: an empty value is
             # written as "-" (no project, issue, branch or path is named
@@ -1049,10 +1065,34 @@ if [[ -n "$PR_REPO_SLUG" ]]; then
         [[ "$PKG_WT_BASE" == "-" ]] && PKG_WT_BASE=""
         [[ "$PKG_OWN_REL" == "-" ]] && PKG_OWN_REL=""
     fi
-    unset _manifest _wtdir _entries _found _m_origin _m_rel _m_branch _m_remote _m_slug _header _hdr_project _hdr_issue _hdr_base _own_rel _pm _pm_dir _pm_project _pm_issue _pm_base _pm_own
+    unset _manifest _wtdir _entries _found _m_origin _m_rel _m_branch _m_remote _m_slug _header _hdr_project _hdr_issue _hdr_base _own_rel _own_branch _pm _pm_dir _pm_project _pm_issue _pm_base _pm_own
 fi
 IS_PACKAGE_PR=false
 [[ -n "$PKG_WT_DIR" ]] && IS_PACKAGE_PR=true
+# A backport pull request (issue 520): its head branch is
+# feature/issue-<N>-backport-<base> (records_backport_sub names its records
+# folder from it). BACKPORT_BASE is <base> as the branch spells it; a
+# package backport worktree's header records it as backport= too
+# (PKG_WT_BACKPORT, read for Step 4's removal).
+BACKPORT_PR=false
+BACKPORT_BASE=""
+PKG_WT_BACKPORT=""
+if [[ -n "$ISSUE_NUM" ]] && [[ -n "$(records_backport_sub "$ISSUE_NUM" "$PR_BRANCH")" ]]; then
+    BACKPORT_PR=true
+    BACKPORT_BASE="$(wt_branch_backport_base "$PR_BRANCH")"
+    if [[ -n "$PKG_WT_DIR" ]]; then
+        PKG_WT_BACKPORT="$(wt_backport_base_of "$PKG_WT_DIR")" || {
+            echo "ERROR: the package worktree $PKG_WT_DIR of backport PR #${PR_NUMBER} has a header backport.sh did not write (above). Nothing was merged." >&2
+            exit 2
+        }
+        # The worktree that holds the branch is that base's backport: its
+        # header names the same base (case and / folded as the folder is).
+        if [[ "$(wt_backport_slug "$PKG_WT_BACKPORT")" != "$(wt_backport_slug "$BACKPORT_BASE")" ]]; then
+            echo "ERROR: backport PR #${PR_NUMBER} is for base '$BACKPORT_BASE', but the package worktree $PKG_WT_DIR holding its branch records backport=${PKG_WT_BACKPORT:-(none)}. Nothing was merged." >&2
+            exit 2
+        fi
+    fi
+fi
 # Skill worktrees are single-repository workspace or project worktrees
 # (worktree_create.sh); a skill branch in a package repository is nothing
 # this script knows how to clean up, so it is refused before anything runs.
@@ -1165,6 +1205,10 @@ if [[ "$NO_ROADMAP_UPDATE" == false ]]; then
         echo "  (the roadmap lives in this repo, not the package repo)"
     elif [[ "$SKILL_PR" == true ]]; then
         echo "  Skill PR — no issue to mark done, skipping roadmap update"
+    elif [[ "$BACKPORT_PR" == true ]]; then
+        # Issue 520: the issue's roadmap row is ticked by its default-branch
+        # merge, never by a backport to a second branch.
+        echo "  Backport PR: the issue's roadmap row belongs to its default-branch merge — skipping roadmap update"
     else
         echo "  Checking roadmap for #${ISSUE_NUM}..."
 
@@ -1483,6 +1527,7 @@ fi
 # recording the review itself commits progress.md on the branch, so the
 # literal head is always one commit past the SHA the entry names.
 _gate_review=""
+_gate_n_before_a=${#_gate_reasons[@]}
 if [[ -z "$_gate_head" ]]; then
     _gate_reasons+=("could not read the PR head SHA")
 elif [[ -z "$_gate_progress" ]]; then
@@ -1579,6 +1624,20 @@ else
         fi
     fi
 fi
+# Whether condition (a) holds: a review entry was read and nothing above
+# refused it. A backport pull request without one needs CI that ran and
+# passed (issue 520, BACKPORT_NEEDS_CI below).
+_GATE_A_MET=false
+[[ -n "$_gate_review" && "${#_gate_reasons[@]}" -eq "$_gate_n_before_a" ]] && _GATE_A_MET=true
+# A backport (issue 520) with no review standing in for it is checked by
+# CI: the CI wait below requires a check that ran and succeeded, refuses
+# --no-wait, ci_wait=never, no CI, checks that never registered and a
+# timeout, and allows only success, skipped and neutral conclusions.
+# --force-unreviewed still overrides, with its record.
+BACKPORT_NEEDS_CI=false
+if [[ "$BACKPORT_PR" == true && "$_GATE_A_MET" == false && "$FORCE_UNREVIEWED" != true ]]; then
+    BACKPORT_NEEDS_CI=true
+fi
 # (b) decision summary on the PR: in its body (the PR template's section)
 # or in any comment.
 if [[ -z "$_gate_json" ]] || ! jq -e '[(.body // ""), (.comments[]? | .body // "")] | map(select(test("(^|\\n)## Decision summary"))) | length > 0' <<<"$_gate_json" >/dev/null 2>&1; then
@@ -1590,7 +1649,11 @@ fi
 # a sibling repository's PR (feature/<repo>-issue-<N>) is not compared, and a
 # worktree that records no base says nothing. Report-only, like every
 # package reason.
-if [[ -n "$PKG_WT_BASE" && "$PR_BRANCH" == "feature/issue-${ISSUE_NUM}" ]]; then
+# The owning branch is owning_branch_of's (a backport worktree's owning
+# entry is on its backport branch, issue 520).
+_gate_own_branch=""
+[[ -n "$PKG_WT_DIR" && -n "$ISSUE_NUM" ]] && _gate_own_branch="$(owning_branch_of "$PKG_WT_DIR" "$ISSUE_NUM" 2>/dev/null)"
+if [[ -n "$PKG_WT_BASE" && -n "$_gate_own_branch" && "$PR_BRANCH" == "$_gate_own_branch" ]]; then
     if [[ -z "$PR_BASE_REF" ]]; then
         _gate_reasons+=("the PR's base branch could not be read, so it was not compared with this worktree's recorded base $(_bk_display "$PKG_WT_BASE")")
     elif [[ "$PR_BASE_REF" != "$PKG_WT_BASE" ]]; then
@@ -2294,7 +2357,7 @@ _ci_review_poll_state() {  # <sha> -- prints "read|<excluded>", or "error|" when
     echo "read|${excluded}"
 }
 
-_ci_poll_state() {  # <sha> -- prints "<state>|<excluded>": state is one of none pending failed success error; excluded is a comma-joined list of the excluded run's verdicts (conclusion=<c>, or status=<s> while it is still running), empty when the excluded run is absent
+_ci_poll_state() {  # <sha> -- prints "<state>|<excluded>": state is one of none pending failed success error, and no-success for a backport whose CI is its check (BACKPORT_NEEDS_CI, issue 520: checks registered, none failed or pending, none concluded success); excluded is a comma-joined list of the excluded run's verdicts (conclusion=<c>, or status=<s> while it is still running), empty when the excluded run is absent
     # "error" (issue #284 review) is distinct from "none": a nonzero `gh
     # api` exit (rate limit, network, 5xx, auth) or unparseable JSON is a
     # failure to LEARN the CI state, not evidence the repo has no CI — the
@@ -2354,9 +2417,34 @@ _ci_poll_state() {  # <sha> -- prints "<state>|<excluded>": state is one of none
         or (([($s.statuses // [])[] | select(.state == "pending")] | length) > 0)' 2>/dev/null || echo false)
     if [[ "$pending" == "true" ]]; then
         echo "pending|${excluded}"
-    else
-        echo "success|${excluded}"
+        return
     fi
+    # A backport whose CI is its check (issue 520, BACKPORT_NEEDS_CI): an
+    # allow-list, so a conclusion GitHub adds later refuses too. Every
+    # finished check-run concluded success, skipped or neutral, every
+    # status is success, and at least one of them is a success; all
+    # skipped or neutral is "no-success". Every other pull request reads
+    # as before: success.
+    if [[ "${BACKPORT_NEEDS_CI:-false}" == true ]]; then
+        local outside nsucc
+        outside=$(jq -n -r --argjson r "$runs_json" --argjson s "$status_json" '
+            ([($r.check_runs // [])[] | select(.conclusion != null and .conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral") | "\(.name // "<unnamed check-run>") (\(.conclusion))"]
+             + [($s.statuses // [])[] | select(.state != "success") | "\(.context // "<unnamed status>") (\(.state))"])
+            | join(", ")' 2>/dev/null || echo "unreadable")
+        if [[ -n "$outside" ]]; then
+            echo "  CI for a backport: a check concluded outside success, skipped and neutral: ${outside}" >&2
+            echo "failed|${excluded}"
+            return
+        fi
+        nsucc=$(jq -n --argjson r "$runs_json" --argjson s "$status_json" '
+            ([($r.check_runs // [])[] | select(.conclusion == "success")] | length)
+            + ([($s.statuses // [])[] | select(.state == "success")] | length)' 2>/dev/null || echo 0)
+        if [[ "$nsucc" == 0 ]]; then
+            echo "no-success|${excluded}"
+            return
+        fi
+    fi
+    echo "success|${excluded}"
 }
 
 # --- Bookkeeping-only commits and the CI target (#300, owner rule) ---
@@ -2475,6 +2563,20 @@ _ci_review_sha_before_own_pushes() {
     return 0
 }
 
+# A backport with no review is checked by CI alone (issue 520): skipping
+# the CI wait would merge it unchecked.
+if [[ "$BACKPORT_NEEDS_CI" == true ]] && { [[ "$NO_WAIT" == true ]] || [[ "$CI_WAIT" == never ]]; }; then
+    {
+        if [[ "$NO_WAIT" == true ]]; then
+            echo "ERROR: PR #${PR_NUMBER} is a backport with no review at its head, so CI that ran and passed is its check, and --no-wait skips the CI wait. No merge attempted."
+        else
+            echo "ERROR: PR #${PR_NUMBER} is a backport with no review at its head, so CI that ran and passed is its check, and this root's ci_wait=never reads no CI (${CI_WAIT_SOURCE}). No merge attempted."
+        fi
+        echo "  A backport without CI goes to review-code first (its review then stands in for CI),"
+        echo "  or --force-unreviewed merges it with a ## Merge (unreviewed) record."
+    } >&2
+    exit 1
+fi
 if [[ "$NO_WAIT" == false && "$CI_WAIT" == wait ]]; then
     echo "  Waiting for CI on \`${CI_TARGET_SHA:0:7}\`..."
     # A failed workflows-count lookup must NOT be assumed to mean "zero
@@ -2619,6 +2721,7 @@ if [[ "$NO_WAIT" == false && "$CI_WAIT" == wait ]]; then
                 fi
                 ;;
             failed)  _ci_result="failed"; break ;;
+            no-success) _ci_result="no-success"; break ;;
             error)
                 if [[ "$_ci_now" -ge "$_ci_grace_deadline" ]]; then
                     _ci_result="api-error"; break
@@ -2635,6 +2738,8 @@ if [[ "$NO_WAIT" == false && "$CI_WAIT" == wait ]]; then
                         if [[ "$_ci_now" -ge "$_ci_grace_deadline" ]]; then
                             _ci_result="review-unreadable"; break
                         fi
+                    elif [[ "$BACKPORT_NEEDS_CI" == true ]]; then
+                        _ci_result="backport-no-ci"; break
                     else
                         _ci_result="no-ci"; break
                     fi
@@ -2650,6 +2755,25 @@ if [[ "$NO_WAIT" == false && "$CI_WAIT" == wait ]]; then
         esac
         [[ "$MERGE_PR_CI_POLL_SECONDS" -gt 0 ]] && sleep "$MERGE_PR_CI_POLL_SECONDS"
     done
+    # A backport whose CI is its check (issue 520): every way of ending
+    # without a check that ran and succeeded refuses, and says what to do.
+    if [[ "$BACKPORT_NEEDS_CI" == true ]]; then
+        case "$_ci_result" in
+            no-success|backport-no-ci|never-registered|timeout)
+                case "$_ci_result" in
+                    no-success) _bp_ci_why="CI ran but no check succeeded (all skipped or neutral) on \`${CI_TARGET_SHA:0:7}\`" ;;
+                    backport-no-ci) _bp_ci_why="${PR_REPO_SLUG} has no CI configured" ;;
+                    never-registered) _bp_ci_why="no checks registered for \`${CI_TARGET_SHA:0:7}\` after ${MERGE_PR_CI_GRACE_SECONDS}s" ;;
+                    timeout) _bp_ci_why="CI checks did not complete on \`${CI_TARGET_SHA:0:7}\` within ${MERGE_PR_CI_TIMEOUT_SECONDS}s" ;;
+                esac
+                {
+                    echo "ERROR: PR #${PR_NUMBER} is a backport with no review at its head, so CI that ran and passed is its check: ${_bp_ci_why}. No merge attempted."
+                    echo "  A backport without CI goes to review-code first (its review then stands in for CI),"
+                    echo "  or --force-unreviewed merges it with a ## Merge (unreviewed) record."
+                } >&2
+                exit 1 ;;
+        esac
+    fi
     case "$_ci_result" in
         success)
             echo "  ✅ CI checks passed on \`${CI_TARGET_SHA:0:7}\`" ;;
@@ -3046,13 +3170,17 @@ if [[ "$IS_PACKAGE_PR" == true ]]; then
         done
         if [[ "${#_SIBLING_CHECK_FAILURES[@]}" -gt 0 ]]; then
             echo "  Once you've confirmed those repos have no open PR, rerun:"
-            echo "    $SCRIPT_DIR/worktree_remove.sh --issue $PKG_WT_ISSUE --type project --project $PKG_WT_PROJECT"
+            echo "    $SCRIPT_DIR/worktree_remove.sh --issue $PKG_WT_ISSUE --type project --project $PKG_WT_PROJECT${PKG_WT_BACKPORT:+ --backport $PKG_WT_BACKPORT}"
             echo "  then delete the local branches it lists (it prints one 'git -C <repo> branch -d' per repo)."
         fi
     else
         echo "  Removing worktree..."
         cd "$ROOT_DIR"
-        if "$SCRIPT_DIR/worktree_remove.sh" --issue "$PKG_WT_ISSUE" --type project --project "$PKG_WT_PROJECT"; then
+        # A backport PR's own package worktree (issue 520), never the
+        # issue's ordinary one, which --issue alone would find.
+        _PKG_WR_BP=()
+        [[ -n "$PKG_WT_BACKPORT" ]] && _PKG_WR_BP=(--backport "$PKG_WT_BACKPORT")
+        if "$SCRIPT_DIR/worktree_remove.sh" --issue "$PKG_WT_ISSUE" --type project --project "$PKG_WT_PROJECT" ${_PKG_WR_BP[@]+"${_PKG_WR_BP[@]}"}; then
             echo "  ✅ Worktree removed"
             # Sweep every manifest entry (not just the one just merged) for
             # a local branch whose remote counterpart is already gone. A PR
@@ -3119,7 +3247,10 @@ else
         # or branch of the same name is someone's local work, not this PR's,
         # so none is removed (the local branch delete below skips it too).
         echo "  ℹ️  Local worktree left alone: PR #${PR_NUMBER} is from a fork, so '$PR_BRANCH' here is not its head branch"
-    elif [[ "$SKILL_PR" == true ]]; then
+    elif [[ "$SKILL_PR" == true || "$BACKPORT_PR" == true ]]; then
+        # A backport PR (issue 520) is removed the same way: by its own
+        # branch, so the issue's ordinary worktree, which --issue would
+        # find, is left alone.
         # A skill PR (issue 478): the worktree that has the PR's head branch
         # checked out, found by git (the workspace root, or the project root
         # for a project PR, as Step 1 looks), and removed by its path, never

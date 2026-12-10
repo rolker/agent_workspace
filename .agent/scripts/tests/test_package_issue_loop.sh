@@ -655,7 +655,7 @@ nblocks=$(find "$BLOCKS" -name '*.sh' | wc -l)
 check "SKILL.md has five blocks that use where (step 1, step 3, step 4, step 6, step 9a)" "$([[ "$nblocks" -eq 5 ]]; echo $?)" "n=$nblocks"
 run_block() {  # <block-file> <ref> -- prints the block's output, then rc= and cwd=
     local body
-    body=$(sed -e "s|<ref>|$2|g" -e 's| \[--project <project>\]||g' -e 's|<type>|project|g' -e 's|<N>|7|g' \
+    body=$(sed -e "s|<ref>|$2|g" -e 's| \[--project <project>\]||g' -e 's| \[--backport <base>\]||g' -e 's|<type>|project|g' -e 's|<N>|7|g' \
         -e 's|<entry-type>|Issue Review|g' -e 's|<i>|0|g' -e "s|<the owner's reason, from the checkpoint entry's own text>|why|g" "$1")
     (cd "$H" && bash -c "$body"$'\n''echo "cwd=$PWD"' 2>&1; echo "rc=$?")
 }
@@ -686,7 +686,7 @@ check "step 1's block with where answering: moves into A" "$([[ "$out" == *"cwd=
 out=$(run_block "$BLOCKS/2.sh" 'owner/pkg_a#7')
 check "step 3's block with a timeline in A: names A's own progress.md, asks origin nothing" \
     "$([[ "$out" == *"own timeline: $A/.agent/work-plans/issue-7/progress.md"* && "$out" != *"records_ref_file exit="* && "$out" == *"rc=0" ]]; echo $?)" "$out"
-out=$(sed -e 's|<ref>|owner/pkg_a#8|g' -e 's| \[--project <project>\]||g' -e 's|<type>|project|g' -e 's|<N>|8|g' \
+out=$(sed -e 's|<ref>|owner/pkg_a#8|g' -e 's| \[--project <project>\]||g' -e 's| \[--backport <base>\]||g' -e 's|<type>|project|g' -e 's|<N>|8|g' \
     "$BLOCKS/2.sh" | (cd "$H" && bash 2>&1); echo "rc=$?")
 rd=$(sed -n 's/^records_ref_file exit=.* dir=//p' <<< "$out")
 check "step 3's block with no timeline: asks records_ref_file and prints its exit for routing" \
@@ -698,7 +698,7 @@ check "... and the copy folder is outside every checkout (removed here, as the h
 # the block still reaches records_ref_file.sh, never a relative path looked
 # up inside the issue checkout (exit 127).
 mv "$HOME/.claude/agent-workspace-root" "$HOME/.claude/agent-workspace-root.off"
-out=$(sed -e 's|<ref>|owner/pkg_a#8|g' -e 's|\[--project <project>\]|--project demo|g' -e 's|<type>|project|g' -e 's|<N>|8|g' \
+out=$(sed -e 's|<ref>|owner/pkg_a#8|g' -e 's|\[--project <project>\]|--project demo|g' -e 's| \[--backport <base>\]||g' -e 's|<type>|project|g' -e 's|<N>|8|g' \
     "$BLOCKS/2.sh" | (cd "$WS" && bash 2>&1); echo "rc=$?")
 mv "$HOME/.claude/agent-workspace-root.off" "$HOME/.claude/agent-workspace-root"
 rd=$(sed -n 's/^records_ref_file exit=.* dir=//p' <<< "$out")
@@ -711,7 +711,7 @@ STEP3_TMP="$SANDBOX/step3_tmp"
 mkdir -p "$STEP3_TMP"
 cp "$HOME/.claude/agent-workspace-root" "$SANDBOX/ws_root.saved"
 printf '%s\n' "$SANDBOX/no-such-workspace" > "$HOME/.claude/agent-workspace-root"
-out=$(sed -e 's|<ref>|owner/pkg_a#8|g' -e 's| \[--project <project>\]||g' -e 's|<type>|project|g' -e 's|<N>|8|g' \
+out=$(sed -e 's|<ref>|owner/pkg_a#8|g' -e 's| \[--project <project>\]||g' -e 's| \[--backport <base>\]||g' -e 's|<type>|project|g' -e 's|<N>|8|g' \
     "$BLOCKS/2.sh" | (cd "$H" && WS_ROOT_REAL="$WS" TMPDIR="$STEP3_TMP" bash -c \
         "$(sed 's|^D="\$(\$WS_ROOT/|D="$($WS_ROOT_REAL/|; s|^PF="\$(\$WS_ROOT/|PF="$($WS_ROOT_REAL/|' /dev/stdin)" 2>&1); echo "rc=$?")
 cp "$SANDBOX/ws_root.saved" "$HOME/.claude/agent-workspace-root"
@@ -719,7 +719,7 @@ check "step 3's block with a WS_ROOT that cannot be entered: STOP, non-zero" \
     "$([[ "$out" == *"STOP: $SANDBOX/no-such-workspace cannot be entered"* && "$out" != *"rc=0" && "$out" != *"records_ref_file exit="* ]]; echo $?)" "$out"
 check "... and no copy folder was made (mktemp runs after WS_ABS)" \
     "$([[ -z "$(ls -A "$STEP3_TMP")" ]]; echo $?)" "$(ls -A "$STEP3_TMP")"
-out=$(sed -e 's|<ref>|owner/pkg_a#8|g' -e 's| \[--project <project>\]||g' -e 's|<type>|project|g' -e 's|<N>|8|g' \
+out=$(sed -e 's|<ref>|owner/pkg_a#8|g' -e 's| \[--project <project>\]||g' -e 's| \[--backport <base>\]||g' -e 's|<type>|project|g' -e 's|<N>|8|g' \
     -e 's|<entry-type>|Issue Review|g' "$BLOCKS/3.sh" | (cd "$H" && bash 2>&1); echo "rc=$?")
 check "step 4's block for a package issue with no timeline yet: BEFORE=0" "$([[ "$out" == *"BEFORE=0"$'\n'"rc=0" ]]; echo $?)" "$out"
 out=$(dp "$H" --check-exit --issue 'owner/pkg_a#8' --skill review-issue --type project --before 0)
@@ -727,7 +727,7 @@ check "check-exit on that missing timeline: MISSING, not OK" "$([[ "$out" == "st
 check "... and A8 has no timeline (so nothing was counted elsewhere)" "$([[ ! -e "$A8/.agent/work-plans/issue-8/progress.md" ]]; echo $?)"
 # Step 9a's cold-read block (issue 452) reads the timeline where `where`
 # puts it and stops on a missing one, never a silent cold_read=no.
-out=$(sed -e 's|<ref>|owner/pkg_a#8|g' -e 's| \[--project <project>\]||g' -e 's|<type>|project|g' -e 's|<N>|8|g' \
+out=$(sed -e 's|<ref>|owner/pkg_a#8|g' -e 's| \[--project <project>\]||g' -e 's| \[--backport <base>\]||g' -e 's|<type>|project|g' -e 's|<N>|8|g' \
     -e 's|<M>|5|g' "$BLOCKS/5.sh" | (cd "$H" && bash 2>&1); echo "rc=$?")
 check "step 9a's block for a package issue with no timeline: STOP, never cold_read=no" \
     "$([[ "$out" == *"STOP: no progress.md at "* && "$out" != *"cold_read="* && "$out" != *"rc=0" ]]; echo $?)" "$out"
@@ -1398,6 +1398,60 @@ rmdir "$A40/.agent/work-plans/issue-41"
 rc=0; stdout=$(cd "$H" && "$S/dispatch_phase.sh" --issue 'owner/pkg_a#40' --skill review-plan --type project 2>/dev/null) || rc=$?
 check "handoff: with the timeline restored, the same handoff prints, naming it in the exit contract" \
     "$([[ "$rc" -eq 0 && "$stdout" == "worktree=$A40"$'\n'* && "$stdout" == *"entry to $P40 via"* ]]; echo $?)" "rc=$rc $stdout"
+
+# ----------------------------------------------------------------- case 20
+# A package backport worktree (issue 520): owner/pkg_a#52 backported to
+# pkg_a's second branch `rel`, beside the issue's ordinary package
+# worktree. Its header records base=rel and backport=rel, it holds the
+# owning repository only, every lookup with --backport names it and
+# without names the ordinary one, and merging its pull request removes it
+# and keeps the ordinary worktree.
+echo "TEST: a package backport worktree beside the ordinary one"
+git -C "$REM/owner/pkg_a.git" branch rel main
+create --issue owner/pkg_a#52 --type project --project demo --layer l1 --package-repos pkg_a,pkg_b \
+    || { cat "$SANDBOX/create.log"; fail "setup: ordinary package worktree owner/pkg_a#52"; }
+C52="$H/worktrees/issue-demo-owner-pkg_a-52"
+A52="$C52/l1_ws/src/pkg_a"
+rc=0; (cd "$H" && "$S/worktree_create.sh" --issue owner/pkg_a#52 --type project --project demo --layer l1 --package-repos pkg_a,pkg_b --backport rel) \
+    > "$SANDBOX/create.log" 2>&1 || rc=$?
+check "backport: --package-repos naming a sibling is refused, nothing made" \
+    "$([[ "$rc" -ne 0 && ! -d "$C52-backport-rel" ]]; echo $?)" "$(tail -3 "$SANDBOX/create.log")"
+create --issue owner/pkg_a#52 --type project --project demo --layer l1 --package-repos pkg_a --backport rel \
+    || { cat "$SANDBOX/create.log"; fail "setup: package backport worktree owner/pkg_a#52 --backport rel"; }
+CB="$C52-backport-rel"
+AB="$CB/l1_ws/src/pkg_a"
+hdr=$(head -n1 "$CB/.worktree-repos" 2>/dev/null)
+check "backport: the header records base=rel and backport=rel; one entry, the owning repository" \
+    "$([[ "$hdr" == "# project=demo issue=owner/pkg_a#52 layer=l1"*" base=rel"*" backport=rel"* \
+          && "$(tail -n +2 "$CB/.worktree-repos" | grep -c .)" -eq 1 && ! -d "$CB/l1_ws/src/pkg_b" ]]; echo $?)" "$(cat "$CB/.worktree-repos" 2>/dev/null)"
+check "backport: its branch feature/issue-52-backport-rel starts at origin's rel" \
+    "$([[ "$(git -C "$AB" branch --show-current)" == feature/issue-52-backport-rel \
+          && "$(git -C "$AB" rev-parse HEAD)" == "$(git -C "$REM/owner/pkg_a.git" rev-parse rel)" ]]; echo $?)"
+out=$(dp "$H" where --issue 'owner/pkg_a#52' --type project --backport rel)
+check "backport: where --backport rel names the backport's owning checkout" "$([[ "$out" == "$AB"$'\n'"rc=0" ]]; echo $?)" "$out"
+out=$(dp "$H" where --issue 'owner/pkg_a#52' --type project)
+check "backport: where without --backport names the ordinary one" "$([[ "$out" == "$A52"$'\n'"rc=0" ]]; echo $?)" "$out"
+out=$(dp "$H" base --issue 'owner/pkg_a#52' --type project --backport rel)
+check "backport: base --backport rel prints base=rel from the header" "$([[ "$out" == "base=rel"$'\n'"rc=0" ]]; echo $?)" "$out"
+out=$(dp "$H" base --issue 'owner/pkg_a#52' --type project --backport rel --base main)
+check "backport: base --backport with --base is refused" "$([[ "$out" == *"--backport fixes the base"* && "$out" == *"rc=2" ]]; echo $?)" "$out"
+out=$("$S/records_file.sh" 52 progress "$AB" 2>&1)
+check "backport: the records lookup in its checkout names issue-52/backport-rel/" \
+    "$([[ "$out" == "$AB/.agent/work-plans/issue-52/backport-rel/progress.md" ]]; echo $?)" "$out"
+out=$(bash -c 'source "$1/_resolve_work_plans_dir.sh"; owning_branch_of "$2" 52; owning_branch_of "$3" 52' _ "$S" "$CB" "$C52" 2>&1)
+check "backport: owning_branch_of names the backport branch for it and feature/issue-52 for the ordinary one" \
+    "$([[ "$out" == "feature/issue-52-backport-rel"$'\n'"feature/issue-52" ]]; echo $?)" "$out"
+# The backport's pull request #53, reviewed at its head, merged.
+echo "carried" > "$AB/carried.txt"
+git -C "$AB" add carried.txt
+git -C "$AB" commit -q -m "carried fix"
+(cd "$AB" && entry 'Local Review' '**Verdict**: approved' "**PR**: #53 at \`$(git -C "$AB" rev-parse --short HEAD)\`" '' '### Findings' \
+    | "$S/progress_append.sh" 52 >/dev/null 2>&1)
+git -C "$AB" push -q origin feature/issue-52-backport-rel
+pr_fixture pkg_a 53 feature/issue-52-backport-rel "$(git -C "$AB" rev-parse HEAD)" rel
+rc=0; out=$(merge17 owner/pkg_a#53) || rc=$?
+check "backport: merging its pull request passes the gate on the backport folder, removes the backport worktree, keeps the ordinary one" \
+    "$([[ "$rc" -eq 0 && "$out" == *"Review gate: approved review at head"* && ! -e "$CB" && -d "$C52" && -d "$A52" ]]; echo $?)" "rc=$rc $out"
 
 echo
 echo "test_package_issue_loop: $PASS passed, $FAIL failed"
