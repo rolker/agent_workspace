@@ -8,7 +8,7 @@
 # skill that passes an issue's timeline to a script (`review_progress.sh
 # sources|findings --progress`, `progress_read.py`) and so must not build
 # the path itself: on a backport branch (feature/issue-<N>-backport-<base>,
-# issue 520) the timeline is issue-<N>/backport-<base-slug>/progress.md,
+# issue 520) the timeline is issue-<N>/backport-<slug>/progress.md,
 # not issue-<N>/progress.md. The kind defaults to progress; <dir> (default
 # the current directory) is a folder in the checkout to ask for.
 #

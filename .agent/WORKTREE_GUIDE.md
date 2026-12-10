@@ -142,8 +142,15 @@ For infrastructure changes: `.agent/`, `docs/`, `.claude/skills/`, `Makefile`, e
 
 - Created in: `worktrees/workspace/issue-<slug>-<N>/`
 - Git worktree of the **workspace repo**
-- Branch: `feature/issue-<N>` in the workspace repo
+- Branch: `feature/issue-<N>` in the workspace repo (or
+  `feature/issue-<N>-<description>`)
 - PRs target the workspace repo
+- `feature/issue-<N>-backport-<base>` is reserved for a backport of issue
+  `<N>`'s merged work to the branch `<base>`: its timeline lives in
+  `.agent/work-plans/issue-<N>/backport-<slug>/` instead of the issue's
+  folder (`records_backport_sub`, `_resolve_work_plans_dir.sh`). Never start
+  an ordinary branch's description with `backport-`. The same holds in a
+  project repo.
 
 ### Project Worktrees
 

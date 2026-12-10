@@ -1390,7 +1390,7 @@ _gate_tmp_cleanup() { [[ -n "$_GATE_TMP_DIR" ]] && rm -rf -- "$_GATE_TMP_DIR"; r
 # The timeline's path relative to the checkout, from the records lookup
 # (records_dir): issue-<N>/progress.md, or on a backport branch
 # (feature/issue-<N>-backport-<base>, issue 520) its own
-# issue-<N>/backport-<base-slug>/progress.md. A lookup the records gate
+# issue-<N>/backport-<slug>/progress.md. A lookup the records gate
 # refuses (a sibling package checkout, say) keeps the issue's folder; the
 # checks below refuse that checkout and say why.
 _gate_rel_dir=".agent/work-plans/issue-${ISSUE_NUM}"

@@ -93,11 +93,16 @@
 #     records_root + /.agent/work-plans/issue-<N>, through records_path
 #     with <dir> as <from-dir>. A read: a writer passes the file itself to
 #     records_path --write. On a backport branch (issue 520),
-#     feature/issue-<N>-backport-<base> (case ignored), the answer is the
-#     subfolder issue-<N>/backport-<base-slug> (<base> with every / as -):
-#     a backport keeps its own timeline there, so every writer still
-#     writes progress.md and nothing collides with the source branch's
-#     issue-<N>/progress.md when one branch merges into the other.
+#     feature/issue-<N>-backport-<base> (prefix case ignored), the answer
+#     is the subfolder issue-<N>/backport-<slug> (records_backport_sub:
+#     <base> in lower case, every / as ~): a backport keeps its own
+#     timeline there, so every writer still writes progress.md and nothing
+#     collides with the source branch's issue-<N>/progress.md when one
+#     branch merges into the other.
+#   records_backport_sub <N> <branch>
+#     "/backport-<slug>" for a backport branch name, nothing for any other
+#     (the name alone, no git call). The form is reserved: an ordinary
+#     branch description must not start with backport-.
 #   records_issue_dir <N> [<dir>]
 #     records_root + /.agent/work-plans/issue-<N> on any branch: where the
 #     source branch keeps the timeline. Only records_ref_file uses it.
@@ -678,6 +683,29 @@ records_root() {
     printf '%s\n' "$top"
 }
 
+# records_backport_sub <N> <branch>: the backport subfolder a branch's
+# timeline lives in, from the branch name alone (no git call), printed as
+# "/backport-<slug>", or nothing for every other branch (issue 520). The
+# backport form is feature/issue-<N>-backport-<base> with a non-empty
+# <base>; the prefix is matched without regard to ASCII case (as
+# feature/ISSUE-<N>-... is), at its fixed length. The form is reserved: an
+# ordinary branch description must not start with backport-.
+# <slug> is <base> in ASCII lower case with every / written ~, so the
+# folder is the same on every file system (a case-insensitive one would
+# merge Jazzy and jazzy anyway) and two bases never share one: git allows
+# no ~ in a branch name, so ros/jazzy (backport-ros~jazzy) and ros-jazzy
+# (backport-ros-jazzy) stay apart. records_dir and merge_pr.sh's gate both
+# take the folder from here.
+records_backport_sub() {
+    local issue="${1:-}" branch="${2:-}" prefix base
+    [[ "$issue" =~ ^[0-9]+$ ]] || return 0
+    prefix="feature/issue-${issue}-backport-"
+    [ "${#branch}" -gt "${#prefix}" ] || return 0
+    [ "$(LC_ALL=C tr 'A-Z' 'a-z' <<< "${branch:0:${#prefix}}")" = "$prefix" ] || return 0
+    base=$(LC_ALL=C tr 'A-Z' 'a-z' <<< "${branch:${#prefix}}")
+    printf '/backport-%s\n' "${base//\//\~}"
+}
+
 records_dir() {
     local issue="${1:-}" dir="${2:-.}" root branch="" sub=""
     if ! [[ "$issue" =~ ^[0-9]+$ ]]; then
@@ -685,18 +713,15 @@ records_dir() {
         return 1
     fi
     root=$(records_root "$issue" "$dir") || return 1
-    # A backport branch (issue 520), feature/issue-<N>-backport-<base> (case
-    # ignored), keeps its own timeline in a subfolder of the issue's folder,
-    # backport-<base> with every / in <base> as -: every writer keeps
-    # writing progress.md, and the file cannot collide with the source
-    # branch's issue-<N>/progress.md when one branch later merges into the
-    # other. Every other branch (a detached HEAD included): the issue's
-    # folder itself.
+    # A backport branch (issue 520), feature/issue-<N>-backport-<base>,
+    # keeps its own timeline in a subfolder of the issue's folder
+    # (records_backport_sub names it): every writer keeps writing
+    # progress.md, and the file cannot collide with the source branch's
+    # issue-<N>/progress.md when one branch later merges into the other.
+    # Every other branch (a detached HEAD included): the issue's folder
+    # itself.
     branch=$(git -C "$root" branch --show-current 2>/dev/null) || branch=""
-    if [[ "${branch,,}" =~ ^feature/issue-${issue}-backport-(.+)$ ]]; then
-        sub="${branch:${#branch}-${#BASH_REMATCH[1]}}"
-        sub="/backport-${sub//\//-}"
-    fi
+    sub=$(records_backport_sub "$issue" "$branch")
     records_path "$root/.agent/work-plans/issue-$issue$sub" "$dir"
 }
 

@@ -958,10 +958,12 @@ sessions walk the same order by hand, one `SKILL.md` at a time
 - **One entry per dispatched phase, in `progress.md`.** `.agent/work-plans/issue-<N>/progress.md` is the
   only place loop state lives: not the conversation, not a lock file. On a backport branch,
   `feature/issue-<N>-backport-<base>`, it is that branch's own
-  `.agent/work-plans/issue-<N>/backport-<base>/progress.md` (`/` in `<base>` written `-`): the records
-  lookup (`records_dir`) answers that folder there, so every writer and reader follows it and the file
+  `.agent/work-plans/issue-<N>/backport-<slug>/progress.md` (`<slug>` is `<base>` in lower case with each
+  `/` written `~`, a character no branch name has, so bases differing in more than case never share a
+  folder): the records lookup (`records_dir`) answers that folder there, so every writer and reader follows it and the file
   cannot collide with the source branch's `issue-<N>/progress.md` when one branch merges into the other
-  (issue 520). `publish` writes no entry, and
+  (issue 520). The form is reserved: an ordinary branch's description never starts with `backport-`.
+  `publish` writes no entry, and
   `merge` writes one only when the gate finds a gap and does not refuse it (a relaxing flag, or a project
   pull request); a gate that passes records nothing (`merge_pr.sh`, Step 1.5; `run-issue/SKILL.md` step
   11). When no worktree on the pull request's branch can commit and push that entry (none open, a

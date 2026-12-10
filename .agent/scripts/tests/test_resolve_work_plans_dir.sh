@@ -344,8 +344,9 @@ test_records_lookup() {
 }
 
 # ---- Test: a backport branch's records folder (issue 520) ----
-# records_dir answers issue-<N>/backport-<base-slug>/ on
-# feature/issue-<N>-backport-<base> (case ignored, / in <base> as -), and
+# records_dir answers issue-<N>/backport-<slug>/ on
+# feature/issue-<N>-backport-<base> (prefix case ignored; <slug> is <base>
+# in lower case with every / as ~, so no two bases share a folder), and
 # issue-<N>/ on every other branch; records_issue_dir is the issue's own
 # folder on any branch; progress_append.sh writes into the backport folder
 # and never creates issue-<N>/progress.md there; _bookkeeping.sh's
@@ -368,8 +369,17 @@ test_records_backport_dir() {
 
     git -C "$repo" checkout -q -b Feature/Issue-88-Backport-release/Jazzy
     out=$( source "${HELPER}" && records_dir 88 "$repo" )
-    assert_eq "case ignored in the branch form, base kept as written, / as -" \
-        "$repo/.agent/work-plans/issue-88/backport-release-Jazzy" "$out"
+    assert_eq "case ignored in the branch form, base in lower case, / as ~" \
+        "$repo/.agent/work-plans/issue-88/backport-release~jazzy" "$out"
+    git -C "$repo" checkout -q -b feature/issue-88-backport-release-jazzy
+    out=$( source "${HELPER}" && records_dir 88 "$repo" )
+    assert_eq "release-jazzy and release/jazzy get different folders" \
+        "$repo/.agent/work-plans/issue-88/backport-release-jazzy" "$out"
+    out=$( source "${HELPER}" && records_backport_sub 88 "FEATURE/ISSUE-88-BACKPORT-Release/JAZZY" )
+    assert_eq "records_backport_sub from the name alone: prefix at its fixed length, base lowered" \
+        "/backport-release~jazzy" "$out"
+    out=$( source "${HELPER}" && records_backport_sub 88 "feature/issue-88-fix" )
+    assert_eq "records_backport_sub on an ordinary branch prints nothing" "" "$out"
 
     git -C "$repo" checkout -q -b feature/issue-88-backport-
     out=$( source "${HELPER}" && records_dir 88 "$repo" )
