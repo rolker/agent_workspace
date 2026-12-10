@@ -319,7 +319,9 @@ _persist_impl() {
             echo "error: progress persistence aborted (strict mode): resolve_work_plans_dir refused — see remediation above" >&2
             exit 4
         }
-        # progress_append.sh only writes <repo-root>/.agent/work-plans/issue-<N>/,
+        # progress_append.sh only writes records_dir's folder,
+        # <repo-root>/.agent/work-plans/issue-<N>/ (on a backport branch its
+        # backport-<base>/ subfolder),
         # so the resolved directory must be exactly that shape inside some
         # repo (true for rules 2/2b; a WORK_PLANS_DIR_OVERRIDE may point
         # anywhere). Refuse rather than silently write elsewhere and claim
@@ -336,7 +338,7 @@ _persist_impl() {
         expected=""
         [[ -n "$root" ]] && expected=$(records_dir "$issue" "$root" 2>/dev/null)
         if [[ -z "$root" || -z "$expected" || "$(realpath -m "$dir")" != "$(realpath -m "$expected")" ]]; then
-            echo "error: progress persistence aborted (strict mode): resolved work-plans dir '$dir' is not the records folder the records lookup names for issue $issue in its checkout (<repo-root>/.agent/work-plans/issue-$issue), which is the only target progress_append.sh writes (WORK_PLANS_DIR_OVERRIDE set?)" >&2
+            echo "error: progress persistence aborted (strict mode): resolved work-plans dir '$dir' is not the records folder the records lookup names for issue $issue in its checkout (${expected:-<repo-root>/.agent/work-plans/issue-$issue}; on a backport branch its issue-$issue/backport-<base> folder), which is the only target progress_append.sh writes (WORK_PLANS_DIR_OVERRIDE set?)" >&2
             exit 4
         fi
         local args=(-C "$root" "$issue")
@@ -495,7 +497,7 @@ short = lambda s: (s or "")[:7]
 # directory, that R is an ancestor of H and only the work-plan dir of this
 # issue and the roadmap files differ. The timeline file may live outside that
 # repository; its canonical path supplies only the issue number.
-issue = re.search(r"(?:^|/)\.agent/work-plans/issue-([0-9]+)/progress\.md$",
+issue = re.search(r"(?:^|/)\.agent/work-plans/issue-([0-9]+)/(?:backport-[^/]+/)?progress\.md$",
                   os.path.abspath(os.environ["PROGRESS"])) if os.environ["PROGRESS"] else None
 coverage_cache = {}
 def coverage(sha):
@@ -504,7 +506,7 @@ def coverage(sha):
         return ("exact", "")
     if sha not in coverage_cache:
         if not issue:
-            coverage_cache[sha] = ("unverifiable", "--progress is not a .agent/work-plans/issue-<N>/progress.md path, so only an exact head-SHA match counts")
+            coverage_cache[sha] = ("unverifiable", "--progress is not a .agent/work-plans/issue-<N>/progress.md (or issue-<N>/backport-<base>/progress.md) path, so only an exact head-SHA match counts")
         else:
             try:
                 r = subprocess.run(

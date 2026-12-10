@@ -451,6 +451,52 @@ fi
 grep -q '^\*\*Model\*\*: `' "$sb/gh_fixtures/comments_posted.md" && grep -q '^\*\*Authored-By\*\*: `Test Agent`' "$sb/gh_fixtures/comments_posted.md" \
     && pass "(h) PR comment record carries the AI signature (Authored-By + Model)" || fail "(h) signature"
 
+# ================================================= a backport branch's timeline (issue 520) =====
+echo "TEST: a backport branch (feature/issue-N-backport-<base>): the gate reads and records in issue-N/backport-<base>/"
+# make_bp_sandbox <backport-folder body|""> <issue-folder body|""> [with_summary]: the
+# workspace sandbox with the PR's worktree moved to feature/issue-7-backport-jazzy;
+# <issue-folder body> is a source timeline merged into it (issue-7/progress.md).
+make_bp_sandbox() {
+    local sb wt
+    sb="$(make_sandbox "" "${3:-}")"
+    wt="$sb/worktrees/workspace/issue-workspace-7"
+    git -C "$wt" checkout --quiet -b feature/issue-7-backport-jazzy
+    if [[ -n "$1" ]]; then
+        mkdir -p "$wt/.agent/work-plans/issue-7/backport-jazzy"
+        printf -- '---\nissue: 7\n---\n\n# Issue #7\n\n%s\n' "$1" > "$wt/.agent/work-plans/issue-7/backport-jazzy/progress.md"
+    fi
+    if [[ -n "$2" ]]; then
+        mkdir -p "$wt/.agent/work-plans/issue-7"
+        printf -- '---\nissue: 7\n---\n\n# Issue #7\n\n%s\n' "$2" > "$wt/.agent/work-plans/issue-7/progress.md"
+    fi
+    git -C "$wt" add -A
+    git -C "$wt" -c user.name=t -c user.email=t@t commit --quiet --allow-empty -m "timelines"
+    git -C "$wt" push --quiet -u origin feature/issue-7-backport-jazzy
+    sed -i 's#"headRefName":"feature/issue-7"#"headRefName":"feature/issue-7-backport-jazzy"#' "$sb"/gh_fixtures/pr_view_*_"${PR}".json
+    echo "$sb"
+}
+bp_progress_of() { cat "$1/worktrees/workspace/issue-workspace-7/.agent/work-plans/issue-7/backport-jazzy/progress.md" 2>/dev/null; }
+sb="$(make_bp_sandbox "$APPROVED_AT_HEAD" "" with_summary)"
+out="$(run_merge "$sb" --report-only 2>&1)" || true
+if merged_called "$sb" && [[ "$out" == *"Review gate: approved review at head"* ]] && ! bp_progress_of "$sb" | grep -q '^## Merge'; then
+    pass "(bp-1) an approved review in issue-7/backport-jazzy/progress.md passes the gate on the backport branch"
+else
+    fail "(bp-1) backport folder review (out=${out:0:300})"
+fi
+sb="$(make_bp_sandbox "" "$APPROVED_AT_HEAD" with_summary)"
+out="$(run_merge "$sb" --report-only 2>&1)" || true
+if [[ "$out" == *"would have refused"* && "$out" != *"Review gate: approved review at head"* ]] \
+    && bp_progress_of "$sb" | grep -q '^## Merge (report-only)$' \
+    && ! grep -q '^## Merge' "$sb/worktrees/workspace/issue-workspace-7/.agent/work-plans/issue-7/progress.md" \
+    && [[ "$out" == *"recorded in"*"issue-7/backport-jazzy/progress.md and pushed"* ]]; then
+    pass "(bp-2) the source's issue-7/progress.md on a backport branch is not its timeline: refused, and the record lands in the backport folder"
+else
+    fail "(bp-2) source timeline on backport branch (out=${out:0:400})"
+fi
+[[ "$(git -C "${sb}.remote.git" show --name-only --format= feature/issue-7-backport-jazzy)" == ".agent/work-plans/issue-7/backport-jazzy/progress.md" ]] \
+    && pass "(bp-3) the pushed record commit holds only the backport folder's progress.md" \
+    || fail "(bp-3) record commit paths ($(git -C "${sb}.remote.git" show --name-only --format= feature/issue-7-backport-jazzy))"
+
 # ================================================= enforce is the default (#300) =====
 echo "TEST: default mode (no flag) enforces on a workspace PR — a gap refuses, all-good merges, --report-only opts out"
 sb="$(make_sandbox "$STALE" with_summary)"

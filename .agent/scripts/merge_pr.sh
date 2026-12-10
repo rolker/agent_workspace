@@ -1387,7 +1387,22 @@ _gate_progress_label=""
 _gate_refusal=""
 _GATE_TMP_DIR=""
 _gate_tmp_cleanup() { [[ -n "$_GATE_TMP_DIR" ]] && rm -rf -- "$_GATE_TMP_DIR"; return 0; }
-_gate_rel=".agent/work-plans/issue-${ISSUE_NUM}/progress.md"
+# The timeline's path relative to the checkout, from the records lookup
+# (records_dir): issue-<N>/progress.md, or on a backport branch
+# (feature/issue-<N>-backport-<base>, issue 520) its own
+# issue-<N>/backport-<base-slug>/progress.md. A lookup the records gate
+# refuses (a sibling package checkout, say) keeps the issue's folder; the
+# checks below refuse that checkout and say why.
+_gate_rel_dir=".agent/work-plans/issue-${ISSUE_NUM}"
+if [[ -n "$_gate_wt" && "$SKILL_PR" != true ]]; then
+    _gate_rd=$(records_dir "$ISSUE_NUM" "$_gate_wt" 2>/dev/null || true)
+    _gate_rtop=$(git -C "$_gate_wt" rev-parse --show-toplevel 2>/dev/null || true)
+    if [[ -n "$_gate_rd" && -n "$_gate_rtop" && ( "$_gate_rd" == "$_gate_rtop/.agent/work-plans/issue-${ISSUE_NUM}" || "$_gate_rd" == "$_gate_rtop/.agent/work-plans/issue-${ISSUE_NUM}/"* ) ]]; then
+        _gate_rel_dir="${_gate_rd#"$_gate_rtop"/}"
+    fi
+    unset _gate_rd _gate_rtop
+fi
+_gate_rel="$_gate_rel_dir/progress.md"
 if [[ -n "$_GATE_OWN_SHA" ]]; then
     # The records gate's location rule, on the checkout itself: inside a
     # package worktree only the issue's own checkout is read.
@@ -1586,7 +1601,9 @@ declare -a _GS_NEW_DIRS=()
 # found and the record goes on the PR.
 _gate_rec_unsafe() {  # <checkout>
     local wt="$1" rel p
-    for rel in .agent .agent/work-plans ".agent/work-plans/issue-${ISSUE_NUM}"; do
+    local -a rels=(.agent .agent/work-plans ".agent/work-plans/issue-${ISSUE_NUM}")
+    [[ "$_gate_rel_dir" != ".agent/work-plans/issue-${ISSUE_NUM}" ]] && rels+=("$_gate_rel_dir")
+    for rel in "${rels[@]}"; do
         p="$wt/$rel"
         if [[ -L "$p" ]]; then
             echo "$rel in $wt is a symlink"; return 0
@@ -1594,11 +1611,11 @@ _gate_rec_unsafe() {  # <checkout>
             echo "$rel in $wt is not a folder"; return 0
         fi
     done
-    p="$wt/.agent/work-plans/issue-${ISSUE_NUM}/progress.md"
+    p="$wt/$_gate_rel"
     if [[ -L "$p" ]]; then
-        echo ".agent/work-plans/issue-${ISSUE_NUM}/progress.md in $wt is a symlink"
+        echo "$_gate_rel in $wt is a symlink"
     elif [[ -e "$p" && ! -f "$p" ]]; then
-        echo ".agent/work-plans/issue-${ISSUE_NUM}/progress.md in $wt is not a regular file"
+        echo "$_gate_rel in $wt is not a regular file"
     fi
 }
 # An owning package checkout: the record is committed only when the working
@@ -1668,7 +1685,7 @@ _gate_rec_not_committed() {  # <checkout>
 }
 _gate_rec_snapshot() {  # <checkout>
     local wt="$1" d
-    _GS_REL=".agent/work-plans/issue-${ISSUE_NUM}/progress.md"
+    _GS_REL="$_gate_rel"
     _GS_ABS="$wt/$_GS_REL"
     _GS_COPY=""
     if [[ -f "$_GS_ABS" ]]; then
@@ -1678,7 +1695,10 @@ _gate_rec_snapshot() {  # <checkout>
     _GS_INDEX=$(git -C "$wt" ls-files -s -- "$_GS_REL" 2>/dev/null || true)
     _GS_STATUS=$(git -C "$wt" status --porcelain -- "$_GS_REL" 2>/dev/null || true)
     _GS_NEW_DIRS=()
-    for d in "$wt/.agent/work-plans/issue-${ISSUE_NUM}" "$wt/.agent/work-plans" "$wt/.agent"; do
+    local -a dirs=("$wt/.agent/work-plans/issue-${ISSUE_NUM}" "$wt/.agent/work-plans" "$wt/.agent")
+    # The backport folder first: rmdir removes the deepest new folder first.
+    [[ "$_gate_rel_dir" != ".agent/work-plans/issue-${ISSUE_NUM}" ]] && dirs=("$wt/$_gate_rel_dir" "${dirs[@]}")
+    for d in "${dirs[@]}"; do
         [[ -d "$d" ]] || _GS_NEW_DIRS+=("$d")
     done
 }
@@ -1797,8 +1817,8 @@ _gate_record() {  # <entry type> <one-line why>
                 (cd "$_gate_wt" && wt_bounded_git push -q origin "$PR_BRANCH") 2>/dev/null || push_rc=$?
                 if [[ "$push_rc" -eq 0 ]]; then
                     _gate_rec_snapshot_drop
-                    _STEP15_COMMITTED_PATH=".agent/work-plans/issue-${ISSUE_NUM}/progress.md"
-                    echo "  📝 ${etype} entry recorded in ${_gate_wt}/.agent/work-plans/issue-${ISSUE_NUM}/progress.md and pushed"
+                    _STEP15_COMMITTED_PATH="$_gate_rel"
+                    echo "  📝 ${etype} entry recorded in ${_gate_wt}/${_gate_rel} and pushed"
                     return 0
                 fi
                 # A push that timed out may have reached origin before it
@@ -1819,8 +1839,8 @@ _gate_record() {  # <entry type> <one-line why>
                     fi
                     if [[ -n "$origin_tip" && -n "$rec_sha" ]] && git -C "$_gate_wt" merge-base --is-ancestor "$rec_sha" "$origin_tip" 2>/dev/null; then
                         _gate_rec_snapshot_drop
-                        _STEP15_COMMITTED_PATH=".agent/work-plans/issue-${ISSUE_NUM}/progress.md"
-                        echo "  📝 ${etype} entry recorded in ${_gate_wt}/.agent/work-plans/issue-${ISSUE_NUM}/progress.md and pushed (the push timed out after $(wt_fetch_limit)s; origin's $PR_BRANCH contains the record commit)"
+                        _STEP15_COMMITTED_PATH="$_gate_rel"
+                        echo "  📝 ${etype} entry recorded in ${_gate_wt}/${_gate_rel} and pushed (the push timed out after $(wt_fetch_limit)s; origin's $PR_BRANCH contains the record commit)"
                         return 0
                     fi
                     if [[ "$fetch_rc" -ne 0 ]]; then

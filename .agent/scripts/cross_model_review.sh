@@ -734,7 +734,21 @@ elif [[ -n "$EXPLICIT_WORK_DIR" ]]; then
     # Resolve to absolute path so the findings paths printed are usable
     # from any cwd.
     EXPLICIT_WORK_DIR=$(cd "$EXPLICIT_WORK_DIR" && pwd)
-    export WORK_PLANS_DIR_OVERRIDE="${EXPLICIT_WORK_DIR}/.agent/work-plans/issue-${ISSUE_NUMBER}"
+    # A checkout's top (the documented use, a worktree): the records lookup
+    # (records_dir) names the folder, the issue's own or on a backport
+    # branch its backport-<base> subfolder (issue 520). Any other folder
+    # (no checkout of its own) gets the issue's folder under it.
+    _cmr_top=$(git -C "$EXPLICIT_WORK_DIR" rev-parse --show-toplevel 2>/dev/null || true)
+    if [[ -n "$_cmr_top" && "$ISSUE_NUMBER" =~ ^[0-9]+$ ]] \
+        && [[ "$(cd "$_cmr_top" && pwd -P)" == "$(cd "$EXPLICIT_WORK_DIR" && pwd -P)" ]]; then
+        _cmr_records_dir=$(records_dir "$ISSUE_NUMBER" "$EXPLICIT_WORK_DIR") || {
+            echo "ERROR: --work-dir ${EXPLICIT_WORK_DIR}: the records lookup refused issue #${ISSUE_NUMBER}'s records folder there (see above)" >&2
+            exit 4
+        }
+        export WORK_PLANS_DIR_OVERRIDE="$_cmr_records_dir"
+    else
+        export WORK_PLANS_DIR_OVERRIDE="${EXPLICIT_WORK_DIR}/.agent/work-plans/issue-${ISSUE_NUMBER}"
+    fi
 elif [[ "$NO_PROGRESS" == true ]]; then
     # --no-progress: ephemeral artifact dir. Findings remain readable
     # for the session but aren't tied to a per-issue directory and won't

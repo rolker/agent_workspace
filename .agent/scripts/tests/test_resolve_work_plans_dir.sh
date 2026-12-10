@@ -343,6 +343,75 @@ test_records_lookup() {
         "$pkg/lib/.agent/work-plans/issue-77" "$out"
 }
 
+# ---- Test: a backport branch's records folder (issue 520) ----
+# records_dir answers issue-<N>/backport-<base-slug>/ on
+# feature/issue-<N>-backport-<base> (case ignored, / in <base> as -), and
+# issue-<N>/ on every other branch; records_issue_dir is the issue's own
+# folder on any branch; progress_append.sh writes into the backport folder
+# and never creates issue-<N>/progress.md there; _bookkeeping.sh's
+# issue-<N>/* pattern covers the subfolder.
+# shellcheck disable=SC1090 # HELPER is fixed above; each case sources it in a subshell
+test_records_backport_dir() {
+    echo "TEST: records_dir on a backport branch (issue 520)"
+
+    local repo out rc
+    repo=$(make_temp_repo "issue-workspace-88-bp" "feature/issue-88-backport-jazzy")
+    out=$( source "${HELPER}" && records_dir 88 "$repo" )
+    assert_eq "records_dir on feature/issue-N-backport-jazzy is issue-N/backport-jazzy" \
+        "$repo/.agent/work-plans/issue-88/backport-jazzy" "$out"
+    out=$( source "${HELPER}" && records_file 88 progress "$repo" )
+    assert_eq "records_file follows it" \
+        "$repo/.agent/work-plans/issue-88/backport-jazzy/progress.md" "$out"
+    out=$( source "${HELPER}" && records_issue_dir 88 "$repo" )
+    assert_eq "records_issue_dir is the issue's own folder on a backport branch" \
+        "$repo/.agent/work-plans/issue-88" "$out"
+
+    git -C "$repo" checkout -q -b Feature/Issue-88-Backport-release/Jazzy
+    out=$( source "${HELPER}" && records_dir 88 "$repo" )
+    assert_eq "case ignored in the branch form, base kept as written, / as -" \
+        "$repo/.agent/work-plans/issue-88/backport-release-Jazzy" "$out"
+
+    git -C "$repo" checkout -q -b feature/issue-88-backport-
+    out=$( source "${HELPER}" && records_dir 88 "$repo" )
+    assert_eq "an empty base is no backport branch" "$repo/.agent/work-plans/issue-88" "$out"
+    git -C "$repo" checkout -q -b feature/issue-88-backports-fix
+    out=$( source "${HELPER}" && records_dir 88 "$repo" )
+    assert_eq "feature/issue-N-backports-... is no backport branch" "$repo/.agent/work-plans/issue-88" "$out"
+    git -C "$repo" checkout -q -b feature/issue-888-backport-jazzy
+    rc=0; out=$( source "${HELPER}" && records_dir 88 "$repo" 2>&1 ) || rc=$?
+    assert_eq "another issue's backport branch: the issue's folder, not a backport folder" \
+        "0:$repo/.agent/work-plans/issue-88" "$rc:$out"
+    git -C "$repo" checkout -q -b feature/issue-88
+    out=$( source "${HELPER}" && records_dir 88 "$repo" )
+    assert_eq "an ordinary issue branch is unchanged" "$repo/.agent/work-plans/issue-88" "$out"
+
+    # The write rule accepts the backport branch, and progress_append.sh
+    # lands in the backport folder.
+    git -C "$repo" checkout -q -b feature/issue-88-backport-jazzy-2
+    git -C "$repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+    rc=0; out=$( source "${HELPER}" && records_path --write "$repo/.agent/work-plans/issue-88/backport-jazzy-2/progress.md" "$repo" 2>&1 ) || rc=$?
+    assert_eq "records_path --write accepts the backport folder on its branch" "0" "$rc"
+    rc=0
+    out=$(cd "$repo" && printf '## Checkpoint\n**Status**: complete\n**When**: 2026-12-10 10:00 -05:00\n**By**: t (m)\n**Decided-by**: owner\n**After**: merge\n**Decision**: proceed\n' \
+        | AGENT_NAME=t AGENT_EMAIL=t@t GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t \
+          bash "${RS_WS}/.agent/scripts/progress_append.sh" 88 2>&1) || rc=$?
+    assert_eq "progress_append.sh on a backport branch (rc)" "0" "$rc"
+    assert_eq "the entry lands in issue-N/backport-<base>/progress.md" "yes" \
+        "$([[ -f "$repo/.agent/work-plans/issue-88/backport-jazzy-2/progress.md" ]] && echo yes || echo no)"
+    assert_eq "issue-N/progress.md is not created on the backport branch" "no" \
+        "$([[ -e "$repo/.agent/work-plans/issue-88/progress.md" ]] && echo yes || echo no)"
+    assert_eq "the commit holds only the backport folder's file" \
+        ".agent/work-plans/issue-88/backport-jazzy-2/progress.md" \
+        "$(git -C "$repo" show --name-only --format= HEAD)"
+
+    # The merge gate's bookkeeping pattern covers the subfolder.
+    local from to
+    from=$(git -C "$repo" rev-parse HEAD~1)
+    to=$(git -C "$repo" rev-parse HEAD)
+    rc=0; out=$( source "${RS_WS}/.agent/scripts/_bookkeeping.sh" && _review_bookkeeping_between "$repo" "$from" "$to" 88 2>&1 ) || rc=$?
+    assert_eq "_bookkeeping.sh's issue-N/* covers issue-N/backport-<base>/progress.md" "0" "$rc"
+}
+
 # ---- Test: the ownership step and the home lookup (issue 726) ----
 # A sandbox workspace (a git repository holding copies of the helper, the
 # registry helpers and the project types, with its own projects.local),
@@ -673,6 +742,7 @@ test_rule2b_refuses_outside_worktree
 test_rule2b_number_boundary
 test_mismatched_env_still_refuses_in_matching_dir
 test_records_lookup
+test_records_backport_dir
 test_records_owner
 test_direct_execution_refused
 

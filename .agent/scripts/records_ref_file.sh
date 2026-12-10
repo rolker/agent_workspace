@@ -6,8 +6,9 @@
 #
 # The command form of records_ref_file (_resolve_work_plans_dir.sh), for a
 # caller that opts in to reading an issue's records from another ref, for
-# example a branch that has no records folder of its own. Nothing in the
-# review loop calls it by default.
+# example a branch that has no records folder of its own. run-issue calls
+# it at the start of a run whose branch has no progress.md of its own,
+# before `dispatch_phase.sh next` (issue 520); no script calls it.
 #
 # The kind defaults to progress. <dir> is the caller's: it makes it with
 # `mktemp -d` (in no git checkout, empty), passes it here, and removes it
@@ -16,16 +17,22 @@
 # stdout, on exit 0, is one line "<source><TAB><path>":
 #   local<TAB><path>            this checkout has the file; nothing fetched
 #   origin/<ref><TAB><copy>     a read-only copy from origin/<ref>, at
-#                               <dir>/.agent/work-plans/issue-<N>/<kind>.md
-# Pass the path on as `dispatch_phase.sh next --progress <path>`,
-# `progress_read.py <path>` or `review_progress.sh round --progress <path>`.
+#                               <dir>/.agent/work-plans/issue-<N>/<kind>.md,
+#                               beside the marker <dir>/.agent/records-ref
+#                               ("issue=<N> repo=<owner/repo|none>
+#                               ref=origin/<ref> commit=<sha>")
+# A copy goes to `dispatch_phase.sh next --read-from <copy>` (which
+# answers action=backport), or to `progress_read.py <path>` or
+# `review_progress.sh round --progress <path>` for a read. A local file is
+# this branch's own timeline: `next` reads it without --read-from.
 #
 # Exit codes:
 #   0  found (stdout as above)
 #   1  usage, or the records gate or issue_repo.sh refused, or origin is
 #      not the repository that owns the issue (a fork), or the file on a
 #      ref is a symbolic link or a submodule: stderr says why
-#   3  the file is on no ref tried: a normal outcome (stderr names the refs)
+#   3  the file is on no ref tried, or GitHub answers that the repository
+#      has no such issue (NOT_FOUND): a normal outcome (stderr says which)
 #   4  origin or GitHub could not be asked: a stop, never "no records"
 #
 # user-tier: inert -- reads only: it fetches origin's default branch and
