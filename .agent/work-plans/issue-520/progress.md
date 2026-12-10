@@ -960,3 +960,21 @@ No pull-request reviews or conversation comments; no check-runs on the head (the
 ### Findings
 
 ### False positives
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-10 08:24 -05:00
+**By**: Claude Code Agent (opus)
+**Verdict**: changes-requested
+
+**PR**: #747 at `70dc10a`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 1 | **Suggestions**: 5
+
+### Findings
+- [ ] (must-fix) The symlink refusal is only in records_ref_file and the merge gate: records_file / records_file.sh (so run-issue step 3's `[[ -f "$PF" ]]`, every reader and writer) follow a backport-<slug> folder linked to its parent, so the source timeline routes the backport while the gate refuses the same path; the PR body says "the lookup" refuses it — `.agent/scripts/_resolve_work_plans_dir.sh:744`
+- [ ] (suggestion) Merge gate's issue parse is greedy: `feature/issue-520-backport-jazzy-issue-42` parses as issue 42 (verified with the sed); match the owning `feature/issue-<N>` form first — `.agent/scripts/merge_pr.sh:865`
+- [ ] (suggestion) A package worktree's owning checkout is picked by an exact `feature/issue-<N>` branch match (issue_checkout_of, merge_pr.sh package lookup), so a package backport branch has no owning checkout; nothing creates one in 2a, so 2b must handle it — `.agent/scripts/_resolve_work_plans_dir.sh:351`
+- [ ] (suggestion) `next --progress ... --read-from` drops the owner/repo of `--issue owner/repo#N` and binds the copy to the --progress checkout's repository; check the named repository matches — `.agent/scripts/dispatch_phase.sh:983`
+- [ ] (suggestion) Lower-casing the base folds `Jazzy` and `jazzy` into one folder (a documented trade-off; reject or encode a case-only clash if it matters) — `.agent/scripts/_resolve_work_plans_dir.sh:707`
+- [ ] (suggestion) Step 3 passes `--project` to `where` but not to `next`; pass the same project option to both — `.claude/skills/run-issue/SKILL.md:421`
