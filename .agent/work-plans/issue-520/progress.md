@@ -1068,3 +1068,52 @@ Refresh the 2b part against main as merged (2a's records_file.sh, records_backpo
 **Plan**: `.agent/work-plans/issue-520/plan.md` at `354d521d`
 
 Part 2b revision after 2a merged (PR 747, marked delivered); 2b's PR says "Closes #520". Re-cited against main (records_backport_sub with the ~ slug, records_dir/records_file, the symlink helper, next --read-from, merge_pr.sh Step 1 at 1161, CI results at 2639-2681). Inputs decided: package worktrees get one owning_branch_of rule (header backport=<base>) used by issue_checkout_of and merge_pr.sh 1028/1593; a closed issue enters the backport route only on the owner's /run-issue N --backport <base> or from a backport branch; a stale branch is left to the owner's answer at the backport stop, backed by backport.sh refusing a source already in the base (next stays gh-free). review-plan's PR-number form stops on a backport PR (no plan of its own). CI rule kept as approved; no owner question, no AGENTS.md change.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-10 15:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #520 — The review loop cannot backport a merged fix to a second branch
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `354d521d`
+**Branch**: `feature/issue-520`
+
+Fifth plan review: part 2b revision after PR 747 merged. Branch is on top of origin/main (c9a0dd8d); citations re-checked there.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR, steps 1-9; large but one kind of work, already split from 2a. |
+| Issue alignment | Needs work | Serves: "Quality of the work and Trust, control and information ..., under `docs/design.md#review-loop-and-timeline` and `docs/design.md#merge-gate`" (both anchors exist). The closed-issue entry as written does not reach the backport step (finding 1). |
+| File targeting | Needs work | Package backport creation path not covered (finding 2). |
+| Consequences | Good | Table covers next rows, owning branch, review-plan, merge_pr Step 1/CI, worktree scripts, ADR-0013. |
+| Principle alignment | Good | owning_branch_of is the simple one-rule fix; tests named per step; design sections named. |
+| ADR compliance | Good | 0013 addendum, 0017 design, 0002 worktree, 0010. |
+| ROS conventions | N/A | Workspace plan. |
+
+Citations checked against main and accurate: `_resolve_work_plans_dir.sh` 356 (issue_checkout_of), 706 records_backport_sub, `merge_pr.sh` 340, 1028, 1161-1167, 1251, 1593, 2162, 2639/2656, 2642/2674, 2647/2681, 2663-2678, `dispatch_phase.sh` 1044-1060, `_worktree_helpers.sh` 446, `progress_read.py` 67, review-plan 159/470, run-issue 342 and 1438-1449, roadmap 68. merge_pr.sh merges with `--merge` (2859), so the "--merge sources only" rule covers this workspace's own merges.
+
+CI rule vs the owner's checkpoint (2026-12-10 06:34): wording matches ("at least one check registered on the target commit and every one succeeded"; backport variants of the --no-wait/ci_wait=never texts; never-registered and timeout tested). The excluded review check-run is already dropped before classification (`_ci_poll_state`, 2324-2333), which settles cost (e). One gap, finding 3.
+
+### Findings
+
+1. **[Issue alignment / must-fix] The closed-issue entry does not reach the backport step.** (a) Step 2 sends only an open issue to the PR probe; "goes on to step 3" on a closed issue skips it, so `next` gets no `--pr` answer for the backport rows (step 4 needs `--pr open|none|draft|merged`). Say the closed-with-`--backport` case runs the PR probe too. (b) Step 1 would create or enter the ordinary `feature/issue-N` worktree; recreated from the default branch after a `--merge`, it carries the merged `issue-N/progress.md`, so step 3 sees an own timeline and never answers `backport`. (c) Both start-task (`worktree_create.sh --backport`, step 1) and `backport.sh` ("Creates the worktree") are said to make the backport worktree. Spell out: with `--backport <base>`, step 1 enters the backport worktree if it exists (the resume; `find_worktree_by_issue` cannot find it, so the resume also needs `--backport`) and otherwise goes straight to the backport step, where `backport.sh` alone creates it; the owner is then asked only which PR (the base is given). The plan's test ("with it, it reaches backport.sh") should exercise that path, not only step 2.
+2. **[File targeting / must-fix] Package backport worktree creation is unspecified.** A package worktree's branches come from the adapter's `worktree_repos` (`worktree_create.sh` 946-972: "this script never decides that itself"), which names the owning entry `feature/issue-N` and siblings `feature/<repo>-issue-N`. Step 2 reads `backport=<base>` from the header, but no step says who renames the owning entry to `feature/issue-N-backport-<base>`, starts it from `origin/<base>`, writes `backport=` and `base=<base>` (they must agree: a project pinned to jazzy has `base=jazzy` without being a backport, which is why `backport=` is needed), or what happens to sibling repositories (none, or left on their ordinary branches). Name it in step 1 and the files table, and test it in `test_backport.sh`'s package case.
+3. **[Principle alignment / must-fix, small] "Every one succeeded" is not what merge_pr.sh's `success` means today.** `_ci_poll_state` (2339-2362) reports `success` when nothing failed and nothing is pending, so a target whose checks all concluded `skipped` or `neutral` (path filters) passes. The approved words say every check succeeded; for a backport, where CI is the only check, an all-skipped run is no check. State in step 7 that the backport rule needs at least one check with conclusion `success` (or the owner's other reading), and test the all-skipped case. If the implementer wants to keep the existing classifier, that is a question for the owner, since it narrows what he approved.
+4. **[Approach / should-fix] A second backport of the same PR to the same base is not caught.** `merge-base --is-ancestor <merge> origin/<base>` only catches a base that merged the source; an earlier backport that already landed (cherry-picks) leaves the merge commit outside the base, so a rerun picks again and ends as a conflict or empty picks. A git-only check is at hand: refuse when `origin/<base>` already has `.agent/work-plans/issue-N/backport-<slug>/` with a `## Backport` entry naming the same Source-PR, or when the backport branch exists on origin. Test it.
+5. **[File targeting / should-fix] The worktree glob can still match a backport directory.** `issue-*-<N>` (`_worktree_helpers.sh` 446) matches `issue-workspace-12-backport-v1-12` (base `v1-12`, issue 12), or another issue's backport whose base ends in `-<N>`. Either exclude `*-backport-*` in the loop or refuse such a base, and test it; the plan's "never matches" holds only for bases not ending in `-<digits>`.
+6. **[Consequences / note] Other literal `feature/issue-$num` tests.** `dispatch_phase.sh` 886 (only when no `base=` is recorded, which a backport worktree always has) and 932 (adapter lines before creation) need no change if finding 2 records `base=`; say so in step 2 so the "three lookups" count is not read as complete by accident. `worktree_create.sh` 989 is behind `--workflow`, which `--backport` refuses.
+
+### Summary
+
+The owning_branch_of rule, the stale-branch handling (owner's answer plus a git-only refusal, next stays gh-free), review-plan's stop and the CI rule are sound and match the owner's checkpoint in wording. Three must-fix items before implementation: the closed-issue entry as written never reaches the backport step, the package creation path is missing, and "succeeded" needs defining against the current classifier. No goal or scope question for the owner, unless the implementer wants skipped checks to count as success (finding 3).
+
+### Recommended Actions
+
+- [ ] Step 5: closed issue with `--backport` runs the PR probe; step 1 with `--backport` enters an existing backport worktree or goes straight to the backport step; one creator of the backport worktree (finding 1).
+- [ ] Step 1/2: package backport creation (owning branch name, start point, `base=` and `backport=`, siblings), with a test (finding 2).
+- [ ] Step 7: define "succeeded" (at least one `success`, all-skipped refused) and test it (finding 3).
+- [ ] backport.sh: refuse an already-landed backport to the same base (finding 4).
+- [ ] Guard the `issue-*-<N>` glob against backport directories (finding 5).
