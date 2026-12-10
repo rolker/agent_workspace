@@ -885,3 +885,21 @@ Narrow check of the six fix commits after round 2 (74d51d4c..9a5df933); cross-mo
 **Decided-by**: host (round 3 approved, 0 must-fix; the one suggestion, no SHA-256 tool, already fails closed, and sha256sum ships with coreutils)
 **After**: publish
 **Decision**: publish
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-10 08:13 -05:00
+**By**: Claude Code Agent (opus)
+**Reviews-read**: none
+
+**PR**: #747 at `813fc09`
+**Sources**: 2 (Local Review (Pre-Push) @ `8e672a4` (covers 813fc09 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No pull-request reviews or conversation comments; no check-runs on the head (the workspace runs no CI on pull requests). Rounds 1 and 2's findings are all ticked; round 3 carries one open suggestion, confirmed against the code: at `_resolve_work_plans_dir.sh:1168,1312` the command substitution inside `${repo:-...}` drops `_wpd_origin_binding`'s exit status, so with no SHA-256 tool the copy is written and exits 0 with `repo=none` (the ERROR line is printed, but the exit says success). Downstream it fails closed (`_wpd_ref_marker_repo_ok` refuses `repo=none`), but the later refusal names the wrong cause ("bound to no repository or origin"). Low impact (sha256sum ships with coreutils), small fix; kept open rather than dismissed.
+
+### Findings
+- [ ] (suggestion, Local Review (Pre-Push) @ `8e672a4`) With no SHA-256 tool the copy callers still write the copy with `repo=none` and exit 0; compute the binding before `_wpd_rrf_copy` and return 4 when it fails, with a test that hides sha256sum/shasum — `.agent/scripts/_resolve_work_plans_dir.sh`
+
+### False positives
