@@ -387,7 +387,10 @@ if [[ -f "$PF" ]]; then
 else
   RD="$(mktemp -d)"   # the host's own; remove it (rm -rf) once the run has routed past it
   RC=0
-  OUT="$(cd "$D" && $WS_ROOT/.agent/scripts/records_ref_file.sh <N> progress --into "$RD")" || RC=$?
+  # records_ref_file.sh reads the checkout it runs in, so it runs in $D;
+  # WS_ROOT made absolute first (the fallback "." would name $D itself).
+  WS_ABS="$(cd "$WS_ROOT" && pwd -P)" || { echo "STOP: $WS_ROOT cannot be entered"; exit 1; }
+  OUT="$(cd "$D" && "$WS_ABS/.agent/scripts/records_ref_file.sh" <N> progress --into "$RD")" || RC=$?
   echo "records_ref_file exit=$RC out=$OUT dir=$RD"
 fi
 ```

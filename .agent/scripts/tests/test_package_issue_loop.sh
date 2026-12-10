@@ -694,6 +694,17 @@ check "step 3's block with no timeline: asks records_ref_file and prints its exi
 check "... and the copy folder is outside every checkout (removed here, as the host does)" \
     "$([[ -d "$rd" && "$rd" != "$SANDBOX"* ]]; echo $?)" "$rd"
 [[ -n "$rd" && -d "$rd" ]] && rm -rf "$rd"
+# With no user tier (WS_ROOT falls back to "."), run from the workspace:
+# the block still reaches records_ref_file.sh, never a relative path looked
+# up inside the issue checkout (exit 127).
+mv "$HOME/.claude/agent-workspace-root" "$HOME/.claude/agent-workspace-root.off"
+out=$(sed -e 's|<ref>|owner/pkg_a#8|g' -e 's|\[--project <project>\]|--project demo|g' -e 's|<type>|project|g' -e 's|<N>|8|g' \
+    "$BLOCKS/2.sh" | (cd "$WS" && bash 2>&1); echo "rc=$?")
+mv "$HOME/.claude/agent-workspace-root.off" "$HOME/.claude/agent-workspace-root"
+rd=$(sed -n 's/^records_ref_file exit=.* dir=//p' <<< "$out")
+check "step 3's block with WS_ROOT=. (no user tier): records_ref_file.sh is found (exit not 127)" \
+    "$([[ "$out" == *"records_ref_file exit="* && "$out" != *"records_ref_file exit=127"* && "$out" != *"No such file"* ]]; echo $?)" "$out"
+[[ -n "$rd" && -d "$rd" ]] && rm -rf "$rd"
 out=$(sed -e 's|<ref>|owner/pkg_a#8|g' -e 's| \[--project <project>\]||g' -e 's|<type>|project|g' -e 's|<N>|8|g' \
     -e 's|<entry-type>|Issue Review|g' "$BLOCKS/3.sh" | (cd "$H" && bash 2>&1); echo "rc=$?")
 check "step 4's block for a package issue with no timeline yet: BEFORE=0" "$([[ "$out" == *"BEFORE=0"$'\n'"rc=0" ]]; echo $?)" "$out"
