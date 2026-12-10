@@ -382,6 +382,12 @@ D=$(newdir)
 printf '%s\n' "${nf_issue/acme\/lib/ACME\/Lib}" > "$GH_STUB_JSON"
 GH_STUB_EXIT=1 run_rrf "$D" 20 progress
 check "issue-level NOT_FOUND, repository named in another case: exit 3" [ "$RC" = 3 ]
+for gexit in 0 2; do
+    D=$(newdir)
+    printf '%s\n' "$nf_issue" > "$GH_STUB_JSON"
+    GH_STUB_EXIT=$gexit run_rrf "$D" 20 progress
+    check "the issue-level NOT_FOUND body with gh exit $gexit (not 1): exit 4, not 3" [ "$RC" = 4 ]
+done
 for shape in \
     '{"data":{"repository":null},"errors":[{"type":"NOT_FOUND","path":["repository"],"message":"Could not resolve to a Repository"}]}' \
     '{"data":{"repository":{"nameWithOwner":"acme/other","issue":null}},"errors":[{"type":"NOT_FOUND","path":["repository","issue"]}]}' \
@@ -389,6 +395,7 @@ for shape in \
     '{"data":{"repository":{"nameWithOwner":"acme/lib","issue":null}},"errors":[{"type":"NOT_FOUND","path":["repository","issue"]},{"type":"RATE_LIMITED","path":null}]}' \
     '{"data":{"repository":{"nameWithOwner":"acme/lib","issue":null}},"errors":[{"type":"FORBIDDEN","path":["repository","issue"]}]}' \
     '{"data":{"repository":{"nameWithOwner":"acme/lib","issue":null}},"errors":[]}' \
+    '{"data":{"repository":{"nameWithOwner":"acme/lib"}},"errors":[{"type":"NOT_FOUND","path":["repository","issue"]}]}' \
     '' 'not json'; do
     D=$(newdir)
     printf '%s\n' "$shape" > "$GH_STUB_JSON"

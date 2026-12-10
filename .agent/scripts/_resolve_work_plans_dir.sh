@@ -1086,10 +1086,11 @@ _wpd_records_ref_file() {
     # asked about (nameWithOwner equal to it, case ignored) and every error
     # is the issue-level NOT_FOUND (type NOT_FOUND, path
     # ["repository","issue"]), as for a number that is a pull request or
-    # was never used. gh prints that body and exits 1. A repository-level
-    # NOT_FOUND, any other error, or an answer that is not that JSON stays
-    # exit 4 below.
-    if printf '%s' "$json" | REPO="$repo" python3 -I -c '
+    # was never used. gh prints that body and exits 1, and only that is
+    # read so: gh exiting otherwise, an answer with no "issue" key (null
+    # only when GitHub writes it), a repository-level NOT_FOUND, any other
+    # error, or an answer that is not that JSON stays exit 4 below.
+    if [ "$grc" -eq 1 ] && printf '%s' "$json" | REPO="$repo" python3 -I -c '
 import json, os, sys
 try:
     doc = json.loads(sys.stdin.read())
@@ -1102,7 +1103,7 @@ data = doc.get("data")
 if not isinstance(errs, list) or not errs or not isinstance(data, dict):
     sys.exit(1)
 repo_obj = data.get("repository")
-if not isinstance(repo_obj, dict) or repo_obj.get("issue") is not None:
+if not isinstance(repo_obj, dict) or "issue" not in repo_obj or repo_obj["issue"] is not None:
     sys.exit(1)
 name = repo_obj.get("nameWithOwner")
 if not isinstance(name, str) or name.lower() != os.environ["REPO"].lower():
