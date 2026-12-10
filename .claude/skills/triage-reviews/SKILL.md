@@ -87,12 +87,16 @@ CURRENT_BRANCH=$(git branch --show-current)
 If they don't match:
 
 1. Extract the issue number from the PR branch name (patterns:
-   `feature/issue-<N>` or `feature/ISSUE-<N>-<description>`).
-2. Auto-enter the worktree:
+   `feature/issue-<N>` or `feature/ISSUE-<N>-<description>`). A backport
+   branch, `feature/issue-<N>-backport-<base>` (issue 520), also gives
+   `<base>`: everything after `-backport-`, as the branch spells it.
+2. Auto-enter the worktree (for a backport branch add `--backport <base>`:
+   without it the lookup skips backport worktrees and finds the issue's
+   ordinary one, or none):
    ```bash
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
-   source $WS_ROOT/.agent/scripts/worktree_enter.sh --issue <N> --type workspace
-   # or: source $WS_ROOT/.agent/scripts/worktree_enter.sh --issue <N> --type project
+   source $WS_ROOT/.agent/scripts/worktree_enter.sh --issue <N> --type workspace [--backport <base>]
+   # or: source $WS_ROOT/.agent/scripts/worktree_enter.sh --issue <N> --type project [--backport <base>]
    ```
 3. After entering, verify the branch now matches. If it still doesn't (worktree
    doesn't exist or branch mismatch), stop and inform the user with instructions

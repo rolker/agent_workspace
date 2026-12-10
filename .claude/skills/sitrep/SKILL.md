@@ -794,22 +794,25 @@ for w in json.load(sys.stdin).get("worktrees", []):
     [ -z "$src" ] || [ "$src" = none ] || [ "$prs_ok" != yes ] || jq -r \
         ".[] | select(.isCrossRepository | not)
             | select(.headRefName == \"feature/issue-$n\"
+                or (.headRefName | ascii_downcase | startswith(\"feature/issue-$n-backport-\"))
                 or ([(.closingIssuesReferences // [])[] | select(.repository != null)
                     | select((.repository.owner.login + \"/\" + .repository.name | ascii_downcase) == (\"$src\" | ascii_downcase)) | .number] | index($n)))
-            | \"pull_request\t\(.number)\t\(.title)\t\(if .isDraft then \"draft\" else \"ready\" end)\"" <<< "$prs"
+            | \"pull_request\t\(.number)\t\(.title)\t\(if .isDraft then \"draft\" else \"ready\" end)\(if (.headRefName | ascii_downcase | startswith(\"feature/issue-$n-backport-\")) then \"\tbackport \" + .headRefName[(\"feature/issue-$n-backport-\" | length):] else \"\" end)\"" <<< "$prs"
 done
 ```
 
 A `branch` row is in-flight work for that line, in one of the root's own
 worktrees; a `pull_request` row is its open pull request (ready or
-draft), from the list step 3 printed for the root's pull-request source.
+draft; a fifth field `backport <base>` marks a backport of the issue to
+the second branch `<base>`, from `feature/issue-<N>-backport-<base>`:
+report it as "backport to `<base>`", in flight for the same line), from the list step 3 printed for the root's pull-request source.
 With no pull-request source the title is "unknown (no repository to read
 it from)" and no pull request is looked up; with no list from step 3,
 `pull_requests=not looked up (no list from step 3)` says so. A pull request with no closing
 references (`null` or empty), or a reference without its repository, is
 matched by its branch name only. Matching is by the issue number
 only, through `feature/issue-<N>` worktrees and pull requests that close
-`#<N>` or come from that branch. When no branch or pull request
+`#<N>` or come from that branch or a backport branch of it. When no branch or pull request
 matches an issue it looked up, nothing in flight on this machine
 advances it, and the report says that rather than pick other work. When
 the line names no issue of this repository, or the branches or the pull

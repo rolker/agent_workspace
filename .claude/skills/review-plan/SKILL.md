@@ -140,6 +140,13 @@ gh pr view <N> -R "github.com/$_REPO" --json files --jq '.files[].path | select(
 gh pr view <N> -R "github.com/$_REPO" --json closingIssuesReferences --jq '.closingIssuesReferences[].number'
 ```
 
+**A backport pull request stops here.** When `headRefName` is a backport
+branch, `feature/issue-<issue>-backport-<base>` (issue 520), stop and say:
+a backport carries no plan of its own (its `issue-<issue>/plan.md` at the
+head is `<base>`'s file or none); the plan it carries out is the source
+pull request's, reviewed with `--issue <issue>` from a checkout of the
+source branch. Nothing is read or written.
+
 The PR body is a snapshot of the plan, copied once when the PR was opened;
 later edits to the plan file never reach it. Never review the body, or a PR
 comment, as the plan: read the plan file at the PR's head commit. From the
