@@ -388,7 +388,7 @@ while IFS= read -r w; do
     f=""
     while IFS= read -r d; do
         # The records lookup names the file (a backport branch keeps its
-        # own, issue-<N>/backport-<base>/progress.md); never a built path.
+        # own, issue-<N>/backport-<slug>/progress.md); never a built path.
         [ -n "$d" ] || continue
         rf="$("$WS_ROOT/.agent/scripts/records_file.sh" "$issue" progress "$d" 2>/dev/null)" || continue
         [ -f "$rf" ] && { f="$rf"; break; }

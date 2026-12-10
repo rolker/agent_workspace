@@ -1409,8 +1409,9 @@ base also needs) has no records folder of its own. Step 3 reads the merged
 timeline from origin before `next` (`records_ref_file.sh`), and `next
 --read-from <copy>` answers `action=backport` instead of `review-issue`.
 A backport branch, `feature/issue-<N>-backport-<base>`, keeps its own
-timeline in `<worktree>/.agent/work-plans/issue-<N>/backport-<base>/progress.md`
-(the records lookup's answer there), so it never collides with the
+timeline in `<worktree>/.agent/work-plans/issue-<N>/backport-<slug>/progress.md`
+(the records lookup's answer there; `<slug>` is `<base>` in lower case
+with each `/` written `~`), so it never collides with the
 source's `issue-<N>/progress.md` when one branch merges into the other.
 The step that makes the backport (its worktree, the picks, its pull
 request) is the last part of issue 520 and is not here yet: until then

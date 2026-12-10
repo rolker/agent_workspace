@@ -164,7 +164,7 @@ sides by head SHA. The timeline is the one step 7 persists to, the PR
 worktree's file as the records lookup names it (`records_file.sh`:
 `<worktree>/.agent/work-plans/issue-<issue>/progress.md`, or on a backport branch
 `feature/issue-<issue>-backport-<base>` its own
-`issue-<issue>/backport-<base>/progress.md`), never a path built by hand
+`issue-<issue>/backport-<slug>/progress.md`), never a path built by hand
 and never the main checkout's, which does not carry an in-flight branch's
 timeline:
 
@@ -200,7 +200,7 @@ setting names (in a checkout of the project root's own repository) — the
 merge gate's shared rule (`_bookkeeping.sh`). So the loop's own `## Checkpoint` / review commits no
 longer age a review out. The issue number comes from the canonical
 `--progress` path (one ending `/.agent/work-plans/issue-<N>/progress.md` or
-`/.agent/work-plans/issue-<N>/backport-<base>/progress.md`, the shapes
+`/.agent/work-plans/issue-<N>/backport-<slug>/progress.md`, the shapes
 `records_file.sh` prints); the file may be stored outside the target repository. Nothing is fetched.
 
 Each retained local finding includes its original `sha`, `covers_head: true`,

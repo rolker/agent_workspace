@@ -14,7 +14,7 @@
 # the issue's progress.md where the records lookup (records_file in
 # _resolve_work_plans_dir.sh) puts it, today
 # <repo-root>/.agent/work-plans/issue-<N>/progress.md, on a backport branch
-# (feature/issue-<N>-backport-<base>) issue-<N>/backport-<base>/progress.md
+# (feature/issue-<N>-backport-<base>) issue-<N>/backport-<slug>/progress.md
 # (issue 520), (creating the file with
 # frontmatter, and the heading from --title, if absent), then stages and
 # commits ONLY that file as the agent identity with the fixed message

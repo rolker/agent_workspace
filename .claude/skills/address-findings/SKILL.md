@@ -80,7 +80,7 @@ Resolve `<N>` from `--issue` or the worktree (`$WORKTREE_ISSUE`, else the
 in the issue's worktree (`records_file.sh <N> progress`:
 `<worktree>/.agent/work-plans/issue-<N>/progress.md`, or on a backport branch
 `feature/issue-<N>-backport-<base>` its own
-`issue-<N>/backport-<base>/progress.md`); never build the path by hand. If
+`issue-<N>/backport-<slug>/progress.md`); never build the path by hand. If
 it doesn't exist, stop with an error — there's no review to address.
 
 ### 2. Read the latest review entry

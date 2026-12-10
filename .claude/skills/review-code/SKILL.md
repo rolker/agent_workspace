@@ -773,7 +773,7 @@ script decides which of these happens, in this order:
   worktree's `progress.md`, where the records lookup names it
   (`records_file.sh <N> progress`: `<worktree>/.agent/work-plans/issue-<N>/progress.md`,
   or on a backport branch `feature/issue-<N>-backport-<base>` its own
-  `issue-<N>/backport-<base>/progress.md`), is created if
+  `issue-<N>/backport-<slug>/progress.md`), is created if
   absent, the entry is appended inline, and `git add` + `git commit` run
   there. It refuses first (exit 4, the same refusal as strict) when the
   current checkout is not issue `<N>`'s: a main checkout on its default

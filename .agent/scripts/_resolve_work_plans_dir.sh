@@ -975,7 +975,7 @@ _wpd_records_ref_file() {
     fi
 
     # 1. This checkout's own timeline (records_file: on a backport branch,
-    # its backport-<base> folder) has the file: nothing is fetched.
+    # its backport-<slug> folder) has the file: nothing is fetched.
     local_path=$(records_file "$issue" "$kind" "$from") || return 1
     if [ -f "$local_path" ]; then
         printf 'local\t%s\n' "$local_path"

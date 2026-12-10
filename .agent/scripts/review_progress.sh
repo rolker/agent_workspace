@@ -321,7 +321,7 @@ _persist_impl() {
         }
         # progress_append.sh only writes records_dir's folder,
         # <repo-root>/.agent/work-plans/issue-<N>/ (on a backport branch its
-        # backport-<base>/ subfolder),
+        # backport-<slug>/ subfolder),
         # so the resolved directory must be exactly that shape inside some
         # repo (true for rules 2/2b; a WORK_PLANS_DIR_OVERRIDE may point
         # anywhere). Refuse rather than silently write elsewhere and claim
@@ -338,7 +338,7 @@ _persist_impl() {
         expected=""
         [[ -n "$root" ]] && expected=$(records_dir "$issue" "$root" 2>/dev/null)
         if [[ -z "$root" || -z "$expected" || "$(realpath -m "$dir")" != "$(realpath -m "$expected")" ]]; then
-            echo "error: progress persistence aborted (strict mode): resolved work-plans dir '$dir' is not the records folder the records lookup names for issue $issue in its checkout (${expected:-<repo-root>/.agent/work-plans/issue-$issue}; on a backport branch its issue-$issue/backport-<base> folder), which is the only target progress_append.sh writes (WORK_PLANS_DIR_OVERRIDE set?)" >&2
+            echo "error: progress persistence aborted (strict mode): resolved work-plans dir '$dir' is not the records folder the records lookup names for issue $issue in its checkout (${expected:-<repo-root>/.agent/work-plans/issue-$issue}; on a backport branch its issue-$issue/backport-<slug> folder), which is the only target progress_append.sh writes (WORK_PLANS_DIR_OVERRIDE set?)" >&2
             exit 4
         fi
         local args=(-C "$root" "$issue")
@@ -506,7 +506,7 @@ def coverage(sha):
         return ("exact", "")
     if sha not in coverage_cache:
         if not issue:
-            coverage_cache[sha] = ("unverifiable", "--progress is not a .agent/work-plans/issue-<N>/progress.md (or issue-<N>/backport-<base>/progress.md) path, so only an exact head-SHA match counts")
+            coverage_cache[sha] = ("unverifiable", "--progress is not a .agent/work-plans/issue-<N>/progress.md (or issue-<N>/backport-<slug>/progress.md) path, so only an exact head-SHA match counts")
         else:
             try:
                 r = subprocess.run(

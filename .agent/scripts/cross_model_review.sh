@@ -736,7 +736,7 @@ elif [[ -n "$EXPLICIT_WORK_DIR" ]]; then
     EXPLICIT_WORK_DIR=$(cd "$EXPLICIT_WORK_DIR" && pwd)
     # A checkout's top (the documented use, a worktree): the records lookup
     # (records_dir) names the folder, the issue's own or on a backport
-    # branch its backport-<base> subfolder (issue 520). Any other folder
+    # branch its backport-<slug> subfolder (issue 520). Any other folder
     # (no checkout of its own) gets the issue's folder under it.
     _cmr_top=$(git -C "$EXPLICIT_WORK_DIR" rev-parse --show-toplevel 2>/dev/null || true)
     if [[ -n "$_cmr_top" && "$ISSUE_NUMBER" =~ ^[0-9]+$ ]] \
