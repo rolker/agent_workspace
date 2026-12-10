@@ -1115,7 +1115,7 @@ _wpd_records_ref_file() {
     # (exit 5, which happens exactly when gh must tell which repository
     # this is, as for a fork origin with an upstream remote) or timing out:
     # nothing is read, since origin may be a fork (exit 4).
-    local repo="" irc=0 ierr="" errf oslug=""
+    local repo="" irc=0 ierr="" errf oslug="" bind=""
     local -a ibound=()
     command -v timeout >/dev/null 2>&1 && ibound=(timeout -k 5 "$(wt_fetch_limit)")
     errf=$(mktemp) || return 1
@@ -1165,7 +1165,9 @@ _wpd_records_ref_file() {
     local hf=0
     _wpd_rrf_has_file "$top" "$defsha" "$rel" "$def" || hf=$?
     case "$hf" in
-        0) _wpd_rrf_copy "$top" "$def" "$defsha" "$rel" "$issue" "$into" "${repo:-$(_wpd_origin_binding "$top")}"; return ;;
+        0)
+            bind=$(_wpd_rrf_binding "$top" "$repo") || return 4
+            _wpd_rrf_copy "$top" "$def" "$defsha" "$rel" "$issue" "$into" "$bind"; return ;;
         2) return 1 ;;
         4) return 4 ;;
     esac
@@ -1309,7 +1311,9 @@ if best:
     hf=0
     _wpd_rrf_has_file "$top" "$basesha" "$rel" "$base" || hf=$?
     case "$hf" in
-        0) _wpd_rrf_copy "$top" "$base" "$basesha" "$rel" "$issue" "$into" "${repo:-$(_wpd_origin_binding "$top")}"; return ;;
+        0)
+            bind=$(_wpd_rrf_binding "$top" "$repo") || return 4
+            _wpd_rrf_copy "$top" "$base" "$basesha" "$rel" "$issue" "$into" "$bind"; return ;;
         2) return 1 ;;
         4) return 4 ;;
     esac
@@ -1335,6 +1339,24 @@ _wpd_rrf_fetch() {
         echo "ERROR: records_ref_file: origin's branch '$branch' moved while it was read (commit $sha is no longer on it); try again." >&2
         return 1
     fi
+}
+
+# The repo= binding a copy's marker carries: <repo> (the repository
+# issue_repo.sh named) when given, else origin's binding
+# (_wpd_origin_binding). Returns 1, with the missing tool named on stderr,
+# when origin's URL cannot be hashed, so the caller writes nothing rather
+# than a copy bound to "none".
+_wpd_rrf_binding() {
+    local top="$1" repo="$2" bind
+    if [ -n "$repo" ]; then
+        printf '%s\n' "$repo"
+        return 0
+    fi
+    bind=$(_wpd_origin_binding "$top") || {
+        echo "ERROR: records_ref_file: the copy was not written, since its marker could not be bound to origin (install sha256sum or shasum)." >&2
+        return 1
+    }
+    printf '%s\n' "$bind"
 }
 
 # Write the copy at <into>/<rel> from commit <sha> of origin/<ref>,

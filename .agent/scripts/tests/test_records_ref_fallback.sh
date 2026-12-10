@@ -276,6 +276,30 @@ PLAIN_BIND="origin-$(printf '%s' "$(git -C "$WK2" remote get-url origin)" | sha2
 check "no GitHub repository: the marker binds the copy to origin (repo=origin-<SHA-256 of its URL>)" grep -q "^issue=10 repo=$PLAIN_BIND ref=origin/main commit=" "$D/.agent/records-ref"
 PLAIN_COPY="$D/.agent/work-plans/issue-10/progress.md"
 
+echo "TEST: no SHA-256 tool: exit 4, nothing written (not a copy bound to none)"
+# A PATH of links to every command on PATH but sha256sum and shasum.
+NOSHA="$T/nosha-bin"
+mkdir -p "$NOSHA"
+IFS=: read -ra _pdirs <<< "$PATH"
+for _pd in "${_pdirs[@]}"; do
+    [ -d "$_pd" ] || continue
+    for _f in "$_pd"/*; do
+        _n="${_f##*/}"
+        case "$_n" in sha256sum|shasum) continue ;; esac
+        [ -x "$_f" ] && [ ! -e "$NOSHA/$_n" ] && ln -s "$_f" "$NOSHA/$_n"
+    done
+done
+check "fixture: no SHA-256 tool on the reduced PATH" \
+    bash -c 'PATH="$1"; ! command -v sha256sum && ! command -v shasum' _ "$NOSHA"
+D=$(newdir)
+RC=0
+OUT=$(cd "$WK2" && PATH="$NOSHA" && source "$HELPER" && records_ref_file 10 progress --into "$D" 2>"$T/err") || RC=$?
+ERR=$(cat "$T/err")
+check "no SHA-256 tool: exit 4" [ "$RC" = 4 ]
+check "no SHA-256 tool: names the missing tools" grep -q "sha256sum nor shasum" <<<"$ERR"
+check "no SHA-256 tool: prints nothing on stdout" [ -z "$OUT" ]
+check "no SHA-256 tool: writes nothing (no copy, no marker)" [ ! -e "$D/.agent" ]
+
 # ---- a package worktree whose issue checkout's origin is a fork ----
 echo "TEST: origin is a fork of the repository that owns the issue"
 FORK="$T/fake_remotes/github.com/fork/lib.git"
