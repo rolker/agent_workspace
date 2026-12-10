@@ -476,7 +476,7 @@ check "next without --backport, no ordinary worktree: no backport worktree is re
     "$([[ "$out" != "action=review-code"* && "$out" != "action=checkpoint:merge"* ]]; echo $?)" "$out"
 
 # ------------------------------------------- more sources and bases
-echo "TEST: a source with a merge commit, an odd records name, a refused pick, a failed write, bases differing in case"
+echo "TEST: a source with a merge commit, a merge that changed code, an odd records name, a refused pick, a failed write, bases differing in case"
 g checkout -q rolling
 # #48: its branch merges a side branch, with a change made in the merge.
 g checkout -q -b feature/issue-12-mrg rolling
@@ -495,15 +495,38 @@ printf 'odd\n' > "$SC/odd.txt"; printf 'n\n' > "$SC/$REC/notes-ü.md"; commit "c
 g checkout -q rolling
 g merge -q --no-ff -m "Merge pull request #49 from acme/feature/issue-12-odd" feature/issue-12-odd
 M49="$(git -C "$SC" rev-parse HEAD)"
-for b in mrgbase oddbase lockbase failbase Release release; do g branch "$b" main; done
-g push -q origin rolling mrgbase oddbase lockbase failbase Release release
+# #50: merged locally, with code added in the merge commit itself.
+g checkout -q -b feature/issue-12-evil rolling
+printf 'e\n' > "$SC/e.txt"; commit "code: e"
+g checkout -q rolling
+g merge -q --no-ff --no-commit feature/issue-12-evil
+printf 'evil\n' > "$SC/evil.txt"; commit "Merge pull request #50 from acme/feature/issue-12-evil"
+M50="$(git -C "$SC" rev-parse HEAD)"
+# #51: merged locally, the merge changing only issue 12's records.
+g checkout -q -b feature/issue-12-recm rolling
+printf 'r\n' > "$SC/r.txt"; commit "code: r"
+g checkout -q rolling
+g merge -q --no-ff --no-commit feature/issue-12-recm
+printf 'merge note\n' > "$SC/$REC/merge-note.md"; commit "Merge pull request #51 from acme/feature/issue-12-recm"
+M51="$(git -C "$SC" rev-parse HEAD)"
+for b in mrgbase oddbase lockbase failbase Release release evilbase recmbase; do g branch "$b" main; done
+g push -q origin rolling mrgbase oddbase lockbase failbase Release release evilbase recmbase
 git -C "$WS" fetch -q origin 2>/dev/null
 prjson 48 MERGED "$M48" rolling feature/issue-12-mrg
 prjson 49 MERGED "$M49" rolling feature/issue-12-odd
+prjson 50 MERGED "$M50" rolling feature/issue-12-evil
+prjson 51 MERGED "$M51" rolling feature/issue-12-recm
 
 bp --issue 12 --pr 48 --base mrgbase --type workspace --no-push
 check "a source whose branch holds a merge commit of its own: refused, nothing made" \
     "$([[ "$RC" -eq 1 && "$OUT" == *"holds merge commit(s) of its own"* && ! -d "$WTB/issue-ws-12-backport-mrgbase" ]]; echo $?)" "$OUT"
+
+bp --issue 12 --pr 50 --base evilbase --type workspace --no-push
+check "a merge commit that changed code itself: refused, nothing made" \
+    "$([[ "$RC" -eq 1 && "$OUT" == *"changed code itself"* && ! -d "$WTB/issue-ws-12-backport-evilbase" ]]; echo $?)" "$OUT"
+bp --issue 12 --pr 51 --base recmbase --type workspace --no-push
+check "a merge commit that changed only the issue's records: backported, its code carried" \
+    "$([[ "$RC" -eq 0 && -f "$WTB/issue-ws-12-backport-recmbase/r.txt" ]]; echo $?)" "$OUT"
 
 bp --issue 12 --pr 49 --base oddbase --type workspace --no-push
 OB="$WTB/issue-ws-12-backport-oddbase"

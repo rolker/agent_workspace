@@ -22,9 +22,12 @@
 #     (squash or rebase merges go through the normal review instead);
 #   - its merge commit (or its whole head) is already in origin/<base>:
 #     nothing to carry;
-#   - its branch holds a merge commit of its own (a merge into it): a change
-#     made in that merge (a conflict resolution) is not carried by picking
-#     the other commits, so it goes through the normal review instead;
+#   - its branch holds a merge commit of its own (a merge into it), or its
+#     merge commit changed code itself (its tree differs, outside the
+#     issue's records folder, from `git merge-tree --write-tree` of its two
+#     parents: a local merge whose conflicts were resolved by hand): a
+#     change made in a merge is not carried by picking the other commits,
+#     so it goes through the normal review instead;
 #   - <M> was backported to <base> already: origin/<base> holds
 #     issue-<N>/backport-<slug>/progress.md with a `## Backport` whose
 #     **Source-PR** is #<M> (git only; another pull request of the same
@@ -251,6 +254,21 @@ BASE_SHA="$(git -C "$REPO" rev-parse "origin/$BASE")"
 mapfile -t SRC_MERGES < <(git -C "$REPO" rev-list --merges "$MERGE_SHA^1..$MERGE_SHA^2")
 if [[ "${#SRC_MERGES[@]}" -gt 0 ]]; then
     refuse "pull request #$SRC_PR's branch holds merge commit(s) of its own (${SRC_MERGES[*]:0:3}); a change made in a merge commit (a conflict resolution) is not carried by picking the other commits, so it is not backported here; it goes through the normal review instead"
+fi
+# The merge commit itself can carry a change of its own too (a merge made
+# locally, its conflicts resolved or code added in it): the picks replay
+# only its second parent's commits. Its tree is compared with the tree git
+# merges the two parents to, outside the issue's records folder (a
+# resolution there is dropped from every pick anyway); a difference is
+# refused.
+# (merge-tree exits 1 when the parents conflict; its first line is the
+# tree all the same, conflict markers included, and those differ.)
+_MT_TREE="$(git -C "$REPO" merge-tree --write-tree "$MERGE_SHA^1" "$MERGE_SHA^2" 2>"$TMP/mt.err" | head -n1)"
+if [[ ! "$_MT_TREE" =~ ^[0-9a-f]{40,64}$ ]]; then
+    refuse "git could not merge the parents of ${MERGE_SHA:0:12} to check it (git merge-tree --write-tree, git 2.38 or later: $(head -c 300 "$TMP/mt.err" | tr '\n' ' ')); nothing was made"
+fi
+if ! git -C "$REPO" diff --quiet "$_MT_TREE" "$MERGE_SHA" -- . ":(exclude)$REC_DIR"; then
+    refuse "pull request #$SRC_PR's merge commit ${MERGE_SHA:0:12} changed code itself (a conflict resolution or a change made in the merge: its tree differs from the merge of its two parents outside $REC_DIR); picking the branch's commits would leave that change out, so it is not backported here; it goes through the normal review instead"
 fi
 mapfile -t SOURCE < <(git -C "$REPO" rev-list --reverse --no-merges "$MERGE_SHA^1..$MERGE_SHA^2")
 [[ "${#SOURCE[@]}" -gt 0 ]] || refuse "pull request #$SRC_PR has no commits of its own to pick"
