@@ -17,7 +17,7 @@
 #
 # The last part is a static test over .agent/scripts/*.sh: every script
 # that commits a work-plans path calls records_path --write, and those
-# scripts are exactly progress_append.sh
+# scripts are exactly backport.sh (issue 520), progress_append.sh
 # and review_progress.sh. How it finds a committing writer is pinned in
 # the comment above find_writers, and a planted writer proves it.
 #
@@ -456,8 +456,10 @@ for path in sorted(glob.glob(os.path.join(sys.argv[1], "*.sh"))):
 PY
 }
 real=$(find_writers "$REAL_AGENT/scripts")
-check "the committing writers are exactly progress_append.sh and review_progress.sh" \
-    "$([[ "$(cut -f1 <<< "$real" | tr '\n' ' ')" == "progress_append.sh review_progress.sh " ]]; echo $?)" "$real"
+# backport.sh (issue 520) commits the backport folder again after a
+# start-over, through records_path --write on that folder's progress.md.
+check "the committing writers are exactly backport.sh, progress_append.sh and review_progress.sh" \
+    "$([[ "$(cut -f1 <<< "$real" | tr '\n' ' ')" == "backport.sh progress_append.sh review_progress.sh " ]]; echo $?)" "$real"
 check "each of them states --write" "$([[ -n "$real" && "$(cut -f2 <<< "$real" | sort -u)" == 1 ]]; echo $?)" "$real"
 
 # The detector on planted scripts: it must catch a writer without the flag

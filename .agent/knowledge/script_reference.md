@@ -34,6 +34,7 @@ Scripts marked **(source)** must be sourced; the others are run.
 | `.agent/scripts/agent_status.sh` | Set, show or clear this terminal's two status lines (the work, and its state) for the optional status line |
 | `.agent/scripts/background_checks.sh` | The background-check runner: runs each root's switched-on checks unattended and writes one result file per root |
 | `.agent/scripts/background_checks_timer.sh` | Install, check or remove the systemd user timer that runs background_checks.sh run once a night |
+| `.agent/scripts/backport.sh` | Carry an issue's merged fix to a second branch of the same repository: worktree, picks, ## Backport entry, pull request (issue 520) |
 | `.agent/scripts/bootstrap.sh` | Install the system-level prerequisites of the agent workspace on a fresh machine (needs sudo) |
 | `.agent/scripts/build.sh` | Build the project through the project-type adapter's build verb (a dispatch shim) |
 | `.agent/scripts/capture.sh` | Append one thought to this machine's inbox as a single line (issue 386) |
