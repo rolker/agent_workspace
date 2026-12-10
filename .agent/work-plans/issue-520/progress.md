@@ -833,3 +833,30 @@ All three round-1 must-fix findings and the seven suggestions are fixed as the f
 **Decision**: address
 
 Address suggestions 1 (origin hash from the URL as written: relative URLs, tokens, hash format), 2 (records_ref_file treats a symlinked backport folder as the branch's own timeline), 5 (repo=NONE passes a case-sensitive check), 6 (temp folder left when cd fails). Suggestion 4 (a stale branch of an open issue offered a backport): fix if cheap, else record why the "start as new work here" choice covers it. Suggestion 3 (a closed issue stops at run-issue step 2 before the backport check) is input for 2b's plan: note it in the plan's 2b section, no code in 2a.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-10 08:07 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-520 at `9a5df933`
+**Addressed**: Local Review (Pre-Push) at `08c9a968` (2026-12-10 07:54 -05:00)
+**Commits**: 74d51d4c, c73a5e54, 9bcadf58, 656e275f, 401c0a4a, 9a5df933
+
+As the checkpoint of 2026-12-10 07:55 asked: suggestions 1, 2, 5 and 6 fixed, each with a test that fails on the old code (checked by running the suites against the previous helper and SKILL.md: 4, 4 and 2 failures); 4 answered in the stop's text, its code check deferred; 3 written into the plan's 2b section only.
+
+### Actions
+- [x] Origin binding: origin's URL with the userinfo of a `<scheme>://` URL dropped and a local path made absolute against the checkout's top folder, hashed with SHA-256 (sha256sum, else shasum -a 256) whatever the repository's object format — `.agent/scripts/_resolve_work_plans_dir.sh` (`_wpd_origin_url_key`, `_wpd_sha256`, `_wpd_origin_binding`); tests in `test_resolve_work_plans_dir.sh` (`test_origin_binding`), expectations updated in `test_dispatch_phase.sh` and `test_records_ref_fallback.sh`
+- [x] records_ref_file step 1 refuses (exit 1) a local timeline reached through a symlink on its path from the checkout's top (a backport folder linked to `.`, or a linked progress.md), as the merge gate does — `.agent/scripts/_resolve_work_plans_dir.sh` (`_wpd_link_on_way`); tests in `test_records_ref_fallback.sh`
+- [x] Step 3 of run-issue makes WS_ROOT absolute before `mktemp -d`, so a stop there leaves no folder behind — `.claude/skills/run-issue/SKILL.md`; test in `test_package_issue_loop.sh`
+- [x] `repo=none` is compared without regard to case, so `repo=NONE` with no origin is refused — `.agent/scripts/_resolve_work_plans_dir.sh` (`_wpd_ref_marker_repo_ok`); test in `test_dispatch_phase.sh`
+- [x] A stale or earlier-cut branch offered a backport — `.agent/scripts/dispatch_phase.sh:1044` (deferred: the backport stop in run-issue now says `next` cannot tell a branch for another base from one cut before the merge and asks the owner, whose "start as new work here" covers a later part or a stale branch; checking the branch's own base needs that base, which `next` cannot know without gh)
+- [x] A closed issue ends run-issue at step 2 before the backport check — `.agent/work-plans/issue-520/plan.md` step 11 (text only, input for 2b's plan; no code in 2a)
+
+### Suites run
+- test_resolve_work_plans_dir.sh: === Results: 137 passed, 0 failed ===
+- test_records_ref_fallback.sh: === Results: 167 passed, 0 failed ===
+- test_dispatch_phase.sh: test_dispatch_phase: 272 passed, 0 failed
+- test_package_issue_loop.sh: test_package_issue_loop: 246 passed, 0 failed
+- test_skill_paths.sh: test_skill_paths: 321 passed, 0 failed
+- the other suites naming `_resolve_work_plans_dir.sh`: test_cross_model_review 891/0, test_records_sandbox 146/0, test_merge_pr_skill 294/0, test_gh_create_pr PASS 131 FAIL 0, test_project_file 954/0, test_worktree_create PASS 135 FAIL 0, test_merge_pr_gate 263/0, test_merge_pr 187/0, test_ros2_colcon 1924/0/0 skipped, test_records_write_gate 68/0
