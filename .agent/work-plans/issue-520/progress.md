@@ -1480,3 +1480,23 @@ None.
 - [x] (suggestion) `resumable` treats a failed `git status` as clean (`2>/dev/null` with an emptiness test) before a restart's `reset --hard`; fail closed when status errors — `.agent/scripts/backport.sh:351`
 - [x] (suggestion) Resume takes **Conflict** and **Not-Picked** from the failed entry without checking they are the remaining suffix of the verified source commits; a hand-edited entry could drop or add a pick — `.agent/scripts/backport.sh:616`
 - [x] (suggestion) `find_backport_worktree` needs a `.worktree-repos` `issue=` match for a qualified ref, so a workspace or single-repository backport created with `owner/repo#N` cannot be found again by that ref (where, retry, remove); refuse the qualified form without `--layer` or match it another way — `.agent/scripts/_worktree_helpers.sh:486`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-10 19:39 -05:00
+**By**: Claude Code Agent (opus)
+
+**PR**: #753 at `8a1cba97c`
+**Addressed**: Local Review at `4645101` (2026-12-10 19:08 -05:00)
+**Commits**: e18ccd371 a28a9cd42 551351763 802600cd1 441d5f40f 8a1cba97c
+
+### Actions
+- [x] (must-fix) run-issue step 7 on the backport route passes `--base <backport base>` (and `-R` for a package issue), titles and bodies the pull request as backport.sh does, and takes the Decision summary from the newest `## Backport` entry; test_backport.sh pins the step 7 text (fails on the old text) — `.claude/skills/run-issue/SKILL.md:893`
+- [x] (suggestion) CI stand-in trusts the commits before the ## Backport's Branch SHA — `.agent/scripts/merge_pr.sh:1683` (deferred: the patch-id follow-up tied to issue 265, per host direction)
+- [x] (suggestion) a backport CI stand-in is judged again at HEAD_NOW (the head CI is read on and the merge is bound to with --match-head-commit) when it moved after the gate; a head no longer clean, or unreadable, refuses where the gate is enforced and is reported where it only reports; test (bp-enf-9c) pushes a code commit between the two reads (fails on the old code: merged) — `.agent/scripts/merge_pr.sh:2681`
+- [x] (suggestion) a failed `git status` in backport.sh's resume check fails closed (not resumable, no reset); test with a stub git failing on status (fails on the old code: restarted) — `.agent/scripts/backport.sh:351`
+- [x] (suggestion) a resume refuses unless **Conflict** and **Not-Picked** are exactly the source commits from the conflicting one on, less those already hand-picked up to the failed entry; tests for a dropped, an added and a reordered pick (all fail on the old code) — `.agent/scripts/backport.sh:616`
+- [x] (suggestion) chose matching over refusing: a qualified `owner/repo#N` finds a backport worktree with no issue= header when its origin is that repository (case aside); tests create with `acme/ws#12` and find it with `ACME/ws#12` through where and worktree_enter, and not with `acme/other#12` (fails on the old code) — `.agent/scripts/_worktree_helpers.sh:486`
+
+### Suites run (each on its own, at the fix head)
+test_backport.sh PASS: 105 FAIL: 0; test_merge_pr_gate: 294 passed, 0 failed; test_merge_pr.sh Results: 187 passed, 0 failed; test_merge_pr_skill: 294 passed, 0 failed; test_merge_pr_root_resolution Results: 6 passed, 0 failed; test_records_sandbox: 147 passed, 0 failed; test_records_write_gate: 74 passed, 0 failed; test_checkpoint_269: 43 passed, 0 failed; test_user_tier_guard: 72 passed, 0 failed; test_package_issue_loop: 256 passed, 0 failed; test_project_documents: 204 passed, 0 failed; test_dispatch_phase: 295 passed, 0 failed; test_project_registry Results: 429 passed, 0 failed; test_worktree_main_root: 250 passed, 0 failed; test_skill_paths: 321 passed, 0 failed; test_precommit_hook_path: 30 passed, 0 failed; test_worktree_create PASS: 144 FAIL: 0; test_sitrep_checks: 312 passed, 0 failed; test_worktree_remove: 155 passed, 0 failed; test_worktree_enter_stderr Results: 35 passed, 0 failed; test_ros2_colcon Results: 1924 passed, 0 failed, 0 skipped. Old-code checks: test_backport.sh against the old backport.sh 4 FAIL, against the old helper 2 FAIL, against the old step 7 text 1 FAIL; test_merge_pr_gate against the old merge_pr.sh 293 passed, 1 failed (bp-enf-9c).
