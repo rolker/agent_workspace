@@ -334,9 +334,21 @@ bp --issue 12 --pr 40 --base ros/jazzy --type workspace --no-push
 RJ="$WTB/issue-ws-12-backport-ros~jazzy"
 check "base ros/jazzy: directory and folder take the ~ slug" \
     "$([[ "$RC" -eq 0 && -d "$RJ" && -f "$RJ/.agent/work-plans/issue-12/backport-ros~jazzy/progress.md" ]]; echo $?)" "$OUT"
-bp --issue 12 --pr 40 --base oldbase --type workspace --no-push
-check "a backport to another base does not collide" \
-    "$([[ "$RC" -eq 0 && -d "$WTB/issue-ws-12-backport-oldbase" && -d "$RJ" ]]; echo $?)" "$OUT"
+# Made with the qualified form (owner/repo#N), which records
+# no issue= header in a workspace backport: found again by that form.
+bp --issue acme/ws#12 --pr 40 --base oldbase --type workspace --no-push
+OB="$WTB/issue-ws-12-backport-oldbase"
+check "a backport to another base does not collide (made with the qualified form)" \
+    "$([[ "$RC" -eq 0 && -d "$OB" && -d "$RJ" && ! -f "$OB/.worktree-repos" ]]; echo $?)" "$OUT"
+out=$(dp where --issue ACME/ws#12 --backport oldbase)
+check "where with the qualified form it was made with (case aside): the backport worktree" \
+    "$([[ "$out" == "$OB"$'\n'"rc=0" ]]; echo $?)" "$out"
+out=$(cd "$WS" && "$S/worktree_enter.sh" --issue acme/ws#12 --type workspace --backport oldbase --print-path 2>&1)
+check "worktree_enter with the qualified form (case aside): the backport worktree" \
+    "$([[ "$out" == "$OB" ]]; echo $?)" "$out"
+out=$(dp where --issue acme/other#12 --backport oldbase)
+check "where with another repository's qualified form: none" \
+    "$([[ "$out" != "$OB"* && "$out" == *"rc=2" ]]; echo $?)" "$out"
 
 # ------------------------------------------------ conflict, retry, takeover
 echo "TEST: a conflict, then retry and takeover"

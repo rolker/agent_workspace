@@ -441,6 +441,30 @@ _wt_is_backport() {
     [ "$rc" -ne 1 ]
 }
 
+# _wt_backport_issue_is <dir> <owner/repo#N>: succeeds when the backport
+# worktree <dir> is that qualified issue's. With a .worktree-repos header
+# naming issue=, that field must be the ref exactly (a package worktree).
+# Without one (a workspace or single-repository backport, which records no
+# issue= of its own), the worktree's origin must be that repository, case
+# aside, as backport.sh checked when it made it: a backport made with the
+# qualified form is found again by it. An origin that names no GitHub
+# repository never matches.
+_wt_backport_issue_is() {
+    local dir="$1" ref="$2" field origin_slug want
+    field="$(_wt_manifest_issue_field "$dir")"
+    if [ -n "$field" ]; then
+        [ "$field" = "$ref" ]
+        return
+    fi
+    if ! declare -F extract_gh_slug >/dev/null; then
+        # shellcheck source=_issue_helpers.sh
+        source "$(dirname "${BASH_SOURCE[0]}")/_issue_helpers.sh" || return 1
+    fi
+    origin_slug="$(extract_gh_slug "$(git -C "$dir" remote get-url origin 2>/dev/null)")"
+    want="${ref%#*}"
+    [ -n "$origin_slug" ] && [ "${origin_slug,,}" = "${want,,}" ]
+}
+
 # find_backport_worktree <base_dir> <issue_ref> <backport_base> [<repo_slug>]:
 # issue <N>'s backport worktree for <backport_base>: a directory named
 # issue-*-<N>-backport-<slug> (issue-<repo_slug>-<N>-backport-<slug> with
@@ -450,9 +474,10 @@ _wt_is_backport() {
 # only in case (both fold to one slug, so one directory and one records
 # folder) is not taken: when no worktree matches exactly, it is refused,
 # naming its base, since two bases never share a backport worktree. A
-# qualified <issue_ref> (owner/repo#N) also needs the header's issue= to be
-# exactly it, checked before the case: another repository's backport of
-# the same issue number is never a clash. Same contract as find_worktree:
+# qualified <issue_ref> (owner/repo#N) also needs to be the worktree's
+# issue (_wt_backport_issue_is: the header's issue= exactly, or, with no
+# issue= recorded, origin's repository), checked before the case: another
+# repository's backport of the same issue number is never a clash. Same contract as find_worktree:
 # the path on stdout, else 1 with any guidance on stderr (a header refused
 # by wt_backport_base_of, or two matches).
 find_backport_worktree() {
@@ -484,7 +509,7 @@ find_backport_worktree() {
         [ "$(wt_backport_slug "$got")" = "$slug" ] || continue
         # The issue first: another repository's backport of the same
         # issue number is no clash with this one, whatever its base.
-        if [[ "$issue_ref" == *#* ]] && [ "$(_wt_manifest_issue_field "$path")" != "$issue_ref" ]; then
+        if [[ "$issue_ref" == *#* ]] && ! _wt_backport_issue_is "$path" "$issue_ref"; then
             continue
         fi
         if [ "$got" != "$bp" ]; then
