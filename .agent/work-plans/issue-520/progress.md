@@ -1664,3 +1664,13 @@ No GitHub reviews, inline comments or conversation comments on the PR; no check 
 None open.
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 22:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Owner: "Yes" (merge #753).
