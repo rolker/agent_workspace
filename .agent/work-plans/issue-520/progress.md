@@ -1532,7 +1532,7 @@ The pull request has no reviews, no inline or conversation comments, and no chec
 
 ### Findings
 - [x] (suggestion, Local Review @ `d799573`) Record the moved-head reason under report-only on the timeline: append a `## Merge (report-only)` entry with `_bp_now_why` (through `_gate_already_recorded`/`_gate_record`, as line 2259 does) instead of only echoing it — `.agent/scripts/merge_pr.sh:2709`
-- [ ] (suggestion, Local Review @ `d799573`) Add tests for the moved-head re-check's untested paths: moved but still clean (passes, prints the "judged again there" line, merges bound to HEAD_NOW), HEAD_NOW unreadable where enforced (refused), and the report-only path (reported, and with the fix above, recorded) — `.agent/scripts/tests/test_merge_pr_gate.sh:682`
+- [x] (suggestion, Local Review @ `d799573`) Add tests for the moved-head re-check's untested paths: moved but still clean (passes, prints the "judged again there" line, merges bound to HEAD_NOW), HEAD_NOW unreadable where enforced (refused), and the report-only path (reported, and with the fix above, recorded) — `.agent/scripts/tests/test_merge_pr_gate.sh:682`
 
 ### False positives
 None.

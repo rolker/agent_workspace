@@ -681,6 +681,71 @@ rc=0; out="$(GH_MERGE_EXIT=0 run_merge_wait_enforce "$sb" 2>&1)" || rc=$?
 ! merged_called "$sb" && [[ "$rc" -ne 0 && "$out" == *"head moved from \`${_clean:0:7}\`"*"to \`${_pushed:0:7}\`"*"change more than the issue's records"*"No merge attempted"* ]] \
     && pass "(bp-enf-9c) a code push between the gate's head read and the CI/merge head: judged again there, refused" \
     || fail "(bp-enf-9c) (rc=$rc out=$(grep -iE "CI|backport|refus|head|  - " <<< "$out" | head -8))"
+# bp_push_after_gate <sb> <records|code>: a commit pushed to origin from
+# another clone after the gate read the head (gh still names the clean
+# head); prints the pushed SHA.
+bp_push_after_gate() {
+    local sb="$1" oc="$1.otherclone"
+    git clone --quiet --branch feature/issue-7-backport-jazzy "${sb}.remote.git" "$oc" 2>/dev/null
+    if [[ "$2" == records ]]; then
+        printf '\nA note.\n' >> "$oc/.agent/work-plans/issue-7/backport-jazzy/progress.md"
+        git -C "$oc" -c user.name=t -c user.email=t@t commit --quiet -am "progress: a note pushed after the gate"
+    else
+        printf 'late\n' > "$oc/late.txt"; git -C "$oc" add late.txt
+        git -C "$oc" -c user.name=t -c user.email=t@t commit --quiet -m "a code commit pushed after the gate"
+    fi
+    git -C "$oc" push --quiet origin HEAD
+    git -C "$oc" rev-parse HEAD
+    rm -rf "$oc"
+}
+# A records-only push after the gate: judged again at the new head, still a
+# clean backport, so it merges, bound to that head.
+sb="$(bp_ci_sandbox)"
+_clean="$(bp_head "$sb")"
+_pushed="$(bp_push_after_gate "$sb" records)"
+write_checkruns "$sb" "$_clean" "$(cr success)"; write_checkruns "$sb" "$_pushed" "$(cr success)"; write_mergeable_fixture "$sb" "MERGEABLE"
+rc=0; out="$(GH_MERGE_EXIT=0 run_merge_wait_enforce "$sb" 2>&1)" || rc=$?
+_first="$(grep "^pr merge" "$sb/gh_calls.log" | sed -n 1p)"
+merged_called "$sb" && [[ "$rc" -eq 0 && "$out" == *"head moved to \`${_pushed:0:7}\` since the gate; judged again there, still a clean backport"* && "$_first" == *"--match-head-commit $_pushed"* ]] \
+    && pass "(bp-enf-9d) a records-only push between the gate's head read and the CI/merge head: judged again, still clean, merged bound to the new head" \
+    || fail "(bp-enf-9d) (rc=$rc first=$_first out=$(grep -iE "CI|backport|refus|head|  - " <<< "$out" | head -8))"
+# The head CI is read on cannot be read (the branch fetch fails and gh's
+# headRefOid answers nothing): where the gate is enforced, refused.
+sb="$(bp_ci_sandbox)"
+write_checkruns "$sb" "$(bp_head "$sb")" "$(cr success)"; write_mergeable_fixture "$sb" "MERGEABLE"
+_real_git="$(command -v git)"
+cat > "$sb/stubbin/git" <<WRAP
+#!/usr/bin/env bash
+for a in "\$@"; do
+    [ "\$a" = "+refs/heads/feature/issue-7-backport-jazzy:refs/remotes/origin/feature/issue-7-backport-jazzy" ] && exit 1
+done
+exec "$_real_git" "\$@"
+WRAP
+chmod +x "$sb/stubbin/git"
+printf '{}\n' > "$sb/gh_fixtures/pr_view_$(printf '%s' "${sb}.remote.git" | tr '/' '_')_${PR}.head_now.json"
+rc=0; out="$(GH_MERGE_EXIT=0 run_merge_wait_enforce "$sb" 2>&1)" || rc=$?
+! merged_called "$sb" && [[ "$rc" -ne 0 && "$out" == *"is a backport with no review, and its current head could not be read"*"No merge attempted"* ]] \
+    && pass "(bp-enf-9e) a backport whose current head cannot be read, gate enforced: refused, nothing to bind the merge to" \
+    || fail "(bp-enf-9e) (rc=$rc out=$(grep -iE "CI|backport|refus|head|  - " <<< "$out" | head -8))"
+# Report-only: a code push after the gate is reported, and recorded as a
+# ## Merge (report-only) PR comment (a timeline commit would move the head
+# the merge is bound to), naming the new head and the moved-head reason.
+# The merge goes ahead (report-only) and is still bound to the pushed head:
+# no record commit moved it.
+sb="$(bp_ci_sandbox)"
+_clean="$(bp_head "$sb")"
+_pushed="$(bp_push_after_gate "$sb" code)"
+write_checkruns "$sb" "$_clean" "$(cr success)"; write_checkruns "$sb" "$_pushed" "$(cr success)"; write_mergeable_fixture "$sb" "MERGEABLE"
+rc=0; out="$(GH_MERGE_EXIT=0 run_merge_wait "$sb" 2>&1)" || rc=$?
+_cm="$(cat "$sb/gh_fixtures/comments_posted.md" 2>/dev/null)"
+[[ "$out" == *"Backport PR (report-only): its head moved from \`${_clean:0:7}\`"*"to \`${_pushed:0:7}\`"* ]] \
+    && [[ "$_cm" == "## Merge (report-only)"* && "$_cm" == *"**PR**: #${PR} at \`${_pushed:0:7}\`"* ]] \
+    && grep -q "^\*\*Conditions\*\*: its head moved from \`${_clean:0:7}\`.*change more than the issue's records" <<< "$_cm" \
+    && [[ "$(grep "^pr merge" "$sb/gh_calls.log" | sed -n 1p)" == *"--match-head-commit $_pushed"* && "$out" != *"entry recorded in"* ]] \
+    && [[ "$out" == *"a timeline commit would move it"*"posted as a comment"* ]] \
+    && pass "(bp-ro-1) report-only: a moved head no longer clean is reported and recorded as a PR comment, no timeline commit" \
+    || fail "(bp-ro-1) (rc=$rc comment=${_cm:0:300} out=$(grep -iE "CI|backport|refus|head|record|  - " <<< "$out" | head -10))"
+
 # A records-only commit after the clean ## Backport that origin has and the
 # local worktree does not (it is behind): the branch is fetched before the
 # commits since the entry are judged, so CI still stands in.
