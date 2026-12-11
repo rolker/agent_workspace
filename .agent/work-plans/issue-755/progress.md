@@ -151,3 +151,24 @@ Suites run (each alone): test_merge_pr_gate 301 passed, 0 failed; test_dispatch_
 **Decision**: address
 
 Address suggestions 1 to 3 of the pre-push review: rewrap the classifier comment; make bp-6 able to fail (a would-have-refused check like the (uc) cases) and correct rename_sandbox_branch's comment or behaviour about origin's old ref; narrow the sibling (uc) case's label to what it proves. Suggestion 4 (parse weaknesses that predate this change) goes to the inbox as a follow-up, not this pull request.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-10 23:51 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-755 at `93b7b2127`
+**Addressed**: Local Review (Pre-Push) at `550688d68` (2026-12-10 23:22 -05:00)
+**Commits**: 2550d794b, db1616fce, 93b7b2127
+
+### Actions
+- [x] Rewrapped the long classifier comment line — `.agent/scripts/merge_pr.sh:883`
+- [x] bp-6 asserts no "would have refused" (as the (uc) cases do) in place of the always-true file-exists check; rename_sandbox_branch now deletes origin's old feature/issue-7 ref, as its comment says — `.agent/scripts/tests/test_merge_pr_gate.sh`
+- [x] The sibling-form (uc) case's label now says it proves the classifier's sibling-form regex in the workspace sandbox, not a package worktree — `.agent/scripts/tests/test_merge_pr_gate.sh`
+- [ ] Suggestion 4 (no digit boundary after <N>, greedy sibling parse, owning_branch_of lowercase only) not acted on: parked as a follow-up by the Checkpoint (After: publish, Decision: address); box left open — `.agent/scripts/merge_pr.sh:894-897,1047-1056`
+
+### Checks
+- bp-6 can fail: with the classifier temporarily reverted to `[Ii]ssue`, test_merge_pr_gate.sh gave "298 passed, 3 failed" (bp-6 and both (uc) cases: Could not extract issue number); classifier restored before any commit.
+- `bash .agent/scripts/tests/test_merge_pr_gate.sh`: "test_merge_pr_gate: 301 passed, 0 failed"
+- `bash .agent/scripts/tests/test_merge_pr.sh`: "=== Results: 187 passed, 0 failed ==="
+- The merge_pr.sh change is comment-only; the other suites `grep -lwF merge_pr.sh` lists were not run (left to CI on main and the nightly check).
