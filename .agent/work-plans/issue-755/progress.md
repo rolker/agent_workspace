@@ -64,3 +64,39 @@ The review found only merge_pr.sh with the gap; its actions go to the plan.
 **Plan**: `.agent/work-plans/issue-755/plan.md` at `491831101`
 
 Make both merge_pr.sh classifier matches ignore the case of "issue" (owning first, backport still the first number), update header and comment, and add ISSUE-form cases to test_merge_pr_gate.sh.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-10 22:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #755 — merge_pr.sh refuses feature/ISSUE-<N>-<desc> branches that AGENTS.md allows
+**Plan**: `.agent/work-plans/issue-755/plan.md` at `491831101`
+**Branch**: `feature/issue-755`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Two files, one regex pair plus tests. |
+| Issue alignment | Good | Covers both forms, comments and the three test cases the issue review asked for. Serves: "A safeguard has to earn its cost ...; `docs/design.md#the-design` (review-loop merge gate)". |
+| File targeting | Good | `merge_pr.sh` and `tests/test_merge_pr_gate.sh`; the error text at merge_pr.sh:921-924 already names `feature/ISSUE-<N>-<desc>`, so it needs no change. |
+| Consequences | Good | Header and classifier comment listed. |
+| Principle alignment | Good | Test-first stated; prior art (case-folding parsers) named. |
+| ADR compliance | Good | ADR-0012 ordering kept (owning form first). |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[File targeting]** — The step 3 hedge is answered: the plain `make_sandbox` carries the sibling form. Rename the worktree branch (`git checkout -b feature/agent_workspace-ISSUE-7` in `issue-workspace-7`, push) and the fixture's `headRefName`, as `make_bp_sandbox` does. The gate finds the worktree by exact branch (`find_worktree_for_branch`, merge_pr.sh:1383), `records_backport_sub 7 feature/agent_workspace-ISSUE-7` is empty (checked), so it reads `issue-7/progress.md`, and the record write is allowed by the folder name `issue-workspace-7` (`_wpd_checkout_is_issue`). No package worktree is needed; drop the muddled fallback sentence and test the sibling form as a positive gate pass (approved review at head), not by message text alone.
+2. **[File targeting]** — `make_bp_sandbox` cannot carry `feature/ISSUE-7-backport-jazzy-ISSUE-42` as written: it hardcodes the `feature/issue-7-backport-` prefix and makes the folder `backport-$base` verbatim, while the gate reads `backport-jazzy-issue-42` (`records_backport_sub 7 feature/ISSUE-7-backport-jazzy-ISSUE-42` prints `/backport-jazzy-issue-42`, checked). The uppercase backport case needs the helper extended (an `ISSUE` prefix option and a lowercased folder) or a dedicated setup; the test should assert the gate passes from `issue-7/backport-jazzy-issue-42/`.
+
+### Summary
+
+Correct, minimal fix with the right tests. The two findings are test-setup detail for the implementer, not plan changes that block work.
+
+### Recommended Actions
+
+- [ ] Test the sibling form in the workspace sandbox with the branch and `headRefName` renamed, asserting the gate passes.
+- [ ] Extend `make_bp_sandbox` (prefix case, lowercased folder) or set up the uppercase backport case directly, reading from `backport-jazzy-issue-42/`.
