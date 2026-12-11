@@ -198,3 +198,25 @@ Address suggestions 1 to 3 of the pre-push review: rewrap the classifier comment
 **Decision**: publish
 
 Suggestion 1 (the greedy sibling parse, now also matching a later capital ISSUE-<M>) and suggestion 2 (cleanup by issue number) join the parked branch-parse follow-up.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-10 23:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #756 at `cfae605`
+**Sources**: 1 (Local Review (Pre-Push) @ `ad17a7d` (covers cfae605 via bookkeeping); no GitHub reviews or comments; no CI)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+None open.
+
+### Deferred
+- (suggestion, Local Review (Pre-Push) @ `ad17a7d`) Case-insensitive matching widens the greedy sibling parse; owning_branch_of stays lowercase-only — `.agent/scripts/merge_pr.sh`. Parked to the branch-parse follow-up by the Checkpoint at 2026-12-10 23:57 -05:00; predates this change in kind.
+- (suggestion, Local Review (Pre-Push) @ `ad17a7d`) Post-merge cleanup removes by `--issue <N>`, not the head branch, for described branches — `.agent/scripts/merge_pr.sh`. Same parked follow-up (Checkpoint 2026-12-10 23:57 -05:00); already true for lowercase feature/issue-<N>-<desc>.
+- (suggestion 4, Local Review (Pre-Push) @ `550688d`, stale entry) No digit boundary after <N>, greedy sibling parse, owning_branch_of lowercase only — `.agent/scripts/merge_pr.sh`. Parked by the Checkpoint at 2026-12-10 23:22 -05:00.
+
+### False positives
+None.
