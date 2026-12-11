@@ -1462,3 +1462,21 @@ None open.
 
 ### False positives
 None.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-10 19:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #753 at `4645101`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 1 | **Suggestions**: 5
+
+### Findings
+- [ ] (must-fix) Step 7 publish tells a workspace or single-repository issue to pass no `--base`, but `next` answers `publish` for a complete `## Backport` with `--pr none` (backport.sh exit 5 recovery): following the skill opens the backport PR against the default branch, which the merge gate then refuses; name `--base <backport base>` (and the backport record for the Decision summary) for the backport route — `.claude/skills/run-issue/SKILL.md:893`
+- [ ] (suggestion) The CI stand-in trusts the newest `## Backport` entry and checks only commits after its **Branch** SHA; nothing verifies the commits before it are the source's picks (the deferred patch-id follow-up; the working-copy timeline read is the existing gate's trust model) — `.agent/scripts/merge_pr.sh:1683`
+- [ ] (suggestion) Backport eligibility is judged at HEAD_REVIEWED, while CI and `--match-head-commit` bind to HEAD_NOW; a code push between the reads merges on CI alone without the records-only check (same race shape reviewed PRs already have) — `.agent/scripts/merge_pr.sh:2317`
+- [ ] (suggestion) `resumable` treats a failed `git status` as clean (`2>/dev/null` with an emptiness test) before a restart's `reset --hard`; fail closed when status errors — `.agent/scripts/backport.sh:351`
+- [ ] (suggestion) Resume takes **Conflict** and **Not-Picked** from the failed entry without checking they are the remaining suffix of the verified source commits; a hand-edited entry could drop or add a pick — `.agent/scripts/backport.sh:616`
+- [ ] (suggestion) `find_backport_worktree` needs a `.worktree-repos` `issue=` match for a qualified ref, so a workspace or single-repository backport created with `owner/repo#N` cannot be found again by that ref (where, retry, remove); refuse the qualified form without `--layer` or match it another way — `.agent/scripts/_worktree_helpers.sh:486`
