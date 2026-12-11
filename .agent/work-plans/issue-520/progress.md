@@ -1544,3 +1544,33 @@ None.
 **Decided-by**: host (two open suggestions: a moved-head reason missing from the timeline, and three untested paths; small, Quality Standard)
 **After**: findings
 **Decision**: address
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-10 20:23 -05:00
+**By**: Claude Code Agent (opus)
+
+**PR**: #753 at `480b4936f`
+**Addressed**: Integrated Review at `2c3f5dd1a` (2026-12-10 19:43 -05:00)
+**Commits**: 9465558f9, 480b4936f
+
+### Actions
+- [x] Record the moved-head reason under report-only: `_bp_now_why` goes through `_gate_already_recorded`/`_gate_record` as a `## Merge (report-only)` record. It is posted as a PR comment, not a timeline commit (new `_GATE_REC_COMMENT_ONLY`): HEAD_NOW is already the head CI is read on and the merge is bound to, and a pushed timeline commit would move it and break `--match-head-commit`. The record's **PR** line names HEAD_NOW; the duplicate check reads the PR comments for it — `.agent/scripts/merge_pr.sh:2716`
+- [x] Tests for the moved-head re-check: (bp-enf-9d) records-only push after the gate, judged again, still clean, merged with `--match-head-commit <new head>`; (bp-enf-9e) HEAD_NOW unreadable under enforce, refused; (bp-ro-1) report-only, code push after the gate, reported and recorded as a `## Merge (report-only)` PR comment naming the new head and the reason, merge still bound to the pushed head — `.agent/scripts/tests/test_merge_pr_gate.sh`
+
+### Suites
+- test_merge_pr_gate.sh: `test_merge_pr_gate: 297 passed, 0 failed` (rerun after the last edit)
+- test_merge_pr.sh: `=== Results: 187 passed, 0 failed ===`
+- test_merge_pr_skill.sh: `test_merge_pr_skill: 294 passed, 0 failed`
+- test_merge_pr_root_resolution.sh: `=== Results: 6 passed, 0 failed ===`
+- test_records_write_gate.sh: `test_records_write_gate: 74 passed, 0 failed`
+- test_records_sandbox.sh: `test_records_sandbox: 147 passed, 0 failed`
+- test_dispatch_phase.sh: `test_dispatch_phase: 295 passed, 0 failed`
+- test_user_tier_guard.sh: `test_user_tier_guard: 72 passed, 0 failed`
+- test_checkpoint_269.sh: `test_checkpoint_269: 43 passed, 0 failed`
+- test_project_registry.sh: `=== Results: 429 passed, 0 failed ===`
+- test_project_documents.sh: `test_project_documents: 204 passed, 0 failed`
+- test_worktree_main_root.sh: `test_worktree_main_root: 250 passed, 0 failed`
+- test_package_issue_loop.sh: `test_package_issue_loop: 256 passed, 0 failed`
+- test_skill_paths.sh: `test_skill_paths: 321 passed, 0 failed`
+(The suites other than test_merge_pr_gate.sh ran before a comment-only edit to merge_pr.sh's header comment for this block.)
