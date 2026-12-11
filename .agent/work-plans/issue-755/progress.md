@@ -137,7 +137,7 @@ Suites run (each alone): test_merge_pr_gate 301 passed, 0 failed; test_dispatch_
 **Round**: 1 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
 
 ### Findings
-- [ ] (suggestion) Rewrap the 126-char classifier comment line (flagged by Claude, gemini) — `.agent/scripts/merge_pr.sh:883`
+- [x] (suggestion) Rewrap the 126-char classifier comment line (flagged by Claude, gemini) — `.agent/scripts/merge_pr.sh:883`
 - [ ] (suggestion) Test hygiene: rename_sandbox_branch's comment says origin's copy is renamed but the old ref stays; bp-6's file-exists check is tautological and lacks the "would have refused" assertion (uc) has — `.agent/scripts/tests/test_merge_pr_gate.sh:456-463,553-561`
 - [ ] (suggestion) The (uc) `feature/agent_workspace-ISSUE-7` case runs in the workspace sandbox, so it proves only the sibling-form regex, not the package path; narrow its label — `.agent/scripts/tests/test_merge_pr_gate.sh:464-474`
 - [ ] (suggestion) Out of scope, already true for lowercase too (consider a follow-up issue): no digit boundary after `<N>` (feature/issue-7x reads as 7), greedy sibling parse of a second issue-<M>, owning_branch_of returns only lowercase feature/issue-<N> for package worktrees — `.agent/scripts/merge_pr.sh:894-897,1047-1056`

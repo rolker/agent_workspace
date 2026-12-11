@@ -880,11 +880,12 @@ fi
 # feature/ISSUE-<N>-<description> too), and a package-worktree sibling
 # repo's feature/<repo>-issue-<N> (ADR-0012; repo name only, no owner).
 # The case of "issue" is ignored in both, as every other branch parser
-# does (records_backport_sub, wt_branch_backport_base; issue 755). A skill worktree's branch, skill/<name>-<YYYYMMDD>-<HHMMSS>
-# with worktree_create.sh's optional -<n> suffix (issue 478), sets
-# SKILL_PR and leaves ISSUE_NUM empty: every issue-derived step below
-# (roadmap, timeline read and record, issue worktree removal) is skipped
-# for it, by name.
+# does (records_backport_sub, wt_branch_backport_base; issue 755). A
+# skill worktree's branch, skill/<name>-<YYYYMMDD>-<HHMMSS> with
+# worktree_create.sh's optional -<n> suffix (issue 478), sets SKILL_PR
+# and leaves ISSUE_NUM empty: every issue-derived step below (roadmap,
+# timeline read and record, issue worktree removal) is skipped for it,
+# by name.
 SKILL_PR=false
 SKILL_NAME=""
 # The owning form is matched first: the sibling form's greedy repo part
