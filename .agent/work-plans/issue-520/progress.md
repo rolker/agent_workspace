@@ -1646,3 +1646,21 @@ Scope: commit 9fa8314 (bp-ro-1b in test_merge_pr_gate.sh). Full suite 298 passed
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-10 21:10 -05:00
+**By**: Claude Code Agent (opus)
+**Reviews-read**: none
+
+**PR**: #753 at `f1057b9`
+**Sources**: 2 (Local Review @ `005240da0` (covers f1057b9 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No GitHub reviews, inline comments or conversation comments on the PR; no check ran on the head (no CI on pull requests). The two stale Local Review entries (d799573, 91df12c) were ruled on by the Integrated Reviews at 2c3f5dd1a and 95149cc and fixed (480b4936f, 9fa8314); bp-ro-1b is present at test_merge_pr_gate.sh:766. The narrow Local Review at 005240da0 approved with 0 findings (suite 298 passed, mutation check on the _GATE_REC_COMMENT_ONLY guard).
+
+### Findings
+None open.
+
+### False positives
