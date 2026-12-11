@@ -348,7 +348,14 @@ resumable() {
     # Untracked files count too (ignored ones do not): a restart's reset
     # would overwrite one that origin/<base> tracks, and its commit of the
     # backport folder would take in one left there.
-    if [[ -n "$(git -C "$CHECKOUT" status --porcelain 2>/dev/null)" ]] \
+    # A status git cannot give fails closed: an unread worktree is never
+    # taken for a clean one (a restart would reset it).
+    local st
+    if ! st="$(git -C "$CHECKOUT" status --porcelain 2>&1)"; then
+        WHY_NOT="git status failed in its worktree $CHECKOUT ($(head -c 300 <<< "$st" | tr '\n' ' ')), so it cannot be told clean"
+        return 1
+    fi
+    if [[ -n "$st" ]] \
         || git -C "$CHECKOUT" rev-parse -q --verify CHERRY_PICK_HEAD >/dev/null 2>&1; then
         WHY_NOT="its worktree $CHECKOUT has uncommitted changes, untracked files or a cherry-pick in progress (commit or remove them, finish a pick with git cherry-pick --continue, or abort it)"
         return 1

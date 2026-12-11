@@ -441,6 +441,19 @@ bp --issue 12 --pr 40 --base humble --type workspace --no-push
 mv "$SANDBOX/progress_append.real" "$S/progress_append.sh"
 check "the entry write fails after a restart: exit 1, the branch back at its start, the timeline unchanged" \
     "$([[ "$RC" -eq 1 && "$OUT" == *"is back at ${saved:0:12}"* && "$(git -C "$HB" rev-parse HEAD)" == "$saved" && -z "$(git -C "$HB" status --porcelain)" && "$(ptypes "$HP" | wc -l)" -eq "$n_before" ]]; echo $?)" "$OUT"
+# git status fails in the backport worktree (a stub git): the worktree
+# cannot be told clean, so it is not resumed and the moved base resets
+# nothing.
+mkdir -p "$SANDBOX/statuswrap"
+{
+    echo '#!/usr/bin/env bash'
+    echo 'case " $* " in *" status --porcelain"*) echo "fatal: simulated status failure" >&2; exit 128 ;; esac'
+    echo "exec \"$(command -v git)\" \"\$@\""
+} > "$SANDBOX/statuswrap/git"
+chmod +x "$SANDBOX/statuswrap/git"
+PATH="$SANDBOX/statuswrap:$PATH" bp --issue 12 --pr 40 --base humble --type workspace --no-push
+check "git status fails in the backport worktree: refused (fails closed), no reset, nothing written" \
+    "$([[ "$RC" -eq 1 && "$OUT" == *"git status failed"* && "$(git -C "$HB" rev-parse HEAD)" == "$saved" && "$(ptypes "$HP" | wc -l)" -eq "$n_before" ]]; echo $?)" "$OUT"
 # Takeover: the host picks the conflicting commit by hand, keeping the
 # source's progress.md the pick brought in (backport.sh removes it again).
 answer takeover
