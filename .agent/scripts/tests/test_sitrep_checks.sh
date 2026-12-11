@@ -1027,8 +1027,13 @@ run_step 3
 [[ ! -e "$MARK/gh" && "$OUT" == *"no pull-request source for this root ("*")"* && "$OUT" != *"reason not given"* ]] && pass "(skill 3) no pull-request source: gh not called, said so with the reason" || fail "(skill 3) '$OUT' gh=$(cat "$MARK/gh" 2>/dev/null)"
 
 echo "TEST: sit-rep step 3 gives each worktree with an issue its title and latest timeline entry"
-cp "$SCRIPT_DIR/../progress_read.py" "$WS/.agent/scripts/"
+# The step names each timeline through the records lookup (records_file.sh).
+for f in progress_read.py records_file.sh _resolve_work_plans_dir.sh _worktree_helpers.sh _real_case_path.sh; do cp "$SCRIPT_DIR/../$f" "$WS/.agent/scripts/"; done
 mkdir -p "$SB/wt7/.agent/work-plans/issue-7" "$SB/wt8"
+# A worktree is a git checkout: the records lookup (records_file.sh) the
+# step reads the timeline through answers only inside one.
+as_repo() { local d; for d in "$@"; do git init -q -b "feature/issue-${d##*[!0-9]}" "$d" 2>/dev/null || git init -q "$d"; done; }
+as_repo "$SB/wt7" "$SB/wt8"
 printf -- '---\nissue: 7\n---\n\n# Issue #7\n\n## Issue Review\n**Status**: complete\n**When**: 2026-10-01 10:00 -04:00\n**By**: t\n\n**Issue**: #7\n\n## Implementation\n**Status**: partial\n**When**: 2026-10-02 10:00 -04:00\n**By**: t\n\n**Issue**: #7\n' \
     > "$SB/wt7/.agent/work-plans/issue-7/progress.md"
 cat > "$WS/.agent/scripts/worktree_list.sh" <<EOF
@@ -1063,9 +1068,10 @@ for p in pkg pkg2; do
         git -C "$SB/$p/src/pkg_$r" remote add origin "https://github.com/acme/pkg_$r.git"
     done
 done
-printf '# project=p issue=acme/pkg_b#12 layer=l1\n/o/a\tsrc/pkg_a\tfeature/issue-12\n/o/b\tsrc/pkg_b\tfeature/issue-12\n' > "$SB/pkg/.worktree-repos"
+printf '# project=p issue=acme/pkg_b#12 layer=l1\n/o/a\tsrc/pkg_a\tfeature/pkg_b-issue-12\n/o/b\tsrc/pkg_b\tfeature/issue-12\n' > "$SB/pkg/.worktree-repos"
 printf '# project=p issue=13 layer=l1\n/o/a\tsrc/pkg_a\tfeature/issue-13\n/o/b\tsrc/pkg_b\tfeature/issue-13\n' > "$SB/pkg2/.worktree-repos"
 mkdir -p "$SB/pkg/src/pkg_b/.agent/work-plans/issue-12"
+as_repo "$SB/pkg/src/pkg_b"
 cp "$SB/wt7/.agent/work-plans/issue-7/progress.md" "$SB/pkg/src/pkg_b/.agent/work-plans/issue-12/progress.md"
 cat > "$WS/.agent/scripts/worktree_list.sh" <<EOF
 #!/usr/bin/env bash
@@ -1111,12 +1117,13 @@ done
 git -C "$SB/pkg6/src/pkg_b" remote add origin "https://github.com/acme/pkg_b.git"
 git -C "$SB/pkg7/src/pkg_a" remote add origin "git@github.com:acme/pkg_b.git"
 git -C "$SB/pkg7/src/pkg_b" remote add origin "https://github.com/acme/pkg_b.git"
-printf '# project=p issue=acme/pkg_b#14 layer=l1\n/o/a\tsrc/pkg_a\tfeature/issue-14\n/o/b\tsrc/pkg_b\tfeature/issue-14\n' > "$SB/pkg4/.worktree-repos"
-printf '# project=p issue=acme/pkg_b#15 layer=l1\n/o/a\tsrc/pkg_a\tfeature/issue-15\n/o/b\tsrc/pkg_b\tfeature/issue-15\n' > "$SB/pkg5/.worktree-repos"
+printf '# project=p issue=acme/pkg_b#14 layer=l1\n/o/a\tsrc/pkg_a\tfeature/pkg_b-issue-14\n/o/b\tsrc/pkg_b\tfeature/issue-14\n' > "$SB/pkg4/.worktree-repos"
+printf '# project=p issue=acme/pkg_b#15 layer=l1\n/o/a\tsrc/pkg_a\tfeature/pkg_b-issue-15\n/o/b\tsrc/pkg_b\tfeature/issue-15\n' > "$SB/pkg5/.worktree-repos"
 printf '# project=p issue=16 layer=l1\n/o/a\tsrc/pkg_a\tfeature/issue-16\n/o/b\tsrc/pkg_b\tfeature/issue-16\n' > "$SB/pkg6/.worktree-repos"
 printf '# project=p issue=17 layer=l1\n/o/a\tsrc/pkg_a\tfeature/issue-17\n/o/b\tsrc/pkg_b\tfeature/issue-17\n' > "$SB/pkg7/.worktree-repos"
 reviewed_only=$'---\nissue: 14\n---\n\n# Issue #14\n\n## Issue Review\n**Status**: complete\n**When**: 2026-10-01 10:00 -04:00\n**By**: t\n\n**Issue**: #14\n'
 mkdir -p "$SB/pkg4/src/pkg_a/.agent/work-plans/issue-14" "$SB/pkg4/src/pkg_b/.agent/work-plans/issue-14" "$SB/pkg5/src/pkg_a/.agent/work-plans/issue-15"
+as_repo "$SB/pkg4/src/pkg_a" "$SB/pkg4/src/pkg_b" "$SB/pkg5/src/pkg_a"
 printf '%s' "$reviewed_only" > "$SB/pkg4/src/pkg_a/.agent/work-plans/issue-14/progress.md"
 cp "$SB/wt7/.agent/work-plans/issue-7/progress.md" "$SB/pkg4/src/pkg_b/.agent/work-plans/issue-14/progress.md"
 cp "$SB/wt7/.agent/work-plans/issue-7/progress.md" "$SB/pkg5/src/pkg_a/.agent/work-plans/issue-15/progress.md"
@@ -1192,6 +1199,7 @@ echo "TEST: sit-rep step 3 marks each piece of work with the path whose line nam
 # (issue #418); the project-session tests below cover a project's own
 # goal and a bare number of another repository.
 mkdir -p "$SB/wt9/.agent/work-plans/issue-9" "$SB/wt8/.agent/work-plans/issue-8" "$SB/pq" "$SB/pr/.agent/work-plans/issue-4"
+as_repo "$SB/wt9" "$SB/wt8" "$SB/pq" "$SB/pr"
 served=$'---\nissue: 8\n---\n\n# Issue #8\n\n## Issue Review\n**Status**: complete\n**When**: 2026-10-01 10:00 -04:00\n**By**: t\n\n**Issue**: #8\n\n### Scope Assessment\n\n**Serves**: Easy to use\n'
 printf '%s' "$served" > "$SB/wt8/.agent/work-plans/issue-8/progress.md"
 printf '%s' "${served//\*\*Serves\*\*: Easy to use/**Serves**: none}" > "$SB/wt9/.agent/work-plans/issue-9/progress.md"
@@ -1235,7 +1243,7 @@ ir() {  # <when> <serves line or empty> [status, default complete]
     printf '## Issue Review\n**Status**: %s\n**When**: %s\n**By**: t\n\n**Issue**: #1\n\n### Scope Assessment\n\n%s\n\n' "${3:-complete}" "$1" "$2"
 }
 hdr=$'---\nissue: 1\n---\n\n# Issue\n\n'
-for n in 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35; do mkdir -p "$SB/wt$n/.agent/work-plans/issue-$n"; done
+for n in 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35; do mkdir -p "$SB/wt$n/.agent/work-plans/issue-$n"; as_repo "$SB/wt$n"; done
 { printf '%s' "$hdr"; ir '2026-10-01 10:00 -04:00' '**Serves**: none'; } > "$SB/wt21/.agent/work-plans/issue-21/progress.md"
 { printf '%s' "$hdr"; ir '2026-10-01 10:00 -04:00' '**Serves**: Easy to use'; ir '2026-10-02 10:00 -04:00' '**Serves**: "none" — nothing in the README'; } > "$SB/wt22/.agent/work-plans/issue-22/progress.md"
 { printf '%s' "$hdr"; ir '2026-10-01 10:00 -04:00' '**Serves**: none'; ir '2026-10-02 10:00 -04:00' '**Serves**: Easy to use'; } > "$SB/wt23/.agent/work-plans/issue-23/progress.md"
@@ -1543,12 +1551,14 @@ cat > "$SB/prs.json" <<'EOF'
  {"number":27,"title":"Closes it, named in another case","headRefName":"v","isCrossRepository":false,"isDraft":false,"closingIssuesReferences":[{"number":7,"repository":{"owner":{"login":"ACME"},"name":"Widgets"}}]},
  {"number":24,"title":"Reference without repository","headRefName":"y","isCrossRepository":false,"isDraft":false,"closingIssuesReferences":[{"number":7}]},
  {"number":25,"title":"No references","headRefName":"z","isCrossRepository":false,"isDraft":false,"closingIssuesReferences":[]},
- {"number":26,"title":"From a fork","headRefName":"feature/issue-7","isCrossRepository":true,"isDraft":false,"closingIssuesReferences":[]}]
+ {"number":26,"title":"From a fork","headRefName":"feature/issue-7","isCrossRepository":true,"isDraft":false,"closingIssuesReferences":[]},
+ {"number":28,"title":"Backport to ros/jazzy","headRefName":"feature/issue-7-backport-ros/jazzy","isCrossRepository":false,"isDraft":false,"closingIssuesReferences":[]},
+ {"number":29,"title":"Issue 70's backport","headRefName":"feature/issue-70-backport-jazzy","isCrossRepository":false,"isDraft":false,"closingIssuesReferences":[]}]
 EOF
 reset_marks
 PRS="$(cat "$SB/prs.json")" step5 'A line (#7)' ''
-[[ $RC -eq 0 && "$(grep '^pull_request' <<< "$OUT")" == $'pull_request\t21\tBranch match\tdraft\npull_request\t22\tCloses it\tready\npull_request\t27\tCloses it, named in another case\tready' ]] \
-    && pass "(skill 5) pull requests: null references do not stop the lookup; branch match, closing reference here (in any case, as GitHub names compare); not another repository's, a bare reference, or a fork" \
+[[ $RC -eq 0 && "$(grep '^pull_request' <<< "$OUT")" == $'pull_request\t21\tBranch match\tdraft\npull_request\t22\tCloses it\tready\npull_request\t27\tCloses it, named in another case\tready\npull_request\t28\tBackport to ros/jazzy\tready\tbackport ros/jazzy' ]] \
+    && pass "(skill 5) pull requests: null references do not stop the lookup; branch match, closing reference here (in any case, as GitHub names compare), a backport branch marked with its base (issue 520); not another repository's, a bare reference, a fork, or issue 70's backport" \
     || fail "(skill 5) pull requests rc=$RC '$OUT'"
 ! grep -q '^pr list' "$MARK/gh" 2>/dev/null \
     && pass "(skill 5) the pull requests come from the list step 3 printed: no gh pr list (issue #563)" || fail "(skill 5) gh pr list called: $(cat "$MARK/gh")"

@@ -149,9 +149,12 @@ if [[ -n "$WT" ]]; then
             own=""
             if [[ $IN_CHECKOUT -eq 1 ]]; then
                 why=$(issue_checkout_of "$WT" "$N" 2>&1 >/dev/null | tr '\n' ' ')
+                # The owning branch: feature/issue-<N>, or the backport
+                # branch a backport worktree's header names (issue 520).
+                own_branch=$(owning_branch_of "$WT" "$N" 2>/dev/null) || own_branch="feature/issue-$N"
                 {
                     echo "error: $WT is the package worktree for $HDR_REF, but its issue checkout cannot be found: ${why:-issue_checkout_of gave no answer}"
-                    echo "  dispatch_phase.sh refuses this worktree for issue $N too. Put the issue's checkout on feature/issue-$N (one entry of .worktree-repos), then run from it."
+                    echo "  dispatch_phase.sh refuses this worktree for issue $N too. Put the issue's checkout on $own_branch (one entry of .worktree-repos), then run from it."
                 } >&2
                 exit 3
             fi

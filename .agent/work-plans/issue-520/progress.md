@@ -1039,3 +1039,638 @@ No pull-request reviews or conversation comments; no check-runs on the head (the
 ### Findings
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 15:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+**Owner's words**: merged PR 747 himself on GitHub (2026-12-10 20:39 UTC), then "yes, start 2b"
+
+Recorded after the fact: the merge went around merge_pr.sh, so the gate wrote no  record; the worktree and the local branch were cleaned up by hand and recreated from main.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 15:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan.md changed since its last review, d9f1c8b9 → f543dd30: three 2b inputs were added during 2a; step 13 allows only revise)
+**After**: plan
+**Decision**: revise
+
+Refresh the 2b part against main as merged (2a's records_file.sh, records_backport_sub, the ~ slug, the symlink helper) and fold in the three inputs now in the plan: a closed issue stops at run-issue step 2 before the backport check; a stale branch of an open issue can't be told from a backport without gh; a package worktree's owning checkout must be on exactly feature/issue-<N>. Keep the owner-approved CI rule ("CI ran" = at least one check, all succeeded; backport variants of the --no-wait / ci_wait=never refusals; never-registered and timeout tested) and review-plan's PR-number form, deferred from 2a.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-10 15:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `354d521d`
+
+Part 2b revision after 2a merged (PR 747, marked delivered); 2b's PR says "Closes #520". Re-cited against main (records_backport_sub with the ~ slug, records_dir/records_file, the symlink helper, next --read-from, merge_pr.sh Step 1 at 1161, CI results at 2639-2681). Inputs decided: package worktrees get one owning_branch_of rule (header backport=<base>) used by issue_checkout_of and merge_pr.sh 1028/1593; a closed issue enters the backport route only on the owner's /run-issue N --backport <base> or from a backport branch; a stale branch is left to the owner's answer at the backport stop, backed by backport.sh refusing a source already in the base (next stays gh-free). review-plan's PR-number form stops on a backport PR (no plan of its own). CI rule kept as approved; no owner question, no AGENTS.md change.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-10 15:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #520 — The review loop cannot backport a merged fix to a second branch
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `354d521d`
+**Branch**: `feature/issue-520`
+
+Fifth plan review: part 2b revision after PR 747 merged. Branch is on top of origin/main (c9a0dd8d); citations re-checked there.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR, steps 1-9; large but one kind of work, already split from 2a. |
+| Issue alignment | Needs work | Serves: "Quality of the work and Trust, control and information ..., under `docs/design.md#review-loop-and-timeline` and `docs/design.md#merge-gate`" (both anchors exist). The closed-issue entry as written does not reach the backport step (finding 1). |
+| File targeting | Needs work | Package backport creation path not covered (finding 2). |
+| Consequences | Good | Table covers next rows, owning branch, review-plan, merge_pr Step 1/CI, worktree scripts, ADR-0013. |
+| Principle alignment | Good | owning_branch_of is the simple one-rule fix; tests named per step; design sections named. |
+| ADR compliance | Good | 0013 addendum, 0017 design, 0002 worktree, 0010. |
+| ROS conventions | N/A | Workspace plan. |
+
+Citations checked against main and accurate: `_resolve_work_plans_dir.sh` 356 (issue_checkout_of), 706 records_backport_sub, `merge_pr.sh` 340, 1028, 1161-1167, 1251, 1593, 2162, 2639/2656, 2642/2674, 2647/2681, 2663-2678, `dispatch_phase.sh` 1044-1060, `_worktree_helpers.sh` 446, `progress_read.py` 67, review-plan 159/470, run-issue 342 and 1438-1449, roadmap 68. merge_pr.sh merges with `--merge` (2859), so the "--merge sources only" rule covers this workspace's own merges.
+
+CI rule vs the owner's checkpoint (2026-12-10 06:34): wording matches ("at least one check registered on the target commit and every one succeeded"; backport variants of the --no-wait/ci_wait=never texts; never-registered and timeout tested). The excluded review check-run is already dropped before classification (`_ci_poll_state`, 2324-2333), which settles cost (e). One gap, finding 3.
+
+### Findings
+
+1. **[Issue alignment / must-fix] The closed-issue entry does not reach the backport step.** (a) Step 2 sends only an open issue to the PR probe; "goes on to step 3" on a closed issue skips it, so `next` gets no `--pr` answer for the backport rows (step 4 needs `--pr open|none|draft|merged`). Say the closed-with-`--backport` case runs the PR probe too. (b) Step 1 would create or enter the ordinary `feature/issue-N` worktree; recreated from the default branch after a `--merge`, it carries the merged `issue-N/progress.md`, so step 3 sees an own timeline and never answers `backport`. (c) Both start-task (`worktree_create.sh --backport`, step 1) and `backport.sh` ("Creates the worktree") are said to make the backport worktree. Spell out: with `--backport <base>`, step 1 enters the backport worktree if it exists (the resume; `find_worktree_by_issue` cannot find it, so the resume also needs `--backport`) and otherwise goes straight to the backport step, where `backport.sh` alone creates it; the owner is then asked only which PR (the base is given). The plan's test ("with it, it reaches backport.sh") should exercise that path, not only step 2.
+2. **[File targeting / must-fix] Package backport worktree creation is unspecified.** A package worktree's branches come from the adapter's `worktree_repos` (`worktree_create.sh` 946-972: "this script never decides that itself"), which names the owning entry `feature/issue-N` and siblings `feature/<repo>-issue-N`. Step 2 reads `backport=<base>` from the header, but no step says who renames the owning entry to `feature/issue-N-backport-<base>`, starts it from `origin/<base>`, writes `backport=` and `base=<base>` (they must agree: a project pinned to jazzy has `base=jazzy` without being a backport, which is why `backport=` is needed), or what happens to sibling repositories (none, or left on their ordinary branches). Name it in step 1 and the files table, and test it in `test_backport.sh`'s package case.
+3. **[Principle alignment / must-fix, small] "Every one succeeded" is not what merge_pr.sh's `success` means today.** `_ci_poll_state` (2339-2362) reports `success` when nothing failed and nothing is pending, so a target whose checks all concluded `skipped` or `neutral` (path filters) passes. The approved words say every check succeeded; for a backport, where CI is the only check, an all-skipped run is no check. State in step 7 that the backport rule needs at least one check with conclusion `success` (or the owner's other reading), and test the all-skipped case. If the implementer wants to keep the existing classifier, that is a question for the owner, since it narrows what he approved.
+4. **[Approach / should-fix] A second backport of the same PR to the same base is not caught.** `merge-base --is-ancestor <merge> origin/<base>` only catches a base that merged the source; an earlier backport that already landed (cherry-picks) leaves the merge commit outside the base, so a rerun picks again and ends as a conflict or empty picks. A git-only check is at hand: refuse when `origin/<base>` already has `.agent/work-plans/issue-N/backport-<slug>/` with a `## Backport` entry naming the same Source-PR, or when the backport branch exists on origin. Test it.
+5. **[File targeting / should-fix] The worktree glob can still match a backport directory.** `issue-*-<N>` (`_worktree_helpers.sh` 446) matches `issue-workspace-12-backport-v1-12` (base `v1-12`, issue 12), or another issue's backport whose base ends in `-<N>`. Either exclude `*-backport-*` in the loop or refuse such a base, and test it; the plan's "never matches" holds only for bases not ending in `-<digits>`.
+6. **[Consequences / note] Other literal `feature/issue-$num` tests.** `dispatch_phase.sh` 886 (only when no `base=` is recorded, which a backport worktree always has) and 932 (adapter lines before creation) need no change if finding 2 records `base=`; say so in step 2 so the "three lookups" count is not read as complete by accident. `worktree_create.sh` 989 is behind `--workflow`, which `--backport` refuses.
+
+### Summary
+
+The owning_branch_of rule, the stale-branch handling (owner's answer plus a git-only refusal, next stays gh-free), review-plan's stop and the CI rule are sound and match the owner's checkpoint in wording. Three must-fix items before implementation: the closed-issue entry as written never reaches the backport step, the package creation path is missing, and "succeeded" needs defining against the current classifier. No goal or scope question for the owner, unless the implementer wants skipped checks to count as success (finding 3).
+
+### Recommended Actions
+
+- [ ] Step 5: closed issue with `--backport` runs the PR probe; step 1 with `--backport` enters an existing backport worktree or goes straight to the backport step; one creator of the backport worktree (finding 1).
+- [ ] Step 1/2: package backport creation (owning branch name, start point, `base=` and `backport=`, siblings), with a test (finding 2).
+- [ ] Step 7: define "succeeded" (at least one `success`, all-skipped refused) and test it (finding 3).
+- [ ] backport.sh: refuse an already-landed backport to the same base (finding 4).
+- [ ] Guard the `issue-*-<N>` glob against backport directories (finding 5).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 15:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan review: 3 must-fix, 2 should-fix; all mechanism, no scope change)
+**After**: plan
+**Decision**: revise
+
+Address every Plan Review finding:
+1. Closed-issue entry: specify one path that reaches the backport step: who creates the backport worktree (one place only), how step 1 avoids recreating the ordinary feature/issue-N worktree, how step 2's PR probe is supplied for a closed issue, and how a resume finds the backport directory.
+2. Package backport creation: name the step that names the owning branch feature/issue-N-backport-<base> from origin/<base>, writes backport= and a matching base= in the header, and what happens to sibling repositories.
+3. CI rule (host decision, listed for the owner's veto): "CI ran and passed" means at least one check concluded success, and no check concluded anything but success, skipped or neutral (failure, cancelled, timed out, action required, stale, still pending all refuse). Skipped and neutral neither count toward the one nor block. Tests: all-skipped refused, success+skipped passes, one failure refused.
+4. Refuse a second backport of the same source PR to the same base (git-only: origin/<base> already holds the backport records folder or the branch exists).
+5. Make the worktree glob unambiguous when the base ends in -<N>.
+6. Step 2 states that a backport worktree always records base=, which keeps dispatch_phase.sh's other exact-branch checks (886, 932) correct; add a test that pins it.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-10 16:00 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `fbafec75`
+
+Part 2b revised for the fifth plan review's six items. (1) `/run-issue N --backport <base>` is the one way in for a closed issue and for a resume: step 1 enters the backport worktree via `where --backport` or makes none (no ordinary feature/issue-N), step 2 probes `--head feature/issue-N-backport-<base>` for open and closed alike, step 3 goes straight to `backport.sh`, the only creator. (2) A package backport keeps only the owning entry, renamed to the backport branch from origin/<base>, with base= and backport= (must agree); siblings dropped. (3) Host decision, listed for the owner's veto: CI passes on at least one `success` and nothing but success/skipped/neutral; `_ci_poll_state` gains `no-success`, ordinary PRs unchanged. (4) Duplicate backport refused with git only (records folder on origin/<base> naming the same Source-PR, or the branch exists). (5) `find_worktree`/`find_worktree_by_issue` skip backport worktrees by header or branch, not name. (6) dispatch_phase.sh 886/932 named as unreached, pinned by a test.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-10 16:02 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #520 — The review loop cannot backport a merged fix to a second branch
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `fbafec75`
+**Branch**: `feature/issue-520`
+
+Sixth plan review: part 2b after the fifth review's six items (Checkpoint 2026-12-10 15:58, revise). Citations checked against main (c9a0dd8d).
+
+### The six checkpoint items
+
+1. Closed-issue entry: resolved in steps 1-3 (one creator, `backport.sh`; `where --backport`; probe on `--head feature/issue-N-backport-<base>` for open and closed). New gap in finding 1 below: `next` and `check-exit` still find the worktree by issue.
+2. Package creation: resolved (owning entry only, renamed, from `origin/<base>` via `OWN_STARTED_FROM_BASE` 1218, `base=` and `backport=` must agree, siblings dropped, `--package-repos` for another repository refused).
+3. CI rule: resolved. `no-success` is computed after the excluded run is dropped (2324-2333); the listed readers (2518, 2534, 2568, 2607/2654) are the complete set. The bookkeeping walk at 2534-2535 switches only on `success|failed`, so the ordinary-PR mapping must apply to the probe too (it is listed; keep it in the test).
+4. Duplicate refusal: resolved and correctly narrowed to the same Source-PR. New conflict with the phase-failed retry, finding 3.
+5. Glob: resolved by state (header `backport=` or branch), not name. New consequence, findings 1 and 2: every `--issue` lookup now skips the backport worktree.
+6. Resolved: 886 runs only when `hdr_base` is empty, 932 only on adapter lines before creation; both verified.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR, steps 1-9. |
+| Issue alignment | Good | Serves: "Quality of the work and Trust, control and information (a fix reaches every branch that needs it, with a check and a recorded merge), under `docs/design.md#review-loop-and-timeline` and `docs/design.md#merge-gate`" (anchors exist). |
+| File targeting | Needs work | `next`/`check-exit` and `merge_pr.sh`'s worktree removal miss `--backport` (findings 1, 2). |
+| Consequences | Needs work | The glob skip's consumers are listed as `where`, `base`, handoff, enter, remove only. |
+| Principle alignment | Good | One owning-branch rule; CI rule defined and tested; design sections named. |
+| ADR compliance | Good | 0013, 0017, 0002, 0010. |
+| ROS conventions | N/A | Workspace plan. |
+
+Citations accurate on main: `_worktree_helpers.sh` 361 and 446 (the `issue-*-<N>` loops), 539 (`wt_write_manifest`, six fields); `worktree_create.sh` 946-972, 1218; `_resolve_work_plans_dir.sh` 356; `dispatch_phase.sh` 886, 932, 1044-1060; `merge_pr.sh` 1028, 1593, 2297, 2324-2333, 2339-2362, 2518/2534/2568/2607/2654, 2639-2681, 2162; `worktree_list.sh` 287, `register_project.sh` 638.
+
+### Findings
+
+1. **[File targeting / must-fix] `next` and `check-exit` cannot find the backport worktree.** Both resolve through `resolve_issue_dir` → `resolve_worktree` → `find_worktree_by_issue` (`dispatch_phase.sh` 390, 353; `cmd_next` 1022, `cmd_check_exit` 717), and run-issue calls them with `--issue <ref>` (run-issue 421, 516). Once that lookup skips backport worktrees, `next --issue N --pr open` after `backport.sh` finds none (closed-issue route) or the ordinary worktree (the `action=backport` route leaves it open), whose missing timeline answers `backport` again; every `check-exit` on the backport route (publish, review-code, merge) fails or reads the wrong folder. Give `next` and `check-exit` `--backport <base>` (as `where`/`base`/handoff), say run-issue passes it on every call of the route, add it to the Consequences row, and test `next`/`check-exit --backport` with both worktrees open.
+2. **[Consequences / must-fix] `merge_pr.sh` removes the worktree by issue, not by branch.** The plan says merge_pr finds the worktree by branch (`find_worktree_for_branch`, 340) and is unchanged, but Step 4 removes with `worktree_remove.sh --issue "$ISSUE_NUM"` (3164-3165) and, for a package, `--issue "$PKG_WT_ISSUE"` (3049, 3055); `ISSUE_NUM` parses N from the backport branch. With the new skip, merging a backport PR removes the ordinary `issue-*-N` worktree when one is open (the `action=backport` route leaves it open; an open issue may have a live part there), and leaves the backport worktree behind. Remove a backport PR's worktree by `--path` from `find_worktree_for_branch` (as the skill-PR path does, 3124-3160) or with `--backport <base>`, for single-repo and package alike; test with both worktrees open that only the backport one goes.
+3. **[Approach / must-fix] A failed backport cannot be retried.** On a conflict `backport.sh` writes `## Backport` **Status**: failed in the backport worktree (step 3), so the branch exists locally; `next` answers `checkpoint:phase-failed phase=backport` (step 4); retry re-runs `backport.sh`, which refuses because the branch exists locally (step 3's duplicate check) and tells the owner to resume, which leads back to the same checkpoint. Say what retry does: `backport.sh` resumes in an existing backport worktree whose newest entry is a failed `## Backport` for the same Source-PR (or retry means remove the worktree and rerun, stated in run-issue), and what takeover means for this phase. Test the conflict → retry path.
+4. **[Approach / note] Unknown check conclusions.** The current classifier treats any conclusion outside its failure list as success; the plan's rule lists the allowed set (`success`, `skipped`, `neutral`). Implement the backport side as an allow-list so a future conclusion refuses, not passes.
+
+### Summary
+
+Five of the six checkpoint items are resolved cleanly and item 1 is resolved for steps 1-3, but skipping backport worktrees in `find_worktree_by_issue` breaks the other `--issue` consumers: `next`/`check-exit` on the backport route, and `merge_pr.sh`'s Step 4 removal, which would remove the wrong worktree. The retry path conflicts with the duplicate refusal. Three must-fix items, all mechanism; nothing needs the owner beyond the CI-reading veto the plan already lists.
+
+### Recommended Actions
+
+- [ ] `--backport <base>` on `next` and `check-exit`, passed by run-issue on the backport route; Consequences row; tests with both worktrees open (finding 1).
+- [ ] `merge_pr.sh` Step 4 removes a backport PR's worktree by path or `--backport`, single-repo and package; test (finding 2).
+- [ ] Define retry/takeover for `phase=backport` against the existing-branch refusal; test (finding 3).
+- [ ] Backport CI rule as an allow-list of conclusions (finding 4).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 16:04 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: plan
+**Decision**: revise
+**Owner's words**: "yes, revise" (to "Revise the backport part 2b plan a third time?")
+
+Address the newest Plan Review's findings:
+1. Every next and --check-exit call on the backport route carries --backport <base> (run-issue passes it on each call), so the closed-issue route finds the backport worktree and the action=backport route doesn't loop back to backport.
+2. merge_pr.sh Step 4 removes the merged PR's own worktree (by path, or --backport), for workspace and package worktrees; test with the ordinary and the backport worktree both open, only the backport one removed.
+3. Say what retry and takeover do at checkpoint:phase-failed phase=backport when the branch is left after a conflict (resume the existing backport worktree, or remove it and start over, without the "branch exists" refusal looping).
+4. The backport CI rule accepts only success, skipped and neutral; any other or unknown conclusion refuses.
+Sweep for any other call that looks a worktree up by issue number and would now skip or mis-find a backport worktree, and list each with its handling.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-10 16:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `4bc959e9`
+
+Part 2b revised for the sixth plan review (owner's "yes, revise"). (1) `--backport <base>` on all five `dispatch_phase.sh` modes through `resolve_worktree`, passed by run-issue on every `base`/`where`/`next`/`--check-exit`/handoff call of the route. (2) `merge_pr.sh` Step 4 removes a backport PR's own worktree: by branch and `--path` (single repository), `--issue --backport <base>` from the header (package). (3) After a failed backport, rerunning `backport.sh` finishes a hand-resolved pick, starts over in place when the base moved (failed entry kept), or refuses with nothing written; takeover is the host resolving by hand; a `**Hand-Resolved**` entry goes to `review-code` (host decision, listed for veto). (4) The backport CI rule is an allow-list (`success`, `skipped`, `neutral`). Lookup sweep: 24 issue-number lookup sites listed with each one's handling.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-10 16:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #520 — The review loop cannot backport a merged fix to a second branch
+**Plan**: `.agent/work-plans/issue-520/plan.md` at `4bc959e9`
+**Branch**: `feature/issue-520`
+
+Seventh plan review: part 2b after the owner's "yes, revise" (Checkpoint 2026-12-10 16:04). Citations checked against main (c9a0dd8d): all spot-checked lines hold (`dispatch_phase.sh` 310/353/387/563/719/795/837/1018, 1285-1294; `merge_pr.sh` 340, 1028, 1161-1167, 1593, 2162, 2297, 3049/3055, 3124-3165, 3224; `worktree_enter.sh` 300/304; `worktree_remove.sh` 313-320, 410; `worktree_create.sh` 1048, 1711/1714; `worktree_list.sh` 137, 287; `register_project.sh` 638; `run-issue` 262/290/380/421/458/516/748/1119, 1438-1449; `triage-reviews` 88-103).
+
+### The checkpoint's four items and the sweep
+
+1. `--backport` on `next` and `--check-exit`: resolved. All five modes go through `resolve_worktree`; run-issue passes it on every call of the route; tested with both worktrees open.
+2. `merge_pr.sh` Step 4: resolved. Single repository by `find_worktree_for_branch` + `--path` (the skill-PR path), package by `--issue --backport <base>` from the header, rerun text 3049 included; tested both ways in both suites.
+3. Retry and takeover: defined (finish / start over / refuse), but the resume test as written does not fire on the route run-issue actually takes (finding 1), and start-over can discard hand work (finding 2).
+4. CI allow-list: resolved (`success`, `skipped`, `neutral`; unknown refuses; tested with `foo`).
+5. Sweep: checked by grepping main for `find_worktree*`, `resolve_worktree`, `resolve_issue_dir`, `issue_checkout_of`, `issue-*`, `feature/issue-…`, `--head`, and every `worktree_*.sh --issue` / `dispatch_phase.sh` call outside tests. The 24 rows are correct. Not listed, none of them must-fix: `merge_pr.sh` 1497 (the gate's `issue_checkout_of`, covered by row 15 through `owning_branch_of`); `worktree_create.sh` 712 (same, covered); `_resolve_work_plans_dir.sh` 1800-1801 (rule-3 abort hint names `worktree_enter.sh --issue`, which now skips a backport worktree; a text site like row 18); `sitrep/SKILL.md` 796 (work in flight matches PRs by `headRefName == feature/issue-$n`, so an open backport PR is not shown). Records-path sites (`cross_model_review.sh` 735-750, `_bookkeeping.sh` 239, `merge_pr.sh` 1405/1616/1710) already go through `records_dir` or match `issue-N/*`, which contains the backport folder.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR, steps 1-9 (large but one kind of work; split already done in 1/2a). |
+| Issue alignment | Good | Serves: "Quality of the work and Trust, control and information (a fix reaches every branch that needs it, with a check and a recorded merge), under `docs/design.md#review-loop-and-timeline` and `docs/design.md#merge-gate`". |
+| File targeting | Good | Sweep complete for lookups; four text/reporting sites to add (item 5). |
+| Consequences | Needs work | Resume rule vs. the Checkpoint run-issue writes first (finding 1). |
+| Principle alignment | Good | One owning-branch rule; tests named per step; design sections named. |
+| ADR compliance | Good | 0013 addendum, 0017, 0002, 0010. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Consequences / must-fix] The resume test never matches after a phase-failed answer.** Step 3 makes a backport worktree resumable only when "its newest entry is a failed `## Backport`". But `next` reaches retry/takeover only through the owner's `## Checkpoint` (After: phase-failed, Decision: retry|takeover; `dispatch_phase.sh` 1290-1294), which run-issue appends before dispatching. At that point the newest entry is the Checkpoint, so `backport.sh` falls through to the "branch exists" refusal on both retry and takeover: the loop the checkpoint asked to avoid. Make the test "the newest `## Backport` entry is failed for this Source-PR, with only `## Checkpoint` entries (or records-only commits) after it", and test it through the real sequence: failed entry, owner Checkpoint retry, rerun.
+2. **[Approach / must-fix] Start-over (b) can discard hand-resolved work.** (b) resets the unpushed branch to the new `origin/<base>` when the base moved. If the host has committed a hand resolution that (a) does not recognise (for example committed with `git commit -m`, which replaces the message and drops the `(cherry picked from commit …)` line; `cherry-pick --continue` keeps it), or the precedence of (a) over (b) is not kept, the reset throws away that commit with nothing but the reflog to recover it. State that (a) is checked before (b), and that (b) refuses (writes nothing) when any non-records commit follows the failed entry that (a) did not account for; the takeover text should say `git cherry-pick --continue`. Test: base moved and a hand commit present, rerun does not reset.
+3. **[Approach / suggestion] Which arguments a retry reruns with.** `action=backport` now means two things: the 2a stop (ask the owner which PR and base) and, after a phase-failed answer, rerun `backport.sh`. Say that on the retry/takeover path run-issue takes `--pr` and `--base` from the failed entry's `**Source-PR**` and `**Base**`/branch, without asking again, and that the failed-entry type map (`dispatch_phase.sh` 178) gains `"Backport": "backport"`.
+4. **[Approach / suggestion] Takeover that also drops records.** A hand `git cherry-pick -x <sha>` of a mixed source commit brings `.agent/work-plans/issue-N/` onto the backport branch, the add/add the folder rule exists to avoid. The takeover text should say to unstage that folder (as `backport.sh` does), or (a) should drop it when it finishes.
+5. **[Approach / suggestion] `**Hand-Resolved**` across several retries.** If (a) hits a later conflict, writes a new failed entry, and is resumed again, the final entry should list every hand-resolved SHA, not only the last; otherwise a hand pick could reach `checkpoint:merge` without `review-code`.
+6. **[File targeting / suggestion] Four unlisted sites** (item 5 above): `_resolve_work_plans_dir.sh` 1800-1801 hint and `sitrep/SKILL.md` 796 are worth a line each; 1497 and 712 need only a mention as covered by row 15.
+7. **[Approach / note] review-code on a hand-resolved backport.** Its plan-drift sub-review looks for `issue-*/plan.md`; on a backport branch that is the base's plan or none. Say in the review-code handoff that a backport has no plan of its own (as step 6 does for review-plan).
+
+The host decision that a hand-resolved backport goes to `review-code` is sound: CI alone was approved for clean picks, and a hand resolution is unreviewed code. It is correctly listed for the owner's veto. Nothing here needs the owner beyond the two vetoes the plan already lists; both must-fix items are mechanism.
+
+### Summary
+
+The four checkpoint items are resolved in substance and the lookup sweep holds (four minor unlisted sites, none a mis-find). Two must-fix items remain in the retry semantics: the resume test ignores the owner's Checkpoint that always precedes a retry, so retry/takeover loop into the "branch exists" refusal; and start-over can reset away an unrecognised hand resolution.
+
+### Recommended Actions
+
+- [ ] Resume test reads the newest `## Backport` entry, allowing Checkpoints after it; test through failed entry, Checkpoint, rerun (finding 1).
+- [ ] (a) before (b); (b) refuses when an unaccounted non-records commit follows the failed entry; takeover text uses `cherry-pick --continue`; test (finding 2).
+- [ ] Retry arguments from the failed entry; `"Backport": "backport"` in the failed-type map (finding 3).
+- [ ] Takeover drops the records folder; `**Hand-Resolved**` accumulates; list the four extra sites; review-code told there is no plan (findings 4-7).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 16:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the review's 2 must-fix items are narrow and fully specified, both in backport.sh's retry; the design is settled; a fourth plan round would only restate them. They are carried as binding implementation directions below.)
+**After**: plan
+**Decision**: proceed
+
+Owner on the hand-resolved-conflict decision (D27): "review code for hand-resolved conflicts is fine".
+
+Binding directions for implement, from the newest Plan Review:
+1. backport.sh's resume reads the newest  entry and allows  entries after it; a test runs the real sequence (failed entry, retry or takeover Checkpoint, rerun).
+2. Before starting over (base moved), backport.sh checks for a hand resolution and refuses to reset when the branch holds a code commit it can't account for; the takeover text says .
+3. A retry reruns backport.sh with the source PR and base read from the failed entry, without asking again; add "Backport": "backport" to dispatch_phase.sh's failed-entry map.
+4. Takeover text: unstage any issue-N/ records folder a hand cherry-pick brought in.
+5.  collects every hand-resolved commit across retries.
+6. review-code is told a backport branch has no plan of its own.
+7. Sweep extras: the hint in _resolve_work_plans_dir.sh (~1800) names the --backport form; sitrep (~796) shows open backport PRs.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-10 17:24 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-520 at `acb891d6`
+
+Part 2b, plan steps 1-9, with the binding directions of the 16:11 Checkpoint (all seven).
+
+- `backport.sh` (new): source checks (merged by --merge, the issue's, not in the base, not backported already: folder on origin/<base> or branch on origin), picks with `cherry-pick -x` dropping `issue-N/` records, `## Backport` entry, push and PR. Resume after a failed entry with Checkpoints after it: hand pick → complete with `**Hand-Resolved**` (every hand pick across retries), base moved → start over keeping the failed entry (refused when the base changed the backport folder, or a hand-resolved commit exists), same base → refused, nothing written. A commit it cannot account for refuses before any reset. Takeover text unstages stray `issue-N/` records and says `git cherry-pick --continue`.
+- `worktree_create.sh --backport`, `worktree_enter/remove --backport`, `worktree_list` shows backports; `find_worktree*` skip backports by state; `find_backport_worktree`; `wt_write_manifest` `backport=`; `owning_branch_of` in `issue_checkout_of`, `issue_repo.sh` and `merge_pr.sh`; write-gate folder fallback refuses backport folders; hints name `--backport`.
+- `dispatch_phase.sh`: `--backport` on all five modes, `## Backport` rows, `"Backport": "backport"` failed-entry map, retry/takeover rows, review-code handoff says no plan of its own. `progress_read.py`/`_progress_entry.sh`: the type.
+- `merge_pr.sh`: roadmap skip, backport CI allow-list with `no-success`, refusals for no-ci/never-registered/timeout/--no-wait/ci_wait=never, Step 4 removes only the backport worktree, package header base check.
+- Skills: run-issue backport route and token, review-plan stop on a backport PR, triage-reviews `--backport`, sitrep backport PR rows. Docs: design.md (review loop, merge gate), ADR-0013 addendum, script reference.
+- Fixed in passing: test_sitrep_checks had 9 failures on main since 2a (step 3 fixtures were not git checkouts and lacked records_file.sh).
+
+Suites (each run on its own): test_backport.sh PASS: 75 FAIL: 0; test_worktree_create.sh PASS: 142 FAIL: 0; test_worktree_remove 155 passed, 0 failed; test_worktree_enter_stderr 35/0; test_worktree_main_root 250/0; test_dispatch_phase 290/0; test_merge_pr_gate 281/0; test_merge_pr 187/0; test_merge_pr_skill 294/0; test_merge_pr_root_resolution 6/0; test_package_issue_loop 256/0; test_resolve_work_plans_dir 141/0; test_issue_repo 116/0; test_progress_append 24/0; test_progress_read.sh and test_progress_read.py OK (39 tests); test_records_ref_fallback 172/0; test_records_sandbox 147/0; test_records_write_gate 74/0; test_sitrep_checks 312/0; test_sitrep_carried 78/0; test_sitrep_root 94/0; test_skill_paths 321/0; test_generate_script_reference 72/0; test_script_tests_hook_scope 551/0; test_address_findings 29/0; test_checkpoint_269 43/0; test_cross_model_review 891/0; test_gh_create_pr FAIL: 0; test_issue_review_entry 6/0; test_plan_correlation 18/0; test_precommit_hook_path 30/0; test_project_documents 204/0; test_project_file 954/0; test_project_registry 429/0; test_review_code_convergence 54/0; test_review_viewer OK; test_ros2_colcon 1924/0; test_triage_reviews_integration 70/0; test_user_tier_guard 72/0; test_user_tier_install 358/0; test_validate_workspace_stale 126/0.
+
+Not done: no change-log file found to add an entry to. ADR-0013's Consequences ask a superseding ADR for a new entry type; the plan chose an addendum, noted in it for the owner. The reserved `feature/issue-N-backport-<base>` form may want an AGENTS.md line (branch naming); not made.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-10 17:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-520 at `2591ff04`
+**Base**: origin/main
+**Depth**: Deep (reason: 31 files, +2781/-186; merge gate, worktree scripts, an ADR and skills changed)
+**Must-fix**: 6 | **Suggestions**: 5
+**Round**: 1 | **Ship**: continue — round 1: 6 must-fix; first round always re-reviews after fixes
+
+Part 2b only (origin/main...HEAD). Specialists: static analysis (shellcheck: only SC2319 in test_backport.sh, pre-commit's concern; flake8 E203 at progress_read.py 287 is pre-existing), governance, plan drift, Claude adversarial (ran test_backport.sh: 75/0, and a probe of the enforce-mode merge), cross-model: codex complete, gemini failed (agy empty response: a headless tool call was auto-denied).
+
+### Findings
+- [x] (must-fix) `## Backport` added to ADR-0013 as an addendum, but ADR-0013's Consequences and ADR-0008 require a superseding ADR for a new entry type: add a new ADR in docs/decisions/ superseding ADR-0013's vocabulary table with `## Backport`, and mark ADR-0013 superseded (host note; confirmed) — `docs/decisions/0013-progress-md-entry-type-vocabulary.md:240`
+- [x] (must-fix) In the default enforce mode the gate refuses a clean backport before the CI check: BACKPORT_NEEDS_CI never drops the condition-(a) reasons (probe: rc=1 "review gate refused"); the backport tests all pass --report-only (`test_merge_pr_gate.sh:321`), so this path is untested; `next` routes the clean backport to checkpoint:merge, and that refusal writes no entry and leaves no route to review-code. Drop the (a) reasons when CI stands in, keep the decision-summary reason, test enforce mode, and give a workspace backport (no PR CI) its review-code route in `next`, design.md and run-issue (codex, adversarial) — `.agent/scripts/merge_pr.sh:1637`
+- [x] (must-fix) The CI-only exemption trusts the branch name alone: compare the PR's baseRefName with the base in the branch for every backport (single-repo too, not only the package header), and do not accept CI alone when the newest `## Backport` has `**Hand-Resolved**` or is not complete (codex, adversarial) — `.agent/scripts/merge_pr.sh:1080`
+- [x] (must-fix) The mixed-commit pick ignores cherry-pick's exit code: a pick git refuses with nothing staged (untracked file in the way, index.lock) is recorded "empty here" and the code silently left out of a complete entry; treat rc != 0 with nothing staged as a failure (codex, adversarial) — `.agent/scripts/backport.sh:368`
+- [x] (must-fix) `rev-list --no-merges <merge>^1..<merge>^2` drops a conflict resolution made in a merge commit on the source branch, so a clean-looking backport can be incomplete; refuse a source range holding merge commits (or verify the net change) (codex) — `.agent/scripts/backport.sh:230`
+- [x] (must-fix) The resume's unaccounted-commit check uses --no-merges and does not check that the failed entry's commit is an ancestor of HEAD, so a hand merge commit can be reset away by start-over (binding direction 2 of the 16:11 Checkpoint) (codex) — `.agent/scripts/backport.sh:439`
+- [x] (suggestion) Lowercased slug as identity: `Release` and `release` share a worktree and records folder; refuse when two bases fold to one slug, and match the recorded base exactly in lookups (codex, adversarial) — `.agent/scripts/_worktree_helpers.sh:460`
+- [x] (suggestion) After a takeover resume, `**Base**` and stray_records use today's origin/<base>, not the base the branch was built on (use FAIL_BASE / merge-base) (adversarial) — `.agent/scripts/backport.sh:604`
+- [x] (suggestion) Exit 1 after the worktree and picks exist (issue_checkout_of or progress_append failure) leaves work behind under a "nothing written" message, and a rerun then refuses; use a distinct exit or name the cleanup (adversarial) — `.agent/scripts/backport.sh:626`
+- [x] (suggestion) Records filtering parses quoted paths from diff-tree/diff --name-only; use -z (or core.quotePath=false) so an odd records filename cannot slip into a pick (codex) — `.agent/scripts/backport.sh:345`
+- [x] (suggestion) run-issue forbids --layer/--package-repos with --backport yet the backport step needs them for a package issue; say where the host gets them (codex) — `.claude/skills/run-issue/SKILL.md:185`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-10 18:00 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-520 at `825de25f`
+**Addressed**: Local Review (Pre-Push) at `2591ff04` (2026-12-10 17:40 -05:00)
+**Commits**: 5dfa9883, 76a747b2, 341cca6e, 382c3916, 825de25f
+
+### Actions
+- [x] ADR-0025 supersedes ADR-0013's entry-type tables with `## Backport`; ADR-0013 Status and References point at it; design register row, principles guide, progress_read/_progress_entry comments; test_progress_read checks every reader type has its ADR-0025 row — `docs/decisions/0025-backport-entry-type.md`
+- [x] Enforce mode: condition (a)'s reasons dropped only when CI stands in (decision summary kept); tests bp-enf-1..10 run without --report-only; `next` sends a clean backport to review-code where ci_wait is not `wait` (or not known), and a merge/findings/merge-refused checkpoint answered `review` goes to review-code; run-issue and design.md say so — `.agent/scripts/merge_pr.sh`, `.agent/scripts/dispatch_phase.sh`
+- [x] CI stands in only when the PR's base equals the branch's base (checked for every backport PR, reviewed too), the newest `## Backport` is complete with no **Hand-Resolved** and no review after it, and only records changed since its Branch commit — `.agent/scripts/merge_pr.sh` (_backport_ci_bar)
+- [x] A mixed pick with rc != 0 and no unmerged paths is a failed entry ("Git refused the pick") — `.agent/scripts/backport.sh`
+- [x] A source range holding merge commits is refused — `.agent/scripts/backport.sh`
+- [x] Resume lists every merge commit after the failed entry as unaccounted and refuses when the failed entry's commit is not an ancestor of HEAD — `.agent/scripts/backport.sh`
+- [x] Bases differing only in case: worktree_create refuses a second base folding onto an existing backport branch (naming it) or worktree; find_backport_worktree, worktree_enter and merge_pr's package check match the base exactly — `.agent/scripts/_worktree_helpers.sh`
+- [x] Takeover's complete entry names the failed entry's Base (BUILT_ON); stray records and picks are read against it — `.agent/scripts/backport.sh`
+- [x] A failure after the run changed the repository undoes it (fresh: worktree and branch removed; resume: reset to START_HEAD), or says plainly what is left — `.agent/scripts/backport.sh` (undo_and_fail)
+- [x] NUL-delimited path parsing in rec_only, touches_rec, _drop_records and stray_records — `.agent/scripts/backport.sh`
+- [x] run-issue allows --layer/--package-repos with --backport, passed to backport.sh alone, and says the host takes them from the run or asks — `.claude/skills/run-issue/SKILL.md`
+
+Every new test was run against the pre-fix scripts and fails there (test_backport 18 failures, test_merge_pr_gate bp-enf-1..10, test_progress_read 2 errors).
+
+Suites (each run on its own): test_backport PASS: 90 FAIL: 0; test_merge_pr_gate 291 passed, 0 failed; test_progress_read Ran 42 tests OK; test_dispatch_phase 292/0; test_address_findings 29/0; test_checkpoint_269 43/0; test_issue_review_entry 6/0; test_merge_pr_root_resolution 6/0; test_merge_pr 187/0; test_merge_pr_skill 294/0; test_package_issue_loop 256/0; test_plan_correlation 18/0; test_precommit_hook_path 30/0; test_project_documents 204/0; test_project_registry 429/0; test_records_ref_fallback 172/0; test_records_sandbox 147/0; test_records_write_gate 74/0; test_review_code_convergence 54/0; test_review_viewer Ran 106 OK (skipped=1); test_ros2_colcon 1924/0; test_sitrep_carried 78/0; test_sitrep_checks 312/0; test_skill_paths 321/0; test_triage_reviews_integration 70/0; test_user_tier_guard 72/0; test_user_tier_install 358/0; test_validate_workspace_stale 126/0; test_worktree_create PASS: 142 FAIL: 0; test_worktree_enter_stderr 35/0; test_worktree_main_root 250/0; test_worktree_remove 155/0.
+
+Not done: the resume-mode branch of undo_and_fail (reset to START_HEAD) has no test of its own; the fresh-mode branch is tested.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-10 18:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-520 at `2a6a1efb`
+**Base**: origin/main
+**Depth**: Deep (reason: 34 files, +3504/-196; merge gate, worktree scripts, an ADR and skills changed)
+**Must-fix**: 4 | **Suggestions**: 7
+**Round**: 2 | **Ship**: continue — round 2: 4 must-fix is high; another independent read warranted (all four are mechanical)
+
+Part 2b, whole diff origin/main...HEAD, with the round-1 fixes (5dfa9883..825de25f) read closely. All eleven round-1 findings are fixed as stated: CI stands in only after _backport_ci_bar (only condition (a)'s reasons dropped; base, decision summary and package reasons kept; bp-enf-1..10 in enforce mode); `next` routes a clean backport to review-code when ci_wait is not `wait` or unknown, and a `review` answer at merge/findings/merge-refused goes to review-code with no loop; merge commits in the source range, rc != 0 picks, the ancestor check on resume and NUL paths hold. ADR-0013's Status note and References bullet are ADR-0008 addenda. Resume-mode undo_and_fail: the Claude adversarial reviewer ran a throwaway test (progress_append stubbed to fail after a hand pick): exit 1, HEAD back at START_HEAD, timeline unchanged, untracked file kept. It passes, but add it to test_backport.sh: it is the only check of a reset --hard path. Suites rerun here: test_backport 90/0, test_merge_pr_gate 291/0, test_dispatch_phase 292/0. shellcheck: only SC2319 in test_backport.sh (as round 1). Cross-model: codex complete; gemini failed (agy empty response, a headless tool call auto-denied).
+
+### Findings
+- [x] (must-fix) Restart (base moved): `git reset -q --hard origin/$BASE` and the `cp -a` around it are unchecked (no set -e), so a failed reset carries on and picks onto the old branch; send failures to undo_and_fail. The clean check uses --untracked-files=no, so the reset overwrites an untracked file origin/<base> tracks and `git add -- $BP_DIR` commits stray untracked files: refuse untracked files first (codex, adversarial) — `.agent/scripts/backport.sh:638`
+- [x] (must-fix) The case-fold refusal runs before the qualified-issue filter, and callers pass no repo_slug, so another repository's backport of the same issue number to `Release` refuses `release` here; filter by issue before comparing case (adversarial; confirmed) — `.agent/scripts/_worktree_helpers.sh:484`
+- [x] (must-fix) ADR-0025 says its tables are ADR-0013's "with one entry type added", but it rewrites the Checkpoint row (drops "required fields are defined by the checkpoint's own plan section"), the Implementation writer, and the plan-commit-SHA qualifiers; copy the rows verbatim or name each changed row and why (adversarial, governance) — `docs/decisions/0025-backport-entry-type.md:33`
+- [x] (must-fix) Missing consequence (principles guide: a phase's entry type → review_loop_lifecycle.md): its "Who writes what" table has no `## Backport` row (backport.sh), and "Every entry lives on issue-<N>/progress.md" is no longer true for a backport timeline (governance) — `.agent/knowledge/review_loop_lifecycle.md:27`
+- [x] (suggestion) Add the resume-mode undo_and_fail test (the throwaway one passed) to test_backport.sh — `.agent/scripts/tests/test_backport.sh`
+- [x] (suggestion) _backport_ci_bar calls _review_bookkeeping_between without fetching origin/$PR_BRANCH first (the review path does, ~1596); a stale local worktree refuses a clean backport (fails safe) (adversarial) — `.agent/scripts/merge_pr.sh:1688`
+- [x] (suggestion) A wrong-base backport on a project PR is only a report-only reason, so it merges into the wrong branch when CI passes; consider a hard refusal for base mismatch in every mode (codex) — `.agent/scripts/merge_pr.sh:1644`
+- [x] (suggestion) CI stands in on the entry's word: check that each Backport-Commit carries a `(cherry picked from commit X)` line with X in Source-Commits and a matching patch-id, so a hand-appended "complete" entry cannot cover new code (codex, adversarial) — `.agent/scripts/merge_pr.sh:1656` (deferred: the patch-id check against the source was dropped from this plan as a follow-up tied to issue 265 (host direction); Source-Commits already records each patch-id for it)
+- [x] (suggestion) A local merge of the source PR that changed code itself (an evil merge) is replayed without that change; compare `git merge-tree --write-tree M^1 M^2` with M^{tree} and refuse when they differ (codex) — `.agent/scripts/backport.sh:255`
+- [x] (suggestion) A qualified --issue is not checked against the checkout's origin, so a fork or mirror could push to one repo and open the PR in another (codex) — `.agent/scripts/backport.sh:204`
+- [x] (suggestion) The `review` answer is accepted on non-backport merge/findings/merge-refused checkpoints too; harmless, but say so or limit it (adversarial) — `.agent/scripts/dispatch_phase.sh`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-10 18:53 -05:00
+**By**: Claude Code Agent (opus)
+
+**Branch**: feature/issue-520 at `00279f4a0`
+**Addressed**: Local Review (Pre-Push) at `2a6a1efb` (2026-12-10 18:09 -05:00)
+**Commits**: 6a462168a 48874a434 f672a76b2 d47ef11fe 3923e35aa d67ee64d8 da3ab26f6 773e496ad 00279f4a0
+
+### Actions
+- [x] (must-fix) Restart: an untracked file now makes the worktree not resumable; the copy-aside, the reset and the carry-back are checked, a failed reset or carry goes to undo_and_fail; tests: an untracked file the moved base tracks, a failing reset (stub git) — `.agent/scripts/backport.sh:638` (48874a434)
+- [x] (must-fix) find_backport_worktree matches a qualified issue before the case-fold refusal, and refuses a case clash only when nothing matches exactly; test: owner/pkg_b#12 release beside owner/pkg_a#12's Release (fails on the old code) — `.agent/scripts/_worktree_helpers.sh:484` (6a462168a)
+- [x] (must-fix) ADR-0025's three tables carry ADR-0013's rows word for word (links into ADR-0013 pointed at it), and its Status names the one change and the required-field note — `docs/decisions/0025-backport-entry-type.md:33` (da3ab26f6)
+- [x] (must-fix) review_loop_lifecycle.md: a `## Backport` row (backport.sh) and the timeline sentence names the backport folder — `.agent/knowledge/review_loop_lifecycle.md:27` (773e496ad)
+- [x] (suggestion) The resume-mode undo test is in test_backport.sh: the entry write fails after a restart, the branch is back where the run found it — `.agent/scripts/tests/test_backport.sh` (48874a434)
+- [x] (suggestion) _backport_ci_bar fetches origin's backport branch and needs the head present before judging; test bp-enf-9b (a records-only commit made in another clone; fails on the old code) — `.agent/scripts/merge_pr.sh:1688` (3923e35aa)
+- [x] (suggestion) A backport PR whose base differs from its branch's, or cannot be read, is refused (exit 1) before anything is pushed, in every mode; tests bp-enf-7/8 updated, bp-enf-8b (--report-only --force-unreviewed); merge_pr header and design.md say so — `.agent/scripts/merge_pr.sh:1644` (d67ee64d8)
+- [x] (suggestion) Backport-Commits checked against Source-Commits by cherry-picked-from line and patch-id — `.agent/scripts/merge_pr.sh:1656` (deferred: dropped from this plan as a follow-up tied to issue 265, host direction; Source-Commits already records each patch-id)
+- [x] (suggestion) A source whose merge commit changed code itself (tree differs from git merge-tree --write-tree of its parents, outside the records folder) is refused; a merge that changed only the records is not; tests #50/#51 — `.agent/scripts/backport.sh:255` (f672a76b2)
+- [x] (suggestion) A qualified --issue must name origin's repository (case aside), refused before GitHub is asked; tests — `.agent/scripts/backport.sh:204` (d47ef11fe)
+- [x] (suggestion) The review answer routes to review-code only on a timeline holding a `## Backport`; elsewhere it falls through to row 28; tests — `.agent/scripts/dispatch_phase.sh` (00279f4a0)
+
+### Suites (each on its own, SKIP=validate-script-tests on every commit)
+test_backport PASS 97 FAIL 0; test_checkpoint_269 43/0; test_dispatch_phase 295/0; test_merge_pr_gate 293/0; test_merge_pr_root_resolution 6/0; test_merge_pr 187/0; test_merge_pr_skill 294/0; test_package_issue_loop 256/0; test_precommit_hook_path 30/0; test_project_documents 204/0; test_project_registry 429/0; test_records_ref_fallback 172/0; test_records_sandbox 147/0; test_records_write_gate 74/0; test_review_code_convergence 54/0; test_ros2_colcon 1924/0; test_sitrep_carried 78/0; test_sitrep_checks 312/0; test_skill_paths 321/0; test_user_tier_guard 72/0; test_worktree_create PASS 144 FAIL 0; test_worktree_enter_stderr 35/0; test_worktree_main_root 250/0; test_worktree_remove 155/0 (passed/failed).
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-10 18:55 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-520 at `27697bd1b`
+**Base**: origin/main
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings
+
+Narrow round 3: round 2's eleven findings and the fix diff 9adcd8ef8..27697bd1b only. Cross-model: skipped (round-3 convergence check, per handoff). All four must-fix and six suggestions are fixed as stated; the patch-id suggestion stays deferred (issue 265). Checked: the restart's copy-aside refuses before any change, a failed reset or carry-back goes to undo_and_fail (the folder is committed, so the undo restores it); resumable() now counts untracked files; find_backport_worktree filters a qualified issue before the case clash and refuses a clash only with no exact match; ADR-0025's rows diffed against ADR-0013's: identical apart from the `## Backport` additions and link targets; review_loop_lifecycle.md has the row and the backport timeline; _backport_ci_bar fetches and requires the head; the wrong-base refusal moved ahead of the gate and exits 1 in every mode; the qualified --issue is compared with origin case-folded. Older git: before 2.38 merge-tree takes exactly three revs, so `--write-tree A B` reads `--write-tree` as a rev and dies with empty stdout; the 40-64 hex check then refuses with the "git 2.38 or later" message (refuses, does not pass). A conflicted merge-tree still prints its tree first (exit 1 ignored, no set -e). The `review` answer routes only when the timeline holds a `## Backport`. Suites rerun here: test_backport 97/0, test_worktree_create 144/0; shellcheck --severity=warning clean on backport.sh, merge_pr.sh, _worktree_helpers.sh.
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 18:55 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 3 approved, 0 must-fix, 0 suggestions)
+**After**: publish
+**Decision**: publish
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-10 18:56 -05:00
+**By**: Claude Code Agent (opus)
+**Reviews-read**: none
+
+**PR**: #753 at `1c070f9ae`
+**Sources**: 2 (Local Review (Pre-Push) @ `27697bd1b` (covers 1c070f9ae via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request has no reviews, no inline or conversation comments, and no check-runs on the head (no CI on pull requests; no Copilot review was requested). Part 2b's three pre-push rounds are on this timeline: round 1 (`2591ff04`) and round 2 (`2a6a1efb`) have every finding ticked, with the fixes recorded in the Implementation entries at `825de25f` and `00279f4a0`. Round 3 (`27697bd1b`) approved with 0 must-fix and 0 suggestions. Its head differs from the current head only in this progress.md (the review and checkpoint commits). The sources helper found no open local finding and dropped no entry. The patch-id check of Backport-Commits against Source-Commits stays deferred as a follow-up tied to issue 265, by host direction. It is ticked as deferred in round 2 and in the Implementation entry. Part 2a's entries belong to PR 747 and are not re-triaged.
+
+### Findings
+None open.
+
+### False positives
+None.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-10 19:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #753 at `4645101`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 1 | **Suggestions**: 5
+
+### Findings
+- [x] (must-fix) Step 7 publish tells a workspace or single-repository issue to pass no `--base`, but `next` answers `publish` for a complete `## Backport` with `--pr none` (backport.sh exit 5 recovery): following the skill opens the backport PR against the default branch, which the merge gate then refuses; name `--base <backport base>` (and the backport record for the Decision summary) for the backport route — `.claude/skills/run-issue/SKILL.md:893`
+- [x] (suggestion) The CI stand-in trusts the newest `## Backport` entry and checks only commits after its **Branch** SHA; nothing verifies the commits before it are the source's picks (the deferred patch-id follow-up; the working-copy timeline read is the existing gate's trust model) — `.agent/scripts/merge_pr.sh:1683` (deferred: the patch-id check of the picks before the ## Backport's Branch commit is the deferred follow-up tied to issue 265 (host direction: leave it))
+- [x] (suggestion) Backport eligibility is judged at HEAD_REVIEWED, while CI and `--match-head-commit` bind to HEAD_NOW; a code push between the reads merges on CI alone without the records-only check (same race shape reviewed PRs already have) — `.agent/scripts/merge_pr.sh:2317`
+- [x] (suggestion) `resumable` treats a failed `git status` as clean (`2>/dev/null` with an emptiness test) before a restart's `reset --hard`; fail closed when status errors — `.agent/scripts/backport.sh:351`
+- [x] (suggestion) Resume takes **Conflict** and **Not-Picked** from the failed entry without checking they are the remaining suffix of the verified source commits; a hand-edited entry could drop or add a pick — `.agent/scripts/backport.sh:616`
+- [x] (suggestion) `find_backport_worktree` needs a `.worktree-repos` `issue=` match for a qualified ref, so a workspace or single-repository backport created with `owner/repo#N` cannot be found again by that ref (where, retry, remove); refuse the qualified form without `--layer` or match it another way — `.agent/scripts/_worktree_helpers.sh:486`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-10 19:39 -05:00
+**By**: Claude Code Agent (opus)
+
+**PR**: #753 at `8a1cba97c`
+**Addressed**: Local Review at `4645101` (2026-12-10 19:08 -05:00)
+**Commits**: e18ccd371 a28a9cd42 551351763 802600cd1 441d5f40f 8a1cba97c
+
+### Actions
+- [x] (must-fix) run-issue step 7 on the backport route passes `--base <backport base>` (and `-R` for a package issue), titles and bodies the pull request as backport.sh does, and takes the Decision summary from the newest `## Backport` entry; test_backport.sh pins the step 7 text (fails on the old text) — `.claude/skills/run-issue/SKILL.md:893`
+- [x] (suggestion) CI stand-in trusts the commits before the ## Backport's Branch SHA — `.agent/scripts/merge_pr.sh:1683` (deferred: the patch-id follow-up tied to issue 265, per host direction)
+- [x] (suggestion) a backport CI stand-in is judged again at HEAD_NOW (the head CI is read on and the merge is bound to with --match-head-commit) when it moved after the gate; a head no longer clean, or unreadable, refuses where the gate is enforced and is reported where it only reports; test (bp-enf-9c) pushes a code commit between the two reads (fails on the old code: merged) — `.agent/scripts/merge_pr.sh:2681`
+- [x] (suggestion) a failed `git status` in backport.sh's resume check fails closed (not resumable, no reset); test with a stub git failing on status (fails on the old code: restarted) — `.agent/scripts/backport.sh:351`
+- [x] (suggestion) a resume refuses unless **Conflict** and **Not-Picked** are exactly the source commits from the conflicting one on, less those already hand-picked up to the failed entry; tests for a dropped, an added and a reordered pick (all fail on the old code) — `.agent/scripts/backport.sh:616`
+- [x] (suggestion) chose matching over refusing: a qualified `owner/repo#N` finds a backport worktree with no issue= header when its origin is that repository (case aside); tests create with `acme/ws#12` and find it with `ACME/ws#12` through where and worktree_enter, and not with `acme/other#12` (fails on the old code) — `.agent/scripts/_worktree_helpers.sh:486`
+
+### Suites run (each on its own, at the fix head)
+test_backport.sh PASS: 105 FAIL: 0; test_merge_pr_gate: 294 passed, 0 failed; test_merge_pr.sh Results: 187 passed, 0 failed; test_merge_pr_skill: 294 passed, 0 failed; test_merge_pr_root_resolution Results: 6 passed, 0 failed; test_records_sandbox: 147 passed, 0 failed; test_records_write_gate: 74 passed, 0 failed; test_checkpoint_269: 43 passed, 0 failed; test_user_tier_guard: 72 passed, 0 failed; test_package_issue_loop: 256 passed, 0 failed; test_project_documents: 204 passed, 0 failed; test_dispatch_phase: 295 passed, 0 failed; test_project_registry Results: 429 passed, 0 failed; test_worktree_main_root: 250 passed, 0 failed; test_skill_paths: 321 passed, 0 failed; test_precommit_hook_path: 30 passed, 0 failed; test_worktree_create PASS: 144 FAIL: 0; test_sitrep_checks: 312 passed, 0 failed; test_worktree_remove: 155 passed, 0 failed; test_worktree_enter_stderr Results: 35 passed, 0 failed; test_ros2_colcon Results: 1924 passed, 0 failed, 0 skipped. Old-code checks: test_backport.sh against the old backport.sh 4 FAIL, against the old helper 2 FAIL, against the old step 7 text 1 FAIL; test_merge_pr_gate against the old merge_pr.sh 293 passed, 1 failed (bp-enf-9c).
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-10 19:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #753 at `d799573`
+**Depth**: Deep (reason: narrow later round per handoff: the fix commits after the cold read only; no cross-model reviewers)
+**Must-fix**: 0 | **Suggestions**: 2
+
+Scope: e18ccd371, a28a9cd42, 551351763, 802600cd1, 8a1cba97c. Report-only on a moved head is consistent with the gate: on a project PR (or with --report-only) the clean-backport bar is already only a report-only reason at the gate; the refusals reserved for every mode (base mismatch, CI must run and pass, --no-wait/ci_wait=never) still apply at HEAD_NOW, since BACKPORT_NEEDS_CI stays true and CI targets HEAD_NOW. shellcheck clean on the three scripts.
+
+### Findings
+- [ ] (suggestion) A moved-head reason under report-only is echoed only; the gate's `## Merge (report-only)` record is written before this check, so the timeline never carries it — `.agent/scripts/merge_pr.sh:2709`
+- [ ] (suggestion) Only the enforced moved-head refusal is tested (bp-enf-9c); the report-only path, the unreadable-HEAD_NOW refusal and the moved-but-still-clean pass have no test — `.agent/scripts/tests/test_merge_pr_gate.sh:682`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-10 19:43 -05:00
+**By**: Claude Code Agent (opus)
+**Reviews-read**: none
+
+**PR**: #753 at `2c3f5dd1a`
+**Sources**: 2 (Local Review @ `d799573` (covers 2c3f5dd1a via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request has no reviews, no inline or conversation comments, and no check-runs on the head (no CI on pull requests; no Copilot review was requested). The cold read at `4645101` (1 must-fix, 5 suggestions) is fully ticked in the Implementation entry at `8a1cba97c`; the patch-id check of the picks before the ## Backport's Branch commit stays deferred as the follow-up tied to issue 265, by host direction. The narrow PR-mode review at `d799573` approved with 2 suggestions; both were checked against the code at the head and are valid. At `merge_pr.sh:2709-2710` the report-only moved-head reason is only echoed: the gate's `## Merge (report-only)` record is written at line 2259, before this check, so a merge that proceeds under report-only on a head moved to an unclean or unreadable state leaves no trace on the timeline (a silent-failure gap in the audit record, not a nit). `test_merge_pr_gate.sh` exercises only bp-enf-9c (enforced, moved to unclean); the moved-but-still-clean pass, the empty-HEAD_NOW refusal and the report-only path are untested.
+
+### Findings
+- [x] (suggestion, Local Review @ `d799573`) Record the moved-head reason under report-only on the timeline: append a `## Merge (report-only)` entry with `_bp_now_why` (through `_gate_already_recorded`/`_gate_record`, as line 2259 does) instead of only echoing it — `.agent/scripts/merge_pr.sh:2709`
+- [x] (suggestion, Local Review @ `d799573`) Add tests for the moved-head re-check's untested paths: moved but still clean (passes, prints the "judged again there" line, merges bound to HEAD_NOW), HEAD_NOW unreadable where enforced (refused), and the report-only path (reported, and with the fix above, recorded) — `.agent/scripts/tests/test_merge_pr_gate.sh:682`
+
+### False positives
+None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 19:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (two open suggestions: a moved-head reason missing from the timeline, and three untested paths; small, Quality Standard)
+**After**: findings
+**Decision**: address
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-10 20:23 -05:00
+**By**: Claude Code Agent (opus)
+
+**PR**: #753 at `480b4936f`
+**Addressed**: Integrated Review at `2c3f5dd1a` (2026-12-10 19:43 -05:00)
+**Commits**: 9465558f9, 480b4936f
+
+### Actions
+- [x] Record the moved-head reason under report-only: `_bp_now_why` goes through `_gate_already_recorded`/`_gate_record` as a `## Merge (report-only)` record. It is posted as a PR comment, not a timeline commit (new `_GATE_REC_COMMENT_ONLY`): HEAD_NOW is already the head CI is read on and the merge is bound to, and a pushed timeline commit would move it and break `--match-head-commit`. The record's **PR** line names HEAD_NOW; the duplicate check reads the PR comments for it — `.agent/scripts/merge_pr.sh:2716`
+- [x] Tests for the moved-head re-check: (bp-enf-9d) records-only push after the gate, judged again, still clean, merged with `--match-head-commit <new head>`; (bp-enf-9e) HEAD_NOW unreadable under enforce, refused; (bp-ro-1) report-only, code push after the gate, reported and recorded as a `## Merge (report-only)` PR comment naming the new head and the reason, merge still bound to the pushed head — `.agent/scripts/tests/test_merge_pr_gate.sh`
+
+### Suites
+- test_merge_pr_gate.sh: `test_merge_pr_gate: 297 passed, 0 failed` (rerun after the last edit)
+- test_merge_pr.sh: `=== Results: 187 passed, 0 failed ===`
+- test_merge_pr_skill.sh: `test_merge_pr_skill: 294 passed, 0 failed`
+- test_merge_pr_root_resolution.sh: `=== Results: 6 passed, 0 failed ===`
+- test_records_write_gate.sh: `test_records_write_gate: 74 passed, 0 failed`
+- test_records_sandbox.sh: `test_records_sandbox: 147 passed, 0 failed`
+- test_dispatch_phase.sh: `test_dispatch_phase: 295 passed, 0 failed`
+- test_user_tier_guard.sh: `test_user_tier_guard: 72 passed, 0 failed`
+- test_checkpoint_269.sh: `test_checkpoint_269: 43 passed, 0 failed`
+- test_project_registry.sh: `=== Results: 429 passed, 0 failed ===`
+- test_project_documents.sh: `test_project_documents: 204 passed, 0 failed`
+- test_worktree_main_root.sh: `test_worktree_main_root: 250 passed, 0 failed`
+- test_package_issue_loop.sh: `test_package_issue_loop: 256 passed, 0 failed`
+- test_skill_paths.sh: `test_skill_paths: 321 passed, 0 failed`
+(The suites other than test_merge_pr_gate.sh ran before a comment-only edit to merge_pr.sh's header comment for this block.)
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-10 20:28 -05:00
+**By**: Claude Code Agent (opus)
+**Verdict**: approved
+
+**PR**: #753 at `91df12c`
+**Depth**: Standard (reason: round 3 convergence check per handoff; scope 9465558f9, 480b4936f)
+**Must-fix**: 0 | **Suggestions**: 1
+
+The comment-only path is gated on `_GATE_REC_COMMENT_ONLY`, which is set only around the backport moved-head report-only record and cleared after it; every other `_gate_record` / `_gate_already_recorded` call sees it unset and takes the same branches as before. Its duplicate check falls through to the PR-comment store (`_gate_json`, read at the gate with comments). `_gate_head_short` is set to HEAD_NOW only there, after its last other use. Readers: `next` (rows 3a, 23) and sitrep read only timeline `## Merge (...)` entries, so a comment-only record does not route to merge-refused if that merge then fails; it falls to the entry-less path run-issue already documents, and the record itself is kept on the PR (a timeline commit would move the bound head, which is worse). pr_start.py treats Merge records as neither arming nor disarming, and `sources` reads review entries only, so neither needs it. test_merge_pr_gate.sh: 297 passed, 0 failed (bp-enf-9d, bp-enf-9e, bp-ro-1 included). Cross-model skipped (round-3 convergence check, per handoff).
+
+### Findings
+- [ ] (suggestion) bp-ro-1 does not exercise a second report-only run on the same moved head (the comment-store duplicate check should skip a second identical comment) — `.agent/scripts/tests/test_merge_pr_gate.sh:748`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-10 20:29 -05:00
+**By**: Claude Code Agent (opus)
+**Reviews-read**: none
+
+**PR**: #753 at `95149cc`
+**Sources**: 2 (Local Review @ `91df12c` (covers 95149cc via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request has no reviews, no inline or conversation comments, and no check-runs on the head (no CI on pull requests; no Copilot review was requested). The previous Integrated Review's two findings are closed by 9465558f9 and 480b4936f (Implementation entry). The narrow review at `91df12c` approved with one suggestion, checked against the code and valid. With `_GATE_REC_COMMENT_ONLY` set, `_gate_already_recorded` skips the timeline branch even when a timeline exists (`merge_pr.sh:2163`) and falls to the PR-comment branch (`merge_pr.sh:2219`). That branch is tested elsewhere only with no timeline (the "with no timeline, the duplicate check" block), and bp-ro-1 runs once, so its first run posts whichever store is compared. Dropping the `-z ${_GATE_REC_COMMENT_ONLY}` guard would make every rerun post a duplicate comment, and no test would fail. A rerun after a merge that failed late is a real path. The fix is cheap: the `pkg_comments_to_fixture` pattern (pkg-13) already feeds posted comments back for a second run.
+
+### Findings
+- [x] (suggestion, Local Review @ `91df12c`) Extend bp-ro-1 with a second report-only run on the same sandbox after feeding the posted comment back into the comments fixture (as pkg-13 does with `pkg_comments_to_fixture`): assert "already recorded (as a PR comment), same conditions", no second "posted as a comment", and exactly one `## Merge (report-only)` in comments_posted.md — `.agent/scripts/tests/test_merge_pr_gate.sh:748`
+
+### False positives
+None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 20:30 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (one test-only suggestion guarding against duplicate PR comments on a rerun; a few lines)
+**After**: findings
+**Decision**: address
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-10 20:57 -05:00
+**By**: Claude Code Agent (opus)
+
+**PR**: #753 at `9fa8314`
+**Addressed**: Integrated Review at `95149cc` (2026-12-10 20:29 -05:00)
+**Commits**: 9fa8314
+
+### Actions
+- [x] bp-ro-1b: a report-only backport record run twice, the posted comment fed back into the PR fixture between runs; asserts "already recorded (as a PR comment), same conditions", no second "posted as a comment", exactly one `## Merge (report-only)` in comments_posted.md — `.agent/scripts/tests/test_merge_pr_gate.sh:749`. On a fresh sandbox with GH_MERGE_EXIT=1, since a successful merge removes the worktree the second run needs (a rerun on bp-ro-1's own sandbox took the no-worktree path instead). Mutation: with the `_GATE_REC_COMMENT_ONLY` guard at merge_pr.sh:2163 removed, bp-ro-1b fails (posted=2); guard restored.
+
+### Suites
+- test_merge_pr_gate.sh: `test_merge_pr_gate: 298 passed, 0 failed` (one earlier run hit "No space left on device" on /tmp and failed 18 unrelated cases; rerun clean)
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-10 21:10 -05:00
+**By**: Claude Code Agent (opus)
+**Verdict**: approved
+
+**PR**: #753 at `005240da0`
+**Depth**: Standard (reason: round 3+ narrow check per handoff, scope 9fa8314 only; no cross-model reviewers)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Scope: commit 9fa8314 (bp-ro-1b in test_merge_pr_gate.sh). Full suite 298 passed, 0 failed. Mutation check: dropping the `-z ${_GATE_REC_COMMENT_ONLY}` guard at merge_pr.sh:2163 makes bp-ro-1b fail (posted=2), so the test can fail; merge_pr.sh restored. Cross-model: skipped (narrow round, per handoff).
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-10 21:10 -05:00
+**By**: Claude Code Agent (opus)
+**Reviews-read**: none
+
+**PR**: #753 at `f1057b9`
+**Sources**: 2 (Local Review @ `005240da0` (covers f1057b9 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No GitHub reviews, inline comments or conversation comments on the PR; no check ran on the head (no CI on pull requests). The two stale Local Review entries (d799573, 91df12c) were ruled on by the Integrated Reviews at 2c3f5dd1a and 95149cc and fixed (480b4936f, 9fa8314); bp-ro-1b is present at test_merge_pr_gate.sh:766. The narrow Local Review at 005240da0 approved with 0 findings (suite 298 passed, mutation check on the _GATE_REC_COMMENT_ONLY guard).
+
+### Findings
+None open.
+
+### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 22:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Owner: "Yes" (merge #753).

@@ -457,14 +457,18 @@ echo "TEST: a backport branch (feature/issue-N-backport-<base>): the gate reads 
 # workspace sandbox with the PR's worktree moved to feature/issue-7-backport-<base>
 # (default jazzy; <base> here needs no case or / folding);
 # <issue-folder body> is a source timeline merged into it (issue-7/progress.md).
+# @START@ in a body is the branch's commit before the timelines commit (a
+# ## Backport's **Branch** commit, as backport.sh writes it); the PR
+# fixture's baseRefName is <base> (BP_PR_BASE overrides it).
 make_bp_sandbox() {
-    local sb wt base="${4:-jazzy}"
+    local sb wt base="${4:-jazzy}" start
     sb="$(make_sandbox "" "${3:-}")"
     wt="$sb/worktrees/workspace/issue-workspace-7"
     git -C "$wt" checkout --quiet -b "feature/issue-7-backport-$base"
+    start=$(git -C "$wt" rev-parse HEAD)
     if [[ -n "$1" ]]; then
         mkdir -p "$wt/.agent/work-plans/issue-7/backport-$base"
-        printf -- '---\nissue: 7\n---\n\n# Issue #7\n\n%s\n' "$1" > "$wt/.agent/work-plans/issue-7/backport-$base/progress.md"
+        printf -- '---\nissue: 7\n---\n\n# Issue #7\n\n%s\n' "${1//@START@/$start}" > "$wt/.agent/work-plans/issue-7/backport-$base/progress.md"
     fi
     if [[ -n "$2" ]]; then
         mkdir -p "$wt/.agent/work-plans/issue-7"
@@ -473,7 +477,7 @@ make_bp_sandbox() {
     git -C "$wt" add -A
     git -C "$wt" -c user.name=t -c user.email=t@t commit --quiet --allow-empty -m "timelines"
     git -C "$wt" push --quiet -u origin "feature/issue-7-backport-$base"
-    sed -i "s#\"headRefName\":\"feature/issue-7\"#\"headRefName\":\"feature/issue-7-backport-$base\"#" "$sb"/gh_fixtures/pr_view_*_"${PR}".json
+    sed -i "s#\"headRefName\":\"feature/issue-7\"#\"headRefName\":\"feature/issue-7-backport-$base\",\"baseRefName\":\"${BP_PR_BASE:-$base}\"#" "$sb"/gh_fixtures/pr_view_*_"${PR}".json
     echo "$sb"
 }
 bp_progress_of() { cat "$1/worktrees/workspace/issue-workspace-7/.agent/work-plans/issue-7/backport-jazzy/progress.md" 2>/dev/null; }
@@ -517,6 +521,331 @@ if merged_called "$sb" && [[ "$out" == *"Review gate: approved review at head"* 
 else
     fail "(bp-5) greedy issue parse (out=$(grep -iE "gate|refus|issue-42|timeline" <<< "$out" | head -8))"
 fi
+
+# ---- A backport with no review: CI is its check (issue 520, plan step 7) ----
+# bp_ci_sandbox [<backport-folder body>]: make_bp_sandbox with the PR's
+# headRefOid set to the backport branch's real head, so the CI target is a
+# commit the check-run fixtures can name.
+# A complete ## Backport with clean picks, as backport.sh writes it.
+bp_entry() {  # <status> [extra field lines...]
+    local st="$1" l; shift
+    printf '## Backport\n**Status**: %s\n**When**: 2026-12-10 10:00 -05:00\n**By**: t (m)\n**Branch**: feature/issue-7-backport-jazzy at @START@\n**Source-PR**: #40\n**Base**: origin/jazzy at @START@\n' "$st"
+    for l in "$@"; do printf '%s\n' "$l"; done
+    printf '\nCarried.\n'
+}
+CLEAN_BP="$(bp_entry complete)"
+bp_ci_sandbox() {
+    local sb real
+    sb="$(make_bp_sandbox "${1-$CLEAN_BP}" "" with_summary)"
+    real=$(git -C "$sb/worktrees/workspace/issue-workspace-7" rev-parse HEAD)
+    sed -i "s#\"headRefOid\":\"[0-9a-f]*\"#\"headRefOid\":\"$real\"#" "$sb"/gh_fixtures/pr_view_*_"${PR}".json
+    echo "$sb"
+}
+bp_head() { git -C "$1/worktrees/workspace/issue-workspace-7" rev-parse HEAD; }
+cr() {  # <conclusion>... -- a check-runs answer with one completed run per conclusion
+    local c out="" sep=""
+    for c in "$@"; do out="$out$sep{\"name\":\"ci-$c\",\"conclusion\":\"$c\",\"status\":\"completed\"}"; sep=","; done
+    printf '{"check_runs":[%s]}' "$out"
+}
+echo "TEST: a backport with no review: CI is its check, an allow-list of success, skipped and neutral with one success"
+bp_ci_case() {  # <label> <expect: merges|refuses> <refusal fragment|""> <conclusion>...
+    local label="$1" expect="$2" frag="$3"; shift 3
+    local sb head out
+    sb="$(bp_ci_sandbox)"; head="$(bp_head "$sb")"
+    write_checkruns "$sb" "$head" "$(cr "$@")"
+    write_mergeable_fixture "$sb" "MERGEABLE"
+    out="$(GH_MERGE_EXIT=0 run_merge_wait "$sb" 2>&1)" || true
+    if [[ "$expect" == merges ]] && merged_called "$sb"; then
+        pass "$label"
+    elif [[ "$expect" == refuses ]] && ! merged_called "$sb" && [[ "$out" == *"$frag"* ]]; then
+        pass "$label"
+    else
+        fail "$label (merged=$(merged_called "$sb" && echo y || echo n) out=$(grep -iE "CI|backport|refus" <<< "$out" | head -6))"
+    fi
+}
+bp_ci_case "(bp-ci-1) all skipped: refused, no check succeeded" refuses "CI ran but no check succeeded (all skipped or neutral)" skipped skipped
+bp_ci_case "(bp-ci-2) success with skipped: merges" merges "" success skipped
+bp_ci_case "(bp-ci-3) one failure beside a success: refused" refuses "CI checks failed" success failure
+bp_ci_case "(bp-ci-4) neutral with one success: merges" merges "" neutral success
+bp_ci_case "(bp-ci-5) an unknown conclusion (foo) beside a success: refused (allow-list)" refuses "outside success, skipped and neutral: ci-foo (foo)" foo success
+bp_ci_case "(bp-ci-6) all neutral: refused" refuses "no check succeeded" neutral
+# The same answers on an ordinary pull request read as before.
+for oc in "skipped skipped" "foo success"; do
+    sb="$(make_ci_sandbox "$CHANGES_REQUESTED" with_summary)"; head="$(git -C "$(ci_wt "$sb")" rev-parse HEAD)"
+    # shellcheck disable=SC2086
+    write_checkruns "$sb" "$head" "$(cr $oc)"
+    write_mergeable_fixture "$sb" "MERGEABLE"
+    out="$(GH_MERGE_EXIT=0 run_merge_wait "$sb" 2>&1)" || true
+    merged_called "$sb" && [[ "$out" == *"CI checks passed"* ]] \
+        && pass "(bp-ci-ord) an ordinary pull request with CI '$oc' merges as before" \
+        || fail "(bp-ci-ord) ordinary '$oc' (out=$(grep -iE "CI|refus" <<< "$out" | head -5))"
+done
+# A review at the head stands in for CI: no CI requirement then.
+sb="$(bp_ci_sandbox "$APPROVED_AT_HEAD")"
+sed -i "s#\"headRefOid\":\"[0-9a-f]*\"#\"headRefOid\":\"$HEAD_SHA\"#" "$sb"/gh_fixtures/pr_view_*_"${PR}".json
+out="$(GH_MERGE_EXIT=0 run_merge "$sb" 2>&1)" || true
+merged_called "$sb" && [[ "$out" != *"is a backport with no review"* ]] \
+    && pass "(bp-ci-7) a backport with an approved review at its head: --no-wait allowed, merged" \
+    || fail "(bp-ci-7) reviewed backport (out=$(grep -iE "CI|backport|refus|gate" <<< "$out" | head -6))"
+
+echo "TEST: a backport with no review, in the default enforce mode: CI stands in only for a clean, complete backport"
+run_merge_wait_enforce() {  # <sb> [args...] -- run_merge_wait without --report-only: the default enforce mode
+    local sb="$1"; shift
+    (cd "$sb" && PATH="$sb/stubbin:$PATH" GH_FIXTURES_DIR="$sb/gh_fixtures" GH_CALL_LOG="$sb/gh_calls.log" \
+        GH_MERGE_EXIT="${GH_MERGE_EXIT:-0}" \
+        MERGE_PR_CI_POLL_SECONDS=0 \
+        MERGE_PR_CI_GRACE_SECONDS="${MERGE_PR_CI_GRACE_SECONDS:-5}" \
+        MERGE_PR_CI_TIMEOUT_SECONDS="${MERGE_PR_CI_TIMEOUT_SECONDS:-5}" \
+        "$sb/.agent/scripts/merge_pr.sh" --pr "$PR" --type workspace --no-roadmap-update "$@")
+}
+bp_enf_case() {  # <label> <expect: merges|refuses> <fragment> <body> [conclusion...] -- CI success unless conclusions are given
+    local label="$1" expect="$2" frag="$3" body="$4"; shift 4
+    local sb head out rc=0
+    sb="$(bp_ci_sandbox "$body")"; head="$(bp_head "$sb")"
+    if [[ $# -gt 0 ]]; then write_checkruns "$sb" "$head" "$(cr "$@")"; else write_checkruns "$sb" "$head" "$(cr success)"; fi
+    write_mergeable_fixture "$sb" "MERGEABLE"
+    out="$(GH_MERGE_EXIT=0 run_merge_wait_enforce "$sb" 2>&1)" || rc=$?
+    if [[ "$expect" == merges ]] && merged_called "$sb" && [[ "$rc" -eq 0 && "$out" == *"$frag"* ]]; then
+        pass "$label"
+    elif [[ "$expect" == refuses ]] && ! merged_called "$sb" && [[ "$rc" -ne 0 && "$out" == *"$frag"* ]]; then
+        pass "$label"
+    else
+        fail "$label (rc=$rc merged=$(merged_called "$sb" && echo y || echo n) out=$(grep -iE "CI|backport|refus|gate|  - " <<< "$out" | head -8))"
+    fi
+}
+bp_enf_case "(bp-enf-1) a clean, complete backport with CI passing merges in enforce mode, no gate refusal" \
+    merges "a clean, complete backport is checked by CI" "$CLEAN_BP"
+bp_enf_case "(bp-enf-2) the same with all checks skipped: refused by the CI check, not the gate" \
+    refuses "CI ran but no check succeeded" "$CLEAN_BP" skipped
+bp_enf_case "(bp-enf-3) a backport with a hand-resolved pick: CI does not stand in, the gate refuses" \
+    refuses "CI does not stand in for a review on this backport: its newest ## Backport names a pick resolved by hand" \
+    "$(bp_entry complete '**Hand-Resolved**: 1111111111111111111111111111111111111111')"
+bp_enf_case "(bp-enf-4) a failed ## Backport: CI does not stand in" \
+    refuses "its newest ## Backport is **Status**: failed, not complete" "$(bp_entry failed '**Conflict**: 2222222222222222222222222222222222222222')"
+bp_enf_case "(bp-enf-5) no ## Backport in the timeline: CI does not stand in" \
+    refuses "has no ## Backport entry" "## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 10:00 -05:00
+**By**: t (m)
+**After**: merge
+**Decision**: merge"
+bp_enf_case "(bp-enf-6) a changes-requested review after the ## Backport: CI does not stand in" \
+    refuses "a review entry follows its newest ## Backport" "$CLEAN_BP
+
+$CHANGES_REQUESTED"
+# The PR's base is not the one its branch names.
+sb="$(BP_PR_BASE=humble bp_ci_sandbox)"; head="$(bp_head "$sb")"
+write_checkruns "$sb" "$head" "$(cr success)"; write_mergeable_fixture "$sb" "MERGEABLE"
+rc=0; out="$(GH_MERGE_EXIT=0 run_merge_wait_enforce "$sb" 2>&1)" || rc=$?
+! merged_called "$sb" && [[ "$rc" -eq 1 && "$out" == *"targets 'humble', but its branch feature/issue-7-backport-jazzy is a backport to 'jazzy'"*"Nothing was merged"* ]] \
+    && pass "(bp-enf-7) a backport pull request into another base than its branch names: refused before the gate" \
+    || fail "(bp-enf-7) (rc=$rc out=$(grep -iE "CI|backport|refus|  - " <<< "$out" | head -8))"
+# A reviewed backport into the wrong base is refused too, and so is one run
+# with --report-only and --force-unreviewed (the mode a project pull request
+# is gated in): the base is never a report-only reason.
+sb="$(BP_PR_BASE=humble make_bp_sandbox "$APPROVED_AT_HEAD" "" with_summary)"
+rc=0; out="$(run_merge "$sb" 2>&1)" || rc=$?
+! merged_called "$sb" && [[ "$rc" -eq 1 && "$out" == *"is a backport to 'jazzy'"* ]] \
+    && pass "(bp-enf-8) a reviewed backport into another base than its branch names: refused" \
+    || fail "(bp-enf-8) (rc=$rc out=$(grep -iE "gate|backport|refus|  - " <<< "$out" | head -8))"
+sb="$(BP_PR_BASE=humble make_bp_sandbox "$APPROVED_AT_HEAD" "" with_summary)"
+rc=0; out="$(run_merge "$sb" --report-only --force-unreviewed 2>&1)" || rc=$?
+! merged_called "$sb" && [[ "$rc" -eq 1 && "$out" == *"is a backport to 'jazzy'"* && "$out" != *"Merge (unreviewed)"* ]] \
+    && pass "(bp-enf-8b) --report-only --force-unreviewed: a backport into another base is still refused, nothing recorded" \
+    || fail "(bp-enf-8b) (rc=$rc out=$(grep -iE "gate|backport|refus|  - " <<< "$out" | head -8))"
+# Code pushed after the clean ## Backport: CI alone does not cover it.
+sb="$(bp_ci_sandbox)"
+_w="$sb/worktrees/workspace/issue-workspace-7"
+printf 'hand\n' > "$_w/hand.txt"; git -C "$_w" add hand.txt; git -C "$_w" -c user.name=t -c user.email=t@t commit --quiet -m "a code commit by hand"
+git -C "$_w" push --quiet origin HEAD
+sed -i "s#\"headRefOid\":\"[0-9a-f]*\"#\"headRefOid\":\"$(bp_head "$sb")\"#" "$sb"/gh_fixtures/pr_view_*_"${PR}".json
+write_checkruns "$sb" "$(bp_head "$sb")" "$(cr success)"; write_mergeable_fixture "$sb" "MERGEABLE"
+rc=0; out="$(GH_MERGE_EXIT=0 run_merge_wait_enforce "$sb" 2>&1)" || rc=$?
+! merged_called "$sb" && [[ "$rc" -ne 0 && "$out" == *"CI does not stand in"*"change more than the issue's records"* ]] \
+    && pass "(bp-enf-9) a code commit after the clean ## Backport: CI does not stand in, refused" \
+    || fail "(bp-enf-9) (rc=$rc out=$(grep -iE "CI|backport|refus|  - " <<< "$out" | head -8))"
+# A code commit pushed after the gate read the head (gh still names the
+# clean head, origin has the code commit, and CI passed on it): the stand-in
+# is judged again at the head CI is read on and the merge is bound to.
+sb="$(bp_ci_sandbox)"
+_clean="$(bp_head "$sb")"
+_oc="$sb.otherclone"
+git clone --quiet --branch feature/issue-7-backport-jazzy "${sb}.remote.git" "$_oc" 2>/dev/null
+printf 'late\n' > "$_oc/late.txt"; git -C "$_oc" add late.txt
+git -C "$_oc" -c user.name=t -c user.email=t@t commit --quiet -m "a code commit pushed after the gate"
+git -C "$_oc" push --quiet origin HEAD
+_pushed="$(git -C "$_oc" rev-parse HEAD)"
+rm -rf "$_oc"
+write_checkruns "$sb" "$_clean" "$(cr success)"; write_checkruns "$sb" "$_pushed" "$(cr success)"; write_mergeable_fixture "$sb" "MERGEABLE"
+rc=0; out="$(GH_MERGE_EXIT=0 run_merge_wait_enforce "$sb" 2>&1)" || rc=$?
+! merged_called "$sb" && [[ "$rc" -ne 0 && "$out" == *"head moved from \`${_clean:0:7}\`"*"to \`${_pushed:0:7}\`"*"change more than the issue's records"*"No merge attempted"* ]] \
+    && pass "(bp-enf-9c) a code push between the gate's head read and the CI/merge head: judged again there, refused" \
+    || fail "(bp-enf-9c) (rc=$rc out=$(grep -iE "CI|backport|refus|head|  - " <<< "$out" | head -8))"
+# bp_push_after_gate <sb> <records|code>: a commit pushed to origin from
+# another clone after the gate read the head (gh still names the clean
+# head); prints the pushed SHA.
+bp_push_after_gate() {
+    local sb="$1" oc="$1.otherclone"
+    git clone --quiet --branch feature/issue-7-backport-jazzy "${sb}.remote.git" "$oc" 2>/dev/null
+    if [[ "$2" == records ]]; then
+        printf '\nA note.\n' >> "$oc/.agent/work-plans/issue-7/backport-jazzy/progress.md"
+        git -C "$oc" -c user.name=t -c user.email=t@t commit --quiet -am "progress: a note pushed after the gate"
+    else
+        printf 'late\n' > "$oc/late.txt"; git -C "$oc" add late.txt
+        git -C "$oc" -c user.name=t -c user.email=t@t commit --quiet -m "a code commit pushed after the gate"
+    fi
+    git -C "$oc" push --quiet origin HEAD
+    git -C "$oc" rev-parse HEAD
+    rm -rf "$oc"
+}
+# A records-only push after the gate: judged again at the new head, still a
+# clean backport, so it merges, bound to that head.
+sb="$(bp_ci_sandbox)"
+_clean="$(bp_head "$sb")"
+_pushed="$(bp_push_after_gate "$sb" records)"
+write_checkruns "$sb" "$_clean" "$(cr success)"; write_checkruns "$sb" "$_pushed" "$(cr success)"; write_mergeable_fixture "$sb" "MERGEABLE"
+rc=0; out="$(GH_MERGE_EXIT=0 run_merge_wait_enforce "$sb" 2>&1)" || rc=$?
+_first="$(grep "^pr merge" "$sb/gh_calls.log" | sed -n 1p)"
+merged_called "$sb" && [[ "$rc" -eq 0 && "$out" == *"head moved to \`${_pushed:0:7}\` since the gate; judged again there, still a clean backport"* && "$_first" == *"--match-head-commit $_pushed"* ]] \
+    && pass "(bp-enf-9d) a records-only push between the gate's head read and the CI/merge head: judged again, still clean, merged bound to the new head" \
+    || fail "(bp-enf-9d) (rc=$rc first=$_first out=$(grep -iE "CI|backport|refus|head|  - " <<< "$out" | head -8))"
+# The head CI is read on cannot be read (the branch fetch fails and gh's
+# headRefOid answers nothing): where the gate is enforced, refused.
+sb="$(bp_ci_sandbox)"
+write_checkruns "$sb" "$(bp_head "$sb")" "$(cr success)"; write_mergeable_fixture "$sb" "MERGEABLE"
+_real_git="$(command -v git)"
+cat > "$sb/stubbin/git" <<WRAP
+#!/usr/bin/env bash
+for a in "\$@"; do
+    [ "\$a" = "+refs/heads/feature/issue-7-backport-jazzy:refs/remotes/origin/feature/issue-7-backport-jazzy" ] && exit 1
+done
+exec "$_real_git" "\$@"
+WRAP
+chmod +x "$sb/stubbin/git"
+printf '{}\n' > "$sb/gh_fixtures/pr_view_$(printf '%s' "${sb}.remote.git" | tr '/' '_')_${PR}.head_now.json"
+rc=0; out="$(GH_MERGE_EXIT=0 run_merge_wait_enforce "$sb" 2>&1)" || rc=$?
+! merged_called "$sb" && [[ "$rc" -ne 0 && "$out" == *"is a backport with no review, and its current head could not be read"*"No merge attempted"* ]] \
+    && pass "(bp-enf-9e) a backport whose current head cannot be read, gate enforced: refused, nothing to bind the merge to" \
+    || fail "(bp-enf-9e) (rc=$rc out=$(grep -iE "CI|backport|refus|head|  - " <<< "$out" | head -8))"
+# Report-only: a code push after the gate is reported, and recorded as a
+# ## Merge (report-only) PR comment (a timeline commit would move the head
+# the merge is bound to), naming the new head and the moved-head reason.
+# The merge goes ahead (report-only) and is still bound to the pushed head:
+# no record commit moved it.
+sb="$(bp_ci_sandbox)"
+_clean="$(bp_head "$sb")"
+_pushed="$(bp_push_after_gate "$sb" code)"
+write_checkruns "$sb" "$_clean" "$(cr success)"; write_checkruns "$sb" "$_pushed" "$(cr success)"; write_mergeable_fixture "$sb" "MERGEABLE"
+rc=0; out="$(GH_MERGE_EXIT=0 run_merge_wait "$sb" 2>&1)" || rc=$?
+_cm="$(cat "$sb/gh_fixtures/comments_posted.md" 2>/dev/null)"
+[[ "$out" == *"Backport PR (report-only): its head moved from \`${_clean:0:7}\`"*"to \`${_pushed:0:7}\`"* ]] \
+    && [[ "$_cm" == "## Merge (report-only)"* && "$_cm" == *"**PR**: #${PR} at \`${_pushed:0:7}\`"* ]] \
+    && grep -q "^\*\*Conditions\*\*: its head moved from \`${_clean:0:7}\`.*change more than the issue's records" <<< "$_cm" \
+    && [[ "$(grep "^pr merge" "$sb/gh_calls.log" | sed -n 1p)" == *"--match-head-commit $_pushed"* && "$out" != *"entry recorded in"* ]] \
+    && [[ "$out" == *"a timeline commit would move it"*"posted as a comment"* ]] \
+    && pass "(bp-ro-1) report-only: a moved head no longer clean is reported and recorded as a PR comment, no timeline commit" \
+    || fail "(bp-ro-1) (rc=$rc comment=${_cm:0:300} out=$(grep -iE "CI|backport|refus|head|record|  - " <<< "$out" | head -10))"
+# The same report-only record, run twice with the posted comment then among
+# the PR's comments: a comment-only record is compared against the PR's
+# comments (the store it went to), not the timeline, so it is posted once.
+# The merge fails both times (GH_MERGE_EXIT=1), so the worktree a merge
+# would remove is still there for the second run.
+sb="$(bp_ci_sandbox)"
+_clean="$(bp_head "$sb")"
+_pushed="$(bp_push_after_gate "$sb" code)"
+write_checkruns "$sb" "$_clean" "$(cr success)"; write_checkruns "$sb" "$_pushed" "$(cr success)"; write_mergeable_fixture "$sb" "MERGEABLE"
+out="$(GH_MERGE_EXIT=1 run_merge_wait "$sb" 2>&1)" || true
+_wsf="$sb/gh_fixtures/pr_view_$(printf '%s' "${sb}.remote.git" | tr '/' '_')_${PR}.json"
+_tmp=$(mktemp -p "$sb")
+jq --rawfile c "$sb/gh_fixtures/comments_posted.md" '.comments += [{"body": $c}]' "$_wsf" > "$_tmp" && mv "$_tmp" "$_wsf"
+out2="$(GH_MERGE_EXIT=1 run_merge_wait "$sb" 2>&1)" || true
+_posted="$(grep -c '^## Merge (report-only)$' "$sb/gh_fixtures/comments_posted.md" 2>/dev/null)"
+[[ "$out" == *"a timeline commit would move it"*"posted as a comment"* ]] \
+    && [[ "$out2" == *"already recorded (as a PR comment), same conditions"* && "$out2" != *"posted as a comment"* ]] \
+    && [[ "$_posted" -eq 1 ]] \
+    && pass "(bp-ro-1b) report-only, run again with the comment on the PR: already recorded, one comment across two runs" \
+    || fail "(bp-ro-1b) (posted=$_posted out=$(grep -iE "record|comment" <<< "$out" | head -4) out2=$(grep -iE "record|comment|head|  - " <<< "$out2" | head -10))"
+
+# A records-only commit after the clean ## Backport that origin has and the
+# local worktree does not (it is behind): the branch is fetched before the
+# commits since the entry are judged, so CI still stands in.
+# The commit is made in another clone, so the local worktree does not hold it.
+sb="$(bp_ci_sandbox)"
+_oc="$sb.otherclone"
+git clone --quiet --branch feature/issue-7-backport-jazzy "${sb}.remote.git" "$_oc" 2>/dev/null
+printf '\nA note.\n' >> "$_oc/.agent/work-plans/issue-7/backport-jazzy/progress.md"
+git -C "$_oc" -c user.name=t -c user.email=t@t commit --quiet -am "progress: a note"
+git -C "$_oc" push --quiet origin HEAD
+_pushed="$(git -C "$_oc" rev-parse HEAD)"
+rm -rf "$_oc"
+sed -i "s#\"headRefOid\":\"[0-9a-f]*\"#\"headRefOid\":\"$_pushed\"#" "$sb"/gh_fixtures/pr_view_*_"${PR}".json
+write_checkruns "$sb" "$_pushed" "$(cr success)"; write_mergeable_fixture "$sb" "MERGEABLE"
+rc=0; out="$(GH_MERGE_EXIT=0 run_merge_wait_enforce "$sb" 2>&1)" || rc=$?
+merged_called "$sb" && [[ "$out" == *"a clean, complete backport is checked by CI"* ]] \
+    && pass "(bp-enf-9b) a local worktree behind origin by a records-only commit: fetched first, CI stands in, merged" \
+    || fail "(bp-enf-9b) (rc=$rc out=$(grep -iE "CI|backport|refus|  - " <<< "$out" | head -8))"
+# No decision summary: the gate still refuses a clean backport.
+sb="$(make_bp_sandbox "$CLEAN_BP" "")"
+sed -i "s#\"headRefOid\":\"[0-9a-f]*\"#\"headRefOid\":\"$(bp_head "$sb")\"#" "$sb"/gh_fixtures/pr_view_*_"${PR}".json
+write_checkruns "$sb" "$(bp_head "$sb")" "$(cr success)"; write_mergeable_fixture "$sb" "MERGEABLE"
+rc=0; out="$(GH_MERGE_EXIT=0 run_merge_wait_enforce "$sb" 2>&1)" || rc=$?
+! merged_called "$sb" && [[ "$out" == *"review gate refused"*"no \"## Decision summary\" heading"* && "$out" != *"no ## Local Review"* ]] \
+    && pass "(bp-enf-10) a clean backport with no decision summary: refused for that alone" \
+    || fail "(bp-enf-10) (rc=$rc out=$(grep -iE "gate|backport|refus|  - " <<< "$out" | head -8))"
+
+echo "TEST: a backport with no review: every way of ending without a passing check refuses"
+sb="$(bp_ci_sandbox)"
+out="$(GH_MERGE_EXIT=0 run_merge "$sb" --report-only 2>&1)" || true
+! merged_called "$sb" && [[ "$out" == *"is a backport with no review at its head"*"--no-wait skips the CI wait"* && "$out" == *"goes to review-code first"* ]] \
+    && pass "(bp-nw-1) --no-wait: refused, naming review-code" || fail "(bp-nw-1) (out=$(grep -iE "CI|backport|refus" <<< "$out" | head -6))"
+sb="$(bp_ci_sandbox)"; set_ws_ci_wait_bp() { printf '%s\n' "$2" > "$1/.agent/workspace_settings"; }
+set_ws_ci_wait_bp "$sb" "ci_wait=never"
+out="$(GH_MERGE_EXIT=0 run_merge_wait "$sb" 2>&1)" || true
+! merged_called "$sb" && [[ "$out" == *"ci_wait=never reads no CI"* ]] \
+    && pass "(bp-nw-2) ci_wait=never: refused" || fail "(bp-nw-2) (out=$(grep -iE "CI|backport|refus" <<< "$out" | head -6))"
+sb="$(bp_ci_sandbox)"; head="$(bp_head "$sb")"
+write_workflows "$sb" "$(workflows_json 0)"
+write_checkruns "$sb" "$head" "$CHECKRUNS_NONE"
+out="$(GH_MERGE_EXIT=0 run_merge_wait "$sb" 2>&1)" || true
+! merged_called "$sb" && [[ "$out" == *"has no CI configured"*"No merge attempted"* ]] \
+    && pass "(bp-nw-3) no CI configured: refused" || fail "(bp-nw-3) (out=$(grep -iE "CI|backport|refus" <<< "$out" | head -6))"
+sb="$(bp_ci_sandbox)"; head="$(bp_head "$sb")"
+write_workflows "$sb" "$(workflows_json 1)"
+write_checkruns "$sb" "$head" "$CHECKRUNS_NONE"
+out="$(GH_MERGE_EXIT=0 MERGE_PR_CI_GRACE_SECONDS=0 run_merge_wait "$sb" 2>&1)" || true
+! merged_called "$sb" && [[ "$out" == *"is a backport with no review"*"no checks registered"* ]] \
+    && pass "(bp-nw-4) checks never registered: refused" || fail "(bp-nw-4) (out=$(grep -iE "CI|backport|refus" <<< "$out" | head -6))"
+sb="$(bp_ci_sandbox)"; head="$(bp_head "$sb")"
+write_checkruns "$sb" "$head" "$CHECKRUNS_PENDING"
+out="$(GH_MERGE_EXIT=0 MERGE_PR_CI_TIMEOUT_SECONDS=0 run_merge_wait "$sb" 2>&1)" || true
+! merged_called "$sb" && [[ "$out" == *"is a backport with no review"*"did not complete"* ]] \
+    && pass "(bp-nw-5) CI timeout: refused" || fail "(bp-nw-5) (out=$(grep -iE "CI|backport|refus|time" <<< "$out" | head -6))"
+sb="$(bp_ci_sandbox)"
+out="$(GH_MERGE_EXIT=0 run_merge "$sb" --report-only --force-unreviewed 2>&1)" || true
+merged_called "$sb" && [[ "$out" == *"Merge (unreviewed) entry recorded in "*"/issue-7/backport-jazzy/progress.md and pushed"* ]] \
+    && pass "(bp-nw-6) --force-unreviewed still overrides, with its record in the backport folder" \
+    || fail "(bp-nw-6) (out=$(grep -iE "CI|backport|refus|unreviewed" <<< "$out" | head -6))"
+
+echo "TEST: a backport pull request skips the roadmap step; Step 4 removes only the backport worktree"
+sb="$(make_sandbox "$APPROVED_AT_HEAD" with_summary)"
+ord="$sb/worktrees/workspace/issue-workspace-7"
+bpw="$sb/worktrees/workspace/issue-workspace-7-backport-jazzy"
+git -C "$sb" worktree add --quiet -b feature/issue-7-backport-jazzy "$bpw" main >/dev/null 2>&1
+mkdir -p "$bpw/.agent/work-plans/issue-7/backport-jazzy" "$bpw/docs"
+printf -- '---\nissue: 7\n---\n\n# Issue #7\n\n%s\n' "$APPROVED_AT_HEAD" > "$bpw/.agent/work-plans/issue-7/backport-jazzy/progress.md"
+printf -- '# Roadmap\n\n- [ ] Something (#7)\n' > "$bpw/docs/roadmap.md"
+git -C "$bpw" add -A && git -C "$bpw" -c user.name=t -c user.email=t@t commit --quiet -m "backport"
+git -C "$bpw" push --quiet -u origin feature/issue-7-backport-jazzy
+sed -i "s#\"headRefName\":\"feature/issue-7\"#\"headRefName\":\"feature/issue-7-backport-jazzy\",\"baseRefName\":\"jazzy\"#" "$sb"/gh_fixtures/pr_view_*_"${PR}".json
+rc=0; out="$(cd "$sb" && PATH="$sb/stubbin:$PATH" GH_FIXTURES_DIR="$sb/gh_fixtures" GH_CALL_LOG="$sb/gh_calls.log" GH_MERGE_EXIT=0 \
+    GH_MERGEABLE_DEFAULT=MERGEABLE MERGE_PR_CI_POLL_SECONDS=0 MERGE_PR_CI_GRACE_SECONDS=5 \
+    "$sb/.agent/scripts/merge_pr.sh" --pr "$PR" --type workspace --no-wait 2>&1)" || rc=$?
+[[ "$out" == *"Backport PR: the issue's roadmap row belongs to its default-branch merge"* && "$out" != *"Roadmap updated"* ]] \
+    && pass "(bp-rm-1) the roadmap step is skipped for a backport pull request" \
+    || fail "(bp-rm-1) roadmap (rc=$rc out=$(grep -iE "roadmap|backport" <<< "$out" | head -5))"
+[[ "$rc" -eq 0 ]] && merged_called "$sb" && [[ ! -d "$bpw" && -d "$ord" ]] \
+    && pass "(bp-rm-2) Step 4 removed the backport worktree and kept the issue's ordinary one" \
+    || fail "(bp-rm-2) (rc=$rc bp=$([[ -d "$bpw" ]] && echo kept || echo gone) ord=$([[ -d "$ord" ]] && echo kept || echo gone) out=$(grep -iE "worktree|remov" <<< "$out" | head -6))"
 
 # ================================================= enforce is the default (#300) =====
 echo "TEST: default mode (no flag) enforces on a workspace PR — a gap refuses, all-good merges, --report-only opts out"

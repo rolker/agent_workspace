@@ -1021,9 +1021,39 @@ sessions walk the same order by hand, one `SKILL.md` at a time
   `action=backport` with the ref; exit 4 and exit 1 stop the run. That stop is a change for every new
   issue's first start: offline, with `gh` failing or a fetch failing, a run used to go straight to
   `review-issue` and now stops first, offering the owner to retry or to start the issue as new work on
-  this branch. `backport` is a stop too for now, offering the same start as new work; the step it is
-  meant to lead to (the owner names the merged pull request and the base, and a backport branch and its
-  pull request are made) is added by the issue's last part.
+  this branch. `backport` asks the owner which merged pull request goes to which base (or to start as
+  new work here), then leads to the backport step below.
+- **A backport is its own kind of work** (issue 520). `backport.sh --issue <N> --pr <M> --base <base>`,
+  run by the host after the owner names the merged pull request and the second branch, is the one maker
+  of a backport worktree (`worktree_create.sh --backport <base>`: branch `feature/issue-<N>-backport-<base>`
+  from `origin/<base>`, directory `<ordinary name>-backport-<slug>`; a package backport worktree holds the
+  owning repository only, its header recording `backport=<base>` beside `base=<base>`). It refuses a
+  source not merged by `--merge`, of another issue, whose branch holds a merge commit of its own or whose
+  merge commit changed code itself (a change made in a merge is not carried by the picks), of another
+  repository than the checkout's `origin` (a qualified `--issue`), already in `origin/<base>`, or already backported
+  there (a `## Backport` naming it on `origin/<base>`, or the branch on origin), and a base that differs
+  only in case from an existing backport's (one worktree and one records folder per slug). It picks the source's
+  non-merge commits with `git cherry-pick -x`, drops the issue's `issue-<N>/` records from each and
+  skips records-only commits, writes a `## Backport` entry (ADR-0025), pushes and opens the pull
+  request into `<base>`. There is no issue review, plan or plan review: the picked commits were reviewed
+  on the source, and CI is the backport's check where the root's merges wait for CI. `next` routes the
+  entry: `--pr none|draft` to `publish`, `--pr open` to the `merge` checkpoint, or to `review-code` when a
+  pick was resolved by hand (`**Hand-Resolved**`: code no one reviewed) or the root's merges read no CI
+  (`ci_wait` not `wait`; the workspace's CI runs on no pull request, so every workspace backport gets a
+  full review). A merge refused for want of CI writes no entry; the merge checkpoint answered `review`
+  routes to `review-code`. `merge_pr.sh` refuses a backport pull request whose base is not the one its
+  branch names in every mode, a project's included. A conflict, or a pick git refuses, aborts that pick, writes a failed entry
+  (`**Conflict**`, `**Not-Picked**`, `**Base**`) and pushes nothing; the `phase-failed` checkpoint's
+  retry reruns `backport.sh` with the entry's pull request and base (it starts over when `origin/<base>`
+  has moved, keeping the failed entry, and otherwise refuses, so a retry cannot loop), and a takeover is
+  the host's hand pick before that rerun, whose complete entry keeps the failed entry's `**Base**`. A
+  branch commit it cannot account for (a merge commit included), or a branch rewritten past the failed
+  entry, stops a start-over, so hand work is never reset away; a step that fails after the run changed
+  the repository undoes the run's own changes. Every worktree lookup by issue number skips a backport worktree,
+  decided by its state (the header's `backport=`, else its branch), never its name; `--backport <base>`
+  on `worktree_enter.sh`, `worktree_remove.sh` and all five `dispatch_phase.sh` modes names it, and
+  `run-issue --backport <base>` (the one way in for a closed issue, and the way to resume) passes it on
+  every call. `owning_branch_of` gives the three exact-branch checks of a package worktree one rule.
 - **Each phase but `publish` and `merge` runs in a fresh sub-agent**, except that a repeat of a phase in
   the same drive may resume the earlier agent (`run-issue/SKILL.md` 4a), and a failed phase the owner
   hands to the host runs in the host (`mode=inline`, step 5). The host does the push and the merge
@@ -1171,6 +1201,20 @@ Status: `decided`
   settings file with the pull request in the root's own repository stops with exit 2 instead, since
   that merge reads the file. When no repository has the pull request open, the refusal is shown in the
   not-found message.
+- A backport pull request (`feature/issue-<N>-backport-<base>`, issue 520) skips the roadmap step: the
+  issue's roadmap line belongs to its default-branch merge. Its base must be the one its branch names,
+  exactly. Without a review that meets condition (a), CI stands in for the review (condition (a)'s
+  reasons dropped, the decision summary still required) only for a clean backport as `backport.sh` made
+  it: the newest `## Backport` complete, with no `**Hand-Resolved**` and no review entry after it, and
+  only records and roadmap files changed since its `**Branch**` commit; otherwise (a)'s reasons stand,
+  with why CI does not stand in. Either way, without such a review the merge needs CI that ran, with at least one check concluded `success` (a check run's
+  conclusion or a commit status's state) and every other one `success`, `skipped` or `neutral`; any other
+  value, one GitHub adds later included, refuses ("CI ran but no check succeeded" when all were skipped or
+  neutral). No CI, CI that never registered or timed out, `--no-wait` and `ci_wait=never` refuse it too,
+  saying a backport without CI goes to `review-code` first; `--force-unreviewed` still overrides with its
+  record. Ordinary pull requests read the CI verdict as before. Step 4 removes the backport's own
+  worktree (found by its branch, or for a package by the header's `backport=`), never the issue's
+  ordinary one.
 - After the merge, the head branch is deleted on `origin` the same way for every pull request
   (`delete_remote_branch`): a branch already gone (GitHub's auto-delete) counts as deleted, and any
   other failure prints git's error naming the branch and ends with "cleanup incomplete"; it was
@@ -1527,7 +1571,7 @@ no section of this file carries that ADR.
 | [0010](decisions/0010-git-bug-is-optional.md) | git-bug is installed by default and `skip-git-bug` opts out; scripts work without it | in force | [Decision register](#decision-register) | yes 2026-12-07 |
 | [0011](decisions/0011-project-type-adapter-contract.md) | Behaviour that differs per project shape sits behind a fixed adapter contract per project type; workflow scripts never branch on the type | superseded in practice: the dispatcher takes `--project`, which selects a registered project by name; without it, `--from <dir>`, else the cwd, inside a registered root or its `worktrees=` folder; nothing else names a project (the legacy `project/` and `project_config.sh` step went in #265 part 4); a project's commands come from its settings file alone, except a `ros2_colcon` project's build and test, which come from colcon (its `unused_settings` refuses `build` and `test`); `register_project.sh` still chooses a type by detection, a known gap recorded in [Registry and adapters](#registry-and-adapters); its Status notes 14 verbs (ADR-0012, ADR-0019 and ADR-0024) | [Registry and adapters](#registry-and-adapters) | yes 2026-12-07 |
 | [0012](decisions/0012-worktree-composition-is-an-adapter-concern.md) | Worktree composition is an adapter concern: the `worktree_repos` and `worktree_env` verbs | in force | [Registry and adapters](#registry-and-adapters) | yes 2026-12-07 |
-| [0013](decisions/0013-progress-md-entry-type-vocabulary.md) | `progress.md` has a fixed entry vocabulary and header, with a correlation key per entry type | superseded in practice: its writer table says `address-findings` and "any future implement skill" write `## Implementation`; there is no implement skill, and the dispatched implement pass writes it | [Review loop and timeline](#review-loop-and-timeline) | yes 2026-12-07 |
+| [0013](decisions/0013-progress-md-entry-type-vocabulary.md) | `progress.md` has a fixed entry vocabulary and header, with a correlation key per entry type | superseded in practice: its writer table says `address-findings` and "any future implement skill" write `## Implementation`; there is no implement skill, and the dispatched implement pass writes it. Its entry-type tables are superseded by ADR-0025, which adds `## Backport` and names the implement pass | [Review loop and timeline](#review-loop-and-timeline) | yes 2026-12-07 |
 | [0014](decisions/0014-in-process-phase-handoff.md) | Each phase runs in a fresh in-process sub-agent through `dispatch_phase.sh`, and the host checks the exit instead of trusting the sub-agent | superseded in practice: its Decision calls `implement` the inline pass; since #314 `implement` is dispatched like every other phase and only a `takeover` answer runs a phase inline | [Review loop and timeline](#review-loop-and-timeline) | yes 2026-12-07 |
 | [0015](decisions/0015-parallel-sync-is-the-only-review-dispatch-mode.md) | Cross-model reviewers run in parallel and synchronously; there is no tmux mode | in force | [Review loop and timeline](#review-loop-and-timeline) | yes 2026-12-07 |
 | [0016](decisions/0016-session-roots-and-the-user-tier.md) | The workspace and each project are separate session roots, and a user tier carries the workspace layer to project sessions. Decision 3 is superseded for skills by ADR-0018; decision 5 (registration is a workspace script) by ADR-0021 | in force | [Sessions and roots](#sessions-and-roots) | yes 2026-12-07 |
@@ -1539,6 +1583,7 @@ no section of this file carries that ADR.
 | [0022](decisions/0022-a-part-owns-its-inside.md) | A part of a root may carry its own goals, design and roadmap; the root's design describes it only by what crosses its boundary and points at the part's design, the one current picture of that part; no limit on levels in the rule, one followed by the sit-rep's checker; scopes ADR-0017 | in force | [Documentation layers](#documentation-layers) | yes 2026-12-07 |
 | [0023](decisions/0023-a-session-may-start-in-a-subdirectory-of-a-root-outside-git.md) | A session may start in `<root>/<x>/` of a root in no git repository when neither the root nor a directory between it and the session's has a `.claude` or a `.mcp.json`, and not in a dot-directory of the root; `session_root.sh` then prints `subdir=<x>`, a directory, not a distro; memory, history and approvals are per start directory; supersedes ADR-0020 decision 6's second refusal only | in force | [Sessions and roots](#sessions-and-roots) | yes 2026-12-07 |
 | [0024](decisions/0024-session-distro-verb.md) | The `session_distro` adapter verb: the distro the calling directory chooses, asked by `worktree_create.sh` before it makes a package worktree and recorded as `distro=` in its header, which `ros2_colcon` reads from inside the worktree | in force | [Registry and adapters](#registry-and-adapters) | yes 2026-12-07 |
+| [0025](decisions/0025-backport-entry-type.md) | The `## Backport` entry type, written by `backport.sh` only on a backport branch, in its own `issue-<N>/backport-<slug>/progress.md`; supersedes ADR-0013's entry-type tables | in force | [Review loop and timeline](#review-loop-and-timeline) | yes 2026-12-10 |
 
 Plan-level decisions that never got an ADR: none are listed. The plan for this rewrite names none that
 is not already stated in a section above with its issue.

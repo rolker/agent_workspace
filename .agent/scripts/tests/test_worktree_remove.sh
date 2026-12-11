@@ -569,6 +569,20 @@ else
     echo "  SKIP: unshare -rm is not allowed here, so no mount can be made"
 fi
 
+echo "TEST: --backport <base> removes the issue's backport worktree only (issue 520)"
+sb="$(make_sandbox)"; wt="$sb/worktrees/workspace/issue-workspace-7"
+bpw="$sb/worktrees/workspace/issue-workspace-7-backport-ros~jazzy"
+git -C "$sb" worktree add --quiet -b feature/issue-7-backport-ros/jazzy "$bpw" main >/dev/null 2>&1
+rc=0; out="$(cd "$sb" && "$sb/.agent/scripts/worktree_remove.sh" --type workspace --backport ros/jazzy 2>&1)" || rc=$?
+check "--backport without --issue: refused, nothing removed" test "$rc" -ne 0 -a -d "$bpw" -a -d "$wt"
+rc=0; out="$(run_remove "$sb" --backport humble 2>&1)" || rc=$?
+check "--backport naming a base with no backport worktree: refused, nothing removed" test "$rc" -ne 0 -a -d "$bpw" -a -d "$wt"
+rc=0; out="$(run_remove "$sb" --backport ros/jazzy 2>&1)" || rc=$?
+check "--backport ros/jazzy: the backport worktree removed, the ordinary one kept" test "$rc" -eq 0 -a ! -d "$bpw" -a -d "$wt"
+git -C "$sb" worktree add --quiet "$bpw" feature/issue-7-backport-ros/jazzy >/dev/null 2>&1
+rc=0; out="$(run_remove "$sb" 2>&1)" || rc=$?
+check "without --backport: the ordinary worktree removed, the backport one kept" test "$rc" -eq 0 -a -d "$bpw" -a ! -d "$wt"
+
 echo ""
 echo "test_worktree_remove: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

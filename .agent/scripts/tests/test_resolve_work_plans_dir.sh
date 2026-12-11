@@ -789,6 +789,49 @@ test_origin_binding() {
     assert_eq "no origin: none" "none" "$(binding_of "$a")"
 }
 
+# ---- Test: the folder fallback refuses a backport folder (issue 520, sweep row 17) ----
+# A checkout in a folder named issue-<slug>-<N>-backport-<base> on a branch
+# that names no issue (or a detached HEAD) is not taken for issue N's
+# ordinary checkout by its folder name; and the rule-3 hint names the
+# --backport form.
+test_backport_folder_fallback() {
+    echo "TEST: the folder fallback refuses an issue-*-<N>-backport-* folder; the hint names --backport"
+    local repo out rc
+    repo=$(make_temp_repo "issue-workspace-61-backport-jazzy" "some-branch")
+    rc=0
+    out=$(
+        cd "$repo"
+        unset WORK_PLANS_DIR_OVERRIDE WORKTREE_ISSUE
+        # shellcheck source=../_resolve_work_plans_dir.sh
+        source "${HELPER}"
+        resolve_work_plans_dir 61 2>&1
+    ) || rc=$?
+    assert_eq "a backport folder on a non-issue branch: refused" "1" "$rc"
+    assert_contains "the refusal names the backport form" "add --backport <base>" "$out"
+    # A folder whose last number is the issue and whose name only ends like
+    # a backport base (issue-12-backport-v1-12 for issue 12) is refused too.
+    repo=$(make_temp_repo "issue-workspace-12-backport-v1-12" "other-branch")
+    rc=0
+    out=$(
+        cd "$repo"
+        unset WORK_PLANS_DIR_OVERRIDE WORKTREE_ISSUE
+        # shellcheck source=../_resolve_work_plans_dir.sh
+        source "${HELPER}"
+        resolve_work_plans_dir 12 2>&1
+    ) || rc=$?
+    assert_eq "issue-workspace-12-backport-v1-12 is not issue 12's ordinary folder" "1" "$rc"
+    # The ordinary folder still resolves.
+    repo=$(make_temp_repo "issue-workspace-62" "some-branch")
+    out=$(
+        cd "$repo"
+        unset WORK_PLANS_DIR_OVERRIDE WORKTREE_ISSUE
+        # shellcheck source=../_resolve_work_plans_dir.sh
+        source "${HELPER}"
+        resolve_work_plans_dir 62
+    )
+    assert_eq "an ordinary issue folder still resolves" "${repo}/.agent/work-plans/issue-62" "$out"
+}
+
 # ---- Run all tests ----
 echo "=== _resolve_work_plans_dir.sh tests ==="
 echo ""
@@ -805,6 +848,7 @@ test_rule2b_number_boundary
 test_mismatched_env_still_refuses_in_matching_dir
 test_records_lookup
 test_records_backport_dir
+test_backport_folder_fallback
 test_records_owner
 test_origin_binding
 test_direct_execution_refused

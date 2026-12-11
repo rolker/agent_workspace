@@ -260,12 +260,16 @@
 # work-plans path without records_path --write.
 #
 # Also exposes:
+#   owning_branch_of <worktree-dir> <N>
+#     The branch of a manifest's issue checkout: feature/issue-<N>, or
+#     feature/issue-<N>-backport-<base> when the header records
+#     backport=<base> (issue 520).
 #   issue_checkout_of <worktree-dir> <N>
 #     The directory issue <N>'s work and records happen in. A worktree with
 #     no .worktree-repos manifest is that directory itself (workspace and
 #     single-repo project worktrees write none). A manifest's issue checkout
-#     is the entry on feature/issue-<N> (or a lone "." entry, the worktree
-#     itself): the owning repository, by the adapter's branch rule
+#     is the entry on owning_branch_of's branch (or a lone "." entry, the
+#     worktree itself): the owning repository, by the adapter's branch rule
 #     (ros2_colcon worktree_repos names every sibling
 #     feature/<repo>-issue-<N>). Refuses (stderr, return 1) when the
 #     manifest's header names another issue number or no single entry is on
@@ -286,7 +290,8 @@
 #     "feature/issue-<M>[-<description>]" (case-insensitive) the branch
 #     decides (M = N; an issue-*-20 folder on feature/issue-21 is issue
 #     21's); for a detached HEAD or any other branch name the folder
-#     decides ("issue-*-<N>", exact trailing number). No package-manifest
+#     decides ("issue-*-<N>", exact trailing number; a backport worktree's
+#     folder, "issue-*-<M>-backport-<slug>", is refused, issue 520). No package-manifest
 #     shortcut: records_path's manifest check runs before it. Returns 0 or
 #     1, prints nothing; on 1 sets _WPD_WHY to the reason. Shared by rule
 #     2b and records_path --write, so the two cannot drift.
@@ -319,8 +324,37 @@ _wpd_enclosing_manifest() {
     done
 }
 
+# owning_branch_of <worktree-dir> <N>: the branch issue <N>'s owning
+# checkout in <worktree-dir> is on (issue 520): feature/issue-<N>-backport-
+# <base> when the .worktree-repos header records backport=<base> (a package
+# backport worktree), else feature/issue-<N>. The one rule issue_checkout_of
+# and merge_pr.sh's package lookup and recorded-base check take the branch
+# from, so the three cannot drift. A header whose backport= differs from its
+# base= is refused (stderr, return 1), as by every reader of the header.
+owning_branch_of() {
+    local wt="${1:-}" issue="${2:-}" header bp base
+    if [ -z "$wt" ] || ! [[ "$issue" =~ ^[0-9]+$ ]]; then
+        echo "ERROR: owning_branch_of: <worktree-dir> and a numeric <N> are required" >&2
+        return 1
+    fi
+    if [ -f "$wt/.worktree-repos" ]; then
+        header=$(head -n1 "$wt/.worktree-repos")
+        bp=$(sed -n 's/.* backport=\([^ ]*\).*/\1/p' <<< "$header")
+        if [ -n "$bp" ]; then
+            base=$(sed -n 's/.* base=\([^ ]*\).*/\1/p' <<< "$header")
+            if [ "$base" != "$bp" ]; then
+                echo "ERROR: $wt/.worktree-repos records backport=$bp but base=${base:-(none)}; a backport's branch starts from and targets its base, so the two must agree. Remove this worktree and make the backport again with backport.sh." >&2
+                return 1
+            fi
+            printf 'feature/issue-%s-backport-%s\n' "$issue" "$bp"
+            return 0
+        fi
+    fi
+    printf 'feature/issue-%s\n' "$issue"
+}
+
 issue_checkout_of() {
-    local wt="${1:-}" issue="${2:-}" manifest header ref num
+    local wt="${1:-}" issue="${2:-}" manifest header ref num own
     if [ -z "$wt" ] || ! [[ "$issue" =~ ^[0-9]+$ ]]; then
         echo "ERROR: issue_checkout_of: <worktree-dir> and a numeric <N> are required" >&2
         return 1
@@ -337,6 +371,7 @@ issue_checkout_of() {
         echo "ERROR: $wt is the package worktree for ${ref}, not for issue #${issue}." >&2
         return 1
     fi
+    own=$(owning_branch_of "$wt" "$issue") || return 1
     local -a rels=() branches=()
     local _origin rel branch
     while IFS=$'\t' read -r _origin rel branch; do
@@ -353,14 +388,14 @@ issue_checkout_of() {
         pick="."
     else
         for i in "${!rels[@]}"; do
-            if [ "${branches[$i]}" = "feature/issue-${issue}" ]; then
+            if [ "${branches[$i]}" = "$own" ]; then
                 pick="${rels[$i]}"
                 n=$((n + 1))
             fi
         done
         if [ "$n" -ne 1 ]; then
             {
-                echo "ERROR: the package worktree $wt (${ref:-issue #$issue}) has $n entries on feature/issue-${issue}, so its issue checkout is undecided. Entries:"
+                echo "ERROR: the package worktree $wt (${ref:-issue #$issue}) has $n entries on $own, so its issue checkout is undecided. Entries:"
                 for i in "${!rels[@]}"; do
                     echo "  ${rels[$i]} (${branches[$i]})"
                 done
@@ -538,7 +573,23 @@ _wpd_checkout_is_issue() {
         fi
     fi
     # Worktree directory naming: issue-<slug>-<N> (worktree_create.sh). The
-    # trailing -<N> match is exact, so issue-x-2244 is not issue 224's.
+    # trailing -<N> match is exact, so issue-x-2244 is not issue 224's. A
+    # backport worktree's folder (issue-<slug>-<M>-backport-<base-slug>,
+    # issue 520) is never taken by its name: one for issue 5 and base v1-12
+    # ends in -12, and a write there must not go to issue 12. Its branch,
+    # matched above, is how it is the issue's.
+    case "$(basename "$top")" in
+        issue-*-[0-9]*-backport-*)
+            if [[ "$(basename "$top")" =~ -[0-9]+-backport-.+$ ]]; then
+                if [ -n "$branch" ]; then
+                    _WPD_WHY="its branch '$branch' is not feature/issue-${issue}, and its folder is a backport worktree's, which is judged by its branch alone"
+                else
+                    _WPD_WHY="it is on a detached HEAD in a backport worktree's folder, which is judged by its branch alone"
+                fi
+                return 1
+            fi
+            ;;
+    esac
     case "$(basename "$top")" in
         issue-*-"$issue") return 0 ;;
     esac
@@ -552,7 +603,7 @@ _wpd_checkout_is_issue() {
 
 # The write rule of records_path --write, for the checkout holding <dir>.
 _wpd_write_guard() {
-    local dir="${1:-}" issue="${2:-}" top="" wt="" line cur="" common="" scommon="" type="project"
+    local dir="${1:-}" issue="${2:-}" top="" wt="" wt_kind="" line cur="" common="" scommon="" type="project"
     top=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) || top=""
     if [ -z "$top" ]; then
         {
@@ -568,9 +619,17 @@ _wpd_write_guard() {
         case "$line" in
             "worktree "*) cur="${line#worktree }" ;;
             "branch "*)
-                if [[ "${line,,}" =~ ^branch\ refs/heads/feature/issue-${issue}(-|$) ]]; then
+                # The worktree on exactly feature/issue-<N> is preferred; a
+                # backport one (issue 520) is named as a backport, and
+                # another description only when nothing better is found.
+                if [[ "${line,,}" == "branch refs/heads/feature/issue-${issue}" ]]; then
                     wt="$cur"
+                    wt_kind=""
                     break
+                elif [[ "${line,,}" =~ ^branch\ refs/heads/feature/issue-${issue}-backport- ]]; then
+                    [ -z "$wt" ] && { wt="$cur"; wt_kind="backport"; }
+                elif [[ "${line,,}" =~ ^branch\ refs/heads/feature/issue-${issue}(-|$) ]]; then
+                    [ -z "$wt" ] && { wt="$cur"; wt_kind=""; }
                 fi
                 ;;
         esac
@@ -580,7 +639,11 @@ _wpd_write_guard() {
         echo "  A write that changes a timeline (an entry, a commit, a ticked box) happens only in"
         echo "  the issue's own checkout: branch feature/issue-${issue}, or for a detached HEAD or"
         echo "  another branch name a folder issue-*-${issue}. Reads are not refused."
-        if [ -n "$wt" ]; then
+        if [ -n "$wt" ] && [ "$wt_kind" = backport ]; then
+            echo "  The issue's backport worktree is $wt (its own timeline, in its backport folder)."
+            echo "  Run from it, or point -C at it, when the write is for the backport:"
+            echo "    cd $wt"
+        elif [ -n "$wt" ]; then
             echo "  The issue's worktree is $wt. Run from it, or point -C at it:"
             echo "    cd $wt"
         else
@@ -1799,6 +1862,7 @@ resolve_work_plans_dir() {
         echo "  Enter the matching worktree first (pick workspace or project by issue):"
         echo "    source .agent/scripts/worktree_enter.sh --issue ${issue} --type workspace"
         echo "    source .agent/scripts/worktree_enter.sh --issue ${issue} --type project"
+        echo "  For the issue's backport to a second branch <base>, add --backport <base>."
         echo ""
         echo "  Or pass --work-plans-dir <path> (sets \$WORK_PLANS_DIR_OVERRIDE) to"
         echo "  override explicitly."

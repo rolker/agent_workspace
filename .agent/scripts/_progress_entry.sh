@@ -37,6 +37,8 @@ PROGRESS_WRITABLE_TYPES=(
     "Checkpoint"
     "Merge (report-only)"
     "Merge (unreviewed)"
+    # backport.sh's record (issue 520, ADR-0025)
+    "Backport"
 )
 
 progress_entry_validate() {

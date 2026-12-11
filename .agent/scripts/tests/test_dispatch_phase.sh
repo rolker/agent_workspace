@@ -976,6 +976,41 @@ out=$(run_next none "$(checkpoint phase-failed retry implement)")
 assert_next "row 27: takeover always carries mode=inline (the host runs the phase itself)" none \
     "$(checkpoint phase-failed takeover review-plan)" review-plan "mode=inline"
 
+echo "TEST: next -- a ## Backport entry (issue 520)"
+backport_entry() {  # <status> [hand-resolved sha]
+    printf '## Backport\n**Status**: %s\n**When**: %s\n**By**: t (m)\n**Branch**: feature/issue-9-backport-jazzy at `4444444`\n**Source-PR**: #40\n**Base**: origin/jazzy at %s\n' "$1" "$NOW" "$(printf '5%.0s' {1..40})"
+    [[ -n "${2:-}" ]] && printf '**Hand-Resolved**: %s\n' "$2"
+    [[ "$1" == failed ]] && printf '**Conflict**: %s\n**Not-Picked**: none\n' "$(printf '6%.0s' {1..40})"
+    return 0
+}
+HAND_SHA="$(printf '7%.0s' {1..40})"
+assert_next "backport complete, --pr none: publish" none "$(backport_entry complete)" publish
+assert_next "backport complete, --pr draft: publish" draft "$(backport_entry complete)" publish
+# --progress alone names no root, so whether its merges read CI is not
+# known: review-code, never the merge question with no check (the --issue
+# form, which reads the root's ci_wait, is in test_backport.sh).
+assert_next "backport complete with clean picks, --pr open, --progress (no root): review-code" open \
+    "$(backport_entry complete)" review-code "ci_wait=not known"
+assert_next "a merge checkpoint answered review: review-code" open \
+    "$(backport_entry complete; echo; checkpoint merge review)" review-code "answered review"
+assert_next "a merge-refused checkpoint answered review: review-code" open \
+    "$(backport_entry complete; echo; checkpoint merge-refused review)" review-code "answered review"
+for _after in findings merge merge-refused; do
+    assert_next "a $_after checkpoint answered review on a timeline with no ## Backport: no row (review is a backport answer)" open \
+        "$(checkpoint "$_after" review)" checkpoint:unexpected
+done
+assert_next "backport complete with a hand-resolved pick, --pr open: review-code" open \
+    "$(backport_entry complete "$HAND_SHA")" review-code "hand-resolved"
+assert_next "backport failed: the phase-failed checkpoint at phase=backport" none \
+    "$(backport_entry failed)" checkpoint:phase-failed "phase=backport"
+assert_next "backport failed, then a retry checkpoint: rerun backport.sh (action=backport phase=backport)" none \
+    "$(backport_entry failed; echo; checkpoint phase-failed retry backport)" backport "phase=backport"
+out=$(run_next none "$(backport_entry failed; echo; checkpoint phase-failed retry backport)")
+[[ "$out" != *"mode="* ]] && pass "backport retry carries no mode= line" || fail "backport retry mode leak (out=$out)"
+assert_next "backport failed, then a takeover checkpoint: action=backport phase=backport mode=inline" none \
+    "$(backport_entry failed; echo; checkpoint phase-failed takeover backport)" backport "phase=backport" "mode=inline"
+assert_next "backport complete, --pr merged: done" merged "$(backport_entry complete)" "done"
+
 echo "TEST: next -- row 28 (no row matches)"
 assert_next "row 28: a clean External Review is a read-only predecessor for --type filtering only -- next itself has no row for it" open \
     "$(external_review complete)" checkpoint:unexpected

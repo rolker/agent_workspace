@@ -8,6 +8,8 @@
 #   source ./worktree_enter.sh --skill <name> --type workspace|project [--project <name>] [--repo-slug <slug>]
 #   ./worktree_enter.sh --issue <number> --type workspace|project --print-path
 #   ./worktree_enter.sh --issue <number> --type workspace|project --shell-snippet
+#   (any --issue form takes --backport <base>: the issue's backport worktree
+#   for <base>, issue 520; without it --issue never finds a backport worktree)
 #
 # Source this script to affect the current shell.
 # Execute it only with --print-path or --shell-snippet when you need a
@@ -60,6 +62,7 @@ REPO_SLUG=""
 PROJECT_REPO=""
 PRINT_PATH=false
 SHELL_SNIPPET=false
+BACKPORT_BASE=""
 
 shell_quote() {
     printf "%q" "$1"
@@ -74,6 +77,7 @@ show_usage() {
     echo "  --type <type>           Worktree type: 'workspace' or 'project' (required)"
     echo "  --project <name>        Registered project name (for multi-project disambiguation; alias: --repo)"
     echo "  --repo-slug <slug>      Repository slug (optional, for disambiguation)"
+    echo "  --backport <base>       With --issue: the issue's backport worktree for <base>"
     echo "  --print-path            Print the resolved worktree path and exit"
     echo "  --shell-snippet         Print 'cd' and 'export' commands for one-shot eval"
     echo ""
@@ -112,6 +116,14 @@ while [[ $# -gt 0 ]]; do
             ;;
         --repo-slug)
             REPO_SLUG="$2"
+            shift 2
+            ;;
+        --backport)
+            if [[ -z "${2:-}" || "$2" == -* ]]; then
+                echo "Error: --backport requires a branch name" >&2
+                return 1 2>/dev/null || exit 1
+            fi
+            BACKPORT_BASE="$2"
             shift 2
             ;;
         --print-path)
@@ -153,6 +165,10 @@ fi
 if [ -z "$ISSUE_NUM" ] && [ -z "$SKILL_NAME" ]; then
     echo "Error: either --issue or --skill is required" >&2
     show_usage >&2
+    return 1 2>/dev/null || exit 1
+fi
+if [ -n "$BACKPORT_BASE" ] && [ -z "$ISSUE_NUM" ]; then
+    echo "Error: --backport goes with --issue" >&2
     return 1 2>/dev/null || exit 1
 fi
 # --type is optional when the cwd already says which checkout this is
@@ -297,11 +313,37 @@ else
     # Issue mode: search the base dir. A qualified ISSUE_REF (owner/repo#N)
     # is matched against each candidate's .worktree-repos header exactly
     # (ADR-0012) — never by the trailing number alone.
-    if [ -n "$NEW_BASE" ] && FOUND=$(find_worktree_by_issue "$NEW_BASE" "$ISSUE_REF" "$REPO_SLUG"); then
+    # With --backport <base> (issue 520), the issue's backport worktree for
+    # <base>; the ordinary lookup and the fallback below never take one.
+    if [ -n "$BACKPORT_BASE" ]; then
+        _BP_GLOB="issue-*-${ISSUE_NUM}-backport-$(wt_backport_slug "$BACKPORT_BASE")"
+        if [ -n "$NEW_BASE" ] && FOUND=$(find_backport_worktree "$NEW_BASE" "$ISSUE_REF" "$BACKPORT_BASE" "$REPO_SLUG"); then
+            WORKTREE_DIR="$FOUND"
+        fi
+    elif [ -n "$NEW_BASE" ] && FOUND=$(find_worktree_by_issue "$NEW_BASE" "$ISSUE_REF" "$REPO_SLUG"); then
         WORKTREE_DIR="$FOUND"
-    else
+    fi
+    if [ -z "$WORKTREE_DIR" ]; then
         CURRENT_TOPLEVEL="$(git rev-parse --show-toplevel 2>/dev/null || echo "")"
-        if [ -n "$CURRENT_TOPLEVEL" ] && [[ "$(basename "$CURRENT_TOPLEVEL")" == issue-*-"$ISSUE_NUM" ]]; then
+        # The current top folder is taken by its name and its state: a
+        # backport worktree's only with --backport <base> for its base, and
+        # an ordinary one only without it (issue 520).
+        _CT_OK=false
+        if [ -n "$CURRENT_TOPLEVEL" ]; then
+            if [ -n "$BACKPORT_BASE" ]; then
+                # shellcheck disable=SC2053  # a glob match is meant
+                if [[ "$(basename "$CURRENT_TOPLEVEL")" == $_BP_GLOB ]] \
+                    && _CT_BASE="$(wt_backport_base_of "$CURRENT_TOPLEVEL" 2>/dev/null)" \
+                    && [ "$_CT_BASE" = "$BACKPORT_BASE" ]; then
+                    _CT_OK=true
+                fi
+            elif [[ "$(basename "$CURRENT_TOPLEVEL")" == issue-*-"$ISSUE_NUM" ]] \
+                && ! _wt_is_backport "$CURRENT_TOPLEVEL"; then
+                _CT_OK=true
+            fi
+        fi
+        unset _CT_BASE
+        if [ "$_CT_OK" = true ]; then
             case "$WORKTREE_TYPE" in
                 workspace)
                     if [[ "$CURRENT_TOPLEVEL" == */worktrees/workspace/* ]]; then
@@ -324,8 +366,13 @@ else
                     ;;
             esac
         fi
-        unset CURRENT_TOPLEVEL
-        if [ -z "$WORKTREE_DIR" ]; then
+        unset CURRENT_TOPLEVEL _CT_OK _BP_GLOB
+        if [ -z "$WORKTREE_DIR" ] && [ -n "$BACKPORT_BASE" ]; then
+            echo "Error: No $WORKTREE_TYPE backport worktree found for issue #$ISSUE_NUM and base $BACKPORT_BASE" >&2
+            echo "" >&2
+            echo "backport.sh makes one (run-issue's backport step: /run-issue $ISSUE_NUM --backport $BACKPORT_BASE)." >&2
+            return 1 2>/dev/null || exit 1
+        elif [ -z "$WORKTREE_DIR" ]; then
             echo "Error: No $WORKTREE_TYPE worktree found for issue #$ISSUE_NUM" >&2
             echo "" >&2
             echo "Create one with:" >&2

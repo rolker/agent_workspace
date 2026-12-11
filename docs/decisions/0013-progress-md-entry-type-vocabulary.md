@@ -4,7 +4,10 @@
 
 Accepted. Scoped exception in [ADR-0014](0014-in-process-phase-handoff.md):
 `/run-issue` records `## Checkpoint` entries on the owner's behalf from
-`AskUserQuestion` answers.
+`AskUserQuestion` answers. Entry-type tables (the Decision table, the
+required-field table and the correlation-key table) superseded by
+[ADR-0025](0025-backport-entry-type.md), which adds `## Backport`; the
+rest of this ADR stands.
 
 ## Context
 
@@ -237,3 +240,6 @@ file is rewritten by this ADR's adoption.
   Review` / `## Local Review (Pre-Push)`, open boxes for `## Issue Review`
   / `## Integrated Review` — are defined in ADR-0014's Decision and in
   `dispatch_phase.sh`, not restated here.
+- [ADR-0025](0025-backport-entry-type.md) — supersedes this ADR's
+  entry-type tables to add `## Backport` (issue
+  [#520](https://github.com/rolker/agent_workspace/issues/520)).

@@ -1,7 +1,7 @@
 ---
 name: run-issue
 description: "Claude Code only — drives one GitHub issue through the full review loop (review-issue → plan-task → review-plan → implement → review-code → publish → triage-reviews → merge), dispatching each phase to a fresh sub-agent via the Agent tool and pausing at AskUserQuestion checkpoints. Depends on `.agent/scripts/dispatch_phase.sh` and the Agent tool, neither of which Codex/Gemini sessions can drive the same way."
-argument-hint: "<issue-number | owner/repo#N> [--type workspace|project] [--layer <l> --package-repos <a,b>] [--base <branch>] [--resume]"
+argument-hint: "<issue-number | owner/repo#N> [--type workspace|project] [--layer <l> --package-repos <a,b>] [--base <branch>] [--backport <base>] [--resume]"
 session_scope: both
 ---
 
@@ -148,7 +148,8 @@ script, not here — see "Action tokens" below for where to read it.
 
 ```
 /run-issue <issue-number | owner/repo#N> [--type workspace|project]
-           [--layer <l> --package-repos <a,b>] [--base <branch>] [--resume]
+           [--layer <l> --package-repos <a,b>] [--base <branch>]
+           [--backport <base>] [--resume]
 ```
 
 - `<issue-number>` — the GitHub issue driving the loop. Below, `<ref>` is
@@ -178,6 +179,13 @@ script, not here — see "Action tokens" below for where to read it.
   and `merge_pr.sh --type` at merge, with `--project` for a project root;
   a package issue's merge passes `--pr <owner/repo#M>` and `--project`
   (when `project=` is not empty) and no `--type`.
+- `--backport <base>` — carry the issue's merged fix to a second branch
+  `<base>` of the same repository, or resume a backport already started
+  (see "The backport route" below). The one way in for a closed issue.
+  Not with `--base`. For a package issue, `--layer` and `--package-repos`
+  go with it and are passed to `backport.sh` alone (the backport step):
+  they name the owning repository's layer and that repository; no other
+  call of the route takes them.
 - `--resume` — re-asks the newest `## Checkpoint` entry when it answered
   `stop` (see "Resume" below). Without it, a `stop` checkpoint ends the run.
 
@@ -231,6 +239,9 @@ fetch their own issue/PR bodies with `gh` exactly as they do run by hand.
 
 ### 1. Enter the worktree
 
+**With `--backport <base>`, step 1 is different**: see "The backport
+route" below. Never run `/start-task` or `base` for the issue then.
+
 Before anything else — including dispatching `review-issue` — enter or
 create issue `<N>`'s worktree with `/start-task` semantics: `cd` into it, not
 a framework-native worktree-entry tool (same reasoning as `/start-task`:
@@ -259,7 +270,7 @@ Stop on a refusal:
 
 ```bash
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
-B="$($WS_ROOT/.agent/scripts/dispatch_phase.sh base --issue <ref> --type <type> [--project <project>] [--layer <l> --package-repos <a,b>] [--base <branch>])" \
+B="$($WS_ROOT/.agent/scripts/dispatch_phase.sh base --issue <ref> --type <type> [--project <project>] [--backport <base>] [--layer <l> --package-repos <a,b>] [--base <branch>])" \
   || { echo "STOP: dispatch_phase.sh base refused (see above); do not continue"; exit 1; }
 echo "${B:-no package base}"
 ```
@@ -287,7 +298,7 @@ it was:
 
 ```bash
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
-D="$($WS_ROOT/.agent/scripts/dispatch_phase.sh where --issue <ref> --type <type> [--project <project>])" \
+D="$($WS_ROOT/.agent/scripts/dispatch_phase.sh where --issue <ref> --type <type> [--project <project>] [--backport <base>])" \
   && [[ -n "$D" && -d "$D" ]] && cd "$D" && pwd \
   || { echo "STOP: dispatch_phase.sh where refused or printed nothing (see above); do not continue"; exit 1; }
 ```
@@ -341,13 +352,21 @@ echo "issue state: ${S:-?}"
 
 `CLOSED` ends the run (`done`; nothing is dispatched). A `gh` failure, no
 network, or an answer that is neither `OPEN` nor `CLOSED` stops the run
-with the error: it is never read as open or as closed. Only an open issue
+with the error: it is never read as open or as closed. The `done` message
+for a closed issue names the other way in: "a closed issue's fix can be
+carried to a second branch with `/run-issue <N> --backport <base>`". With
+`--backport <base>` both `OPEN` and `CLOSED` go on (see "The backport
+route"). Otherwise only an open issue
 goes on to the pull-request probe:
 
 ```bash
 gh pr list --head "$(git branch --show-current)" --state all \
   --json number,state,isDraft,title,headRefOid
 ```
+
+On the backport route the head is `feature/issue-<N>-backport-<base>`
+(known before its worktree exists), with `-R` naming the issue's
+repository.
 
 On an open issue a `MERGED` pull request is an earlier part of it (an issue
 delivered in several pull requests, step 13), not the end: take the `OPEN`
@@ -369,6 +388,9 @@ ends when the merge lands, without asking `next` again (step 11).
 
 ### 3. Ask `next` what happens next
 
+On the backport route with no backport worktree yet, skip this step and
+go to the backport step ("The backport route").
+
 First, when this branch has no `progress.md` of its own, look for the
 issue's merged timeline on another branch (issue 520): a fix merged on one
 branch keeps its records there, and a second branch that also needs it
@@ -377,7 +399,7 @@ before it:
 
 ```bash
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
-D="$($WS_ROOT/.agent/scripts/dispatch_phase.sh where --issue <ref> --type <type> [--project <project>])" \
+D="$($WS_ROOT/.agent/scripts/dispatch_phase.sh where --issue <ref> --type <type> [--project <project>] [--backport <base>])" \
   && [[ -n "$D" && -d "$D" ]] \
   || { echo "STOP: dispatch_phase.sh where refused or printed nothing (see above)"; exit 1; }
 PF="$($WS_ROOT/.agent/scripts/records_file.sh <N> progress "$D")" \
@@ -419,7 +441,7 @@ lookup above is skipped.
 
 ```bash
 $WS_ROOT/.agent/scripts/dispatch_phase.sh next --issue <ref> --pr <none|draft|open|merged> [--type <type>] \
-  [--project <project>] [--read-from <copy>]
+  [--project <project>] [--backport <base>] [--read-from <copy>]
 ```
 
 Pass `next` the same `--type` and `--project` the `where` call above was
@@ -455,7 +477,7 @@ first run, so guard it rather than calling the script unconditionally):
 
 ```bash
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
-D="$($WS_ROOT/.agent/scripts/dispatch_phase.sh where --issue <ref> --type <type> [--project <project>])" \
+D="$($WS_ROOT/.agent/scripts/dispatch_phase.sh where --issue <ref> --type <type> [--project <project>] [--backport <base>])" \
   && [[ -n "$D" && -d "$D" ]] \
   || { echo "STOP: dispatch_phase.sh where refused or printed nothing (see above); do not dispatch"; exit 1; }
 PF="$($WS_ROOT/.agent/scripts/records_file.sh <N> progress "$D")" \
@@ -484,7 +506,7 @@ then:
 
 ```bash
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
-$WS_ROOT/.agent/scripts/dispatch_phase.sh --issue <ref> --skill <phase> [--pr <M>] [--type <type>] [--skill-prefix agent-workspace:]
+$WS_ROOT/.agent/scripts/dispatch_phase.sh --issue <ref> --skill <phase> [--pr <M>] [--type <type>] [--backport <base>] [--skill-prefix agent-workspace:]
 ```
 
 (`--skill-prefix` exactly as "Skill names in this session" decided.)
@@ -513,7 +535,7 @@ After the sub-agent returns, check the exit contract:
 
 ```bash
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
-$WS_ROOT/.agent/scripts/dispatch_phase.sh --check-exit --issue <ref> --skill <phase> [--pr <M>] [--type <type>] --before "$BEFORE"
+$WS_ROOT/.agent/scripts/dispatch_phase.sh --check-exit --issue <ref> --skill <phase> [--pr <M>] [--type <type>] [--backport <base>] --before "$BEFORE"
 ```
 
 `status=OK` (with `sha=`) → continue to the next `next` call. `status=
@@ -745,7 +767,7 @@ instead. For each such box, run:
 
 ```bash
 WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
-D="$($WS_ROOT/.agent/scripts/dispatch_phase.sh where --issue <ref> --type <type> [--project <project>])" \
+D="$($WS_ROOT/.agent/scripts/dispatch_phase.sh where --issue <ref> --type <type> [--project <project>] [--backport <base>])" \
   && [[ -n "$D" && -d "$D" ]] \
   || { echo "STOP: dispatch_phase.sh where refused or printed nothing (see above); check no box"; exit 1; }
 PF="$($WS_ROOT/.agent/scripts/records_file.sh <N> progress "$D")" \
@@ -868,7 +890,24 @@ handoff for a package issue also names it as `base=`): without it `gh`
 targets the repository's default branch, which need not be the branch the
 project pins and the feature branch started from. `merge_pr.sh` reports a
 pull request whose base differs from the worktree's recorded one. A
-workspace or single-repository issue passes neither.
+workspace or single-repository issue passes neither, except on the
+backport route.
+
+**On the backport route** (`--backport <base>`: `next` answers
+`publish` for a complete `## Backport` whose push or pull request
+failed, `backport.sh` exit 5), every issue passes `--base <backport
+base>`, the base the backport branch names, and a package issue
+`-R <owner/repo>` too: without `--base` the pull request targets the
+repository's default branch, and `merge_pr.sh` refuses a backport pull
+request whose base is not the one its branch names. The title is
+`Backport #<M> to <backport base>: <the source pull request's title>`.
+The body says `Part of #<N>` (the issue is closed already), and its
+Decision summary comes from the backport record, not from a review: the
+newest `## Backport` entry in the backport folder's `progress.md` (its
+**Source-PR**, **Backport-Commits**, any skipped commits and
+**Hand-Resolved**, and CI as the check, or review-code when a pick was
+resolved by hand), as `backport.sh` writes it when it opens the pull
+request itself.
 
 **The heading must be exactly `## Decision summary`** — level 2, at the
 top level of the PR body, never re-nested under a sub-agent's own heading
@@ -1116,7 +1155,7 @@ entry on the timeline, checked first.
 
    ```bash
    WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
-   D="$($WS_ROOT/.agent/scripts/dispatch_phase.sh where --issue <ref> --type <type> [--project <project>])" \
+   D="$($WS_ROOT/.agent/scripts/dispatch_phase.sh where --issue <ref> --type <type> [--project <project>] [--backport <base>])" \
      && [[ -n "$D" && -d "$D" ]] \
      || { echo "STOP: dispatch_phase.sh where refused or printed nothing (see above); do not dispatch the cold read"; exit 1; }
    PF="$($WS_ROOT/.agent/scripts/records_file.sh <N> progress "$D")" \
@@ -1301,7 +1340,8 @@ does not end merged *and* the run recorded a merge entry — a `--report-only`
 run (or `--force-unreviewed`) records its own `## Merge (report-only)` /
 `## Merge (unreviewed)` entry and can still fail later — the next `next`
 call routes to `checkpoint:merge-refused` (row 23) — surface it and record
-the owner's answer (`retriage`, `address`, or `stop`) as a `## Checkpoint`
+the owner's answer (`retriage`, `address`, or `stop`; on a backport also
+`review`, see "The backport route") as a `## Checkpoint`
 entry the same way as any other checkpoint. The entry-less paths do not
 re-route: the default (enforce) refusal on a *workspace* PR exits 1 with no
 entry (on a project PR the gate falls through to the report-only branch),
@@ -1417,10 +1457,120 @@ timeline in `<worktree>/.agent/work-plans/issue-<N>/backport-<slug>/progress.md`
 (the records lookup's answer there; `<slug>` is `<base>` in lower case
 with each `/` written `~`), so it never collides with the
 source's `issue-<N>/progress.md` when one branch merges into the other.
-The step that makes the backport (its worktree, the picks, its pull
-request) is the last part of issue 520 and is not here yet: until then
-`backport` is a stop (see "Action tokens"). The copy is read-only and the
-records gate refuses a write to it.
+The backport itself is made by `backport.sh` (see "The backport route").
+The copy is read-only and the records gate refuses a write to it.
+
+## The backport route
+
+A backport carries an issue's merged fix to a second branch `<base>` of
+the same repository: branch `feature/issue-<N>-backport-<base>`, its own
+worktree (`<ordinary worktree name>-backport-<slug>`) and its own
+timeline in `issue-<N>/backport-<slug>/progress.md`. It has no issue
+review, plan or plan review: the source pull request's commits were
+reviewed, and CI on the backport pull request is its check (where the
+root's merges read no CI, a review is: "Merge" below). Two ways in:
+`/run-issue <N> --backport <base>`, and the `backport` token on an
+ordinary run ("Action tokens"). Once the base is known, every
+`dispatch_phase.sh` call of the run carries `--backport <base>` (the
+`[--backport <base>]` in the blocks above), so each resolves the backport
+worktree and never the ordinary one; keep the base in the run's state
+beside the issue ref and name it in every checkpoint's report.
+
+**Step 1 on the route.** No `/start-task` and no `base`. Ask
+`dispatch_phase.sh where --issue <ref> --type <type> [--project <project>]
+--backport <base>`: a worktree found is entered as in step 1 (a resume);
+none found (exit 2) leaves the host in the session's root, with nothing
+made. The ordinary `feature/issue-<N>` is never made on this route.
+
+**Step 2 on the route.** The issue's state is read as in step 2; `OPEN`
+and `CLOSED` both go on. The probe's head is the backport branch.
+
+**Step 3 on the route.** With a backport worktree, ask `next` as usual
+(with `--backport <base>`). With none, go to the backport step.
+
+**The backport step.** Ask the owner which merged pull request `<M>` of
+the issue goes to `<base>` (the base is given on the `--backport` route;
+on the `backport` token route ask for both), then run it from the
+session's root:
+
+```bash
+WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
+source $WS_ROOT/.agent/scripts/set_git_identity_env.sh --agent claude-code "<model-id>" \
+  && $WS_ROOT/.agent/scripts/backport.sh --issue <ref> --pr <M> --base <base> --type <type> [--project <project>] \
+       [--layer <l> --package-repos <a,b>]
+```
+
+For a package issue `<ref>` is `owner/repo#N` and `--pr` the owning
+repository's pull request number; `--layer` names the owning repository's
+layer and `--package-repos` only the owning repository (a backport
+worktree checks out no sibling; naming one is refused). The host takes
+both from the run's own `--layer` and `--package-repos` (given with
+`--backport`); when the run has none, it asks the owner for them before
+running `backport.sh`, as it asks for `<M>`. `backport.sh` creates the worktree, picks `git rev-list --reverse
+--no-merges <merge>^1..<merge>^2` with `git cherry-pick -x`, drops the
+issue's `issue-<N>/` records from each pick and skips records-only
+commits, writes a `## Backport` entry, pushes, and opens the pull request
+into `<base>`. Before any of it, it refuses a pull request not merged by
+`--merge`, of another issue, whose branch holds a merge commit of its own
+(a change made in that merge is not carried by the picks), already in
+`origin/<base>`, or already backported there (its `## Backport` on
+`origin/<base>`, or the branch on origin), and a `<base>` that differs
+only in case from an existing backport's (the two would share one
+worktree and one records folder). A step that fails after it changed
+the repository undoes its own changes and says so (exit 1). Exits: 0 done (enter the worktree with `where --backport <base>`,
+probe again, now `open`, and ask `next --pr open`); 1 refused (stop with
+its message); 3 a conflict, a failed `## Backport` written and nothing
+pushed (ask `next`, which raises `checkpoint:phase-failed phase=backport`);
+4 origin or GitHub unreachable (stop, say so, offer a retry); 5 the push
+or the pull request failed (the entry is committed and a rerun is refused
+as the branch exists: push and open the pull request by hand, as the
+message says).
+
+**After a failed backport.** The phase-failed checkpoint offers retry,
+takeover and stop, recorded with `**Phase**: backport`.
+
+- **retry** (`action=backport phase=backport`): rerun `backport.sh` with
+  the `**Source-PR**` and base of the newest failed `## Backport` entry,
+  without asking the owner again. If `origin/<base>` has moved, it starts
+  over on the new base, keeping the failed entry; otherwise it refuses
+  ("the same picks on the same base conflict again") and the question
+  returns to the owner, so a retry cannot loop.
+- **takeover** (`mode=inline`, always the owner's answer): in the backport
+  worktree, `git cherry-pick -x <the Conflict sha>`, resolve the conflict,
+  unstage any path of the source's `issue-<N>/` records folder the pick
+  brought in, outside `backport-<slug>/` (`git restore --staged
+  --worktree <path>`, or `git rm --cached <path>` for a new file), then
+  `git cherry-pick --continue`, and rerun `backport.sh` as for a retry. It picks the commits still listed, removes any `issue-<N>/`
+  file a hand pick brought in, and writes a complete entry whose
+  `**Hand-Resolved**` names every hand-resolved commit across retries. A
+  hand-resolved pick is code no one reviewed: `next --pr open` sends it to
+  `review-code` (whose handoff says the branch has no plan of its own),
+  then the ordinary review rows.
+- **stop**: leave the worktree. A fresh start later is `worktree_remove.sh
+  --issue <N> --type <type> --backport <base>`, then `git branch -D` of the
+  unpushed branch.
+
+A commit in the backport worktree that names none of the listed picks
+makes `backport.sh` refuse before any reset, so hand work is never lost.
+
+**Merge.** A clean backport goes from `--pr open` to `checkpoint:merge`
+where the root's merges wait for CI (`ci_wait` is `wait`); where they
+read none (`ci_wait=never`, the workspace's own setting, since its CI
+runs on no pull request) `next` sends it to `review-code` instead, and
+the review then stands in for CI, as for a hand-resolved pick.
+`merge_pr.sh` skips the roadmap for a backport pull request and refuses
+one whose base is not the one its branch names. Without a review that
+meets the gate, CI stands in for the review only for a clean backport as
+`backport.sh` made it: its newest `## Backport` complete, with no
+`**Hand-Resolved**`, no review entry after it, and only records changed
+since. It then requires CI that ran with at least one check succeeding
+and none concluding anything but success, skipped or neutral (`--no-wait`
+and `ci_wait=never` are refused for it). When that merge is refused (no
+CI on the pull request, none passed), the refusal writes no entry:
+surface its text at the merge checkpoint, where the owner may answer
+`review` (recorded with `**After**: merge`, or `merge-refused` after a
+Merge record), which `next` routes to `review-code`. Step 4 removes the
+backport worktree, not the ordinary one.
 
 ## Action tokens
 
@@ -1435,18 +1585,27 @@ takeover), publish
 per step 7, merge per step 11, checkpoint per step 6, `done` ends the run
 cleanly) — it does not re-derive or restate the table.
 
-`backport` (only with `--read-from`, step 3) is a stop for now: tell the
-owner that issue <N> has merged work on `read_from` (the branch `next`
-printed) and this branch has no timeline of its own. `next` answers this
-from the copy alone and cannot tell a branch for another base from a
-branch of the same line cut before that merge (a later part of an open
-issue, or a stale branch): say so, and ask which this branch is. Offer:
-**start as new work here** (ask `next` without `--read-from`,
-`review-issue`; the owner's words go in that dispatch's prompt, as in
-step 3), the answer for a later part or a stale branch, or stop. The backport
-step itself (ask the owner which merged pull request goes to which base,
-then make the backport branch and its pull request) is added by the last
-part of issue 520; until it lands, `backport` never dispatches anything.
+`backport` has two sources.
+
+- **With `--read-from`** (step 3): tell the owner that issue <N> has
+  merged work on `read_from` (the branch `next` printed) and this branch
+  has no timeline of its own. `next` answers this from the copy alone and
+  cannot tell a branch for another base from a branch of the same line
+  cut before that merge (a later part of an open issue, or a stale
+  branch): say so, and ask which merged pull request goes to which base.
+  Offer also **start as new work here** (ask `next` without
+  `--read-from`, `review-issue`; the owner's words go in that dispatch's
+  prompt, as in step 3), and stop. On a pull request and a base, run the
+  backport step ("The backport route"); from then on the run carries
+  `--backport <base>`. The ordinary worktree step 1 entered is left as it
+  is: name it in the report for the owner to remove (`worktree_remove.sh
+  --issue <N>`); nothing removes it on its own. `backport.sh` refuses a
+  source already in the base, the git-only check behind the owner's word.
+- **After a `phase-failed` checkpoint at `phase=backport`**: a `retry`
+  reruns `backport.sh` with the `**Source-PR**` and base of the newest
+  failed `## Backport` entry, without asking again; a `takeover`
+  (`mode=inline`) is the host's hand resolution, then the same rerun
+  ("The backport route").
 
 ## No auto-chaining
 

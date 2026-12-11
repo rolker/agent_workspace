@@ -134,11 +134,19 @@ REGISTRY_MALFORMED=false
 # generic patterns below allow neither, and a "-" makes the split between
 # slug and skill ambiguous), so a basename that starts with that name is
 # split at it first.
+# A backport worktree (issue 520), issue-{REPO_SLUG}-{NUMBER}-backport-
+# {BASE_SLUG}, sets WT_BACKPORT to the base's slug as well; the caller
+# shows the base from the branch when it can (wt_branch_backport_base).
 extract_issue_repo() {
     local basename="$1" known="${2:-}" rest
     WT_ISSUE=""
     WT_REPO=""
     WT_SKILL=""
+    WT_BACKPORT=""
+    if [[ "$basename" =~ ^(issue-.+-[0-9]+)-backport-(.+)$ ]]; then
+        WT_BACKPORT="${BASH_REMATCH[2]}"
+        basename="${BASH_REMATCH[1]}"
+    fi
 
     if [ -n "$known" ] && [[ "$basename" == "skill-$known-"* ]]; then
         rest="${basename#"skill-$known-"}"
@@ -182,6 +190,7 @@ print_worktree() {
     local issue=""
     local repo=""
     local skill=""
+    local backport=""
 
     if [[ "$path" == *"/worktrees/workspace/"* ]]; then
         type="workspace"
@@ -189,6 +198,9 @@ print_worktree() {
         issue="$WT_ISSUE"
         repo="$WT_REPO"
         skill="$WT_SKILL"
+        if [ -n "$WT_BACKPORT" ] && [ -n "$issue" ]; then
+            backport="$(wt_branch_backport_base "$branch")" || backport="$WT_BACKPORT"
+        fi
         ((WORKSPACE_COUNT++)) || true
     elif [[ "$path" == *"/.workspace-worktrees/"* ]]; then
         # A workspace worktree in the retired pre-#25 location (issue #265
@@ -241,7 +253,7 @@ print_worktree() {
                 echo "   Files changed: $files_changed"
             fi
         else
-            echo "[workspace] Issue #$issue - Repository: $repo"
+            echo "[workspace] Issue #$issue${backport:+ (backport $backport)} - Repository: $repo"
             echo "   Path:   $path"
             echo "   Branch: $display_branch"
             echo "   Status: $status"
@@ -286,6 +298,7 @@ _scan_project_worktrees() {
 
     for proj_wt in "$search_dir"/issue-* "$search_dir"/skill-*; do
         [ -d "$proj_wt" ] || continue
+        local_backport=""
 
         if [ -f "$proj_wt/.worktree-repos" ]; then
             # ADR-0012 package worktree: the manifest header and entries are
@@ -298,6 +311,7 @@ _scan_project_worktrees() {
             local_repo="$(sed -n 's/^# project=\([^ ]*\).*/\1/p' <<< "$_header")"
             _issue_full="$(sed -n 's/.* issue=\([^ ]*\).*/\1/p' <<< "$_header")"
             local_skill=""
+            local_backport="$(sed -n 's/.* backport=\([^ ]*\).*/\1/p' <<< "$_header")"
             if [[ "$_issue_full" == *#* ]]; then
                 local_issue="${_issue_full##*#}"
             else
@@ -332,6 +346,9 @@ _scan_project_worktrees() {
             local_skill="$WT_SKILL"
 
             local_branch=$(git -C "$proj_wt" branch --show-current 2>/dev/null || echo "")
+            if [ -n "$WT_BACKPORT" ] && [ -n "$local_issue" ]; then
+                local_backport="$(wt_branch_backport_base "$local_branch")" || local_backport="$WT_BACKPORT"
+            fi
 
             # Check dirty status and count changed files
             local_status="clean"
@@ -353,7 +370,7 @@ _scan_project_worktrees() {
             if [ -n "$local_skill" ]; then
                 echo "[project] Skill: $local_skill - Repository: $local_repo"
             else
-                echo "[project] Issue #$local_issue - Repository: $local_repo"
+                echo "[project] Issue #$local_issue${local_backport:+ (backport $local_backport)} - Repository: $local_repo"
             fi
             echo "   Path:   $proj_wt"
             echo "   Branch: ${local_branch:-unknown}"
