@@ -1589,3 +1589,22 @@ The comment-only path is gated on `_GATE_REC_COMMENT_ONLY`, which is set only ar
 
 ### Findings
 - [ ] (suggestion) bp-ro-1 does not exercise a second report-only run on the same moved head (the comment-store duplicate check should skip a second identical comment) — `.agent/scripts/tests/test_merge_pr_gate.sh:748`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-10 20:29 -05:00
+**By**: Claude Code Agent (opus)
+**Reviews-read**: none
+
+**PR**: #753 at `95149cc`
+**Sources**: 2 (Local Review @ `91df12c` (covers 95149cc via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request has no reviews, no inline or conversation comments, and no check-runs on the head (no CI on pull requests; no Copilot review was requested). The previous Integrated Review's two findings are closed by 9465558f9 and 480b4936f (Implementation entry). The narrow review at `91df12c` approved with one suggestion, checked against the code and valid. With `_GATE_REC_COMMENT_ONLY` set, `_gate_already_recorded` skips the timeline branch even when a timeline exists (`merge_pr.sh:2163`) and falls to the PR-comment branch (`merge_pr.sh:2219`). That branch is tested elsewhere only with no timeline (the "with no timeline, the duplicate check" block), and bp-ro-1 runs once, so its first run posts whichever store is compared. Dropping the `-z ${_GATE_REC_COMMENT_ONLY}` guard would make every rerun post a duplicate comment, and no test would fail. A rerun after a merge that failed late is a real path. The fix is cheap: the `pkg_comments_to_fixture` pattern (pkg-13) already feeds posted comments back for a second run.
+
+### Findings
+- [ ] (suggestion, Local Review @ `91df12c`) Extend bp-ro-1 with a second report-only run on the same sandbox after feeding the posted comment back into the comments fixture (as pkg-13 does with `pkg_comments_to_fixture`): assert "already recorded (as a PR comment), same conditions", no second "posted as a comment", and exactly one `## Merge (report-only)` in comments_posted.md — `.agent/scripts/tests/test_merge_pr_gate.sh:748`
+
+### False positives
+None.
