@@ -56,3 +56,11 @@ issue: 755
 **Decision**: proceed
 
 The review found only merge_pr.sh with the gap; its actions go to the plan.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-10 23:10 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-755/plan.md` at `491831101`
+
+Make both merge_pr.sh classifier matches ignore the case of "issue" (owning first, backport still the first number), update header and comment, and add ISSUE-form cases to test_merge_pr_gate.sh.
