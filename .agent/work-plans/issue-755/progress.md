@@ -237,3 +237,25 @@ Codex ran (EXIT=0) on the PR's title, URL and diff only. It rated finding 1 must
 - [ ] (suggestion) Post-merge cleanup removes by issue number (`--issue`), not by the PR head branch; a described branch could take the plain `feature/issue-<N>` worktree — `.agent/scripts/merge_pr.sh:3449`
 - [ ] (suggestion) Classifier accepts text right after the digits (`feature/ISSUE-7draft` reads as 7); require a hyphen or end boundary — `.agent/scripts/merge_pr.sh:895`
 - [ ] (suggestion) Package path: `owning_branch_of` compares to the lowercase canonical name, so an owning entry on `feature/ISSUE-7-fix-thing` skips the recorded-base diagnostic; untested — `.agent/scripts/merge_pr.sh:1759`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-11 00:00 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #756 at `cfae605`
+**Sources**: 1 (Local Review @ `cfae605` (cold read, codex); no GitHub reviews or comments; no CI)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+None open.
+
+### Deferred
+- (suggestion, Local Review @ `cfae605`) Post-merge cleanup removes by `--issue <N>`, not the PR head branch — `.agent/scripts/merge_pr.sh:3449`. Unchanged by this PR (already so for lowercase feature/issue-<N>-<desc>); parked to the branch-parse follow-up by the Checkpoint at 2026-12-10 23:57 -05:00.
+- (suggestion, Local Review @ `cfae605`) No digit boundary after <N> (`feature/ISSUE-7draft` reads as 7) — `.agent/scripts/merge_pr.sh:895`. The lowercase regex on main had the same gap; this PR only widens the case class. Parked by the Checkpoint at 2026-12-10 23:22 -05:00 (round 1 suggestion 4).
+- (suggestion, Local Review @ `cfae605`) `owning_branch_of` compares to the lowercase canonical name, so a described capital branch skips the package recorded-base diagnostic (report-only) — `.agent/scripts/merge_pr.sh:1759`. Function untouched by this PR; same parked follow-up.
+
+### False positives
+None.
