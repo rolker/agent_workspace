@@ -1934,7 +1934,10 @@ _gate_record() {  # <entry type> <one-line why>
     # (round-2 review). A sibling package PR never takes this path at all.
     # A skill PR (issue 478) never takes it either: it has no issue, so no
     # timeline, and nothing is committed or pushed on its branch.
-    if [[ "$SKILL_PR" != true && "$_GATE_PKG_ROLE" != "sibling" && -n "$_gate_wt" && -z "$_GATE_OWN_PROBLEM" && -z "$_GATE_OWN_NOREAD" ]]; then
+    # _GATE_REC_COMMENT_ONLY (a reason) sends the record to the PR comment
+    # path: set for a record written after the head the merge is bound to
+    # was read, where a timeline commit and push would move that head.
+    if [[ -z "${_GATE_REC_COMMENT_ONLY:-}" && "$SKILL_PR" != true && "$_GATE_PKG_ROLE" != "sibling" && -n "$_gate_wt" && -z "$_GATE_OWN_PROBLEM" && -z "$_GATE_OWN_NOREAD" ]]; then
         wt_top=$(git -C "$_gate_wt" rev-parse --show-toplevel 2>/dev/null || true)
         if [[ -z "$wt_top" || "$(cd "$_gate_wt" && pwd -P)" != "$(cd "$wt_top" && pwd -P)" ]]; then
             wt_top=""
@@ -2067,6 +2070,8 @@ _gate_record() {  # <entry type> <one-line why>
             fi
             _gate_rec_snapshot_drop
         fi
+    elif [[ -n "${_GATE_REC_COMMENT_ONLY:-}" ]]; then
+        why_comment="$_GATE_REC_COMMENT_ONLY"
     elif [[ "$SKILL_PR" == true ]]; then
         why_comment="a skill pull request has no issue timeline, so its record goes on the PR"
     elif [[ "$_GATE_PKG_ROLE" == "sibling" ]]; then
@@ -2153,7 +2158,9 @@ _gate_rec_field() {  # <body> <field name>
 _gate_already_recorded() {  # <entry type> <conditions text>
     local etype="$1" why="$2" read_json rc=0 latest l_cond
     local t_type="" t_cond="" t_when="" t_sha="" c_body="" c_type="" c_cond="" c_when="" newer=""
-    if [[ -n "$_gate_progress" ]]; then
+    # A comment-only record (_GATE_REC_COMMENT_ONLY) is compared against
+    # the PR's comments, the store it is written to.
+    if [[ -n "$_gate_progress" && -z "${_GATE_REC_COMMENT_ONLY:-}" ]]; then
         read_json=$(python3 "$SCRIPT_DIR/progress_read.py" "$_gate_progress" --type "Merge (report-only)" --type "Merge (unreviewed)" 2>/dev/null) || rc=$?
         [[ $rc -ne 0 ]] && return 1
         latest=$(jq -c --arg pr "$PR_NUMBER" \
@@ -2682,7 +2689,8 @@ fi
 # HEAD_NOW whenever it differs. Where the gate is enforced (a workspace
 # pull request, as above) a head no longer clean, or one that cannot be
 # read (nothing to bind the merge to), refuses; where the gate only
-# reports, it is reported the same way.
+# reports, it is reported and recorded as a ## Merge (report-only) PR
+# comment.
 if [[ "$BACKPORT_NEEDS_CI" == true && -z "${_bp_bar:-}" ]]; then
     _bp_enforced=false
     [[ "$ENFORCE_MERGE_GATE" == true && "$WORKTREE_TYPE" == "workspace" && "$SKILL_PR" != true ]] && _bp_enforced=true
@@ -2708,6 +2716,13 @@ if [[ "$BACKPORT_NEEDS_CI" == true && -z "${_bp_bar:-}" ]]; then
         exit 1
     elif [[ -n "$_bp_now_why" ]]; then
         echo "  ⚠️  Backport PR (report-only): ${_bp_now_why}"
+        # Recorded like the gate's own report-only reason (Step 1.5), but
+        # on the PR: HEAD_NOW is already the head CI is read on and the
+        # merge is bound to, and a timeline commit pushed now would move it.
+        [[ -n "$HEAD_NOW" ]] && _gate_head_short="${HEAD_NOW:0:7}"
+        _GATE_REC_COMMENT_ONLY="the head CI is read on and the merge is bound to was already read, and a timeline commit would move it"
+        _gate_already_recorded "Merge (report-only)" "$_bp_now_why" || _gate_record "Merge (report-only)" "$_bp_now_why"
+        _GATE_REC_COMMENT_ONLY=""
     fi
 fi
 if [[ "$NO_WAIT" == false && "$CI_WAIT" == wait ]]; then
