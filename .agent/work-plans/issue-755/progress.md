@@ -123,3 +123,21 @@ The implementer follows the plan review: the plain sandbox carries the sibling f
 - Rest of the merge path checked for the ISSUE form: workspace/project worktree lookup is by exact branch (`find_worktree_for_branch`), the records folder comes from `records_backport_sub` (case-folding), backport base from `wt_branch_backport_base` (case-folding), worktree removal by issue number. Not changed: in a package worktree the owning entry is matched against `owning_branch_of`'s lower-case `feature/issue-<N>`; worktree_create.sh always makes that name there, so no ISSUE-form owning branch arises in that path.
 
 Suites run (each alone): test_merge_pr_gate 301 passed, 0 failed; test_dispatch_phase 295/0; test_merge_pr_root_resolution 6/0; test_user_tier_guard 72/0; test_merge_pr 187/0; test_records_sandbox 147/0; test_package_issue_loop 256/0; test_project_documents 204/0; test_skill_paths 321/0; test_checkpoint_269 43/0; test_merge_pr_skill 294/0; test_records_write_gate 74/0; test_project_registry 429/0; test_worktree_main_root 250/0.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-10 23:22 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-755 at `550688d68`
+**Base**: main
+**Depth**: Standard (reason: ~70 changed lines in scripts and tests, excluding work-plan records)
+**Must-fix**: 0 | **Suggestions**: 4
+**Round**: 1 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+### Findings
+- [ ] (suggestion) Rewrap the 126-char classifier comment line (flagged by Claude, gemini) — `.agent/scripts/merge_pr.sh:883`
+- [ ] (suggestion) Test hygiene: rename_sandbox_branch's comment says origin's copy is renamed but the old ref stays; bp-6's file-exists check is tautological and lacks the "would have refused" assertion (uc) has — `.agent/scripts/tests/test_merge_pr_gate.sh:456-463,553-561`
+- [ ] (suggestion) The (uc) `feature/agent_workspace-ISSUE-7` case runs in the workspace sandbox, so it proves only the sibling-form regex, not the package path; narrow its label — `.agent/scripts/tests/test_merge_pr_gate.sh:464-474`
+- [ ] (suggestion) Out of scope, already true for lowercase too (consider a follow-up issue): no digit boundary after `<N>` (feature/issue-7x reads as 7), greedy sibling parse of a second issue-<M>, owning_branch_of returns only lowercase feature/issue-<N> for package worktrees — `.agent/scripts/merge_pr.sh:894-897,1047-1056`
