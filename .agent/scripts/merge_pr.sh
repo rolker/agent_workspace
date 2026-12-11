@@ -43,7 +43,10 @@
 #     condition (a), CI stands in for the review only for a clean
 #     backport (_backport_ci_bar: newest ## Backport complete, no
 #     **Hand-Resolved**, no review entry after it, only records changed
-#     since); either way CI is then its check: at least one check
+#     since), judged again at the head CI is read on and the merge is
+#     bound to when a push moved it after the gate (a head no longer
+#     clean, or unreadable, refuses where the gate is enforced); either
+#     way CI is then its check: at least one check
 #     concluded success and every other success, skipped or neutral (an
 #     allow-list; all skipped or neutral is `no-success`, refused); no CI,
 #     never-registered, timeout, --no-wait and ci_wait=never refuse it;
@@ -2671,6 +2674,41 @@ if [[ "$BACKPORT_NEEDS_CI" == true ]] && { [[ "$NO_WAIT" == true ]] || [[ "$CI_W
         echo "  or --force-unreviewed merges it with a ## Merge (unreviewed) record."
     } >&2
     exit 1
+fi
+# A backport that CI stands in for (issue 520) was judged on the head gh
+# named at the gate (_gate_head, HEAD_REVIEWED); CI is read and the merge
+# is bound (--match-head-commit) at HEAD_NOW. A push between the two reads
+# would merge a head never judged, so the stand-in is judged again at
+# HEAD_NOW whenever it differs. Where the gate is enforced (a workspace
+# pull request, as above) a head no longer clean, or one that cannot be
+# read (nothing to bind the merge to), refuses; where the gate only
+# reports, it is reported the same way.
+if [[ "$BACKPORT_NEEDS_CI" == true && -z "${_bp_bar:-}" ]]; then
+    _bp_enforced=false
+    [[ "$ENFORCE_MERGE_GATE" == true && "$WORKTREE_TYPE" == "workspace" && "$SKILL_PR" != true ]] && _bp_enforced=true
+    _bp_now_why=""
+    if [[ -z "$HEAD_NOW" ]]; then
+        _bp_now_why="its current head could not be read, so the merge cannot be bound to the head it was judged on (\`${_gate_head:0:7}\`)"
+    elif [[ "$HEAD_NOW" != "$_gate_head" ]]; then
+        _bp_judged="$_gate_head"
+        _gate_head="$HEAD_NOW"
+        _bp_bar="$(_backport_ci_bar)"
+        if [[ -n "$_bp_bar" ]]; then
+            _bp_now_why="its head moved from \`${_bp_judged:0:7}\` (where the backport was judged clean) to \`${HEAD_NOW:0:7}\`, and at that head CI does not stand in for a review: ${_bp_bar}"
+        else
+            echo "  Backport PR: head moved to \`${HEAD_NOW:0:7}\` since the gate; judged again there, still a clean backport (CI and the merge are bound to it)"
+        fi
+    fi
+    if [[ -n "$_bp_now_why" && "$_bp_enforced" == true ]]; then
+        {
+            echo "ERROR: PR #${PR_NUMBER} is a backport with no review, and ${_bp_now_why}. No merge attempted."
+            echo "  Run merge_pr.sh again to judge the current head, send it to review-code,"
+            echo "  or pass --force-unreviewed to merge it with a ## Merge (unreviewed) record."
+        } >&2
+        exit 1
+    elif [[ -n "$_bp_now_why" ]]; then
+        echo "  ⚠️  Backport PR (report-only): ${_bp_now_why}"
+    fi
 fi
 if [[ "$NO_WAIT" == false && "$CI_WAIT" == wait ]]; then
     echo "  Waiting for CI on \`${CI_TARGET_SHA:0:7}\`..."
