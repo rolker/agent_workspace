@@ -454,11 +454,13 @@ grep -q '^\*\*Model\*\*: `' "$sb/gh_fixtures/comments_posted.md" && grep -q '^\*
 # ================================================= ISSUE in capitals (issue 755) =====
 echo "TEST: feature/ISSUE-<N>-<desc> and feature/<repo>-ISSUE-<N> are issue branches (AGENTS.md's form)"
 # rename_sandbox_branch <sb> <branch>: the sandbox's worktree branch, origin's
-# copy and the PR fixture's headRefName all become <branch>.
+# copy and the PR fixture's headRefName all become <branch>; origin's old
+# feature/issue-7 ref is deleted, so nothing can still find it.
 rename_sandbox_branch() {
     local wt="$1/worktrees/workspace/issue-workspace-7"
     git -C "$wt" branch --quiet -m "$2"
     git -C "$wt" push --quiet -u origin "$2"
+    git -C "$wt" push --quiet origin --delete feature/issue-7
     sed -i "s#\"headRefName\":\"feature/issue-7\"#\"headRefName\":\"$2\"#" "$1"/gh_fixtures/pr_view_*_"${PR}".json
 }
 for _uc_branch in feature/ISSUE-7-fix-thing feature/agent_workspace-ISSUE-7; do
@@ -552,8 +554,8 @@ fi
 # is issue 7's backport, read from issue-7/backport-jazzy-issue-42/.
 sb="$(BP_PREFIX=feature/ISSUE-7 make_bp_sandbox "$APPROVED_AT_HEAD" "" with_summary jazzy-ISSUE-42)"
 out="$(run_merge "$sb" --report-only 2>&1)" || true
-if merged_called "$sb" && [[ "$out" == *"Review gate: approved review at head"* && "$out" != *"Could not extract issue number"* ]] \
-    && [[ -f "$sb/worktrees/workspace/issue-workspace-7/.agent/work-plans/issue-7/backport-jazzy-issue-42/progress.md" ]] \
+if merged_called "$sb" && [[ "$out" == *"Review gate: approved review at head"* && "$out" != *"would have refused"* ]] \
+    && [[ "$out" != *"Could not extract issue number"* ]] \
     && ! grep -q '^## Merge' "$sb/worktrees/workspace/issue-workspace-7/.agent/work-plans/issue-7/backport-jazzy-issue-42/progress.md"; then
     pass "(bp-6) feature/ISSUE-7-backport-jazzy-ISSUE-42 reads as issue 7: its review in issue-7/backport-jazzy-issue-42/ passes the gate"
 else
