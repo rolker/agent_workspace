@@ -1574,3 +1574,18 @@ None.
 - test_package_issue_loop.sh: `test_package_issue_loop: 256 passed, 0 failed`
 - test_skill_paths.sh: `test_skill_paths: 321 passed, 0 failed`
 (The suites other than test_merge_pr_gate.sh ran before a comment-only edit to merge_pr.sh's header comment for this block.)
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-10 20:28 -05:00
+**By**: Claude Code Agent (opus)
+**Verdict**: approved
+
+**PR**: #753 at `91df12c`
+**Depth**: Standard (reason: round 3 convergence check per handoff; scope 9465558f9, 480b4936f)
+**Must-fix**: 0 | **Suggestions**: 1
+
+The comment-only path is gated on `_GATE_REC_COMMENT_ONLY`, which is set only around the backport moved-head report-only record and cleared after it; every other `_gate_record` / `_gate_already_recorded` call sees it unset and takes the same branches as before. Its duplicate check falls through to the PR-comment store (`_gate_json`, read at the gate with comments). `_gate_head_short` is set to HEAD_NOW only there, after its last other use. Readers: `next` (rows 3a, 23) and sitrep read only timeline `## Merge (...)` entries, so a comment-only record does not route to merge-refused if that merge then fails; it falls to the entry-less path run-issue already documents, and the record itself is kept on the PR (a timeline commit would move the bound head, which is worse). pr_start.py treats Merge records as neither arming nor disarming, and `sources` reads review entries only, so neither needs it. test_merge_pr_gate.sh: 297 passed, 0 failed (bp-enf-9d, bp-enf-9e, bp-ro-1 included). Cross-model skipped (round-3 convergence check, per handoff).
+
+### Findings
+- [ ] (suggestion) bp-ro-1 does not exercise a second report-only run on the same moved head (the comment-store duplicate check should skip a second identical comment) — `.agent/scripts/tests/test_merge_pr_gate.sh:748`
