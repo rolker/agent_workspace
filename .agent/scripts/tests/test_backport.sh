@@ -255,6 +255,18 @@ out=$(dp where --issue 12 --backport humble)
 check "where --backport humble before any: none" "$([[ "$out" == *"no workspace backport worktree found for issue #12 and base humble"* && "$out" == *"rc=2" ]]; echo $?)" "$out"
 out=$(dp next --issue 12 --pr none --backport jazzy)
 check "next --backport jazzy --pr none: publish" "$([[ "$out" == "action=publish"* ]]; echo $?)" "$out"
+# run-issue step 7 is what the host follows on that answer: on the backport
+# route it passes --base <backport base> and takes the Decision summary from
+# the backport record (no review wrote one).
+STEP7="$(python3 - "$SCRIPT_DIR/../../../.claude/skills/run-issue/SKILL.md" <<'PY2'
+import re, sys
+text = open(sys.argv[1], encoding="utf-8").read()
+m = re.search(r"^### 7\. Publish\n(.*?)^### 8\.", text, re.S | re.M)
+print(m.group(1) if m else "")
+PY2
+)"
+check "run-issue step 7 on the backport route: --base <backport base>, the Decision summary from the newest ## Backport" \
+    "$([[ "$STEP7" == *"**On the backport route**"*"passes \`--base <backport"*"base>\`"*"Decision summary comes from the backport record"*"newest \`## Backport\` entry in the backport folder's \`progress.md\`"* ]]; echo $?)" "${STEP7:0:300}"
 out=$(dp next --issue 12 --pr draft --backport jazzy)
 check "next --backport jazzy --pr draft: publish" "$([[ "$out" == "action=publish"* ]]; echo $?)" "$out"
 out=$(dp next --issue 12 --pr open --backport jazzy)

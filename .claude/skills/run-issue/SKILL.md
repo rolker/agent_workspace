@@ -890,7 +890,24 @@ handoff for a package issue also names it as `base=`): without it `gh`
 targets the repository's default branch, which need not be the branch the
 project pins and the feature branch started from. `merge_pr.sh` reports a
 pull request whose base differs from the worktree's recorded one. A
-workspace or single-repository issue passes neither.
+workspace or single-repository issue passes neither, except on the
+backport route.
+
+**On the backport route** (`--backport <base>`: `next` answers
+`publish` for a complete `## Backport` whose push or pull request
+failed, `backport.sh` exit 5), every issue passes `--base <backport
+base>`, the base the backport branch names, and a package issue
+`-R <owner/repo>` too: without `--base` the pull request targets the
+repository's default branch, and `merge_pr.sh` refuses a backport pull
+request whose base is not the one its branch names. The title is
+`Backport #<M> to <backport base>: <the source pull request's title>`.
+The body says `Part of #<N>` (the issue is closed already), and its
+Decision summary comes from the backport record, not from a review: the
+newest `## Backport` entry in the backport folder's `progress.md` (its
+**Source-PR**, **Backport-Commits**, any skipped commits and
+**Hand-Resolved**, and CI as the check, or review-code when a pick was
+resolved by hand), as `backport.sh` writes it when it opens the pull
+request itself.
 
 **The heading must be exactly `## Decision summary`** — level 2, at the
 top level of the PR body, never re-nested under a sub-agent's own heading
