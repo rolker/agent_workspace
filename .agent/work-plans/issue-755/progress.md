@@ -110,3 +110,16 @@ Correct, minimal fix with the right tests. The two findings are test-setup detai
 **Decision**: proceed
 
 The implementer follows the plan review: the plain sandbox carries the sibling form (assert the gate passes); the uppercase backport case needs the backport sandbox extended or its own setup.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-10 23:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-755 at `d74a4bf3c`
+
+- `merge_pr.sh` classifier: both forms match `issue` in any case (`[Ii][Ss][Ss][Uu][Ee]`, no sed I flag); owning form still first. Header and classifier comment name `feature/ISSUE-<N>-<description>`.
+- `test_merge_pr_gate.sh`: `rename_sandbox_branch` helper; (uc) cases for `feature/ISSUE-7-fix-thing` and `feature/agent_workspace-ISSUE-7` assert the gate passes ("approved review at head", merge reached, no record); `make_bp_sandbox` takes `BP_PREFIX` and lower-cases the backport folder; (bp-6) `feature/ISSUE-7-backport-jazzy-ISSUE-42` passes from `issue-7/backport-jazzy-issue-42/`. bp-5 (lowercase) kept.
+- Fail-first: the gate suite on the old script gave `test_merge_pr_gate: 298 passed, 3 failed` (the three new cases); with the fix `301 passed, 0 failed`.
+- Rest of the merge path checked for the ISSUE form: workspace/project worktree lookup is by exact branch (`find_worktree_for_branch`), the records folder comes from `records_backport_sub` (case-folding), backport base from `wt_branch_backport_base` (case-folding), worktree removal by issue number. Not changed: in a package worktree the owning entry is matched against `owning_branch_of`'s lower-case `feature/issue-<N>`; worktree_create.sh always makes that name there, so no ISSUE-form owning branch arises in that path.
+
+Suites run (each alone): test_merge_pr_gate 301 passed, 0 failed; test_dispatch_phase 295/0; test_merge_pr_root_resolution 6/0; test_user_tier_guard 72/0; test_merge_pr 187/0; test_records_sandbox 147/0; test_package_issue_loop 256/0; test_project_documents 204/0; test_skill_paths 321/0; test_checkpoint_269 43/0; test_merge_pr_skill 294/0; test_records_write_gate 74/0; test_project_registry 429/0; test_worktree_main_root 250/0.
