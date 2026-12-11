@@ -172,3 +172,19 @@ Address suggestions 1 to 3 of the pre-push review: rewrap the classifier comment
 - `bash .agent/scripts/tests/test_merge_pr_gate.sh`: "test_merge_pr_gate: 301 passed, 0 failed"
 - `bash .agent/scripts/tests/test_merge_pr.sh`: "=== Results: 187 passed, 0 failed ==="
 - The merge_pr.sh change is comment-only; the other suites `grep -lwF merge_pr.sh` lists were not run (left to CI on main and the nightly check).
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-10 23:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-755 at `ad17a7de8`
+**Base**: main
+**Depth**: Standard (reason: ~87 changed lines in merge_pr.sh and its gate test, excluding work-plan records; whole-diff classification for a fix round)
+**Must-fix**: 0 | **Suggestions**: 2
+**Round**: 2 | **Ship**: recommended — no must-fix findings; round-1 suggestions 1-3 verified fixed
+
+### Findings
+- [ ] (suggestion) Follow-up, with round 1's parked suggestion 4: case-insensitive matching widens the greedy sibling parse (a lowercase sibling branch naming a later ISSUE-<M> now reads as M) and owning_branch_of stays lowercase-only for package worktrees (codex, gemini) — `.agent/scripts/merge_pr.sh:898,1057`
+- [ ] (suggestion) Follow-up: post-merge cleanup removes by `--issue <N>`, not by the PR's head branch, for described branches (already so for lowercase feature/issue-<N>-<desc>); no enforcing-mode case exercises cleanup for them (codex, gemini) — `.agent/scripts/merge_pr.sh:3449`
