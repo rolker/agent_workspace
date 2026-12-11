@@ -100,3 +100,13 @@ Correct, minimal fix with the right tests. The two findings are test-setup detai
 
 - [ ] Test the sibling form in the workspace sandbox with the branch and `headRefName` renamed, asserting the gate passes.
 - [ ] Extend `make_bp_sandbox` (prefix case, lowercased folder) or set up the uppercase backport case directly, reading from `backport-jazzy-issue-42/`.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 22:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan review verdict ready; its two findings are test-setup guidance, passed to the implement handoff)
+**After**: plan
+**Decision**: proceed
+
+The implementer follows the plan review: the plain sandbox carries the sibling form (assert the gate passes); the uppercase backport case needs the backport sandbox extended or its own setup.
