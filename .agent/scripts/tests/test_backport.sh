@@ -454,6 +454,33 @@ chmod +x "$SANDBOX/statuswrap/git"
 PATH="$SANDBOX/statuswrap:$PATH" bp --issue 12 --pr 40 --base humble --type workspace --no-push
 check "git status fails in the backport worktree: refused (fails closed), no reset, nothing written" \
     "$([[ "$RC" -eq 1 && "$OUT" == *"git status failed"* && "$(git -C "$HB" rev-parse HEAD)" == "$saved" && "$(ptypes "$HP" | wc -l)" -eq "$n_before" ]]; echo $?)" "$OUT"
+# A failed entry whose **Conflict** and **Not-Picked** are not the rest of
+# the source's commits (edited by hand, committed so the worktree is
+# clean): refused before any reset or pick, for a dropped pick, an added
+# one and a reordered pair.
+edit_tail() {  # <new Conflict> <new Not-Picked> -- rewrite the newest failed entry's two lines, commit
+    python3 - "$HP" "$1" "$2" <<'PY2'
+import sys
+p, conf, rest = sys.argv[1:]
+lines = open(p, encoding="utf-8").read().split("\n")
+ci = max(i for i, l in enumerate(lines) if l.startswith("**Conflict**: "))
+ni = max(i for i, l in enumerate(lines) if l.startswith("**Not-Picked**: "))
+lines[ci] = "**Conflict**: " + conf
+lines[ni] = "**Not-Picked**: " + rest
+open(p, "w", encoding="utf-8").write("\n".join(lines))
+PY2
+    git -C "$HB" commit -q -m "progress: edit the failed entry by hand" -- "$BPF_H"
+}
+BPF_H=".agent/work-plans/issue-12/backport-humble/progress.md"
+for variant in "dropped:$C3:" "added:$C3:$C4 $C1" "reordered:$C4:$C3"; do
+    name="${variant%%:*}"; rest="${variant#*:}"
+    edit_tail "${rest%%:*}" "${rest#*:}"
+    edited="$(git -C "$HB" rev-parse HEAD)"; n_ed="$(ptypes "$HP" | wc -l)"
+    bp --issue 12 --pr 40 --base humble --type workspace --no-push
+    check "a failed entry whose Conflict/Not-Picked are not the source's remaining tail ($name): refused, no reset, nothing written" \
+        "$([[ "$RC" -eq 1 && ( "$OUT" == *"not the source commits still to pick"* || "$OUT" == *"is not one of #40's commits"* ) && "$(git -C "$HB" rev-parse HEAD)" == "$edited" && "$(ptypes "$HP" | wc -l)" -eq "$n_ed" ]]; echo $?)" "$OUT"
+    git -C "$HB" reset -q --hard "$saved"
+done
 # Takeover: the host picks the conflicting commit by hand, keeping the
 # source's progress.md the pick brought in (backport.sh removes it again).
 answer takeover

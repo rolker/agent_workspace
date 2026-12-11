@@ -621,6 +621,34 @@ else
     git -C "$CHECKOUT" merge-base --is-ancestor "$FAIL_AT" HEAD 2>/dev/null \
         || refuse "the failed entry's **Branch** commit ${FAIL_AT:0:12} is no longer on $BP_BRANCH (the branch was rewritten by hand); its commits since then cannot be accounted for, so it is not reset or built on; nothing was written. Stop: $SCRIPT_DIR/worktree_remove.sh ${WT_ARGS[*]} --backport $BASE, then git -C $REPO branch -D $BP_BRANCH"
     PENDING=("$FAIL_CONFLICT" ${FAIL_REST[@]+"${FAIL_REST[@]}"})
+    # **Conflict** and **Not-Picked** must be exactly what is left of the
+    # source commits (read from git above): the source's commits from the
+    # conflicting one on, less those the branch up to the failed entry
+    # already picks by hand (a `(cherry picked from commit <sha>)` line in
+    # FAIL_BASE..FAIL_AT). A hand-edited entry that drops, adds or reorders
+    # a pick is refused before anything is reset or picked.
+    _k=-1
+    for i in "${!SOURCE[@]}"; do
+        [[ "${SOURCE[$i]}" == "$FAIL_CONFLICT" ]] && { _k=$i; break; }
+    done
+    [[ "$_k" -ge 0 ]] \
+        || refuse "the failed entry's **Conflict** ${FAIL_CONFLICT:0:12} is not one of #$SRC_PR's commits; the entry was not written by backport.sh for this source (hand-edited?); nothing was written"
+    _DONE=()
+    while IFS= read -r c; do
+        [[ -z "$c" ]] && continue
+        src="$(picked_from "$c")"
+        [[ -n "$src" ]] && _DONE+=("$src")
+    done < <(git -C "$CHECKOUT" rev-list "$FAIL_BASE..$FAIL_AT" 2>/dev/null)
+    _EXPECT=()
+    for c in "${SOURCE[@]:$_k}"; do
+        _done=false
+        for d in ${_DONE[@]+"${_DONE[@]}"}; do
+            [[ "$c" != "$FAIL_CONFLICT" && "$c" == "$d"* ]] && { _done=true; break; }
+        done
+        [[ "$_done" == true ]] || _EXPECT+=("$c")
+    done
+    [[ "${PENDING[*]}" == "${_EXPECT[*]}" ]] \
+        || refuse "the failed entry's **Conflict** and **Not-Picked** (${#PENDING[@]} commit(s)) are not the source commits still to pick (${#_EXPECT[@]}: ${_EXPECT[*]}); the entry was edited by hand or not written for this source, so nothing is reset or picked; nothing was written"
     # Code commits after the failed entry, each accounted for when its
     # cherry-picked-from line names a listed commit.
     HAND_NEW=() NAMED=() UNACCOUNTED=()
