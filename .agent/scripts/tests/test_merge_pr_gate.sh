@@ -745,6 +745,26 @@ _cm="$(cat "$sb/gh_fixtures/comments_posted.md" 2>/dev/null)"
     && [[ "$out" == *"a timeline commit would move it"*"posted as a comment"* ]] \
     && pass "(bp-ro-1) report-only: a moved head no longer clean is reported and recorded as a PR comment, no timeline commit" \
     || fail "(bp-ro-1) (rc=$rc comment=${_cm:0:300} out=$(grep -iE "CI|backport|refus|head|record|  - " <<< "$out" | head -10))"
+# The same report-only record, run twice with the posted comment then among
+# the PR's comments: a comment-only record is compared against the PR's
+# comments (the store it went to), not the timeline, so it is posted once.
+# The merge fails both times (GH_MERGE_EXIT=1), so the worktree a merge
+# would remove is still there for the second run.
+sb="$(bp_ci_sandbox)"
+_clean="$(bp_head "$sb")"
+_pushed="$(bp_push_after_gate "$sb" code)"
+write_checkruns "$sb" "$_clean" "$(cr success)"; write_checkruns "$sb" "$_pushed" "$(cr success)"; write_mergeable_fixture "$sb" "MERGEABLE"
+out="$(GH_MERGE_EXIT=1 run_merge_wait "$sb" 2>&1)" || true
+_wsf="$sb/gh_fixtures/pr_view_$(printf '%s' "${sb}.remote.git" | tr '/' '_')_${PR}.json"
+_tmp=$(mktemp -p "$sb")
+jq --rawfile c "$sb/gh_fixtures/comments_posted.md" '.comments += [{"body": $c}]' "$_wsf" > "$_tmp" && mv "$_tmp" "$_wsf"
+out2="$(GH_MERGE_EXIT=1 run_merge_wait "$sb" 2>&1)" || true
+_posted="$(grep -c '^## Merge (report-only)$' "$sb/gh_fixtures/comments_posted.md" 2>/dev/null)"
+[[ "$out" == *"a timeline commit would move it"*"posted as a comment"* ]] \
+    && [[ "$out2" == *"already recorded (as a PR comment), same conditions"* && "$out2" != *"posted as a comment"* ]] \
+    && [[ "$_posted" -eq 1 ]] \
+    && pass "(bp-ro-1b) report-only, run again with the comment on the PR: already recorded, one comment across two runs" \
+    || fail "(bp-ro-1b) (posted=$_posted out=$(grep -iE "record|comment" <<< "$out" | head -4) out2=$(grep -iE "record|comment|head|  - " <<< "$out2" | head -10))"
 
 # A records-only commit after the clean ## Backport that origin has and the
 # local worktree does not (it is behind): the branch is fetched before the
