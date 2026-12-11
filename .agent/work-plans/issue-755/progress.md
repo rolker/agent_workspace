@@ -141,3 +141,13 @@ Suites run (each alone): test_merge_pr_gate 301 passed, 0 failed; test_dispatch_
 - [ ] (suggestion) Test hygiene: rename_sandbox_branch's comment says origin's copy is renamed but the old ref stays; bp-6's file-exists check is tautological and lacks the "would have refused" assertion (uc) has — `.agent/scripts/tests/test_merge_pr_gate.sh:456-463,553-561`
 - [ ] (suggestion) The (uc) `feature/agent_workspace-ISSUE-7` case runs in the workspace sandbox, so it proves only the sibling-form regex, not the package path; narrow its label — `.agent/scripts/tests/test_merge_pr_gate.sh:464-474`
 - [ ] (suggestion) Out of scope, already true for lowercase too (consider a follow-up issue): no digit boundary after `<N>` (feature/issue-7x reads as 7), greedy sibling parse of a second issue-<M>, owning_branch_of returns only lowercase feature/issue-<N> for package worktrees — `.agent/scripts/merge_pr.sh:894-897,1047-1056`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 23:22 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (three small suggestions before the push, one a test check that cannot fail)
+**After**: publish
+**Decision**: address
+
+Address suggestions 1 to 3 of the pre-push review: rewrap the classifier comment; make bp-6 able to fail (a would-have-refused check like the (uc) cases) and correct rename_sandbox_branch's comment or behaviour about origin's old ref; narrow the sibling (uc) case's label to what it proves. Suggestion 4 (parse weaknesses that predate this change) goes to the inbox as a follow-up, not this pull request.
