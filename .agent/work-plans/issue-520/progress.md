@@ -1674,3 +1674,31 @@ None open.
 **Decision**: merge
 
 Owner: "Yes" (merge #753).
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-11 08:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #757 at `39b1aa767`
+**Depth**: Light (reason: one-line docs change; Light per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+
+### Findings
+- [ ] (suggestion) Say the backport form is reserved: worktree_create.sh refuses any --branch matching it case-insensitively, so a `feature/ISSUE-<N>-<description>` whose description starts with `backport-` is refused too (what renamed #754's branch) — `AGENTS.md:47`
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-11 09:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #757 at `21cf807`
+**Depth**: Light (reason: round 2 convergence check per handoff; one-line wording change to the round 1 suggestion)
+**Must-fix**: 0 | **Suggestions**: 0
+
+### Findings
+- [ ] No issues found. LGTM.
+
+Checked: the "reserved" claim matches worktree_create.sh, which refuses a --branch of the form feature/issue-<N>-backport-<base> without --backport (wt_branch_backport_base, case-insensitive) and whose header calls the form reserved; AGENTS.md is 200 lines (at budget). Cross-model skipped per handoff.
