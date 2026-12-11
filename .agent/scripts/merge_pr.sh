@@ -16,8 +16,9 @@
 # exists for the issue. If neither or both exist, it asks.
 #
 # Branches it merges:
-#   - issue branches: feature/issue-<N> (owning repo) or
-#     feature/<repo>-issue-<N> (package-worktree sibling repo, ADR-0012)
+#   - issue branches: feature/issue-<N> or feature/ISSUE-<N>-<description>
+#     (owning repo) or feature/<repo>-issue-<N> (package-worktree sibling
+#     repo, ADR-0012); the case of "issue" is ignored in both forms
 #   - skill branches (issue 478): skill/<name>-<YYYYMMDD>-<HHMMSS>[-<n>],
 #     the research / inspiration-tracker (workspace, or a project's home
 #     repository, issue 728) and onboard-project (project repo) worktrees.
@@ -875,22 +876,26 @@ else
 fi
 
 # Branch classifier. Issue number extraction accepts both issue branch
-# shapes: the owning repo's feature/issue-<N>, and a package-worktree
-# sibling repo's feature/<repo>-issue-<N> (ADR-0012; repo name only, no
-# owner). A skill worktree's branch, skill/<name>-<YYYYMMDD>-<HHMMSS>
-# with worktree_create.sh's optional -<n> suffix (issue 478), sets
-# SKILL_PR and leaves ISSUE_NUM empty: every issue-derived step below
-# (roadmap, timeline read and record, issue worktree removal) is skipped
-# for it, by name.
+# shapes: the owning repo's feature/issue-<N> (AGENTS.md's
+# feature/ISSUE-<N>-<description> too), and a package-worktree sibling
+# repo's feature/<repo>-issue-<N> (ADR-0012; repo name only, no owner).
+# The case of "issue" is ignored in both, as every other branch parser
+# does (records_backport_sub, wt_branch_backport_base; issue 755). A
+# skill worktree's branch, skill/<name>-<YYYYMMDD>-<HHMMSS> with
+# worktree_create.sh's optional -<n> suffix (issue 478), sets SKILL_PR
+# and leaves ISSUE_NUM empty: every issue-derived step below (roadmap,
+# timeline read and record, issue worktree removal) is skipped for it,
+# by name.
 SKILL_PR=false
 SKILL_NAME=""
 # The owning form is matched first: the sibling form's greedy repo part
 # would read feature/issue-520-backport-jazzy-issue-42 (a backport branch,
-# issue 520) as issue 42.
-if [[ "$PR_BRANCH" =~ ^feature/[Ii]ssue-([0-9]+) ]]; then
+# issue 520), in any case, as issue 42. The class is spelled out rather
+# than using sed's I flag, which BSD sed lacks.
+if [[ "$PR_BRANCH" =~ ^feature/[Ii][Ss][Ss][Uu][Ee]-([0-9]+) ]]; then
     ISSUE_NUM="${BASH_REMATCH[1]}"
 else
-    ISSUE_NUM=$(echo "$PR_BRANCH" | sed -nE 's#^feature/([A-Za-z0-9_.-]+-)?[Ii]ssue-([0-9]+).*#\2#p')
+    ISSUE_NUM=$(echo "$PR_BRANCH" | sed -nE 's#^feature/([A-Za-z0-9_.-]+-)?[Ii][Ss][Ss][Uu][Ee]-([0-9]+).*#\2#p')
 fi
 if [[ -z "$ISSUE_NUM" ]]; then
     # Only a skill on worktree_create.sh's allowlist (ALLOWED_SKILLS, the

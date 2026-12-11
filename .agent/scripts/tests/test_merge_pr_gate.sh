@@ -451,6 +451,37 @@ fi
 grep -q '^\*\*Model\*\*: `' "$sb/gh_fixtures/comments_posted.md" && grep -q '^\*\*Authored-By\*\*: `Test Agent`' "$sb/gh_fixtures/comments_posted.md" \
     && pass "(h) PR comment record carries the AI signature (Authored-By + Model)" || fail "(h) signature"
 
+# ================================================= ISSUE in capitals (issue 755) =====
+echo "TEST: feature/ISSUE-<N>-<desc> and feature/<repo>-ISSUE-<N> are issue branches (AGENTS.md's form)"
+# rename_sandbox_branch <sb> <branch>: the sandbox's worktree branch, origin's
+# copy and the PR fixture's headRefName all become <branch>; origin's old
+# feature/issue-7 ref is deleted, so nothing can still find it.
+rename_sandbox_branch() {
+    local wt="$1/worktrees/workspace/issue-workspace-7"
+    git -C "$wt" branch --quiet -m "$2"
+    git -C "$wt" push --quiet -u origin "$2"
+    git -C "$wt" push --quiet origin --delete feature/issue-7
+    sed -i "s#\"headRefName\":\"feature/issue-7\"#\"headRefName\":\"$2\"#" "$1"/gh_fixtures/pr_view_*_"${PR}".json
+}
+# The sibling form runs in this workspace sandbox, not a package worktree,
+# so it proves the classifier's sibling-form regex only.
+for _uc_branch in feature/ISSUE-7-fix-thing feature/agent_workspace-ISSUE-7; do
+    case "$_uc_branch" in
+        feature/ISSUE-*) _uc_what="reads as issue 7: its approved review in issue-7/progress.md passes the gate" ;;
+        *) _uc_what="reads as issue 7 by the sibling-form classifier regex (workspace sandbox, not a package worktree)" ;;
+    esac
+    sb="$(make_sandbox "$APPROVED_AT_HEAD" with_summary)"
+    rename_sandbox_branch "$sb" "$_uc_branch"
+    out="$(run_merge "$sb" --report-only 2>&1)" || true
+    if merged_called "$sb" && [[ "$out" == *"Review gate: approved review at head"* && "$out" != *"would have refused"* ]] \
+        && ! progress_of "$sb" | grep -q '^## Merge'; then
+        pass "(uc) $_uc_branch $_uc_what"
+    else
+        fail "(uc) $_uc_branch (out=$(grep -iE "gate|refus|issue|timeline" <<< "$out" | head -8))"
+    fi
+done
+unset _uc_branch _uc_what
+
 # ================================================= a backport branch's timeline (issue 520) =====
 echo "TEST: a backport branch (feature/issue-N-backport-<base>): the gate reads and records in issue-N/backport-<base>/"
 # make_bp_sandbox <backport-folder body|""> <issue-folder body|""> [with_summary] [<base>]: the
@@ -460,15 +491,19 @@ echo "TEST: a backport branch (feature/issue-N-backport-<base>): the gate reads 
 # @START@ in a body is the branch's commit before the timelines commit (a
 # ## Backport's **Branch** commit, as backport.sh writes it); the PR
 # fixture's baseRefName is <base> (BP_PR_BASE overrides it).
+# BP_PREFIX overrides the branch's feature/issue-7 part (issue 755: an
+# uppercase feature/ISSUE-7); the backport folder is the base lower-cased,
+# as records_backport_sub names it.
 make_bp_sandbox() {
-    local sb wt base="${4:-jazzy}" start
+    local sb wt base="${4:-jazzy}" start prefix="${BP_PREFIX:-feature/issue-7}" folder
+    folder="backport-$(LC_ALL=C tr 'A-Z' 'a-z' <<< "$base")"
     sb="$(make_sandbox "" "${3:-}")"
     wt="$sb/worktrees/workspace/issue-workspace-7"
-    git -C "$wt" checkout --quiet -b "feature/issue-7-backport-$base"
+    git -C "$wt" checkout --quiet -b "$prefix-backport-$base"
     start=$(git -C "$wt" rev-parse HEAD)
     if [[ -n "$1" ]]; then
-        mkdir -p "$wt/.agent/work-plans/issue-7/backport-$base"
-        printf -- '---\nissue: 7\n---\n\n# Issue #7\n\n%s\n' "${1//@START@/$start}" > "$wt/.agent/work-plans/issue-7/backport-$base/progress.md"
+        mkdir -p "$wt/.agent/work-plans/issue-7/$folder"
+        printf -- '---\nissue: 7\n---\n\n# Issue #7\n\n%s\n' "${1//@START@/$start}" > "$wt/.agent/work-plans/issue-7/$folder/progress.md"
     fi
     if [[ -n "$2" ]]; then
         mkdir -p "$wt/.agent/work-plans/issue-7"
@@ -476,8 +511,8 @@ make_bp_sandbox() {
     fi
     git -C "$wt" add -A
     git -C "$wt" -c user.name=t -c user.email=t@t commit --quiet --allow-empty -m "timelines"
-    git -C "$wt" push --quiet -u origin "feature/issue-7-backport-$base"
-    sed -i "s#\"headRefName\":\"feature/issue-7\"#\"headRefName\":\"feature/issue-7-backport-$base\",\"baseRefName\":\"${BP_PR_BASE:-$base}\"#" "$sb"/gh_fixtures/pr_view_*_"${PR}".json
+    git -C "$wt" push --quiet -u origin "$prefix-backport-$base"
+    sed -i "s#\"headRefName\":\"feature/issue-7\"#\"headRefName\":\"$prefix-backport-$base\",\"baseRefName\":\"${BP_PR_BASE:-$base}\"#" "$sb"/gh_fixtures/pr_view_*_"${PR}".json
     echo "$sb"
 }
 bp_progress_of() { cat "$1/worktrees/workspace/issue-workspace-7/.agent/work-plans/issue-7/backport-jazzy/progress.md" 2>/dev/null; }
@@ -520,6 +555,17 @@ if merged_called "$sb" && [[ "$out" == *"Review gate: approved review at head"* 
     pass "(bp-5) feature/issue-7-backport-jazzy-issue-42 reads as issue 7: its review in issue-7/backport-jazzy-issue-42/ passes the gate"
 else
     fail "(bp-5) greedy issue parse (out=$(grep -iE "gate|refus|issue-42|timeline" <<< "$out" | head -8))"
+fi
+# The same with ISSUE in capitals (issue 755): feature/ISSUE-7-backport-jazzy-ISSUE-42
+# is issue 7's backport, read from issue-7/backport-jazzy-issue-42/.
+sb="$(BP_PREFIX=feature/ISSUE-7 make_bp_sandbox "$APPROVED_AT_HEAD" "" with_summary jazzy-ISSUE-42)"
+out="$(run_merge "$sb" --report-only 2>&1)" || true
+if merged_called "$sb" && [[ "$out" == *"Review gate: approved review at head"* && "$out" != *"would have refused"* ]] \
+    && [[ "$out" != *"Could not extract issue number"* ]] \
+    && ! grep -q '^## Merge' "$sb/worktrees/workspace/issue-workspace-7/.agent/work-plans/issue-7/backport-jazzy-issue-42/progress.md"; then
+    pass "(bp-6) feature/ISSUE-7-backport-jazzy-ISSUE-42 reads as issue 7: its review in issue-7/backport-jazzy-issue-42/ passes the gate"
+else
+    fail "(bp-6) uppercase backport branch (out=$(grep -iE "gate|refus|issue|timeline" <<< "$out" | head -8))"
 fi
 
 # ---- A backport with no review: CI is its check (issue 520, plan step 7) ----
