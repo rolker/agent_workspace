@@ -46,3 +46,13 @@ issue: 755
 ### Actions
 - [ ] Make both matches case-insensitive (`[Ii][Ss][Ss][Uu][Ee]` or lowercase the branch for matching), and keep `feature/issue-520-backport-jazzy-issue-42` resolving to 520 in a test beside the new cases.
 - [ ] Add test cases for `feature/ISSUE-<N>-<desc>`, `feature/<repo>-ISSUE-<N>`, and a backport branch with an uppercase `ISSUE`.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 22:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (actions are in the issue scope: case-insensitive match, tests, comments; no scope change)
+**After**: issue-actions
+**Decision**: proceed
+
+The review found only merge_pr.sh with the gap; its actions go to the plan.
