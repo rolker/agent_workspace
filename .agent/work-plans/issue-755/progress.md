@@ -220,3 +220,20 @@ None open.
 
 ### False positives
 None.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-10 23:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #756 at `cfae6051`
+**Depth**: Standard (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 3
+
+Codex ran (EXIT=0) on the PR's title, URL and diff only. It rated finding 1 must-fix. The lead downgraded it: cleanup by issue number already applies to lowercase `feature/issue-<N>-<desc>` branches, `worktree_remove.sh` refuses uncommitted work without --force, and the PR body defers it. All three findings predate this change.
+
+### Findings
+- [ ] (suggestion) Post-merge cleanup removes by issue number (`--issue`), not by the PR head branch; a described branch could take the plain `feature/issue-<N>` worktree — `.agent/scripts/merge_pr.sh:3449`
+- [ ] (suggestion) Classifier accepts text right after the digits (`feature/ISSUE-7draft` reads as 7); require a hyphen or end boundary — `.agent/scripts/merge_pr.sh:895`
+- [ ] (suggestion) Package path: `owning_branch_of` compares to the lowercase canonical name, so an owning entry on `feature/ISSUE-7-fix-thing` skips the recorded-base diagnostic; untested — `.agent/scripts/merge_pr.sh:1759`
