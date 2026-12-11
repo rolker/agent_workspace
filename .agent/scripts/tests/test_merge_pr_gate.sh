@@ -463,18 +463,24 @@ rename_sandbox_branch() {
     git -C "$wt" push --quiet origin --delete feature/issue-7
     sed -i "s#\"headRefName\":\"feature/issue-7\"#\"headRefName\":\"$2\"#" "$1"/gh_fixtures/pr_view_*_"${PR}".json
 }
+# The sibling form runs in this workspace sandbox, not a package worktree,
+# so it proves the classifier's sibling-form regex only.
 for _uc_branch in feature/ISSUE-7-fix-thing feature/agent_workspace-ISSUE-7; do
+    case "$_uc_branch" in
+        feature/ISSUE-*) _uc_what="reads as issue 7: its approved review in issue-7/progress.md passes the gate" ;;
+        *) _uc_what="reads as issue 7 by the sibling-form classifier regex (workspace sandbox, not a package worktree)" ;;
+    esac
     sb="$(make_sandbox "$APPROVED_AT_HEAD" with_summary)"
     rename_sandbox_branch "$sb" "$_uc_branch"
     out="$(run_merge "$sb" --report-only 2>&1)" || true
     if merged_called "$sb" && [[ "$out" == *"Review gate: approved review at head"* && "$out" != *"would have refused"* ]] \
         && ! progress_of "$sb" | grep -q '^## Merge'; then
-        pass "(uc) $_uc_branch reads as issue 7: its approved review in issue-7/progress.md passes the gate"
+        pass "(uc) $_uc_branch $_uc_what"
     else
         fail "(uc) $_uc_branch (out=$(grep -iE "gate|refus|issue|timeline" <<< "$out" | head -8))"
     fi
 done
-unset _uc_branch
+unset _uc_branch _uc_what
 
 # ================================================= a backport branch's timeline (issue 520) =====
 echo "TEST: a backport branch (feature/issue-N-backport-<base>): the gate reads and records in issue-N/backport-<base>/"
