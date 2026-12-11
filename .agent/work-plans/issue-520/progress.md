@@ -1608,3 +1608,11 @@ The pull request has no reviews, no inline or conversation comments, and no chec
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 20:30 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (one test-only suggestion guarding against duplicate PR comments on a rerun; a few lines)
+**After**: findings
+**Decision**: address
