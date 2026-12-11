@@ -44,7 +44,7 @@ repo that owns the code being changed:
 - Verify issue matches task before first commit
 - Verify documentation claims against source code
 - Atomic commits: one logical change per commit
-- Branch naming: `feature/issue-<N>` or `feature/ISSUE-<N>-<description>`; a backport uses `feature/issue-<N>-backport-<base>` (made by `backport.sh`)
+- Branch naming: `feature/issue-<N>` or `feature/ISSUE-<N>-<description>`; `feature/issue-<N>-backport-<base>` is reserved for backports (made by `backport.sh`)
 - All changes via Pull Requests
 
 ### Ask First (get human approval)
