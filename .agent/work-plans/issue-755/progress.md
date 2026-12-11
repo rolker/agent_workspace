@@ -188,3 +188,13 @@ Address suggestions 1 to 3 of the pre-push review: rewrap the classifier comment
 ### Findings
 - [ ] (suggestion) Follow-up, with round 1's parked suggestion 4: case-insensitive matching widens the greedy sibling parse (a lowercase sibling branch naming a later ISSUE-<M> now reads as M) and owning_branch_of stays lowercase-only for package worktrees (codex, gemini) — `.agent/scripts/merge_pr.sh:898,1057`
 - [ ] (suggestion) Follow-up: post-merge cleanup removes by `--issue <N>`, not by the PR's head branch, for described branches (already so for lowercase feature/issue-<N>-<desc>); no enforcing-mode case exercises cleanup for them (codex, gemini) — `.agent/scripts/merge_pr.sh:3449`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-10 23:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 2 approved, 0 must-fix; both suggestions belong to the parked follow-up)
+**After**: publish
+**Decision**: publish
+
+Suggestion 1 (the greedy sibling parse, now also matching a later capital ISSUE-<M>) and suggestion 2 (cleanup by issue number) join the parked branch-parse follow-up.
