@@ -1674,3 +1674,16 @@ None open.
 **Decision**: merge
 
 Owner: "Yes" (merge #753).
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-11 08:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #757 at `39b1aa767`
+**Depth**: Light (reason: one-line docs change; Light per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+
+### Findings
+- [ ] (suggestion) Say the backport form is reserved: worktree_create.sh refuses any --branch matching it case-insensitively, so a `feature/ISSUE-<N>-<description>` whose description starts with `backport-` is refused too (what renamed #754's branch) — `AGENTS.md:47`
