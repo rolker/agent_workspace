@@ -1616,3 +1616,18 @@ None.
 **Decided-by**: host (one test-only suggestion guarding against duplicate PR comments on a rerun; a few lines)
 **After**: findings
 **Decision**: address
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-10 20:57 -05:00
+**By**: Claude Code Agent (opus)
+
+**PR**: #753 at `9fa8314`
+**Addressed**: Integrated Review at `95149cc` (2026-12-10 20:29 -05:00)
+**Commits**: 9fa8314
+
+### Actions
+- [x] bp-ro-1b: a report-only backport record run twice, the posted comment fed back into the PR fixture between runs; asserts "already recorded (as a PR comment), same conditions", no second "posted as a comment", exactly one `## Merge (report-only)` in comments_posted.md — `.agent/scripts/tests/test_merge_pr_gate.sh:749`. On a fresh sandbox with GH_MERGE_EXIT=1, since a successful merge removes the worktree the second run needs (a rerun on bp-ro-1's own sandbox took the no-worktree path instead). Mutation: with the `_GATE_REC_COMMENT_ONLY` guard at merge_pr.sh:2163 removed, bp-ro-1b fails (posted=2); guard restored.
+
+### Suites
+- test_merge_pr_gate.sh: `test_merge_pr_gate: 298 passed, 0 failed` (one earlier run hit "No space left on device" on /tmp and failed 18 unrelated cases; rerun clean)
