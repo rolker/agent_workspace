@@ -1500,3 +1500,19 @@ None.
 
 ### Suites run (each on its own, at the fix head)
 test_backport.sh PASS: 105 FAIL: 0; test_merge_pr_gate: 294 passed, 0 failed; test_merge_pr.sh Results: 187 passed, 0 failed; test_merge_pr_skill: 294 passed, 0 failed; test_merge_pr_root_resolution Results: 6 passed, 0 failed; test_records_sandbox: 147 passed, 0 failed; test_records_write_gate: 74 passed, 0 failed; test_checkpoint_269: 43 passed, 0 failed; test_user_tier_guard: 72 passed, 0 failed; test_package_issue_loop: 256 passed, 0 failed; test_project_documents: 204 passed, 0 failed; test_dispatch_phase: 295 passed, 0 failed; test_project_registry Results: 429 passed, 0 failed; test_worktree_main_root: 250 passed, 0 failed; test_skill_paths: 321 passed, 0 failed; test_precommit_hook_path: 30 passed, 0 failed; test_worktree_create PASS: 144 FAIL: 0; test_sitrep_checks: 312 passed, 0 failed; test_worktree_remove: 155 passed, 0 failed; test_worktree_enter_stderr Results: 35 passed, 0 failed; test_ros2_colcon Results: 1924 passed, 0 failed, 0 skipped. Old-code checks: test_backport.sh against the old backport.sh 4 FAIL, against the old helper 2 FAIL, against the old step 7 text 1 FAIL; test_merge_pr_gate against the old merge_pr.sh 293 passed, 1 failed (bp-enf-9c).
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-10 19:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #753 at `d799573`
+**Depth**: Deep (reason: narrow later round per handoff: the fix commits after the cold read only; no cross-model reviewers)
+**Must-fix**: 0 | **Suggestions**: 2
+
+Scope: e18ccd371, a28a9cd42, 551351763, 802600cd1, 8a1cba97c. Report-only on a moved head is consistent with the gate: on a project PR (or with --report-only) the clean-backport bar is already only a report-only reason at the gate; the refusals reserved for every mode (base mismatch, CI must run and pass, --no-wait/ci_wait=never) still apply at HEAD_NOW, since BACKPORT_NEEDS_CI stays true and CI targets HEAD_NOW. shellcheck clean on the three scripts.
+
+### Findings
+- [ ] (suggestion) A moved-head reason under report-only is echoed only; the gate's `## Merge (report-only)` record is written before this check, so the timeline never carries it — `.agent/scripts/merge_pr.sh:2709`
+- [ ] (suggestion) Only the enforced moved-head refusal is tested (bp-enf-9c); the report-only path, the unreadable-HEAD_NOW refusal and the moved-but-still-clean pass have no test — `.agent/scripts/tests/test_merge_pr_gate.sh:682`
