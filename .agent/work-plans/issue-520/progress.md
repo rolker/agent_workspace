@@ -1516,3 +1516,23 @@ Scope: e18ccd371, a28a9cd42, 551351763, 802600cd1, 8a1cba97c. Report-only on a m
 ### Findings
 - [ ] (suggestion) A moved-head reason under report-only is echoed only; the gate's `## Merge (report-only)` record is written before this check, so the timeline never carries it — `.agent/scripts/merge_pr.sh:2709`
 - [ ] (suggestion) Only the enforced moved-head refusal is tested (bp-enf-9c); the report-only path, the unreadable-HEAD_NOW refusal and the moved-but-still-clean pass have no test — `.agent/scripts/tests/test_merge_pr_gate.sh:682`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-10 19:43 -05:00
+**By**: Claude Code Agent (opus)
+**Reviews-read**: none
+
+**PR**: #753 at `2c3f5dd1a`
+**Sources**: 2 (Local Review @ `d799573` (covers 2c3f5dd1a via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request has no reviews, no inline or conversation comments, and no check-runs on the head (no CI on pull requests; no Copilot review was requested). The cold read at `4645101` (1 must-fix, 5 suggestions) is fully ticked in the Implementation entry at `8a1cba97c`; the patch-id check of the picks before the ## Backport's Branch commit stays deferred as the follow-up tied to issue 265, by host direction. The narrow PR-mode review at `d799573` approved with 2 suggestions; both were checked against the code at the head and are valid. At `merge_pr.sh:2709-2710` the report-only moved-head reason is only echoed: the gate's `## Merge (report-only)` record is written at line 2259, before this check, so a merge that proceeds under report-only on a head moved to an unclean or unreadable state leaves no trace on the timeline (a silent-failure gap in the audit record, not a nit). `test_merge_pr_gate.sh` exercises only bp-enf-9c (enforced, moved to unclean); the moved-but-still-clean pass, the empty-HEAD_NOW refusal and the report-only path are untested.
+
+### Findings
+- [ ] (suggestion, Local Review @ `d799573`) Record the moved-head reason under report-only on the timeline: append a `## Merge (report-only)` entry with `_bp_now_why` (through `_gate_already_recorded`/`_gate_record`, as line 2259 does) instead of only echoing it — `.agent/scripts/merge_pr.sh:2709`
+- [ ] (suggestion, Local Review @ `d799573`) Add tests for the moved-head re-check's untested paths: moved but still clean (passes, prints the "judged again there" line, merges bound to HEAD_NOW), HEAD_NOW unreadable where enforced (refused), and the report-only path (reported, and with the fix above, recorded) — `.agent/scripts/tests/test_merge_pr_gate.sh:682`
+
+### False positives
+None.
