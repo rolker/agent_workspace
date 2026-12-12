@@ -292,6 +292,9 @@ declare -A ROOT_READERS=(
     # Its sandbox workspace comes from rs_make, which copies the real scripts
     # and project types from the root _records_sandbox.sh derives (issue 520).
     [test_records_ref_fallback.sh]=".agent/scripts .agent/project_types"
+    # Its sandbox workspace comes from rs_make (the real scripts and project
+    # types), and it reads the real run-issue skill text (issue 520).
+    [test_backport.sh]=".agent/scripts .agent/project_types .claude/skills"
     # Imports and runs the real review_viewer.py (issue #545).
     [test_review_viewer.py]=".agent/scripts"
     # Copies the real scripts, project types, user-tier list, .claude and
