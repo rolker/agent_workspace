@@ -11,6 +11,10 @@
 # module is named only as a `unittest` argument, which suites_for_files.sh
 # cannot derive.
 # covers: .agent/scripts/tests/test_done_not_closed.py
+# The check and the scripts it runs are farther from this suite than
+# suites_for_files.sh follows on its own (issue #465).
+# covers: .agent/background_checks/done_not_closed
+# covers: .agent/scripts/session_root.sh .agent/scripts/sitrep_root.sh
 
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

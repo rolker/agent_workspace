@@ -93,7 +93,7 @@
 #   rules): only those the files can reach, plus test_checkpoint_269.sh, or
 #   every suite when in doubt (no files, more than $FILES_MAX files, a
 #   full-run trigger such as this runner or a .agent/scripts/_*.sh helper,
-#   an in-scope file no suite maps other than a Markdown document, which
+#   a file no suite maps other than a Markdown document, which
 #   only adds its scanning suites, a deleted in-scope path, or any error).
 #   The run prints which suites it chose and why.
 #
@@ -101,8 +101,10 @@
 # still exist, so a deleted file or a rename's source never reaches
 # --files, and the suites that still name the old path would be skipped.
 # In --files mode the runner therefore lists them itself and runs every
-# suite when one is in the hook's scope. Which deletions depends on the
-# context, keyed on GIT_INDEX_FILE, which git sets for every commit hook:
+# suite when one is in the hook's scope; one outside it (a document under
+# docs/) selects the suites an edit of it would (issue #465). One that is
+# not staged yet is not listed. Which deletions depends on the context,
+# keyed on GIT_INDEX_FILE, which git sets for every commit hook:
 #   - a commit (GIT_INDEX_FILE set): the staged deletions
 #     (`git diff --cached -z --no-renames --diff-filter=D`; --no-renames
 #     makes a rename show as a deletion of its source, and -z keeps a

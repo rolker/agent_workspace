@@ -22,6 +22,14 @@
 # github.com origin is never contacted.
 #
 # Run: bash .agent/scripts/tests/test_fresh_clone_no_project.sh
+#
+# Selection declaration for run_script_tests.sh --files (issue #465): what
+# this suite runs through other scripts, farther from it than
+# suites_for_files.sh follows on its own.
+# covers: .agent/project_types/single_project/unused_settings
+# covers: .agent/scripts/check_private_sources.sh .agent/scripts/dashboard.sh
+# covers: .agent/scripts/git_bug_setup.sh .agent/scripts/private_folder.sh
+# covers: .agent/scripts/worktree_list.sh
 
 set -uo pipefail
 

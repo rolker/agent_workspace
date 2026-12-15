@@ -11,13 +11,17 @@
 #   suites_for_files.sh [--tests-dir <dir>] [--deleted <path>]... [--] <file>...
 #   suites_for_files.sh [--tests-dir <dir>] --dump
 #
-#   <file>     repo-relative paths (as pre-commit passes them).
+#   <file>     repo-relative paths (as pre-commit passes them). Any path of
+#              the repository will do, in the hook's `files:` scope or not.
 #   --tests-dir  the suites directory; defaults to this script's directory.
 #              The repository root is that directory's git toplevel.
 #   --deleted  a path deleted (or renamed away) by the change; the runner
-#              computes these, since pre-commit never passes them.
+#              computes these, since pre-commit never passes them. One in
+#              the hook's scope runs every suite; any other is mapped like
+#              a passed file, so the suites that still name it run.
 #   --dump     print the derived map instead, one `<suite>\t<kind>\t<path>`
-#              line per entry; kinds: `ref` (derived closure), `covers`
+#              line per entry; kinds: `ref` (the closure, bounded as
+#              described under "Distance" below), `covers`
 #              (exact-file declaration), `scans` (scan-prefix declaration),
 #              `always` (`# covers: ALL`). Read by
 #              test_script_tests_hook_scope.sh's drift checks.
@@ -27,17 +31,25 @@
 # cases; any internal error prints `ALL` (when in doubt, run everything).
 #
 # How the map is derived (plan .agent/work-plans/issue-410/plan.md, step 1):
-#   - Vocabulary: tracked paths (`git ls-files`) plus the passed files,
-#     kept when they match the hook's `files:` and not its `exclude:`
-#     regex, parsed from .pre-commit-config.yaml (one-line plain, single-
-#     or double-quoted scalars; Python `re.search`, the same matching
-#     pre-commit itself does).
+#   - Vocabulary: tracked paths (`git ls-files`) plus the passed files and
+#     the deleted ones, minus those the hook's `exclude:` regex matches and
+#     links to directories. A deleted link cannot be looked at any more, so
+#     a deleted path with the name of a directory in the repository counts
+#     as one. The hook's `files:` regex does not limit the vocabulary: a
+#     suite may read `docs/`, which the hook never passes but a direct
+#     caller may.
+#     Both regexes are parsed from .pre-commit-config.yaml (one-line plain,
+#     single- or double-quoted scalars; Python `re.search`, the same
+#     matching pre-commit itself does).
 #   - A text references a vocabulary file when, after whole-line comments
 #     (first non-blank character `#`) are stripped, a path-like token in it
 #     is that file's repo-relative path (or ends in `/<path>`), or the
-#     token's last `/`-component is the file's basename. An extensionless
-#     basename (`adapter`, `agent`) only counts inside a token that has a
-#     `/` (`./adapter` included), so the plain English word does not.
+#     token's last `/`-component is the file's basename. A token that holds
+#     a tracked path with a directory in it (`docs/design.md`, not a bare
+#     `README.md`) names that file, and any whose path ends in `/` and that
+#     path, but not every file of its basename. An extensionless basename
+#     (`adapter`, `agent`) only counts inside a token that has a `/`
+#     (`./adapter` included), so the plain English word does not.
 #     Python `import X` counts as a reference to `X.py`, and
 #     `from X import Y` to `X.py` and `Y.py` (Y may be a module of package X),
 #     each found by basename, and a component that names a package
@@ -93,21 +105,34 @@
 #     `__import__("x")`, `importlib.import_module(...)` (see Residual risk).
 #   - Closure: a suite's own references, expanded only through referenced
 #     files that are code (`.sh`, `.py`, or extensionless with a `#!`
-#     line). Documents are leaves, and so is a suite reached through
-#     another file: a script or suite that names a suite (a handoff text
-#     telling an agent which suite to run, a fixture list) does not run
-#     it, so the named suite joins the closure but its own references do
-#     not. Without this, one file naming a widely-read suite hands its
-#     reach to every suite that reads that file (issue #465: a dispatcher
-#     text naming two suites took register_project.sh's selection from 12
-#     suites to 36). The only code that runs a suite by name is the
-#     runner, for the required suite, which joins every run anyway (the
-#     runner finds the rest by glob; CI's workflow names three, but YAML
-#     is a leaf already).
-#   - Declarations, for what text cannot show (comment lines in a suite,
-#     read before the stripping):
+#     line), and only as far as "Distance" below allows. Every other file
+#     is a leaf, and so is a suite reached through another file: a script
+#     or suite that names a suite (a handoff text telling an agent which
+#     suite to run, a fixture list) does not run it, so the named suite
+#     joins the closure but its own references do not. Without this, one
+#     file naming a widely-read suite hands its reach to every suite that
+#     reads that file (issue #465: a dispatcher text naming two suites took
+#     register_project.sh's selection from 12 suites to 36). The only code
+#     that runs a suite by name is the runner, for the required suite,
+#     which joins every run anyway (the runner finds the rest by glob; CI's
+#     workflow names three, but YAML is a leaf already).
+#   - Distance (issue #465): the distance of a file from a suite is the
+#     smallest number of references that lead from the suite's own text to
+#     it. A file the suite names, or declares with `# covers:`, is at
+#     distance 1; a file that a code file at distance 1 names is at
+#     distance 2; and so on. A document (a `.md` file) counts for the suite
+#     at distance 1 only; any other file (code, configuration, data) at
+#     distance 1 or 2. Farther files do not count. Without the bound,
+#     scripts that name one another join nearly every suite into one blob
+#     (72 of 80 suites reached nearly every script and skill). A document two
+#     steps away is most often a path in a message or a list, not something
+#     the suite checks. A suite that does depend on a farther file declares
+#     it with `# covers:`.
+#   - Declarations, for what text cannot show, or shows only past the bound
+#     (comment lines in a suite, read before the stripping):
 #       `# covers: <file>...`  exact files the suite reads; mapped like a
-#                              reference (a code file is expanded too).
+#                              reference, at distance 1 (a code file is
+#                              expanded too).
 #       `# covers: ALL`        the suite joins every scoped run.
 #       `# scans: <prefix>...` the suite scans a whole prefix (git grep,
 #                              a directory walk); a changed file under it
@@ -117,20 +142,25 @@
 #
 # Full run (`ALL`) when any of these holds:
 #   - no files were passed;
-#   - a deleted in-scope path was passed with --deleted;
-#   - a passed file is outside the hook's files:/exclude: scope as this
-#     script parses it (pre-commit has already filtered the list, so the
-#     parse or the caller disagrees with pre-commit), or no tracked file is
-#     in that scope at all;
+#   - a path passed with --deleted is in the hook's scope (its `files:`
+#     minus its `exclude:`). The rules below hold for any other deleted
+#     path as they do for a changed file;
+#   - a passed path is not inside the repository (absolute, or starting
+#     with `..`);
+#   - no tracked file matches the hook's files:/exclude: regexes as this
+#     script parses them (the parse is wrong);
 #   - a changed file is a full-run trigger: run_script_tests.sh, this
 #     script, anything else under the tests directory that is not a direct
 #     test_*.sh suite and not an exact-file `# covers:` path,
 #     .pre-commit-config.yaml, Makefile, .agent/scripts/set_git_identity_env.sh,
 #     or any .agent/scripts/_*.sh helper (matched by glob);
-#   - a non-Markdown in-scope changed file maps to no suite (by derivation
-#     or an exact-file `# covers:`). A `.md` file that reaches no suite is
+#   - a non-Markdown changed file maps to no suite (by derivation or an
+#     exact-file `# covers:`). A `.md` file that reaches no suite is
 #     documentation: it only adds its `# scans:` suites (issue #419);
 #   - an error.
+# A passed or deleted path the hook's `exclude:` matches (a work plan)
+# selects nothing: the result is what the other files alone give, and with
+# no other file only the suites that join every scoped run, next.
 # In a scoped run, test_checkpoint_269.sh always joins (the runner's
 # required suite), and so does any suite with `# covers: ALL` or with no
 # derived reference at all (test_script_tests_hook_scope.sh fails if one of
@@ -147,6 +177,8 @@
 # all-files run (the backstop; the drift check covers ROOT_READERS only).
 # Live example: worktree_create.sh builds `.agent/workflows/${WORKFLOW}.md`
 # at runtime; no suite exercises `--workflow`, so nothing is lost today.
+# A real dependency past the distance bound is not selected either, unless
+# the suite declares it; CI's all-files run is the backstop there too.
 
 set -uo pipefail
 
@@ -162,6 +194,9 @@ import sys
 
 REQUIRED_SUITE = "test_checkpoint_269.sh"
 HOOK_ID = "validate-script-tests"
+# How far from a suite a file still counts for it ("Distance" in the header).
+MAX_DISTANCE = 2
+DOC_MAX_DISTANCE = 1
 
 
 def note(msg):
@@ -319,6 +354,10 @@ def strip_comment_lines(text):
     return "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
 
 
+def is_document(rel):
+    return rel.endswith(".md")
+
+
 def is_code(root, rel):
     base = os.path.basename(rel)
     if base.endswith((".sh", ".py")):
@@ -354,16 +393,19 @@ class Index:
             # `./adapter` names the extensionless script as surely as
             # `scripts/adapter` does, so the slash test reads the raw token.
             slashed = "/" in tok
-            if t in self.by_path:
-                found.add(t)
-            if "/" in t:
-                # `$ROOT/.agent/scripts/x.sh` tokenises as `/.agent/scripts/x.sh`.
-                parts = t.split("/")
-                for k in range(1, len(parts)):
-                    tail = "/".join(parts[k:])
-                    if tail in self.by_path:
-                        found.add(tail)
-            last = t.rsplit("/", 1)[-1]
+            # `$ROOT/.agent/scripts/x.sh` tokenises as `/.agent/scripts/x.sh`.
+            parts = t.split("/")
+            exact = {"/".join(parts[k:]) for k in range(len(parts))} & self.by_path
+            # A token holding a tracked path with a directory in it names that
+            # file (or one whose path ends in it: the start of the token is
+            # often a variable), not every file of its basename.
+            named = {e for e in exact if "/" in e}
+            last = parts[-1]
+            if named:
+                found |= named
+                found |= {v for v in self.by_base[last] if any(v.endswith("/" + e) for e in named)}
+                continue
+            found |= exact
             if last in self.by_base and ("." in last or slashed):
                 found |= self.by_base[last]
         # Python imports: a .py file's own statements through `ast`, Python
@@ -544,8 +586,11 @@ def main():
 
     files_re, exclude_re = hook_regexes(root)
 
+    def excluded(p):
+        return exclude_re is not None and exclude_re.search(p) is not None
+
     def in_scope(p):
-        return files_re.search(p) is not None and not (exclude_re and exclude_re.search(p))
+        return files_re.search(p) is not None and not excluded(p)
 
     tracked = subprocess.run(
         ["git", "-C", root, "ls-files", "-z"],
@@ -553,7 +598,15 @@ def main():
     ).stdout.split("\0")
     if not any(p and in_scope(p) for p in tracked):
         raise ValueError(f"no tracked file matches the {HOOK_ID} files:/exclude: regexes as parsed; the parse is wrong")
-    vocab = sorted({p for p in tracked + files if p and in_scope(p)})
+    files = [os.path.normpath(f) for f in files]
+    deleted = [os.path.normpath(d) for d in deleted]
+    # A symbolic link to a directory is tracked but is no file: its basename
+    # would match every path through a directory of that name. A deleted link
+    # can only be told by that name.
+    dir_names = {part for p in tracked for part in p.split("/")[:-1]}
+    gone = [d for d in deleted if os.path.basename(d) not in dir_names]
+    vocab = sorted({p for p in tracked + files + gone
+                    if p and not excluded(p) and not os.path.isdir(os.path.join(root, p))})
     index = Index(vocab)
 
     suites = sorted(
@@ -598,15 +651,14 @@ def main():
             else:
                 scn |= {v.rstrip("/") for v in values}
         covers[s], scans[s] = cov, scn
-        seen = set()
-        todo = list(index.refs(text, rel) | cov)
-        while todo:
-            f = todo.pop()
-            if f in seen:
-                continue
-            seen.add(f)
-            if code(f) and f not in suite_rels:
-                todo.extend(refs_of(f) - seen)
+        # Level by level, so each file is met at its shortest distance.
+        seen, level = set(), index.refs(text, rel) | cov
+        for distance in range(1, MAX_DISTANCE + 1):
+            if distance > DOC_MAX_DISTANCE:
+                level = {f for f in level if not is_document(f)}
+            level -= seen
+            seen |= level
+            level = {r for f in level if code(f) and f not in suite_rels for r in refs_of(f)}
         seen.discard(rel)
         closure[s] = seen
 
@@ -642,14 +694,15 @@ def main():
     def under(path, prefix):
         return path == prefix or path.startswith(prefix + "/")
 
+    # A deleted path outside the hook's scope goes through the same rules as
+    # a changed file: the suites that still name it have to run.
     selected = {}
-    for f in files:
-        f = os.path.normpath(f[2:] if f.startswith("./") else f)
-        if not in_scope(f):
-            # pre-commit passes only files its own files:/exclude: match, so
-            # a passed file this parse rejects means the parse (or the
-            # caller) disagrees with pre-commit: run everything.
-            run_all(f"'{f}' was passed but is outside the hook's files:/exclude: scope as parsed here")
+    for f in deleted + files:
+        if os.path.isabs(f) or f.split("/")[0] == "..":
+            run_all(f"'{f}' is not a path inside the repository")
+        if excluded(f):
+            note(f"'{f}' is excluded by the hook's exclude: regex and selects nothing")
+            continue
         if f in fixed_triggers:
             run_all(f"'{f}' is a full-run trigger")
         if os.path.dirname(f) == ".agent/scripts" and fnmatch.fnmatch(os.path.basename(f), "_*.sh"):
@@ -661,18 +714,19 @@ def main():
             hits.add(suite_paths[f])
         hits |= {s for s in suites if f in closure[s]}
         if not hits:
-            if f.endswith(".md"):
+            if is_document(f):
                 # A Markdown document no suite references or declares is
                 # documentation: it adds only its `# scans:` suites below
                 # (issue #419). Code and config still fail safe to ALL.
                 note(f"'{f}' is documentation and reaches no suite")
             else:
                 run_all(f"'{f}' maps to no suite")
+        why = f"{f} (deleted or renamed away)" if f in deleted else f
         for s in hits:
-            selected.setdefault(s, f)
+            selected.setdefault(s, why)
         for s in suites:
             if any(under(f, p) for p in scans[s]):
-                selected.setdefault(s, f"{f} (scans)")
+                selected.setdefault(s, f"{why} (scans)")
 
     for s in suites:
         if s == REQUIRED_SUITE:
