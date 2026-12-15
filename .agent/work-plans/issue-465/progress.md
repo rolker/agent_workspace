@@ -545,3 +545,17 @@ The root cause is right and Part A's lookup fix is worth doing next. Three plan 
 - [ ] Item 1: excluded paths (`.agent/work-plans/`) stay out of the vocabulary and select nothing
 - [ ] Part B: keep the changed script's own suites whatever their tier; replace the "new test" with a nightly-tier suite in case (n)
 - [ ] Correct 615 to 293 and the Serves line
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-15 11:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the three must-change findings are definite, small, and make Part A smaller; the review itself says a re-review of the plan should not be needed)
+**After**: plan
+**Decision**: proceed
+
+Implement Part A, with the Plan Review's findings 1 to 3 as binding corrections, made to plan.md as the implement pass's first commit:
+1. Item 3 (dispatched passes switch to the lookup), its pins and item 5 leave Part A; reconsidered after Part B with counts.
+2. The bound is fixed: documents at distance 1 or by `# covers:`, code at distance 2. Counts are results, not targets.
+3. Paths the hook's `exclude:` names (work plans) stay out of the vocabulary and select nothing.
+Findings 4 and 6 are directions to the implementer; 5 is optional; 7 and 8 are corrected in the plan's Part B text now.
