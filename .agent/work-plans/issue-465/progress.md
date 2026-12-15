@@ -470,3 +470,78 @@ The next part is the two tiers of suites (D1 to D5 in the issue comment of 2026-
 **Plan**: `.agent/work-plans/issue-465/plan.md` at `f433152d`
 
 Revised for the next parts (delivered part 1 kept as one line). Part A fixes the suite lookup (vocabulary covers all tracked files; closure through code hubs bounded) and makes the dispatched passes use that lookup; Part B adds `# tier:` headers with main CI and nightly running both tiers; Part C (nightly images) only described. Plan asks Part A to be implemented next.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-15 11:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #465 — Run the script test suites when a chunk of work is done, not on every commit
+**Plan**: `.agent/work-plans/issue-465/plan.md` at `f433152d`
+**Branch**: `feature/issue-465`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Needs work | Part A is right-sized once item 3 (the dispatched passes' rule) leaves it; B and C are rightly separate |
+| Issue alignment | Needs work | Items 1 and 2 serve D5. Item 3 works against the owner's goal (faster iterations) and D1. Serves: "Reviews that catch the real problems, cheaply" is not a section of README's Workspace goals; the matching text is "A safeguard has to earn its cost" under Quality of the work, design section `docs/design.md#review-loop-and-timeline` |
+| File targeting | Good | For item 3, whenever it is done: also `host_standing_rules.md` line 32 and run-issue line 1071 |
+| Consequences | Needs work | Work-plan files and the `# covers:` lines the bound makes necessary are missing |
+| Principle alignment | Needs work | Only what's needed: one planned test already exists |
+| ADR compliance | Good | ADR-0004, 0005, 0017 |
+| ROS conventions | N/A | Workspace plan |
+
+### Evidence
+
+Method: the lookup's own parser was run with distances recorded over the 80 suites; every suite was run once under strace to see which `.agent` scripts it really opens as code; one full timed run gave suite times (4 jobs, machine also busy with the trace, so the seconds are for comparison only). The two suites that read the whole tree by design, and two more that open nearly every script, are left out of the pair counts. The trace overcounts where a sandbox stubs a script under its real name.
+
+- Root cause: confirmed. design.md and roadmap.md give ALL by the out-of-scope rule; a skill file 73, merge_pr.sh 72; `test_capture.sh` reaches 145 files, 25 of them SKILL.md. A third contributor is understated: a mention that resolves to an exact path still also maps every file of the same basename.
+- Selected suites by bound (all-tracked vocabulary), without the required suite:
+
+| File | name grep (today's pass rule) | distance 1 | distance 2 | code 2, documents 1 |
+|---|---|---|---|---|
+| `docs/design.md` | 11 (the rule runs none for a document) | 9 | 41 | 9 |
+| `docs/roadmap.md` | 14 (none) | 14 | 45 | 14 |
+| sitrep SKILL.md | 16 (the rule runs 1) | 15 | 25 | 15 |
+| `merge_pr.sh` | 14 | 11 | 24 | 24 |
+| `worktree_create.sh` | 15 | 13 | 45 | 45 |
+| `project_setting.sh` | 15 | 15 | 51 | 51 |
+| `issue_repo.sh` | 4 | 3 | 17 | 17 |
+
+- Real dependencies lost by a bound, of 538 traced (suite, script) pairs: code at distance 1 loses 192 (36%); at distance 2 it loses 37 (7%). 19 of those 37 are `_*.sh` helpers, which select ALL anyway; the other 18 are in five suites. No document read by absolute path was lost at distance 1 (relative reads were not traced).
+- Dispatched passes, over the last 30 merges to main (work-plan files left out): median suites per change is 6.5 today, 22.5 with distance 1 for everything, 25.5 with code 2 and documents 1, 51 with distance 2 for everything. Median summed suite time is 258 s today against 1358 s, 1514 s and 2735 s; a pass runs its suites one by one.
+
+### Findings
+
+Must change in the plan before implementation:
+
+1. **[Issue alignment]** — Part A item 3 makes every dispatched pass slower: about 3 to 4 times the suites and 5 to 6 times the suite time at the median, whichever bound is picked. A documentation change goes from 0 or 1 suite to 9 to 15. D5 asks to fix the lookup, not to move the passes onto it, and D1 says a pass runs the suites that test the script being changed. The plan presents the switch as a fix for missed suites and gives no count for it. Take item 3, its pins and the design sentence (item 5) out of Part A; reconsider it after Part B, when the nightly tier has removed the prose-pin and broad suites, with before and after counts. The light skill and the commit hook already use the lookup and gain from Part A at once.
+2. **[Scope]** — Part A item 2 contradicts itself and leaves the bound open. "The suite names it, or a code file at distance 1 does" is distance 2, which gives 41, 45 and 25 for the first three files; "1 for documents" gives 9, 14 and 15. The stop rule ("reaches the after counts without dropping a suite that names the changed file") is met by any bound, so the count targets push toward distance 1 for code, which loses 36% of real dependencies. Write the bound into the plan: documents at distance 1 (or `# covers:`), code at distance 2. That meets the plan's own table (9, 14, 15, 24). The counts are then results to report, not targets.
+3. **[Consequences]** — Part A item 1 ("every tracked file") must keep honouring the hook's `exclude:`. With work plans in the vocabulary, `progress.md` selects 22 suites and `plan.md` 18 by basename even at distance 1, and every loop branch changes both. Say that excluded paths stay out of the vocabulary and that a passed one selects nothing (today it gives ALL).
+
+Directions to the implementer (no plan change needed):
+
+4. **[Consequences]** — Code at distance 2 drops traced dependencies in five suites: `test_done_not_closed.sh`, `test_done_not_closed_unit.sh`, `test_fresh_clone_no_project.sh`, `test_issue_repo.sh` (`review_progress.sh`) and `test_package_issue_loop.sh`. Add `# covers:` lines for the scripts they run, and keep the ROOT_READERS drift check in `test_script_tests_hook_scope.sh` green without loosening it.
+5. **[File targeting]** — Optional, and cheap: when a token resolves to an exact tracked path, do not also map every file of that basename. A skill file then selects 8 to 10 suites instead of 15 at distance 1.
+6. **[Principle alignment]** — Correct the plan's "615 in-scope files": 615 match `files:`, 293 remain after `exclude:`. The conclusion holds (over 200, and the list has full-run triggers).
+
+Before Part B is implemented:
+
+7. **[Issue alignment]** — "Drops a nightly suite unless its own file changed" breaks D1: a suite sorted nightly that is the changed script's own (`test_<name>.sh`, `test_<name>_*.sh`) would be skipped exactly when its script changes. Keep it in that case too.
+8. **[Principle alignment]** — The claim that main's CI and a bare run always run every suite is true and already tested: `test_script_tests_hook_scope.sh` (about line 812) fails if the full in-scope list stops selecting ALL, and `test_run_script_tests.sh` case (n) fails if a full run skips a suite; `test_validate_workflow.sh` pins CI's SKIP list. Do not write a second copy. What is missing is a synthetic suite declared `# tier: nightly` in case (n), which is what would fail if the tier filter leaked into a full run.
+
+Part C: deferring it is sound. The nightly check and the daily CI run exist today, and Parts A and B do not depend on it.
+
+### Summary
+
+The root cause is right and Part A's lookup fix is worth doing next. Three plan edits are needed first: take the dispatched-pass switch out of Part A, fix the bound at documents 1 and code 2, and keep work-plan files out of the lookup. All three make Part A smaller or more definite, so a re-review of the whole plan should not be needed.
+
+### Recommended Actions
+
+- [ ] Move Part A item 3, its pins and item 5 out of Part A, to be decided after Part B with counts
+- [ ] Write the bound into item 2: documents at distance 1 or `# covers:`, code at distance 2; drop the "or a code file at distance 1" clause and the count targets
+- [ ] Item 1: excluded paths (`.agent/work-plans/`) stay out of the vocabulary and select nothing
+- [ ] Part B: keep the changed script's own suites whatever their tier; replace the "new test" with a nightly-tier suite in case (n)
+- [ ] Correct 615 to 293 and the Serves line
