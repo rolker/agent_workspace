@@ -549,10 +549,12 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=\"\$SCRIPT_DIR/..\" python3 -c \"${kw_from}
     # The suites below only name their files ($WS stands for the root): a
     # root derived here would read as one this suite derives itself to
     # test_script_tests_hook_scope.sh.
-    write_syn_suite "$t" test_readsdocs.sh ': "$WS/docs/picture.md"'
+    # It reads anchor.txt too, so that it keeps a reference once picture.md
+    # is gone: a suite with none joins every run and would hide a miss.
+    write_syn_suite "$t" test_readsdocs.sh ': "$WS/docs/picture.md" "$WS/.agent/scripts/anchor.txt"'
     write_syn_suite "$t" test_chain.sh "$sd
 bash \"\$SCRIPT_DIR/../c1.sh\" >/dev/null"
-    write_syn_suite "$t" test_namesdoc.sh ': "$WS/.agent/docs/far1.md" "$WS/.agent/docs/far2.md"'
+    write_syn_suite "$t" test_namesdoc.sh ': "$WS/.agent/docs/far1.md" "$WS/.agent/docs/far2.md" "$WS/.agent/docs"'
     write_syn_suite "$t" test_onetwin.sh ': "$WS/.agent/skills/one/TWIN.md"'
     write_syn_suite "$t" test_anytwin.sh 'for d in one two; do : "$WS/.agent/skills/$d/TWIN.md"; done'
     write_syn_suite "$t" test_pair.sh ': "$DIR/docs/pair.md"  # $DIR: the root or .agent, the text does not say'
@@ -830,8 +832,39 @@ expect_sel "a path after a variable that exists in two directories names both fi
     "$BASE_ALWAYS test_noref.sh test_pair.sh test_scanner.sh" -- .agent/docs/pair.md
 expect_sel "a path after a variable that exists in two directories names both files (the other)" \
     "$BASE_ALWAYS test_noref.sh test_pair.sh" -- docs/pair.md
-expect_sel "an out-of-scope deleted path does not force ALL" \
-    "test_alpha.sh $BASE_ALWAYS test_noref.sh" --deleted outside/gone.sh -- .agent/scripts/beta.sh
+# A deleted path outside the hook's files: regex is mapped like an edited
+# one. The deleted paths below are in no tracked file list, as a path is
+# once its deletion is staged; only a suite still names them (and
+# anchor.txt, so that "no derived references" cannot select it).
+write_syn_suite "$SYN_T" test_namesgone.sh \
+    ': "$WS/docs/gone.md" "$WS/outside/gone.sh" "$WS/docs/old/moved.md" "$WS/.agent/scripts/anchor.txt"'
+expect_sel "a deleted out-of-scope document selects the suite that names it" \
+    "test_alpha.sh $BASE_ALWAYS test_namesgone.sh test_noref.sh" --deleted docs/gone.md -- .agent/scripts/beta.sh
+expect_sel "a document given a new name selects the suite that names the old path" \
+    "$BASE_ALWAYS test_namesgone.sh test_noref.sh" --deleted docs/gone.md -- docs/unnamed.md
+expect_sel "a document moved to another directory selects the suite that names the old path" \
+    "$BASE_ALWAYS test_namesgone.sh test_noref.sh" --deleted docs/old/moved.md -- docs/new/moved.md
+expect_sel "'./' in front of a deleted path changes nothing" \
+    "$BASE_ALWAYS test_namesgone.sh test_noref.sh" --deleted ./docs/gone.md -- docs/unnamed.md
+expect_sel "a deleted out-of-scope script selects the suite that names it" \
+    "test_alpha.sh $BASE_ALWAYS test_namesgone.sh test_noref.sh" --deleted outside/gone.sh -- .agent/scripts/beta.sh
+rm -f "$SYN_T/test_namesgone.sh"
+expect_sel "a deleted out-of-scope script no suite names yields ALL" "ALL" \
+    --deleted outside/gone.sh -- .agent/scripts/beta.sh
+expect_sel "a deleted out-of-scope .md no suite names is documentation, not ALL" \
+    "test_alpha.sh $BASE_ALWAYS test_noref.sh" --deleted docs/gone.md -- .agent/scripts/beta.sh
+# test_scanner.sh's prefixes are in scope, where a deletion gives ALL.
+write_syn_suite "$SYN_T" test_scandocs.sh '# scans: docs/'
+expect_sel "a deleted out-of-scope .md no suite names adds only its scanning suite" \
+    "test_alpha.sh $BASE_ALWAYS test_noref.sh test_scandocs.sh" --deleted docs/gone.md -- .agent/scripts/beta.sh
+rm -f "$SYN_T/test_scandocs.sh"
+# test_namesdoc.sh names the directory .agent/docs, not this path.
+expect_sel "a deleted path with a directory's name (maybe a link to one) yields ALL" "ALL" \
+    --deleted outside/docs -- .agent/scripts/beta.sh
+expect_sel "a deleted excluded path adds nothing, though a suite names it" \
+    "$BASE_ALWAYS test_noref.sh" --deleted "$WORKPLAN" -- docs/unnamed.md
+expect_sel "a deleted excluded non-Markdown path adds nothing" \
+    "$BASE_ALWAYS test_noref.sh" --deleted .agent/work-plans/issue-1/gone.sh -- docs/unnamed.md
 # Issue #419: a Markdown file that reaches no suite is documentation, not
 # an undeclared file. It adds only its '# scans:' suites; every other
 # unmapped in-scope file still yields ALL.
@@ -1039,6 +1072,41 @@ else
     fail "(p) a commit with an edit staged checks only its own deletions: scoped run (rc=$rc, log=$out)"
 fi
 rm -rf "$P_HOOKS" "$P_LOG"
+
+# --- Case (p2): the runner with a deletion or rename outside the hook's
+#     files: regex (issue #465). Only the new path, or another file, is
+#     passed; the suite that names the old path has to run. ---
+# p2_case <label> <expected suites> <repo> <index file, or "" for a branch run> <file>...
+p2_case() {
+    local label="$1" want="$2" r="$3" index="$4" marks out rc
+    shift 4
+    marks="$(mktemp -d -p "$TMPD" p2_marks.XXXXXX)"
+    out=$(cd "$r" && { [[ -n "$index" ]] && export GIT_INDEX_FILE="$index" || unset GIT_INDEX_FILE; } \
+        && GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 SYN_MARKS="$marks" \
+        "$RUNNER" -j 1 "$r/.agent/scripts/tests" --files "$@" 2>&1); rc=$?
+    if [[ $rc -eq 0 && "$(ran "$marks")" == "$want" ]] && printf '%s' "$out" | grep -q 'scoped run'; then
+        pass "(p2) $label"
+    else
+        fail "(p2) $label: expected '$want' (rc=$rc, ran=$(ran "$marks"), out=$out)"
+    fi
+}
+P2="$TMPD/syn_p2"
+make_syn_repo "$P2" && sgit -C "$P2" mv docs/picture.md docs/renamed.md \
+    || fail "(p2) could not build the repository with a rename"
+p2_case "a staged rename of a document, the new path passed: the suite naming the old path runs" \
+    "$BASE_ALWAYS test_noref.sh test_readsdocs.sh" "$P2" "" docs/renamed.md
+sgit -C "$P2" commit -q -m "rename picture.md" || fail "(p2) could not commit the rename"
+p2_case "the same rename committed earlier on the branch: the suite naming the old path runs" \
+    "$BASE_ALWAYS test_noref.sh test_readsdocs.sh" "$P2" "" docs/renamed.md
+p2_case "a later commit (GIT_INDEX_FILE set) checks only its own deletions, not that rename" \
+    "test_alpha.sh $BASE_ALWAYS test_noref.sh" "$P2" "$P2/.git/index" .agent/scripts/beta.sh
+P3="$TMPD/syn_p3"
+make_syn_repo "$P3" && sgit -C "$P3" rm -q docs/picture.md \
+    || fail "(p2) could not build the repository with a deletion"
+p2_case "a staged deletion of a document, another file passed: the suite naming it runs too" \
+    "test_alpha.sh $BASE_ALWAYS test_noref.sh test_readsdocs.sh" "$P3" "" .agent/scripts/beta.sh
+p2_case "the same in a commit (GIT_INDEX_FILE set)" \
+    "test_alpha.sh $BASE_ALWAYS test_noref.sh test_readsdocs.sh" "$P3" "$P3/.git/index" .agent/scripts/beta.sh
 
 # --- Case (q): a branch run sees a non-ASCII deletion made earlier on the
 #     branch (git -z output, not C-quoted). ---

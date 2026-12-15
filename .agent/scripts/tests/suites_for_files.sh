@@ -16,7 +16,9 @@
 #   --tests-dir  the suites directory; defaults to this script's directory.
 #              The repository root is that directory's git toplevel.
 #   --deleted  a path deleted (or renamed away) by the change; the runner
-#              computes these, since pre-commit never passes them.
+#              computes these, since pre-commit never passes them. One in
+#              the hook's scope runs every suite; any other is mapped like
+#              a passed file, so the suites that still name it run.
 #   --dump     print the derived map instead, one `<suite>\t<kind>\t<path>`
 #              line per entry; kinds: `ref` (the closure, bounded as
 #              described under "Distance" below), `covers`
@@ -29,10 +31,13 @@
 # cases; any internal error prints `ALL` (when in doubt, run everything).
 #
 # How the map is derived (plan .agent/work-plans/issue-410/plan.md, step 1):
-#   - Vocabulary: tracked paths (`git ls-files`) plus the passed files,
-#     minus those the hook's `exclude:` regex matches and links to
-#     directories. The hook's `files:` regex does not limit it: a suite may
-#     read `docs/`, which the hook never passes but a direct caller may.
+#   - Vocabulary: tracked paths (`git ls-files`) plus the passed files and
+#     the deleted ones, minus those the hook's `exclude:` regex matches and
+#     links to directories. A deleted link cannot be looked at any more, so
+#     a deleted path with the name of a directory in the repository counts
+#     as one. The hook's `files:` regex does not limit the vocabulary: a
+#     suite may read `docs/`, which the hook never passes but a direct
+#     caller may.
 #     Both regexes are parsed from .pre-commit-config.yaml (one-line plain,
 #     single- or double-quoted scalars; Python `re.search`, the same
 #     matching pre-commit itself does).
@@ -137,7 +142,9 @@
 #
 # Full run (`ALL`) when any of these holds:
 #   - no files were passed;
-#   - a deleted in-scope path was passed with --deleted;
+#   - a path passed with --deleted is in the hook's scope (its `files:`
+#     minus its `exclude:`). The rules below hold for any other deleted
+#     path as they do for a changed file;
 #   - a passed path is not inside the repository (absolute, or starting
 #     with `..`);
 #   - no tracked file matches the hook's files:/exclude: regexes as this
@@ -151,9 +158,9 @@
 #     exact-file `# covers:`). A `.md` file that reaches no suite is
 #     documentation: it only adds its `# scans:` suites (issue #419);
 #   - an error.
-# A passed path the hook's `exclude:` matches (a work plan) selects nothing:
-# the result is what the other files alone give, and with no other file only
-# the suites that join every scoped run, next.
+# A passed or deleted path the hook's `exclude:` matches (a work plan)
+# selects nothing: the result is what the other files alone give, and with
+# no other file only the suites that join every scoped run, next.
 # In a scoped run, test_checkpoint_269.sh always joins (the runner's
 # required suite), and so does any suite with `# covers: ALL` or with no
 # derived reference at all (test_script_tests_hook_scope.sh fails if one of
@@ -592,9 +599,13 @@ def main():
     if not any(p and in_scope(p) for p in tracked):
         raise ValueError(f"no tracked file matches the {HOOK_ID} files:/exclude: regexes as parsed; the parse is wrong")
     files = [os.path.normpath(f) for f in files]
+    deleted = [os.path.normpath(d) for d in deleted]
     # A symbolic link to a directory is tracked but is no file: its basename
-    # would match every path through a directory of that name.
-    vocab = sorted({p for p in tracked + files
+    # would match every path through a directory of that name. A deleted link
+    # can only be told by that name.
+    dir_names = {part for p in tracked for part in p.split("/")[:-1]}
+    gone = [d for d in deleted if os.path.basename(d) not in dir_names]
+    vocab = sorted({p for p in tracked + files + gone
                     if p and not excluded(p) and not os.path.isdir(os.path.join(root, p))})
     index = Index(vocab)
 
@@ -683,8 +694,10 @@ def main():
     def under(path, prefix):
         return path == prefix or path.startswith(prefix + "/")
 
+    # A deleted path outside the hook's scope goes through the same rules as
+    # a changed file: the suites that still name it have to run.
     selected = {}
-    for f in files:
+    for f in deleted + files:
         if os.path.isabs(f) or f.split("/")[0] == "..":
             run_all(f"'{f}' is not a path inside the repository")
         if excluded(f):
@@ -708,11 +721,12 @@ def main():
                 note(f"'{f}' is documentation and reaches no suite")
             else:
                 run_all(f"'{f}' maps to no suite")
+        why = f"{f} (deleted or renamed away)" if f in deleted else f
         for s in hits:
-            selected.setdefault(s, f)
+            selected.setdefault(s, why)
         for s in suites:
             if any(under(f, p) for p in scans[s]):
-                selected.setdefault(s, f"{f} (scans)")
+                selected.setdefault(s, f"{why} (scans)")
 
     for s in suites:
         if s == REQUIRED_SUITE:
