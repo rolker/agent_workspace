@@ -717,3 +717,45 @@ The parallel runner sometimes dies with `run_script_tests.sh: line 827: done_pid
 
 ### Not verified
 Documents that other suites read two steps away without naming or declaring them were not searched for again; the review's trace of all 80 suites did not list the ADR-0025 read, so there may be more. CI's all-files run on `main` is the backstop.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-15 13:51 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-465 at `ef2ef59d`
+**Base**: origin/main
+**Depth**: Deep (reason: 800+ changed lines, 14+ files)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 2 | **Ship**: recommended — no must-fix findings
+**Dispatch**: resumed (agent aa9544af445454d14, resume 1 of 3)
+
+### Findings
+- [ ] No issues found. LGTM.
+
+### Round 1 must-fix: closed
+Run for real in a scratch clone through `run_script_tests.sh --files`:
+- ADR-0025 renamed, staged and then committed (a branch run): `test_progress_read.sh` is selected and fails.
+- ADR-0025 deleted, staged and then committed, with another document passed: the same.
+- `docs/design.md` renamed: 10 suites selected by the lookup, `test_inspiration_sources.sh` and `test_skill_paths.sh` among them; both fail.
+- ADR-0025 renamed with every mention changed but the `# covers:` line: the scoped run selects `test_script_tests_hook_scope.sh`, which reports the stale line.
+
+### Correction to round 1
+The trace had recorded the ADR-0025 read. I listed only files the old lookup had selected, and the old lookup never held `docs/`, so that list hid it. The round 1 statement that every file opened was compared with the map was wrong for those files, and so was the statement that an edit of ADR-0025 selected the suite.
+
+### Document check
+- What was done: for each of 79 suites (all but `test_checkpoint_269.sh`, which joins every run), every tracked `.md` the lookup does not select that suite for (about 105 to 111 of them) was deleted in a scratch clone and the suite run; then again with each file's text replaced by one junk line. Four suites first skipped checks for want of a tool and were repeated with it.
+- Result: no suite depends on such a document. `test_project_file.sh` fails its one known check in both. `test_script_tests_hook_scope.sh` fails in the deletion run only, because all the declared documents were gone at once; a single real rename is the last case above. Pass counts are otherwise equal in both runs, and equal to round 1's but for checks the fix added and three suites that tracing or the scratch worktree disturbed.
+- Control: ADR-0025 garbled makes `test_progress_read.sh` fail, so the method sees that class.
+- The round 1 trace, read again without the filter, shows no other such read except copies and whole-tree reads into a sandbox.
+- Not seen: a check that a document must NOT contain something (the trace covers those, except for documents at the repository root); text added to a document; files that are not `.md`; work plans and `.md` under `tests/`; checks that skip on this machine.
+
+### Other checks
+- `test_run_script_tests.sh` 216 passed. pre-commit on the files of the fix passes, the suites hook skipped.
+- The `done_pid` crash: this branch changes only comments in `run_script_tests.sh`; nothing shows it makes the crash more likely.
+- The separate Claude adversarial pass was not run this round: the fix is about 15 lines of code, read by me and both outside reviewers.
+
+### Outside reviewers
+- Codex: ran; nothing kept. A deleted document with a directory's name needs a directory named like `README.md`, and there is none. A rejected path read before ALL is the point dropped in round 1. `unused_settings` no longer selecting `test_records_sandbox.sh` is inside the accepted bound: with its example edit (`test` added to the list) the scoped run still goes red through `test_adapter.sh`, `test_project_registry.sh` and `test_ros2_colcon.sh`.
+- Gemini: ran; two suggestions, neither kept. One only adds suites and is pinned on purpose; the other is Codex's directory-name case.
