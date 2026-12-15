@@ -822,7 +822,7 @@ Run by the lead: `test_run_script_tests.sh`, 216 passed, 0 failed.
 **CI**: none
 
 ### Findings
-- [ ] (suggestion, Local Review @ `62c1462b`) A deleted Markdown document is left out of the lookup when a tracked directory has its name, so suites that name it are skipped without a word. Valid. The fix the review proposes closes only half of it, see below — `.agent/scripts/tests/suites_for_files.sh:607`
+- [x] (suggestion, Local Review @ `62c1462b`) A deleted Markdown document is left out of the lookup when a tracked directory has its name, so suites that name it are skipped without a word. Valid. The fix the review proposes closes only half of it, see below — `.agent/scripts/tests/suites_for_files.sh:607` (deferred: owner, 2026-12-15: merge, leave F1; no directory here ends in .md)
 
 ### The suggestion, checked
 - Can it occur: not with any file here today. No tracked directory ends in `.md`, and none does in any commit of any ref in this clone; nothing forbids one. The lookup reads only the repository its suites directory is in, so a registered project's files never reach it.
