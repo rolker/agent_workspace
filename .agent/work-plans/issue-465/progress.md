@@ -769,3 +769,24 @@ The trace had recorded the ADR-0025 read. I listed only files the old lookup had
 **Decision**: publish
 
 Part A (the suite lookup fix). Read: the Local Review (Pre-Push) of 2026-12-15 13:51.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-15 13:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #760 at `62c1462`
+**Sources**: 2 (Local Review (Pre-Push) round 1 @ `446216db`, stale: its one must-fix was fixed in `d023b6a7` and `150dacdc`; round 2 @ `ef2ef59d`, approved, covers `62c1462` via bookkeeping: only progress.md changed since). No review, inline comment or conversation comment is on the pull request.
+**Cross-source confirmations**: 0
+**CI**: none
+
+The round 1 must-fix was read again in the code at this head: a path deleted or renamed away outside the hook's scope goes through the same rules as a changed file, and `test_progress_read.sh` declares ADR-0013 and ADR-0025. No suite was run in this triage.
+
+Not a finding of this pull request, carried forward from the Implementation entry at `150dacdc`: `run_script_tests.sh` sometimes dies with `done_pid: unbound variable`. The branch changes only comments in that file. No issue tracks it.
+
+### Findings
+None open.
+
+### False positives
+None.
