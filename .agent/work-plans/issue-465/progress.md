@@ -790,3 +790,21 @@ None open.
 
 ### False positives
 None.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-15 13:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #760 at `62c1462b`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+**Cross-model**: codex ran (3 claims, 1 kept). A first attempt exited 2 before Codex started, because the pull request body has no closing keyword; it was run again with `--issue 465`. After that first attempt the lead printed a findings file left by an earlier review, so the lead saw an earlier round's Codex claims before judging these; the Codex run was not given them.
+
+Claims not kept: an outside path is opened before the containment check (reproduced, but the answer is still ALL, and the hook passes no such path); the last expansion's result is discarded (true, but removing it gives the same map and no measurable time, about 2.2 s either way).
+
+Run by the lead: `test_run_script_tests.sh`, 216 passed, 0 failed.
+
+### Findings
+- [ ] (suggestion) A deleted `.md` file whose name is also the name of a tracked directory is dropped from the vocabulary, so a suite that names it is silently skipped (reproduced in a fixture: `docs/old.md` deleted, `examples/old.md/index.txt` tracked). Not a must-fix: no directory here ends in `.md`, and any other deleted file gives ALL. Keeping Markdown paths in `gone` would close it — `.agent/scripts/tests/suites_for_files.sh:607`
