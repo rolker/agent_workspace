@@ -10,6 +10,12 @@
 # plain origin names no GitHub repository.
 #
 # Run: bash .agent/scripts/tests/test_records_ref_fallback.sh
+#
+# Selection declaration for run_script_tests.sh --files (issue #465): rs_make
+# copies the project types into the sandbox and no script run here names a
+# file of them, so one file of each type stands for the copy.
+# covers: .agent/project_types/ros2_colcon/registration.conf
+# covers: .agent/project_types/single_project/registration.conf
 
 # shellcheck disable=SC1090 # the helper is the sandbox copy, sourced in subshells
 

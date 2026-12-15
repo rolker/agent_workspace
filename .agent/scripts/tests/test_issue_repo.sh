@@ -42,6 +42,11 @@
 # with gh-resolved=base, upstream, github, origin) and logs every call. No network, no real repository touched.
 #
 # Run: bash .agent/scripts/tests/test_issue_repo.sh
+#
+# Selection declaration for run_script_tests.sh --files (issue #465): what
+# this suite runs through other scripts, farther from it than
+# suites_for_files.sh follows on its own.
+# covers: .agent/scripts/review_progress.sh
 
 set -uo pipefail
 

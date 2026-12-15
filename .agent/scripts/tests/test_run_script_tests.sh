@@ -432,7 +432,7 @@ EOF
     printf '#!/usr/bin/env bash\nbash "$(dirname "$0")/beta.sh"\n' > "$r/.agent/scripts/alpha.sh"
     printf '#!/usr/bin/env bash\necho beta\n' > "$r/.agent/scripts/beta.sh"
     printf '#!/usr/bin/env bash\necho gamma\n' > "$r/.agent/scripts/gamma.sh"
-    printf '#!/usr/bin/env bash\nbash "$(dirname "$0")/gamma.sh"\ncat "$(dirname "$0")/../docs/scanned.md" >/dev/null\n' > "$r/.agent/scripts/other.sh"
+    printf '#!/usr/bin/env bash\nbash "$(dirname "$0")/gamma.sh"\n' > "$r/.agent/scripts/other.sh"
     printf '#!/usr/bin/env bash\necho lone\n' > "$r/.agent/scripts/lone.sh"
     printf '#!/usr/bin/env bash\necho helper\n' > "$r/.agent/scripts/_helper.sh"
     printf '#!/usr/bin/env bash\necho identity\n' > "$r/.agent/scripts/set_git_identity_env.sh"
@@ -454,6 +454,28 @@ EOF
     printf '# unmapped\n' > "$r/.agent/docs/unmapped.md"
     # A document no suite names and no '# scans:' prefix covers (issue #419).
     printf '# guide\n' > "$r/.agent/guide.md"
+    # Issue #465: outside the hook's files: regex, a document a suite names,
+    # one no suite names, a script no suite names and a link to a directory.
+    mkdir -p "$r/docs"
+    printf '# picture\n' > "$r/docs/picture.md"
+    printf '# unnamed\n' > "$r/docs/unnamed.md"
+    printf '#!/usr/bin/env bash\necho unnamed\n' > "$r/outside/unnamed.sh"
+    ln -s .agent/docs "$r/linkdir"
+    # A chain of scripts c1 -> c2 -> c3, each naming a document and a data
+    # file of its own number (data files: c1 and c2 only).
+    printf '#!/usr/bin/env bash\necho far1.md data1.txt\nbash "$(dirname "$0")/c2.sh"\n' > "$r/.agent/scripts/c1.sh"
+    printf '#!/usr/bin/env bash\necho far2.md data2.txt\nbash "$(dirname "$0")/c3.sh"\n' > "$r/.agent/scripts/c2.sh"
+    printf '#!/usr/bin/env bash\necho far3.md\n' > "$r/.agent/scripts/c3.sh"
+    printf '#!/usr/bin/env bash\nbash "$(dirname "$0")/d2.sh"\n' > "$r/.agent/scripts/d1.sh"
+    printf '#!/usr/bin/env bash\necho d2\n' > "$r/.agent/scripts/d2.sh"
+    # s1 -> s2 -> s3 -> s4, and the suite names s3 itself too.
+    printf '#!/usr/bin/env bash\nbash "$(dirname "$0")/s2.sh"\n' > "$r/.agent/scripts/s1.sh"
+    printf '#!/usr/bin/env bash\nbash "$(dirname "$0")/s3.sh"\n' > "$r/.agent/scripts/s2.sh"
+    printf '#!/usr/bin/env bash\nbash "$(dirname "$0")/s4.sh"\n' > "$r/.agent/scripts/s3.sh"
+    printf '#!/usr/bin/env bash\necho s4\n' > "$r/.agent/scripts/s4.sh"
+    printf '# far\n' | tee "$r/.agent/docs/far1.md" "$r/.agent/docs/far2.md" "$r/.agent/docs/far3.md" \
+        "$r/.agent/docs/declared.md" >/dev/null
+    printf 'data\n' | tee "$r/.agent/docs/data1.txt" "$r/.agent/docs/data2.txt" >/dev/null
     printf 'data\n' > "$t/fixture_data.txt"
     mkdir -p "$r/.agent/work-plans/issue-1"
     printf '# plan\n' > "$r/.agent/work-plans/issue-1/plan.md"
@@ -464,7 +486,8 @@ $sd
 : .agent/work-plans/issue-1/plan.md  # maps only if the exclude: regex is lost
 bash \"\$SCRIPT_DIR/../alpha.sh\" >/dev/null"
     write_syn_suite "$t" test_other.sh "$sd
-bash \"\$SCRIPT_DIR/../other.sh\" >/dev/null"
+bash \"\$SCRIPT_DIR/../other.sh\" >/dev/null
+: \"\$WS/.agent/docs/scanned.md\""
     write_syn_suite "$t" test_pyimp.sh "$sd
 PYTHONDONTWRITEBYTECODE=1 python3 - \"\$SCRIPT_DIR/..\" <<'PY'
 import sys
@@ -518,6 +541,17 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=\"\$SCRIPT_DIR/..\" python3 -c \"${kw_from}
     write_syn_suite "$t" test_scanner.sh '# scans: .agent/docs/ .agent/scripts/tests/'
     write_syn_suite "$t" test_covered.sh '# covers: .agent/scripts/tests/fixture_data.txt'
     write_syn_suite "$t" test_always.sh '# covers: ALL'
+    # The suites below only name their files ($WS stands for the root): a
+    # root derived here would read as one this suite derives itself to
+    # test_script_tests_hook_scope.sh.
+    write_syn_suite "$t" test_readsdocs.sh ': "$WS/docs/picture.md"'
+    write_syn_suite "$t" test_chain.sh "$sd
+bash \"\$SCRIPT_DIR/../c1.sh\" >/dev/null"
+    write_syn_suite "$t" test_namesdoc.sh ': "$WS/.agent/docs/far1.md" "$WS/.agent/docs/far2.md"'
+    write_syn_suite "$t" test_coverschain.sh '# covers: .agent/scripts/d1.sh .agent/docs/declared.md'
+    write_syn_suite "$t" test_shortway.sh "$sd
+bash \"\$SCRIPT_DIR/../s1.sh\" >/dev/null
+bash \"\$SCRIPT_DIR/../s3.sh\" >/dev/null"
     sgit init -q "$r" && sgit -C "$r" add -A && sgit -C "$r" commit -q -m base \
         && sgit -C "$r" checkout -q -b feature
 }
@@ -677,6 +711,9 @@ PYEOF
     printf '#!/usr/bin/env bash\necho "run test_relpkg.sh when you change rel/"\n' > "$A_S/names_suite.sh"
     write_syn_suite "$A_S/tests" test_namer.sh "$(printf '%s\nbash "$SCRIPT_DIR/../names_suite.sh" >/dev/null' \
         'SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"')"
+    # The same with the suite naming the other suite itself, so that a leaf
+    # rule lost would reach helper.py at distance 2, inside the bound.
+    write_syn_suite "$A_S/tests" test_namesuite.sh ': when you change rel/ run test_relpkg.sh'
     sgit -C "$AST" add -A && sgit -C "$AST" commit -q -m ast || fail "(l) ast: could not commit the fixture"
 fi
 # ast_sel <label> <file> <suite> <yes|no>: is <suite> selected for <file>?
@@ -711,6 +748,8 @@ ast_sel "ast: a plain import of a package maps its init file (libpkg2)" .agent/s
 ast_sel "ast: a package import does not map the package's other modules (libpkg/other.py)" .agent/scripts/libpkg/other.py test_pyrun.sh no
 ast_sel "a suite reading a script selects for that script (names_suite.sh)" .agent/scripts/names_suite.sh test_namer.sh yes
 ast_sel "a suite a script names is a leaf: the reader of the script does not inherit its reach (rel/rel_a.py)" .agent/scripts/rel/rel_a.py test_namer.sh no
+ast_sel "a suite another suite names is a leaf too: no reach inherited inside the distance bound (rel/helper.py)" .agent/scripts/rel/helper.py test_namesuite.sh no
+ast_sel "the suite that reads it is selected (rel/helper.py selects test_relpkg.sh)" .agent/scripts/rel/helper.py test_relpkg.sh yes
 ast_sel "the named suite itself stays in the reader's closure (a changed test_relpkg.sh selects test_namer.sh)" .agent/scripts/tests/test_relpkg.sh test_namer.sh yes
 ast_sel "the named suite still selects for its own reads (rel/rel_a.py selects test_relpkg.sh)" .agent/scripts/rel/rel_a.py test_relpkg.sh yes
 expect_sel "a mapped file under a '# scans:' prefix adds the scanning suite" \
@@ -719,10 +758,57 @@ expect_sel "an exact-file '# covers:' file under tests/ selects its suite, not A
     "$BASE_ALWAYS test_covered.sh test_noref.sh test_scanner.sh" -- .agent/scripts/tests/fixture_data.txt
 expect_sel "a changed suite selects itself" \
     "test_alpha.sh $BASE_ALWAYS test_noref.sh test_scanner.sh" -- .agent/scripts/tests/test_alpha.sh
-# pre-commit passes only files its own files:/exclude: match, so a passed
-# file the mapper's parse calls out of scope is a disagreement: run all.
-expect_sel "a passed file outside the hook scope yields ALL" "ALL" -- README.md .agent/scripts/beta.sh
-expect_sel "an absolute path (outside the scope as parsed) yields ALL" "ALL" -- "$SYN/.agent/scripts/beta.sh"
+# Issue #465: a file outside the hook's files: regex is mapped like any
+# other (a direct caller may pass one; the hook never does).
+expect_sel "an out-of-scope document selects the suite that names it" \
+    "$BASE_ALWAYS test_noref.sh test_readsdocs.sh" -- docs/picture.md
+expect_sel "'./' in front of a passed path changes nothing" \
+    "$BASE_ALWAYS test_noref.sh test_readsdocs.sh" -- ./docs/picture.md
+expect_sel "an out-of-scope .md no suite names is documentation, not ALL" \
+    "$BASE_ALWAYS test_noref.sh" -- docs/unnamed.md
+expect_sel "an out-of-scope .md no suite names adds nothing to a script's selection" \
+    "test_alpha.sh $BASE_ALWAYS test_noref.sh" -- docs/unnamed.md .agent/scripts/beta.sh
+expect_sel "an out-of-scope script no suite names yields ALL" "ALL" -- outside/unnamed.sh
+expect_sel "an out-of-scope script no suite names yields ALL in a mix" "ALL" -- .agent/scripts/beta.sh outside/unnamed.sh
+expect_sel "a tracked link to a directory yields ALL (it is no document and maps to no suite)" "ALL" -- linkdir
+expect_sel "an absolute path yields ALL" "ALL" -- "$SYN/.agent/scripts/beta.sh"
+expect_sel "an absolute .md path yields ALL" "ALL" -- "$SYN/docs/picture.md"
+expect_sel "a path above the repository yields ALL" "ALL" -- ../docs/picture.md
+# A path the hook's exclude: matches selects nothing, alone (only the
+# suites every scoped run has) or with others, though test_alpha.sh names
+# this one.
+WORKPLAN=.agent/work-plans/issue-1/plan.md
+expect_sel "an excluded path alone adds no suite" "$BASE_ALWAYS test_noref.sh" -- "$WORKPLAN"
+expect_sel "an excluded path adds nothing to a script's selection" \
+    "test_alpha.sh $BASE_ALWAYS test_noref.sh" -- "$WORKPLAN" .agent/scripts/beta.sh
+expect_sel "an excluded path adds nothing to an out-of-scope document's selection" \
+    "$BASE_ALWAYS test_noref.sh test_readsdocs.sh" -- docs/picture.md "$WORKPLAN"
+expect_sel "an excluded path does not take ALL away from a full-run trigger" "ALL" -- "$WORKPLAN" Makefile
+expect_sel "an untracked excluded non-Markdown path adds no suite" \
+    "$BASE_ALWAYS test_noref.sh" -- .agent/work-plans/issue-1/new.sh
+# Issue #465: the distance bound, on the chain test_chain.sh -> c1.sh ->
+# c2.sh -> c3.sh, each script also naming a document and a data file of its
+# own number.
+expect_sel "distance 1: a script the suite names selects it" \
+    "test_always.sh test_chain.sh test_checkpoint_269.sh test_noref.sh" -- .agent/scripts/c1.sh
+expect_sel "distance 2: a script named by that script still selects it" \
+    "test_always.sh test_chain.sh test_checkpoint_269.sh test_noref.sh" -- .agent/scripts/c2.sh
+expect_sel "distance 3: a script farther down maps to no suite, so ALL" "ALL" -- .agent/scripts/c3.sh
+expect_sel "distance 2: a data file named by a script the suite names selects it" \
+    "test_always.sh test_chain.sh test_checkpoint_269.sh test_noref.sh test_scanner.sh" -- .agent/docs/data1.txt
+expect_sel "distance 3: a data file maps to no suite, so ALL" "ALL" -- .agent/docs/data2.txt
+expect_sel "a document at distance 2 selects only the suite that names it" \
+    "$BASE_ALWAYS test_namesdoc.sh test_noref.sh test_scanner.sh" -- .agent/docs/far1.md
+expect_sel "a document at distance 3 selects only the suite that names it" \
+    "$BASE_ALWAYS test_namesdoc.sh test_noref.sh test_scanner.sh" -- .agent/docs/far2.md
+expect_sel "a document no suite names itself selects no chain suite" \
+    "$BASE_ALWAYS test_noref.sh test_scanner.sh" -- .agent/docs/far3.md
+expect_sel "a '# covers:' file counts at distance 1: what it names still selects the suite" \
+    "$BASE_ALWAYS test_coverschain.sh test_noref.sh" -- .agent/scripts/d2.sh
+expect_sel "a '# covers:' document selects its suite" \
+    "$BASE_ALWAYS test_coverschain.sh test_noref.sh test_scanner.sh" -- .agent/docs/declared.md
+expect_sel "the shortest way counts: a script at distance 1 and 3 is expanded from distance 1" \
+    "$BASE_ALWAYS test_noref.sh test_shortway.sh" -- .agent/scripts/s4.sh
 expect_sel "an out-of-scope deleted path does not force ALL" \
     "test_alpha.sh $BASE_ALWAYS test_noref.sh" --deleted outside/gone.sh -- .agent/scripts/beta.sh
 # Issue #419: a Markdown file that reaches no suite is documentation, not
@@ -763,9 +849,9 @@ done
 # The hook's files:/exclude: values written as quoted YAML scalars (the
 # same regexes to pre-commit) give the same selection as plain ones; a
 # files: regex that matches no tracked file means the parse is wrong: ALL.
-# yaml_case <label> <expected> <files: value> <exclude: value> [<expected exclude probe, default ALL>]
+# yaml_case <label> <expected> <files: value> <exclude: value> [<expected exclude probe, default: no suite added>]
 yaml_case() {
-    local label="$1" want="$2" fval="$3" xval="$4" xwant="${5:-ALL}" r="$TMPD/syn_yaml" got xgot
+    local label="$1" want="$2" fval="$3" xval="$4" xwant="${5:-$BASE_ALWAYS test_noref.sh}" r="$TMPD/syn_yaml" got xgot
     rm -rf "$r"
     make_syn_repo "$r" || { fail "(l) $label: could not build the repository"; return; }
     FVAL="$fval" XVAL="$xval" python3 - "$r/.pre-commit-config.yaml" <<'PY'
@@ -779,8 +865,8 @@ open(p, "w").write("\n".join(lines) + "\n")
 PY
     got="$(bash "$MAPPER" --tests-dir "$r/.agent/scripts/tests" -- .agent/scripts/beta.sh 2>/dev/null | tr '\n' ' ' | sed 's/ $//')"
     # Exclude probe: test_alpha.sh names a tracked work-plans file, so a
-    # lost exclude: regex would put it in scope and select test_alpha.sh;
-    # parsed, it is out of scope and passing it gives ALL.
+    # lost exclude: regex would map it and select test_alpha.sh; parsed, it
+    # selects nothing, so only the suites every scoped run has are left.
     xgot="$(bash "$MAPPER" --tests-dir "$r/.agent/scripts/tests" -- .agent/work-plans/issue-1/plan.md 2>/dev/null | tr '\n' ' ' | sed 's/ $//')"
     if [[ "$got" == "$want" && "$xgot" == "$xwant" ]]; then
         pass "(l) $label"
@@ -799,8 +885,8 @@ yaml_case "a plain files: value with a trailing comment gives the same selection
 yaml_case "an exclude: regex that excludes nothing changes the exclude probe (the probe has teeth)" \
     "test_alpha.sh $BASE_ALWAYS test_noref.sh" "'$SYN_FILES'" "'^nothing-excluded/'" \
     "test_alpha.sh $BASE_ALWAYS test_noref.sh"
-yaml_case "a files: regex no tracked file matches yields ALL" "ALL" '^nothing-tracked/' '^\.agent/work-plans/'
-yaml_case "a block-scalar files: value yields ALL" "ALL" '>' '^\.agent/work-plans/'
+yaml_case "a files: regex no tracked file matches yields ALL" "ALL" '^nothing-tracked/' '^\.agent/work-plans/' "ALL"
+yaml_case "a block-scalar files: value yields ALL" "ALL" '>' '^\.agent/work-plans/' "ALL"
 
 NOT_GIT="$TMPD/not_git_tests"
 mkdir -p "$NOT_GIT"

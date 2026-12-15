@@ -24,6 +24,12 @@
 # run of the script is checked for exit 0 and an empty stderr.
 #
 # Run: bash .agent/scripts/tests/test_sitrep_background.sh
+#
+# Selection declaration for run_script_tests.sh --files (issue #465): what
+# this suite runs or copies through other scripts, farther from it than
+# suites_for_files.sh follows on its own.
+# covers: .agent/scripts/session_root.sh
+# covers: .agent/project_types/single_project/unused_settings
 
 set -uo pipefail
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR

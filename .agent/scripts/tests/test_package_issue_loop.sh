@@ -20,6 +20,14 @@
 # owner/pkg_b#7, where pkg_b owns.
 #
 # Run: bash .agent/scripts/tests/test_package_issue_loop.sh
+#
+# Selection declaration for run_script_tests.sh --files (issue #465): what
+# this suite runs through other scripts, farther from it than
+# suites_for_files.sh follows on its own.
+# covers: .agent/project_types/ros2_colcon/adapter.sh
+# covers: .agent/project_types/single_project/adapter.sh
+# covers: .agent/scripts/check_private_sources.sh
+# covers: .agent/scripts/private_folder.sh .agent/scripts/worktree_list.sh
 
 set -u
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
