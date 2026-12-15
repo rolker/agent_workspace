@@ -6,180 +6,183 @@ https://github.com/rolker/agent_workspace/issues/465
 
 ## Context
 
-Job 1 of the issue (the Issue Review at 26e4f013, host Checkpoint after it):
-write down the owner's 2026-11-13 rule ("yes, do the third option on both
-machines", "yes, one local run before a pr") where the loop reads it, plus
-one host addition (record-only pushes). Job 2 (suites off the commit hook,
-AGENTS.md wording) is a later pull request; this one says "Part of #465", not
-"Closes".
+Delivered: the rule on when suites run (pull request 490, 2026-11-17: dispatched
+passes keep `SKIP=validate-script-tests` and run only the suites that test what
+they changed). The issue stays open for the owner's 2026-12-09 comment, "Next
+step: two tiers of test suites", items D1 to D5. D1 (two tiers), D2 (an agent
+sorts, owner vetoes, the header declares the tier) and D3 (escapes recorded;
+no suite ever moves up a tier by itself) are decided and not reopened. His
+goal: tests do not belong on every commit; run them once a chunk of work is
+done, for faster iterations.
 
-The rule: (1) dispatched implement and address-findings passes keep
-`SKIP=validate-script-tests` on every commit, the progress entry included,
-never `--no-verify`; (2) they run no full `pre-commit run --files` pass, only
-the suites their change touches, and say so in the entry; (3) the host runs
-the full pass once per pull request, after the pre-push review approves and
-before the push, no SKIP; a failure goes back as findings (publish checkpoint
-answered `address`), never fixed by the host; (4) after publish, fix passes
-run touched suites only, CI on each push is the check, confirmed before the
-merge checkpoint.
+Measured on main at 905b15a1 (suites: 80): `docs/design.md` and `docs/roadmap.md`
+select ALL; a skill file 73; `merge_pr.sh` 72; `host_standing_rules.md` 2.
 
-## Approach
+**This plan asks to have Part A implemented next.** Part B is planned to
+review its design; Part C is described only. Each is a pull request useful
+alone, "Part of #465", the last "Closes".
 
-Implement in this order (one atomic commit each, all with
-`SKIP=validate-script-tests`, never `--no-verify`):
+## Root cause of the wide fan-out (D5)
 
-1. **Dispatcher text** — `.agent/scripts/dispatch_phase.sh`: replace the
-   `pass_rule` string (about line 618) with the new rule: SKIP on every
-   commit including the entry; no `--no-verify`; no full `pre-commit run`
-   pass; run the suites the change touches, found by
-   `.agent/scripts/tests/suites_for_files.sh -- $(git diff --name-only origin/main...HEAD)`
-   (prints `ALL` or one suite basename per line; run each with
-   `bash .agent/scripts/tests/<suite>`, `ALL` means `run_script_tests.sh`),
-   and name them in the entry; the host runs the full pass before the push.
-   Drop `root_q` if unused. Update the header comment (lines 79-84) and the
-   comment at 605-607 and the test-context comments they feed.
-2. **Tests that pin it** — `test_dispatch_phase.sh` (about 942-1002, 1122-1129):
-   drop the pins on `$SB/.venv/bin/pre-commit run --files`, `600000 ms ...
-   wait for its exit`, "about 2 minutes", "sub-issue worktree it also covers",
-   and the spaced-root block (the printed path is gone). New pins: SKIP on
-   every commit incl. the entry; `--no-verify` forbidden; "the suites your
-   change touches" and "say so in your entry"; the `suites_for_files.sh`
-   command; and `pre-commit run --files` absent from the agent's text. The
-   review-phase and project-handoff negatives stay. Commit 1 and 2 may be one
-   commit if the suite must pass between them.
-3. **run-issue skill** — `.claude/skills/run-issue/SKILL.md`: rewrite the
-   "Hook rule" paragraph (about 466-485) to the new rule, owner's words
-   quoted; step 7 Publish (about 743): before `git push`, after the pre-push
-   review approves, the host runs the main checkout's
-   `.venv/bin/pre-commit run --files $(git diff --name-only main...HEAD)`
-   with no SKIP, timeout 600000 ms (about 4 minutes at 4 jobs, 240 s on
-   2026-11-13, against 14 to 18 minutes at one job, 824 to 1069 s); a failure
-   goes back through address-findings as findings (checkpoint `publish` answer
-   `address`), never fixed by the host; step 9 (CI re-check) and step 10 say
-   that after publish a fix pass's push is checked by CI, awaited before the
-   merge checkpoint.
-4. **Push records once** (same paragraphs; see Open Questions for the
-   finding) — step 10 "The host owns every push" and the lines in steps 7,
-   9 and 11 that tell the host to push: a commit that changes code is pushed
-   when made (before the next `review-code <M>` or `triage-reviews`); record-only
-   commits (review, triage, checkpoint entries, deferred-box ticks) are not
-   pushed after each phase; they ride on the next code push, and the host
-   pushes once, with `git status`/`git rev-list origin/<branch>..HEAD`
-   checked clean afterwards, immediately before `merge_pr.sh`. Never run
-   `merge_pr.sh` with a record commit or an uncommitted `progress.md` edit
-   outstanding (issue #462).
-5. **address-findings skill** — `.claude/skills/address-findings/SKILL.md`:
-   step 3 "Dispatched pass" paragraph (about 150-157) and step 4 (about
-   175-204): SKIP on every commit; step 4 becomes "run the suites your change
-   touches (the `suites_for_files.sh` command), say so in the entry"; the full
-   pass is the host's; replace "about 2 minutes ... about 7". A hand-run
-   session and a project pass are unchanged.
-6. **Host standing rule** — `.agent/knowledge/host_standing_rules.md`: one new
-   row: the host runs the full pre-commit pass once per pull request, after
-   the pre-push review approves and before the push, no SKIP, failure goes
-   back as findings; reason cell holds his two quotes; and a second row only
-   if the record-push rule needs one (host-decided; put it in the same row's
-   rule cell otherwise).
-7. **New pins** — `test_skill_paths.sh`: `has` pins for the run-issue step 7
-   sentence, the rewritten Hook-rule paragraph, the step 10 record-only rule,
-   the address-findings step 4 sentence, and the new standing-rules row (the
-   empty-reason check already covers the cell).
-8. **Stale comments, last commit** — `.agent/scripts/tests/run_script_tests.sh`
-   header (lines 150-155) and the comment above the hook in
-   `.pre-commit-config.yaml` (lines 85-89): point at the new rule. This
-   triggers a full suite run on the commit; do it last, once, with the SKIP
-   env still set, then the host's full pass covers it.
-9. **Verify** — grep for any leftover "about 7", "2 minutes", "intermediate
-   commits only", "once ... before its progress entry"; confirm `docs/design.md`,
-   `AGENTS.md`, `CLAUDE.md`, `merge_pr.sh`, `.github/workflows` are untouched
-   (`git diff --stat origin/main...HEAD`).
+Two separate causes, from `suites_for_files.sh --dump` and its stderr:
 
-## Files to Change
+1. **ALL for design.md and roadmap.md.** The hook's `files:` regex
+   (`.pre-commit-config.yaml`) has no `docs/`; `suites_for_files.sh` builds
+   its reference vocabulary only from in-scope files, and a passed file outside
+   scope is a hard ALL (`run_all(... outside the hook's files:/exclude: scope)`,
+   about line 652). The hook never passes such a file, so this fires only for
+   direct `--files` callers (the dispatched passes, the light skill), and
+   design.md, named by 11 suites, can never map.
+2. **Closure through code, a hub.** A suite's closure expands through every
+   code file it names, by any mention. `_project_registry.sh` names
+   `worktree_create.sh` and `project_setting.sh`; `_issue_helpers.sh` and
+   `session_root.sh` lead on to `sitrep_root.sh`, `dispatch_phase.sh`, and so on.
+   72 of 80 suites reach the same blob (`test_capture.sh`, which tests one
+   script, has 145 files in its closure, 25 of them `SKILL.md`). Two of those
+   code files reach every skill: `check_design_anchors.sh:489` globs
+   `.claude/skills/*/SKILL.md` and `dispatch_phase.sh:704` names
+   `run-issue/SKILL.md`, and a basename mention maps every file of that name. So a
+   skill file's 73 and merge_pr.sh's 72 are the blob, not dependencies. Evidence:
+   only 16 suites name a skill file directly, 15 name `merge_pr.sh`, 11 name
+   design.md, 14 roadmap.md (greps of `tests/test_*.sh`).
 
-| File | Change |
-|------|--------|
-| `.agent/scripts/dispatch_phase.sh` | `pass_rule` text and two comment blocks |
-| `.agent/scripts/tests/test_dispatch_phase.sh` | replace pins on old text, add new pins |
-| `.claude/skills/run-issue/SKILL.md` | Hook rule paragraph, step 7, 9, 10 (and 6, 11 push wording) |
-| `.claude/skills/address-findings/SKILL.md` | steps 3 and 4, timing text |
-| `.agent/knowledge/host_standing_rules.md` | one new row |
-| `.agent/scripts/tests/test_skill_paths.sh` | new `has` pins |
-| `.agent/scripts/tests/run_script_tests.sh`, `.pre-commit-config.yaml` | comments only, last commit |
+## Part A: fix the lookup, one answer to "which suites" (D5)
+
+1. **Vocabulary and scope** (`suites_for_files.sh`): the vocabulary becomes
+   every tracked file, not only in-scope ones. A passed file outside the hook's
+   scope is mapped like any other: its suites by reference; an unreferenced
+   `.md` is documentation (scans only, as since #419); any other unmapped file
+   stays ALL. ALL on an error or an unknown stays fail-safe.
+2. **Bounded closure**: a document (a leaf) counts for a suite only when the
+   suite names it, or when a code file at distance 1 does (the script it tests).
+   Code still expands through code (a changed helper must reach the suites of
+   its callers, which is real) but the implementer first measures closure size
+   per suite by distance from `--dump` and picks the bound (1 or 2 for code,
+   1 for documents) that reaches the "after" counts below without dropping a
+   suite that names the changed file. A suite that needs a farther file
+   declares it with the existing `# covers:` (no new mechanism).
+3. **One answer for the consumers.** Today: the hook, CI (`make lint`) and
+   the light skill use the runner's lookup; the dispatched implement and fix
+   passes (`dispatch_phase.sh` line 723, run-issue step 4 near line 585,
+   address-findings near line 218) use a grep for the file name, which misses
+   suites that reach a script through another script. Part A changes the
+   three texts to: run `bash .agent/scripts/tests/suites_for_files.sh -- <changed
+   files>`, and each suite it prints; if it prints `ALL` (a helper, the runner,
+   config: nothing narrower is known), run the suites that name the changed
+   file (the old grep) and say ALL in the entry; CI on `main` covers the rest
+   (owner, 2026-12-04, issue 696, still holds). Pins in `test_dispatch_phase.sh`,
+   `test_skill_paths.sh` follow. The light skill and the hook need no text
+   change.
+4. **Tests**: `test_run_script_tests.sh` synthetic cases for (1) an out-of-scope
+   referenced doc, an out-of-scope unreferenced `.md`, an out-of-scope unmapped
+   `.sh` (ALL); (2) a hub fixture: a document named only far down a code chain
+   selects no suite beyond the one that names it; a helper change still reaches
+   its caller's suite; `test_script_tests_hook_scope.sh` drift checks updated
+   for the new derivation.
+5. **Design picture**: `docs/design.md#review-loop-and-timeline` (the sentence
+   that dispatched passes run "the suites that test what they changed" becomes
+   "the suites the lookup selects").
+
+Expected suite counts (80 suites), the first three estimated from the direct
+greps above plus a distance-1 allowance, to be measured and tabled by the
+implementer in the pull request:
+
+| File | Now | After A |
+|---|---|---|
+| `docs/design.md` | ALL (80) | about 11 to 15 |
+| `docs/roadmap.md` | ALL (80) | about 14 to 18 |
+| `.claude/skills/sitrep/SKILL.md` | 73 | about 16 to 20 |
+| `.agent/scripts/merge_pr.sh` | 72 | about 15 to 25 |
+| `.agent/knowledge/host_standing_rules.md` | 2 | 2 |
+
+## Part B: two tiers (D1, D2, D3)
+
+- Each suite declares `# tier: every-issue` or `# tier: nightly` next to its
+  `# covers:` / `# scans:` lines, read by `suites_for_files.sh` the same way.
+- A scoped selection drops a `nightly` suite unless its own file changed. ALL,
+  and a run without `--files`, run both tiers. No declaration reads as
+  `every-issue` (today's behaviour, safe); `test_script_tests_hook_scope.sh`
+  fails on any suite without one, so a new suite must choose.
+- Sorting (D2): an agent lists the 80 suites by D1 and by measured run times
+  (one `time` loop, not committed), posts the list for the owner's veto, then
+  writes the headers. D1's every-issue class: the suite of the script changed,
+  and suites of merge gate, worktree removal and publishing.
+- **Main CI and nightly keep running every suite**, by two independent
+  triggers, both tested: `make lint` passes all 615 in-scope files, more than
+  `FILES_MAX=200`, and includes `Makefile` and `.pre-commit-config.yaml`, which
+  are full-run triggers, so ALL; and a bare `run_script_tests.sh` (the nightly
+  background check's command) has no `--files`. New test: the full tracked-file
+  list selects ALL, and a full run's suite set equals the `test_*.sh` glob.
+  `validate.yml` and AGENTS.md are untouched.
+- **If the nightly background check is off** (this machine, workspace root),
+  a nightly-tier failure is caught by main CI after the merge: it runs on every
+  push to `main` and daily, runs ALL, and the sit-rep reports a failing main CI.
+- **Honest cost**: a change that breaks a nightly-tier suite merges green
+  and shows red on `main` afterwards, the pattern of issues 750 and 752 (CI red
+  several times on 2026-12-10/11 because pull requests ran named suites). Part A
+  narrows selection too, so both parts add to it; the hope is that nightly-tier
+  suites (prose pins, broad scans) rarely break on a change that does not touch
+  their subject. D3: each such catch is a row in
+  `.agent/knowledge/test_tier_escapes.md` (date, suite, the change that let it
+  through); nothing reads it automatically and no suite moves up on its own.
+- Design picture: `docs/design.md#merge-gate` (what catches a bad merge: both
+  tiers on main CI) and `#background-checks` (the `test_suite` check runs both
+  tiers); `#review-loop-and-timeline` gains the tier sentence.
+
+## Part C: where nightly runs (D4), described only
+
+Check first what exists: the `test_suite` background check
+(`.agent/background_checks/test_suite`, nightly user timer) and the daily CI
+cron. Neither has per-OS-release images; no container tooling exists in
+`.agent/` beyond `detect_cli_env.sh` mentions. Part C would add container
+images for each supported OS release (the git 2.43 / Ubuntu 24.04 case from
+issue 731) that run the `test_suite` check's command, generic, no machine
+named. Needs its own design discussion; not planned in detail.
 
 ## Prior Art
 
-The rule and its tooling exist: issue #399 (once-per-pass rule), #410
-(`suites_for_files.sh` maps changed files to suites; its interface is
-`suites_for_files.sh [--deleted <p>]... -- <file>...`, prints `ALL` or suite
-basenames, `ALL` on any internal error), #444 (parallel runs). The plan reuses
-`suites_for_files.sh` rather than naming suites in the handoff: exact beats
-judgment, and the suite list drifts when suites are added. Rejected: naming
-the suites in `conventions=` (a fixed list goes stale and cannot follow the
-diff). Nothing new is being built.
+Reused: `# covers:` / `# scans:` headers, `suites_for_files.sh` and its
+`--dump`, the runner's ALL fallbacks, `test_script_tests_hook_scope.sh` drift
+checks, the `test_suite` background check, main CI's daily run. Rejected: a
+second declaration mechanism, automatic tier moves (owner), filtering by tier
+in CI.
 
 ## Serves
 
 Reviews that catch the real problems, cheaply (the loop's wall-clock cost):
 `docs/design.md#rules`.
 
-## Design Picture
-
-No change to the design picture. `docs/design.md` states no sentence about
-when the suites run (grep for `SKIP`, `pre-commit` found only rules-table and
-verb rows), so it stays untouched.
-
 ## Principles Self-Check
 
 | Principle | Consideration |
 |---|---|
-| Only what's needed | Removes the agent's long full-pass run and its handoff text; adds one host step |
-| Enforcement over documentation | Pins keep the text from drifting; the enforcing move (suites off the hook) is job 2 |
-| Verify before claiming | Timings are the 2026-11-13 measurements, no more precision |
+| Only what's needed | A shrinks selection by fixing its cause, not by patching paths; B adds one header word |
+| Enforcement over documentation | Tier headers checked by the hook-scope suite; ALL-in-CI guarded by a test |
+| Verify before claiming | Counts above measured today; "after" columns are estimates until measured |
 
 ## ADR Compliance
 
 | ADR | Triggered | How addressed |
 |---|---|---|
-| ADR-0005 | Yes | CI per push is the check after publish; local full pass is the pre-push mirror |
-| ADR-0013 | Yes | Implementation entry names the suites it ran |
-| ADR-0017 | No | No design sentence changes |
+| ADR-0005 | Yes | CI on main stays the full check; hook is the local mirror |
+| ADR-0017 | Yes | Sections named per part above |
+| ADR-0004 | Yes | Hook scoping stays layered with CI |
 
 ## Consequences
 
 | If we change... | Also update... | Included? |
 |---|---|---|
-| dispatcher `pass_rule` | tests that pin it, run-issue and address-findings text | Yes |
-| step 10 push rule | steps 6, 7, 9, 11 wording; step 10 second paragraph | Yes |
-| runner header / hook comment | triggers all suites on that commit | Yes, last commit |
-| AGENTS.md "Run pre-commit hooks before committing" | job 2 | No, follow-up |
+| lookup derivation | `test_run_script_tests.sh`, hook-scope drift test, the header of `suites_for_files.sh` | Yes (A) |
+| dispatched-pass rule | `dispatch_phase.sh`, run-issue, address-findings, their pins | Yes (A) |
+| tier header | runner header, `script_header_convention.md` if it lists headers | Yes (B) |
 
 ## Open Questions
 
-None needing the owner. Finding on "push records once": correct as a text
-change, with one required condition. Reads: `fetch_pr_reviews.sh` and the
-pull-request-mode `review-code` read GitHub's head (`headRefOid`), and
-`review_progress.sh sources --head <that sha>` reads the local `progress.md`
-with local ancestry checks, so unpushed record commits on top of the pushed
-head are invisible to GitHub readers but harmless: entries correlate to the
-pushed head. `git pull --ff-only` in triage step 2 is a no-op when ahead.
-The workspace merge gate reads the worktree's working-copy `progress.md`, and
-the worktree is removed at merge, so records not pushed before
-`merge_pr.sh` never reach main: the single push must come before
-`merge_pr.sh`. `merge_pr.sh` then treats the new head as bookkeeping
-(`_only_bookkeeping_between`, `MERGE_PR_CI_BOOKKEEPING_PATTERNS` = work plans
-and roadmap) and targets CI on the reviewed head, so the final push adds no
-CI wait. Interaction with #462: that bug publishes unpushed commits when a
-recording run (`--report-only`, `--force-unreviewed`) pushes; the rule makes
-the worktree equal origin before every `merge_pr.sh` run, the clean state #462
-needs, so it does not worsen it, but the host must check
-`git rev-list origin/<branch>..HEAD` is empty and `git status` clean first.
-Residual cost: unpushed records are local-only until then (a lost worktree
-loses them); stated in the text.
+None for the owner. Not Ask First: AGENTS.md and CI configuration are not
+touched. Host-decided, for veto: on `ALL` a dispatched pass falls back to the
+name grep, not a full run (keeps the 2026-12-04 rule).
 
 ## Estimated Scope
 
-Single PR, "Part of #465". The implement pass runs the touched suites only:
-`test_dispatch_phase.sh` and `test_skill_paths.sh` (plus whatever
-`suites_for_files.sh` prints for its diff); stop when both pass, the grep in
-step 9 is clean and the untouched-file check holds. Commit 8 makes the host's
-full pass a full run, about 4 minutes.
+Part A one pull request (two commits: lookup, then consumer texts); Part B one;
+Part C later and separate.
