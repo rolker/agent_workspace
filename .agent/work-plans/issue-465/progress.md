@@ -462,3 +462,11 @@ Recorded after the fact (run-issue step 13): pull request #490 was merged on 202
 **Decision**: revise
 
 The next part is the two tiers of suites (D1 to D5 in the issue comment of 2026-12-09). Owner, 2026-12-15: "/orchestrator 465". The plan is to split it: the suite lookup first (D5), then the tiers (D1 to D4).
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-15 12:00 -05:00
+**By**: Claude Code (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-465/plan.md` at `f433152d`
+
+Revised for the next parts (delivered part 1 kept as one line). Part A fixes the suite lookup (vocabulary covers all tracked files; closure through code hubs bounded) and makes the dispatched passes use that lookup; Part B adds `# tier:` headers with main CI and nightly running both tiers; Part C (nightly images) only described. Plan asks Part A to be implemented next.
