@@ -39,9 +39,12 @@
 #   - A text references a vocabulary file when, after whole-line comments
 #     (first non-blank character `#`) are stripped, a path-like token in it
 #     is that file's repo-relative path (or ends in `/<path>`), or the
-#     token's last `/`-component is the file's basename. An extensionless
-#     basename (`adapter`, `agent`) only counts inside a token that has a
-#     `/` (`./adapter` included), so the plain English word does not.
+#     token's last `/`-component is the file's basename. A token that holds
+#     a tracked path with a directory in it (`docs/design.md`, not a bare
+#     `README.md`) names that file, and any whose path ends in `/` and that
+#     path, but not every file of its basename. An extensionless basename
+#     (`adapter`, `agent`) only counts inside a token that has a `/`
+#     (`./adapter` included), so the plain English word does not.
 #     Python `import X` counts as a reference to `X.py`, and
 #     `from X import Y` to `X.py` and `Y.py` (Y may be a module of package X),
 #     each found by basename, and a component that names a package
@@ -385,8 +388,17 @@ class Index:
             slashed = "/" in tok
             # `$ROOT/.agent/scripts/x.sh` tokenises as `/.agent/scripts/x.sh`.
             parts = t.split("/")
-            found |= {"/".join(parts[k:]) for k in range(len(parts))} & self.by_path
+            exact = {"/".join(parts[k:]) for k in range(len(parts))} & self.by_path
+            # A token holding a tracked path with a directory in it names that
+            # file (or one whose path ends in it: the start of the token is
+            # often a variable), not every file of its basename.
+            named = {e for e in exact if "/" in e}
             last = parts[-1]
+            if named:
+                found |= named
+                found |= {v for v in self.by_base[last] if any(v.endswith("/" + e) for e in named)}
+                continue
+            found |= exact
             if last in self.by_base and ("." in last or slashed):
                 found |= self.by_base[last]
         # Python imports: a .py file's own statements through `ast`, Python

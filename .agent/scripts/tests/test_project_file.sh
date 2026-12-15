@@ -14,6 +14,10 @@
 # touches the real workspace, its registry or a real project checkout.
 #
 # Run: bash .agent/scripts/tests/test_project_file.sh
+#
+# Selection declaration for run_script_tests.sh --files (issue #465): the
+# registry reads it by a path built from the project's type.
+# covers: .agent/project_types/single_project/unused_settings
 
 set -euo pipefail
 

@@ -476,6 +476,11 @@ EOF
     printf '# far\n' | tee "$r/.agent/docs/far1.md" "$r/.agent/docs/far2.md" "$r/.agent/docs/far3.md" \
         "$r/.agent/docs/declared.md" >/dev/null
     printf 'data\n' | tee "$r/.agent/docs/data1.txt" "$r/.agent/docs/data2.txt" >/dev/null
+    # Files of one basename in two directories and at the root, and one path
+    # that exists under the root and under .agent/.
+    mkdir -p "$r/.agent/skills/one" "$r/.agent/skills/two"
+    printf '# twin\n' | tee "$r/TWIN.md" "$r/.agent/skills/one/TWIN.md" "$r/.agent/skills/two/TWIN.md" >/dev/null
+    printf '# pair\n' | tee "$r/docs/pair.md" "$r/.agent/docs/pair.md" >/dev/null
     printf 'data\n' > "$t/fixture_data.txt"
     mkdir -p "$r/.agent/work-plans/issue-1"
     printf '# plan\n' > "$r/.agent/work-plans/issue-1/plan.md"
@@ -548,6 +553,9 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=\"\$SCRIPT_DIR/..\" python3 -c \"${kw_from}
     write_syn_suite "$t" test_chain.sh "$sd
 bash \"\$SCRIPT_DIR/../c1.sh\" >/dev/null"
     write_syn_suite "$t" test_namesdoc.sh ': "$WS/.agent/docs/far1.md" "$WS/.agent/docs/far2.md"'
+    write_syn_suite "$t" test_onetwin.sh ': "$WS/.agent/skills/one/TWIN.md"'
+    write_syn_suite "$t" test_anytwin.sh 'for d in one two; do : "$WS/.agent/skills/$d/TWIN.md"; done'
+    write_syn_suite "$t" test_pair.sh ': "$DIR/docs/pair.md"  # $DIR: the root or .agent, the text does not say'
     write_syn_suite "$t" test_coverschain.sh '# covers: .agent/scripts/d1.sh .agent/docs/declared.md'
     write_syn_suite "$t" test_shortway.sh "$sd
 bash \"\$SCRIPT_DIR/../s1.sh\" >/dev/null
@@ -809,6 +817,19 @@ expect_sel "a '# covers:' document selects its suite" \
     "$BASE_ALWAYS test_coverschain.sh test_noref.sh test_scanner.sh" -- .agent/docs/declared.md
 expect_sel "the shortest way counts: a script at distance 1 and 3 is expanded from distance 1" \
     "$BASE_ALWAYS test_noref.sh test_shortway.sh" -- .agent/scripts/s4.sh
+# A token that holds a tracked path with a directory in it names that file,
+# not every file of its basename; a bare name, or a path that starts in a
+# variable, still names them all.
+expect_sel "a full path selects its suite for that file" \
+    "test_always.sh test_anytwin.sh test_checkpoint_269.sh test_noref.sh test_onetwin.sh" -- .agent/skills/one/TWIN.md
+expect_sel "a full path does not select its suite for a file of the same name elsewhere" \
+    "test_always.sh test_anytwin.sh test_checkpoint_269.sh test_noref.sh" -- .agent/skills/two/TWIN.md
+expect_sel "a basename tracked at the root too still names every file of that name" \
+    "test_always.sh test_anytwin.sh test_checkpoint_269.sh test_noref.sh" -- TWIN.md
+expect_sel "a path after a variable that exists in two directories names both files (the one meant)" \
+    "$BASE_ALWAYS test_noref.sh test_pair.sh test_scanner.sh" -- .agent/docs/pair.md
+expect_sel "a path after a variable that exists in two directories names both files (the other)" \
+    "$BASE_ALWAYS test_noref.sh test_pair.sh" -- docs/pair.md
 expect_sel "an out-of-scope deleted path does not force ALL" \
     "test_alpha.sh $BASE_ALWAYS test_noref.sh" --deleted outside/gone.sh -- .agent/scripts/beta.sh
 # Issue #419: a Markdown file that reaches no suite is documentation, not
