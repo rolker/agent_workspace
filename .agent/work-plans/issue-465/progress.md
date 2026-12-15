@@ -808,3 +808,29 @@ Run by the lead: `test_run_script_tests.sh`, 216 passed, 0 failed.
 
 ### Findings
 - [ ] (suggestion) A deleted `.md` file whose name is also the name of a tracked directory is dropped from the vocabulary, so a suite that names it is silently skipped (reproduced in a fixture: `docs/old.md` deleted, `examples/old.md/index.txt` tracked). Not a must-fix: no directory here ends in `.md`, and any other deleted file gives ALL. Keeping Markdown paths in `gone` would close it — `.agent/scripts/tests/suites_for_files.sh:607`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-15 13:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+**Dispatch**: resumed (agent ae8d393edc972bc4e, resume 1 of 3)
+
+**PR**: #760 at `62c1462`
+**Sources**: 2 (Local Review, the cold read with Codex, @ `62c1462b`, approved with one suggestion; Local Review (Pre-Push) round 2 @ `ef2ef59d`, approved, covers `62c1462` via bookkeeping). No review, inline comment or conversation comment is on the pull request.
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+- [ ] (suggestion, Local Review @ `62c1462b`) A deleted Markdown document is left out of the lookup when a tracked directory has its name, so suites that name it are skipped without a word. Valid. The fix the review proposes closes only half of it, see below — `.agent/scripts/tests/suites_for_files.sh:607`
+
+### The suggestion, checked
+- Can it occur: not with any file here today. No tracked directory ends in `.md`, and none does in any commit of any ref in this clone; nothing forbids one. The lookup reads only the repository its suites directory is in, so a registered project's files never reach it.
+- Reproduced in a scratch clone with `docs/design.md` deleted. With `examples/design.md/` tracked: 16 suites, 17 without that directory.
+- Second way in, not in the review: the document is replaced by a directory of the same name (`docs/design.md/part.md`). 2 suites are selected, 9 with the fix. The `os.path.isdir` filter at line 609 drops the path as well, so changing `gone` alone still gives 2.
+- A deleted file that is not Markdown and maps to no suite still gives ALL.
+- Cost: two lines (keep Markdown paths in `gone`, and do not apply the `isdir` filter to paths in `gone`) and one test case for each way in. With both lines changed in the clone, `test_run_script_tests.sh` gives 216 passed, 0 failed. A change to this file triggers a full suite run, and the reviews no longer cover the head, so a short re-review is needed.
+- Recommendation: fix now. It is a silent skip with a fix of a few minutes, which the Quality Standard says not to put off. It does not block the merge if the owner prefers to merge as is: CI's all-files run on `main` is the backstop.
+
+### False positives
+None.
