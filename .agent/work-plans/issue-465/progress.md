@@ -834,3 +834,13 @@ Run by the lead: `test_run_script_tests.sh`, 216 passed, 0 failed.
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-15 14:44 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+Asked: "Merge pull request 760 with F1 left as it is?" (F1: a deleted .md file whose name is also a tracked directory's name is dropped from the vocabulary, suites_for_files.sh:607). The owner's answer: "Merge, leave F1 (Recommended)".
