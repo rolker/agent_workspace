@@ -645,7 +645,7 @@ To split the work into two commits I restored `test_project_file.sh` with `git c
 **Round**: 1 | **Ship**: continue — 1 must-fix; the first round always re-reviews after fixes
 
 ### Findings
-- [ ] (must-fix) A document or other file outside the hook's `files:` that is deleted or renamed away is ignored, though editing it now selects its suites: rename `docs/decisions/0025-backport-entry-type.md` and run `run_script_tests.sh --files <new path>` (the light skill's call) gives 1 suite, green, while `test_progress_read.sh` fails; main's lookup said ALL. `test_run_script_tests.sh:833` pins the old rule — `.agent/scripts/tests/suites_for_files.sh:669`
+- [x] (must-fix) A document or other file outside the hook's `files:` that is deleted or renamed away is ignored, though editing it now selects its suites: rename `docs/decisions/0025-backport-entry-type.md` and run `run_script_tests.sh --files <new path>` (the light skill's call) gives 1 suite, green, while `test_progress_read.sh` fails; main's lookup said ALL. `test_run_script_tests.sh:833` pins the old rule — `.agent/scripts/tests/suites_for_files.sh:669`
 
 ### Evidence
 - Same gap for `docs/design.md` renamed: 2 suites selected, `test_inspiration_sources.sh` and `test_skill_paths.sh` fail and are not among them. Found independently by the lead, the Claude adversarial pass and Codex. The Implementation entry's "as before" holds for a plain hook commit, not for a rename passed by a direct caller, which gave ALL before.
@@ -657,3 +657,63 @@ To split the work into two commits I restored `test_project_file.sh` with `git c
 ### Outside reviewers
 - Codex: ran; found the must-fix above. Its other two were dropped: a rejected absolute path is read before ALL is printed (the answer is still ALL), and a token cut at a `+` (no such tracked file).
 - Gemini: ran; nothing of substance kept. Its must-fix (a longer path also selects a shorter path's suites) only adds suites and is pinned on purpose by the `pair.md` cases.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-15 13:26 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-465 at `150dacdc`
+**Addressed**: Local Review (Pre-Push) at `446216db` (2026-12-15 13:04 -05:00)
+**Commits**: d023b6a7, 150dacdc
+
+### Actions
+- [x] A document or other file outside the hook's `files:` that is deleted or renamed away is mapped like an edited one — `.agent/scripts/tests/suites_for_files.sh:669`
+
+### What changed
+- `d023b6a7`: a deleted path joins the lookup's vocabulary and goes through the same rules as a passed file: the suites that name it, scanning suites only for an unreferenced `.md`, ALL for any other unmapped file, nothing for an excluded path. An in-scope deletion still gives ALL. Headers of both scripts updated; the runner's code is unchanged. The case that pinned the old rule is replaced.
+- `150dacdc`: the review's first input needed this as well. `test_progress_read.sh` opens ADR-0025 and ADR-0013 through its Python module, two steps away, past the document bound, so an edit of either did not select it (the finding says it did). Both are now declared with `# covers:`. The two other suites that wrap a Python module were traced; neither opens a file under `docs/`.
+
+### The review's inputs, re-run as real staged renames
+Through `run_script_tests.sh --files <new path>`, then undone:
+- ADR-0025 renamed: was 1 suite, green. Now `test_checkpoint_269.sh` and `test_progress_read.sh`; the second fails, as it should.
+- `docs/design.md` renamed: 9 suites (checkpoint_269, design_anchors, discover_governance, inspiration_sources, project_documents, real_case_path, sitrep_checks, sitrep_root, skill_paths); `test_inspiration_sources.sh` and `test_skill_paths.sh` fail, as they should.
+
+### The runner's side
+- A branch run sees staged deletions and those committed on the branch, renames included; now tested for a file outside the scope.
+- In a commit only that commit's own staged deletions count, so a rename committed earlier is not seen there. By design, as the header says; now tested.
+- A deletion that is not staged is not listed (as before; the header now says so).
+
+### Suites run
+Each on its own with bash from the worktree, at `150dacdc`.
+- test_run_script_tests.sh: three runs, 216 passed, 0 failed in two and 215 passed, 1 failed in one (see Found, not fixed). With the previous lookup swapped in, 11 fail.
+- test_progress_read.sh: OK
+- test_script_tests_hook_scope.sh: 593 passed, 0 failed
+- test_background_checks_timer.sh: 222 passed, 0 failed
+- test_checkpoint_269.sh: 43 passed, 0 failed
+- test_dispatch_phase.sh: 295 passed, 0 failed
+- test_done_not_closed.sh: 52 passed, 0 failed
+- test_done_not_closed_unit.sh: exit 0
+- test_fresh_clone_no_project.sh: 26 passed, 0 failed
+- test_generate_script_reference.sh: 72 passed, 0 failed
+- test_issue_repo.sh: 116 passed, 0 failed
+- test_package_issue_loop.sh: 256 passed, 0 failed
+- test_plugin_manifest.sh: 12 passed, 0 failed
+- test_project_file.sh: 953 passed, 1 failed ("interrupt: temporary file removed"), the failure the review also saw on unchanged main
+- test_records_ref_fallback.sh: 172 passed, 0 failed
+- test_records_sandbox.sh: 147 passed, 0 failed
+- test_register_session_root.sh: 100 passed, 0 failed
+- test_review_viewer.sh: OK
+- test_sitrep_background.sh: 122 passed, 0 failed
+- test_skill_paths.sh: 321 passed, 0 failed
+
+Commits used `SKIP=validate-script-tests`, never `--no-verify`.
+
+### Found, not fixed
+The parallel runner sometimes dies with `run_script_tests.sh: line 827: done_pid: unbound variable`, seen once in case (u3), when the two suites ended close together. This branch changes only comments in that file, so main has the same code. The run exits 1 without printing the failures. No issue was filed; a search for `done_pid` finds none.
+
+### Decision made (owner may veto)
+- A deleted path with the name of a directory in the repository (the root's `scripts` link is the one real case) is treated as a link to a directory, which gives ALL, as an edit of it does. Undo: one line and one test.
+
+### Not verified
+Documents that other suites read two steps away without naming or declaring them were not searched for again; the review's trace of all 80 suites did not list the ADR-0025 read, so there may be more. CI's all-files run on `main` is the backstop.
