@@ -442,3 +442,13 @@ The previous finding is closed: "reached only after a pass that passed, or on th
 **Mode**: report-only
 **Scope**: workspace
 **Conditions**: latest Local Review at the head has **Verdict**: changes-requested, not approved
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-15 11:26 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Recorded after the fact (run-issue step 13): pull request #490 was merged on 2026-11-17 with no merge answer on this timeline. The source is the issue comment of 2026-11-17T13:18:11Z, not the owner's own words: "The owner chose on 2026-11-17 to merge pull request #490 (the test-suite rule: script suites run once per pull request) with one suggestion from the last local review still open, rather than run another fix round." GitHub shows #490 as MERGED at 519e52d9.
