@@ -759,3 +759,13 @@ The trace had recorded the ADR-0025 read. I listed only files the old lookup had
 ### Outside reviewers
 - Codex: ran; nothing kept. A deleted document with a directory's name needs a directory named like `README.md`, and there is none. A rejected path read before ALL is the point dropped in round 1. `unused_settings` no longer selecting `test_records_sandbox.sh` is inside the accepted bound: with its example edit (`test` added to the list) the scoped run still goes red through `test_adapter.sh`, `test_project_registry.sh` and `test_ros2_colcon.sh`.
 - Gemini: ran; two suggestions, neither kept. One only adds suites and is pinned on purpose; the other is Codex's directory-name case.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-15 13:51 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (pre-push round 2 approved, ship recommended, no findings open)
+**After**: publish
+**Decision**: publish
+
+Part A (the suite lookup fix). Read: the Local Review (Pre-Push) of 2026-12-15 13:51.
