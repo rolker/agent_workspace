@@ -226,3 +226,50 @@ The Plan Authored entry at 6c94fc99 reports complete and the exit check passed, 
 **Dispatch**: resumed (agent a21e31613da448ba1, resume 1 of 3)
 
 The plan is now in plan.md: add `LICENSE` (Apache-2.0, verified against apache.org), append a README license section, and set `license` in `.claude-plugin/plugin.json`. No NOTICE, no per-file headers. The earlier entry carried the same plan text inside the entry only.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-16 11:22 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #761 — Add the Apache-2.0 license to agent_workspace
+**Plan**: `.agent/work-plans/issue-761/plan.md` at `e14aee5d`
+**Branch**: `feature/issue-761`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One new file, one README section, one manifest field; a single pull request. |
+| Issue alignment | Needs work (small) | Every item of the issue is covered. One Issue Review action is not in the plan (finding 1). Serves: the goal is real but quoted inexactly (finding 2). |
+| File targeting | Good | A search for "license" over the tracked files outside `.agent/work-plans` found no statement of this repository's own license, or of the lack of one, and no other package metadata file that should carry it. |
+| Consequences | Good | README anchors, manifest suite and hooks are covered. |
+| Principle alignment | Good | Minimal; no headers, no `NOTICE`. No test is needed: no behaviour changes. |
+| ADR compliance | Good | None triggered. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Checks run
+
+Run on 2026-12-16 in a scratch clone of this branch with the planned change applied:
+
+- License text: fetched both copies, 11358 bytes each. `sed '$d'` on GitHub's copy gives the apache.org text without its leading blank line; `diff` prints nothing. No tabs, carriage returns or trailing spaces.
+- `trailing-whitespace`, `end-of-file-fixer`, `mixed-line-ending` and `check-design-anchors` pass on the three files and leave `LICENSE` unchanged; `git diff --cached --check` is clean.
+- `license` in `plugin.json`: `claude plugin validate` accepts the string. It rejects a number in that field and only warns on an unknown field, so `license` is a field it knows. The value survives `user_tier_install.sh --generate-plugin-manifest`.
+- `test_plugin_manifest.sh`: 12 passed. `test_design_anchors.sh`: 82 passed.
+- README: the proposed text is accurate and nothing in the README contradicts it. `## History` is the last section, as the plan says.
+- Quoted lines `user_tier_install.sh:869`, `docs/design.md:339`, `audit-project/SKILL.md:266` and `:303` are as described. GitHub reports Apache-2.0 for `repos-manifest`. The license of the ROS packages was not checked.
+
+### Findings
+
+1. **[Issue alignment]** (suggestion) The Issue Review asks for the copied-material result to be recorded in the pull request description. The plan lists only the license `diff` proof for that description. Fix: add to step 5, "The PR description also records the copied-material result (no third-party matches) with the limits given in the Issue Review."
+2. **[Principle alignment]** (suggestion) Two citations are inexact. "Others can clone and set the workspace up" comes from the README's "Getting started" section and is not a goal; the goal it fits is "Easy to use". "A safeguard has to earn its cost" is a README goal line, not a principle; the principle for that table row is "Only what's needed". Fix: correct both names in `## Serves` and `## Principles Self-Check`. The "Design Picture" section also counts two license mentions in `audit-project/SKILL.md`; there are four (lines 3, 266, 303, 421), and its conclusion still holds.
+
+### Summary
+
+The plan is ready. The planned change was applied in a scratch clone and its checks pass. Both findings are wording or pull request description items and do not need another plan review.
+
+### Recommended Actions
+
+- [ ] Record the copied-material result and its limits in the pull request description.
+- [ ] Correct the goal and principle names in the plan's `## Serves` and `## Principles Self-Check`.
