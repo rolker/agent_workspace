@@ -704,10 +704,11 @@ before it (#370, 2026-12-04).*
    already recorded is kept, never replaced: its missing file is drafted at the path it
    names. Until the drafts are merged and pulled, readers of the setting find no file:
    `doc` answers exit 1 ("not written yet"), and at a single-repository root
-   `check_design_anchors.sh` exits 2 on a recorded `design`. If Create is abandoned
-   before its drafts merge, offer to unset each setting it recorded (`project_setting.sh
-   unset <project> <key>`, its own yes). *Why: it put the new files where the readers
-   look (#370, 2026-12-04).*
+   `check_design_anchors.sh` exits 2 on a recorded `design`. A resumed Create that finds
+   this goes on from the drafts on the anchor issue's branch and does not write them
+   again. If Create is abandoned before its drafts merge, offer to unset each setting it
+   recorded (`project_setting.sh unset <project> <key>`, its own yes). *Why: it put the
+   new files where the readers look (#370, 2026-12-04).*
 4. **Review.** Write each draft, uncommitted, into its file in the drafts' worktree
    (`<drafts>` at a root that is not a git repository), and check a draft roadmap as
    step 5 says (step 6's form at such a root) before showing it. Show each draft whole
