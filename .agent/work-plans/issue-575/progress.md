@@ -317,7 +317,7 @@ Both fixes are in one commit, since they complete one set of steps. Added beyond
 Both round 1 suggestions are fixed in `c1fcebb3`: the note now says to rename the copy and its `name:` line, to delete the UNH folder if it is not needed, and to commit the folder changes with `plugin.json`. The fix broke nothing.
 
 ### Findings
-- [ ] (suggestion) The fork note now offers to delete the UNH folder, but not to update the two lists that name the skill, so a fork that deletes it has lists pointing agents at a missing skill, and its own skill is in neither. Add after the sentence about `make generate-user-tier-skills`: "Also update the skill's name in `.agent/AGENT_ONBOARDING.md` and `.agent/knowledge/skill_workflows.md`, and commit those files too." (found by Gemini, Codex and the Claude reviewer) — `.claude/skills/unh-brand-guidelines/SKILL.md:35`
+- [x] (suggestion) The fork note now offers to delete the UNH folder, but not to update the two lists that name the skill, so a fork that deletes it has lists pointing agents at a missing skill, and its own skill is in neither. Add after the sentence about `make generate-user-tier-skills`: "Also update the skill's name in `.agent/AGENT_ONBOARDING.md` and `.agent/knowledge/skill_workflows.md`, and commit those files too." (found by Gemini, Codex and the Claude reviewer) — `.claude/skills/unh-brand-guidelines/SKILL.md:35`
 
 ### Judged, not raised
 - The note says to change only the limit in the `description`, and "the Center's" stays in the rest of that line (also raised by Codex). The limit decides when the skill is used, and the leftover words are on the line being edited.
