@@ -340,6 +340,8 @@ lists it among the open questions. Never start building.
   **Authored-By**: `$AGENT_NAME`
   **Model**: `$AGENT_MODEL`
   ```
+- **Wording.** Text written into a document, an issue or a comment follows
+  `$WS_ROOT/.agent/knowledge/writing_guide.md`.
 - **Drafts live in the documents from the first session.** The first time the user says
   something is decided, propose the target document and section. On the user's yes, put
   the draft into that document on the anchor issue's branch and commit it. Each later

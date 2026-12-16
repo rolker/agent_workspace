@@ -118,6 +118,8 @@ CCOM/JHC follows **AP Stylebook** with UNH-specific exceptions:
 
 ### Tone of Voice
 
+In projects where this skill applies, its style wins over the workspace writing guide.
+
 - **Professional and academic** -- formal without being stiff
 - **Research-forward** -- lead with capabilities and achievements, not promotional language
 - **Factual and accomplishment-oriented** -- demonstrate expertise through what has been done

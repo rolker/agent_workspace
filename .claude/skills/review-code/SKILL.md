@@ -342,6 +342,9 @@ behavior.
 
 Load governance context:
 - `$WS_ROOT/.agent/knowledge/principles_review_guide.md` — evaluation criteria
+- `$WS_ROOT/.agent/knowledge/writing_guide.md` — for text the change adds or
+  edits. Report a break only when it would mislead a reader or leaves out the
+  reason for something; put all of them in one suggestion, not a must-fix.
 - `docs/principles.md` — workspace principles
 - `docs/decisions/*.md` — ADRs (scan titles, read those triggered by this change)
 - Project-level governance (if applicable)

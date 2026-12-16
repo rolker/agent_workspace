@@ -47,6 +47,10 @@ Everything else in the header is free prose: usage, options, exit codes, the
 issues behind it. That is where the long description lives; the reference
 carries only the summary.
 
+Some scripts print part of their header as help text. That part follows the
+user rule in [`writing_guide.md`](writing_guide.md), and the rest of the header
+follows the developer rule.
+
 ```bash
 #!/usr/bin/env bash
 # .agent/scripts/example.sh

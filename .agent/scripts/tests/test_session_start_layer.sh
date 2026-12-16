@@ -41,7 +41,12 @@ for req in "$HOOK" "$AGENTS_MD"; do
 done
 command -v jq >/dev/null 2>&1 || { echo "FATAL: jq is required" >&2; exit 1; }
 
-SANDBOX="$(mktemp -d)"
+# The hook prints resolved paths, so resolve the sandbox path too (TMPDIR can
+# go through a symlink). mktemp is checked on its own line: `cd ""` succeeds
+# and stays put, so in one nested command a failed mktemp would leave SANDBOX
+# set to the current directory, which the trap deletes.
+SANDBOX="$(mktemp -d)" || { echo "FATAL: mktemp failed" >&2; exit 1; }
+SANDBOX="$(cd "$SANDBOX" && pwd -P)" || exit 1
 trap 'rm -rf "$SANDBOX"' EXIT
 
 # ------------------------------------------------------- heading drift ---
@@ -190,6 +195,17 @@ if [[ -n "$idiom_at" && -n "$rules_at" && "$idiom_at" -lt "$rules_at" ]]; then
     pass "the workspace-root idiom precedes the rendered workspace rules"
 else
     fail "the workspace-root idiom does not precede the workspace rules (idiom=$idiom_at rules=$rules_at)"
+fi
+
+# The rules name knowledge files as well as scripts by workspace-relative path,
+# and a project can have its own `.agent/` folder (the demo project does), so
+# the idiom must cover all of `.agent/` and say whose folder is meant.
+flat=$(tr '\n' ' ' <<< "$out")
+# shellcheck disable=SC2016  # literal backticks to find in the hook's output
+if [[ "$flat" == *'In the workspace rules below, every path written as `.agent/...`'*"relative to the WORKSPACE ROOT ($WSC)"*'even if the project has an `.agent/` folder of its own'* ]]; then
+    pass "the idiom covers every .agent/ path in the rules and names the workspace's folder"
+else
+    fail "the idiom does not cover every .agent/ path in the rules, or does not say whose .agent/ folder is meant"
 fi
 
 # The project's own agent guide is included verbatim when it exists.

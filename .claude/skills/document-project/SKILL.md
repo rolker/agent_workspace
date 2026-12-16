@@ -169,6 +169,8 @@ Run through the verification checklist:
 
 - `$WS_ROOT/.agent/knowledge/documentation_verification.md` — Verification workflow
   and command cookbook
+- `$WS_ROOT/.agent/knowledge/writing_guide.md` — Writing style, and the rules for
+  user documentation and developer documentation
 
 ## Guidelines
 

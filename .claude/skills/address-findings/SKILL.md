@@ -317,5 +317,7 @@ the fix round is small (`review-code` step 2).
   What you must never do is leave a finding *silently* untouched.
 - **Atomic commits** — one finding per commit where practical, so a
   re-review (and a revert) can reason about each fix independently.
+- **Wording** — code comments, documents and commit messages follow
+  `$WS_ROOT/.agent/knowledge/writing_guide.md`.
 - **Stay thin** — no re-classification, no self-review. The next
   `review-code` pass is the quality gate on this work.
