@@ -269,3 +269,13 @@ Read the second Plan Review (ec5499ea): all eight earlier findings resolved, not
 - Governance: ADR-0018 is followed (19 skills in `plugin.json`, the same 19 from `--list-skills`). The skill references the consequences map names are updated; the count of 25 skills in `docs/design.md` is still right. No principle concerns.
 - Plan: every planned file and text is in the diff, and nothing else is.
 - `test_plugin_manifest.sh` 12 passed, `test_skill_paths.sh` 322 passed, `test_design_anchors.sh` 82 passed. The script-test hook ran 80 suites: 79 passed, and `test_project_file.sh` failed, which the Implementation entry reports as failing on main too. The other pre-commit hooks passed on the changed files.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 09:38 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (both suggestions are small fixes to instructions a reader would follow literally)
+**After**: publish
+**Decision**: address
+
+Read the Local Review (Pre-Push) at 3950a82c: approved, no must-fix, two suggestions, S1 found by both outside reviewers. Following the fork note as written leaves two skills with the same name and a skill list naming a folder that was not committed, so it is fixed before the pull request is opened. Undoing this: revert one wording commit.
