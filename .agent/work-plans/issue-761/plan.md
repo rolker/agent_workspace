@@ -23,7 +23,7 @@ The repository is public and has no license file. The owner chose Apache-2.0 wit
 
 3. **Set `"license": "Apache-2.0"` in `.claude-plugin/plugin.json`** (SPDX id). The file is generated only for its `skills` key: `user_tier_install.sh --generate-plugin-manifest` (line 869) runs `jq '.skills = $s'`, which keeps other keys, so the field is a one-time hand edit and the generator does not change. `test_plugin_manifest.sh` forbids only the keys commands, agents, hooks, mcpServers, lspServers and outputStyles, so `license` passes; that suite runs `claude plugin validate` when the CLI exists. If validate rejects the field, drop this step and say so in the PR. `marketplace.json` gets nothing.
 4. **No `NOTICE` file.** Apache-2.0 does not require one and nothing needs attribution.
-5. **Run the checks** listed below, using `SKIP=validate-script-tests` for the commit and running the named suites by hand.
+5. **Run the checks** listed below, using `SKIP=validate-script-tests` for the commit and running the named suites by hand. The PR description also records the copied-material result (no third-party matches) with the limits given in the Issue Review.
 
 ## Files to Change
 
@@ -39,17 +39,17 @@ The license text comes from GitHub's license API and apache.org, not from any ot
 
 ## Serves
 
-README goal "A safeguard has to earn its cost" (minimal form: one file, one section, no headers), and the README goal that others can clone and set the workspace up (`docs/design.md#the-design`). A license is a repository fact, so no design section is touched.
+README goal line "A safeguard has to earn its cost" (under "Quality of the work"; minimal form: one file, one section, no headers), and the README goal "Easy to use" (`docs/design.md#the-design`): a stated license tells people who clone the workspace on what terms they can use it. A license is a repository fact, so no design section is touched.
 
 ## Design Picture
 
-No change to the design picture. `docs/design.md:339` mentions license headers only as an `audit-project` hygiene item. In the files read for this plan, `audit-project` has two license mentions: the per-component metadata question "Does it have a license?" (`SKILL.md:266`) and the hygiene row "License headers" (`SKILL.md:303`), which is always "open issue or queue". Neither checks for a root `LICENSE` file, so the new file creates no finding there. I did not run `audit-project`.
+No change to the design picture. `docs/design.md:339` mentions license headers only as an `audit-project` hygiene item. `audit-project/SKILL.md` has four license mentions: the hygiene checklist in its description (line 3), the per-component metadata question "Does it have a license?" (line 266), the hygiene row "License headers" (line 303), which is always "open issue or queue", and the License column of a component table (line 421). None checks for a root `LICENSE` file, so the new file creates no finding there. I did not run `audit-project`.
 
 ## Principles Self-Check
 
 | Principle | Consideration |
 |---|---|
-| A safeguard has to earn its cost | One file, one README section, one manifest field; no headers or NOTICE. |
+| Only what's needed | One file, one README section, one manifest field; no headers or NOTICE. |
 | Look for prior art before building | Standard text from GitHub's API and apache.org, compared byte for byte. |
 | Verify before claiming | Copied-material check done in the Issue Review with its method and limits; LICENSE verified by `diff` in the PR. |
 | A change includes its consequences | README, plugin manifest and `audit-project` wording checked (above). |
