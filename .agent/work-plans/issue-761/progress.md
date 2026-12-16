@@ -1,0 +1,160 @@
+---
+issue: 761
+---
+
+# Issue #761 — Add the Apache-2.0 license to agent_workspace
+
+## Issue Review
+**Status**: complete
+**When**: 2026-12-16 11:25 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+
+**Issue**: #761
+
+### Scope Assessment
+
+**Well-scoped?** Yes. Two files change (a new `LICENSE`, a license statement in `README.md`) and one check precedes them; one pull request.
+**Right repo?** Yes. The files sit at the root of `agent_workspace`.
+**Serves**: Workspace goals, the README goal that others can clone and set the workspace up (and "A safeguard has to earn its cost" for the minimal form) -- `docs/design.md#the-design`: no design section is touched, a license is a repository fact.
+**Design picture?** No change. `docs/design.md` mentions license headers only as an `audit-project` hygiene item (line 339); no design text needs updating.
+**Dependencies**: none identified. Decision settled by the owner 2026-12-16: Apache-2.0, line "Copyright 2026 Roland Arsenault and contributors".
+
+### Copied-material check (the issue's "What to check first")
+
+**Result: no copied material from any third-party project found. Every shared run is with `ros2_agent_workspace`, the owner's own earlier project. No notice beyond the standard Apache-2.0 text is required.**
+
+Method. Compared every tracked file of this worktree (657 listed, 314 text files read; `.agent/work-plans/` left out, the inspiration digests included) with the local copies in `.agent/scratchpad/inspiration/` (14 clones: agent-orchestrator, cc-harness-skills, ccswarm, claude-code, diffx, engram, gstack, harness, harness-starter-kit, overstory, project-codeguard, ros2_agent_workspace, superpowers, worktrunk). The clones were treated as data: read only, nothing run from them, Python run with `-I` from outside them. Lines were whitespace-normalised. Three tests:
+- shared runs: any 5 consecutive non-blank lines that also appear consecutively in another project's file (at least 4 of the 5 being non-trivial: 20 or more characters, containing letters, not a shebang, import, `set -`, or comment-only starter);
+- share: files with 8 or more distinct identical non-trivial lines making up over 30% of the file;
+- single long lines: any identical line of 60 or more characters, excluding `ros2_agent_workspace`.
+The digests were also searched for blockquotes or quoted strings over 150 characters.
+
+Results.
+- Shared runs with any project other than `ros2_agent_workspace`: **none**. Share test: **none** for any project.
+- Single long-line matches against the other 13 clones: 22, all comment dividers (`# -----...`, `# =====...`) in `review_viewer.py`, `session_start_project_layer.sh` and `Makefile` against gstack `bin/gstack-skill-start` and superpowers `scripts/sync-to-codex-plugin.sh`. Boilerplate, not matches.
+- Digests: no long verbatim quotes (no blockquote line or quoted string over 150 characters).
+- `ros2_agent_workspace` (the owner's own earlier project; its local copy has no `LICENSE` file, so there is no third-party license to comply with): 89 file pairs share runs, as expected of a fork. Our file:line ~ their file:line of the first run, with the number of shared 5-line windows:
+- `.agent/AGENT_ONBOARDING.md:93` ~ `.agent/AGENT_ONBOARDING.md:109` (1 shared 5-line windows)
+- `.agent/AI_IDENTITY_STRATEGY.md:1` ~ `.agent/AI_IDENTITY_STRATEGY.md:1` (40 shared 5-line windows)
+- `.agent/AI_RULES.md:1` ~ `.agent/AI_RULES.md:1` (3 shared 5-line windows)
+- `.agent/WORKFORCE_PROTOCOL.md:1` ~ `.agent/WORKFORCE_PROTOCOL.md:1` (11 shared 5-line windows)
+- `.agent/hooks/check-branch-updates.py:13` ~ `.agent/hooks/check-branch-updates.py:13` (10 shared 5-line windows)
+- `.agent/hooks/verify-issue-branch.py:15` ~ `.agent/hooks/verify-issue-branch.py:21` (8 shared 5-line windows)
+- `.agent/knowledge/principles_review_guide.md:1` ~ `.agent/knowledge/principles_review_guide.md:1` (7 shared 5-line windows)
+- `.agent/knowledge/review_depth_classification.md:23` ~ `.agent/knowledge/review_depth_classification.md:49` (5 shared 5-line windows)
+- `.agent/knowledge/vscode_setup.md:93` ~ `.agent/knowledge/vscode_setup.md:168` (11 shared 5-line windows)
+- `.agent/project_types/single_project/sync.py:42` ~ `.agent/scripts/sync_repos.py:102` (4 shared 5-line windows)
+- `.agent/scripts/_agy_review.sh:5` ~ `.agent/scripts/_agy_review.sh:5` (122 shared 5-line windows)
+- `.agent/scripts/_agy_review.sh:133` ~ `.agent/scripts/_cli_review.sh:144` (2 shared 5-line windows)
+- `.agent/scripts/_cli_review.sh:172` ~ `.agent/scripts/_agy_review.sh:107` (2 shared 5-line windows)
+- `.agent/scripts/_cli_review.sh:15` ~ `.agent/scripts/_cli_review.sh:12` (217 shared 5-line windows)
+- `.agent/scripts/_plan_approach.py:1` ~ `.agent/scripts/_plan_approach.py:1` (75 shared 5-line windows)
+- `.agent/scripts/_resolve_default_branch.sh:6` ~ `.agent/scripts/_resolve_default_branch.sh:5` (39 shared 5-line windows)
+- `.agent/scripts/_resolve_work_plans_dir.sh:6` ~ `.agent/scripts/_resolve_work_plans_dir.sh:5` (27 shared 5-line windows)
+- `.agent/scripts/_worktree_helpers.sh:1333` ~ `.agent/scripts/_worktree_helpers.sh:305` (13 shared 5-line windows)
+- `.agent/scripts/_worktree_helpers.sh:575` ~ `.agent/scripts/worktree_enter.sh:137` (4 shared 5-line windows)
+- `.agent/scripts/_worktree_helpers.sh:575` ~ `.agent/scripts/worktree_remove.sh:157` (4 shared 5-line windows)
+- `.agent/scripts/agent:96` ~ `.agent/scripts/agent:107` (1 shared 5-line windows)
+- `.agent/scripts/check_branch_updates.sh:108` ~ `.agent/scripts/check_branch_updates.sh:38` (40 shared 5-line windows)
+- `.agent/scripts/configure_git_identity.sh:35` ~ `.agent/scripts/configure_git_identity.sh:25` (6 shared 5-line windows)
+- `.agent/scripts/configure_git_identity.sh:35` ~ `.agent/scripts/set_git_identity_env.sh:29` (3 shared 5-line windows)
+- `.agent/scripts/cross_model_review.sh:3` ~ `.agent/scripts/cross_model_review.sh:3` (533 shared 5-line windows)
+- `.agent/scripts/dashboard.sh:12` ~ `.agent/scripts/dashboard.sh:12` (49 shared 5-line windows)
+- `.agent/scripts/detect_agent_identity.sh:9` ~ `.agent/scripts/detect_agent_identity.sh:10` (24 shared 5-line windows)
+- `.agent/scripts/detect_cli_env.sh:10` ~ `.agent/scripts/detect_cli_env.sh:9` (29 shared 5-line windows)
+- `.agent/scripts/discover_governance.sh:43` ~ `.agent/scripts/discover_governance.sh:24` (10 shared 5-line windows)
+- `.agent/scripts/fetch_pr_reviews.sh:11` ~ `.agent/scripts/fetch_pr_reviews.sh:6` (37 shared 5-line windows)
+- `.agent/scripts/framework_config.sh:16` ~ `.agent/scripts/framework_config.sh:6` (3 shared 5-line windows)
+- `.agent/scripts/generate_make_skills.sh:12` ~ `.agent/scripts/generate_make_skills.sh:12` (30 shared 5-line windows)
+- `.agent/scripts/gh_create_issue.sh:12` ~ `.agent/scripts/gh_create_issue.sh:9` (13 shared 5-line windows)
+- `.agent/scripts/gh_create_pr.sh:306` ~ `.agent/scripts/gh_create_issue.sh:221` (3 shared 5-line windows)
+- `.agent/scripts/lib/git_helpers.sh:13` ~ `.agent/scripts/lib/git_helpers.sh:10` (11 shared 5-line windows)
+- `.agent/scripts/lib/workspace.py:43` ~ `.agent/scripts/lib/workspace.py:51` (6 shared 5-line windows)
+- `.agent/scripts/lock.sh:14` ~ `.agent/scripts/lock.sh:4` (7 shared 5-line windows)
+- `.agent/scripts/pr_status.sh:101` ~ `.agent/scripts/pr_status.sh:156` (38 shared 5-line windows)
+- `.agent/scripts/progress_append.sh:9` ~ `.agent/scripts/progress_append.sh:6` (22 shared 5-line windows)
+- `.agent/scripts/progress_read.py:25` ~ `.agent/scripts/progress_read.py:21` (62 shared 5-line windows)
+- `.agent/scripts/revert_feature.sh:4` ~ `.agent/scripts/revert_feature.sh:4` (28 shared 5-line windows)
+- `.agent/scripts/set_git_identity_env.sh:52` ~ `.agent/scripts/configure_git_identity.sh:21` (5 shared 5-line windows)
+- `.agent/scripts/set_git_identity_env.sh:34` ~ `.agent/scripts/set_git_identity_env.sh:17` (38 shared 5-line windows)
+- `.agent/scripts/tests/test_cross_model_review.sh:31` ~ `.agent/scripts/tests/test_cross_model_review.sh:32` (1863 shared 5-line windows)
+- `.agent/scripts/tests/test_progress_append.sh:37` ~ `.agent/scripts/tests/test_progress_append.sh:25` (74 shared 5-line windows)
+- `.agent/scripts/tests/test_progress_read.py:32` ~ `.agent/scripts/tests/test_progress_read.py:18` (146 shared 5-line windows)
+- `.agent/scripts/tests/test_sync_gitbug.sh:25` ~ `.agent/scripts/tests/test_cross_model_review.sh:16` (4 shared 5-line windows)
+- `.agent/scripts/unlock.sh:4` ~ `.agent/scripts/unlock.sh:4` (2 shared 5-line windows)
+- `.agent/scripts/worktree_create.sh:1201` ~ `.agent/scripts/worktree_create.sh:784` (20 shared 5-line windows)
+- `.agent/scripts/worktree_enter.sh:509` ~ `.agent/scripts/worktree_enter.sh:203` (5 shared 5-line windows)
+- `.agent/scripts/worktree_enter.sh:513` ~ `.agent/scripts/worktree_remove.sh:238` (1 shared 5-line windows)
+- `.agent/scripts/worktree_list.sh:97` ~ `.agent/scripts/worktree_list.sh:74` (25 shared 5-line windows)
+- `.agent/scripts/worktree_remove.sh:459` ~ `.agent/scripts/worktree_remove.sh:242` (1 shared 5-line windows)
+- `.agent/templates/knowledge_update_issue.md:1` ~ `.agent/templates/knowledge_update_issue.md:1` (18 shared 5-line windows)
+- `.agent/templates/project_agents_guide.md:5` ~ `.agent/templates/project_agents_guide.md:25` (19 shared 5-line windows)
+- `.agent/templates/project_governance.md:1` ~ `.agent/templates/project_governance.md:1` (22 shared 5-line windows)
+- `.agent/templates/testing/launch_test_template.py:19` ~ `.agent/templates/testing/launch_test_template.py:19` (99 shared 5-line windows)
+- `.agent/templates/testing/pytest_template.py:48` ~ `.agent/templates/testing/pytest_template.py:48` (64 shared 5-line windows)
+- `.claude/skills/address-findings/SKILL.md:60` ~ `.claude/skills/address-findings/SKILL.md:28` (2 shared 5-line windows)
+- `.claude/skills/audit-project/SKILL.md:575` ~ `.claude/skills/audit-project/SKILL.md:471` (2 shared 5-line windows)
+- `.claude/skills/audit-workspace/SKILL.md:14` ~ `.claude/skills/audit-workspace/SKILL.md:14` (9 shared 5-line windows)
+- `.claude/skills/brainstorm/SKILL.md:121` ~ `.claude/skills/brainstorm/SKILL.md:42` (16 shared 5-line windows)
+- `.claude/skills/gather-project-knowledge/SKILL.md:6` ~ `.claude/skills/gather-project-knowledge/SKILL.md:6` (24 shared 5-line windows)
+- `.claude/skills/inspiration-tracker/SKILL.md:549` ~ `.claude/skills/inspiration-tracker/SKILL.md:152` (33 shared 5-line windows)
+- `.claude/skills/issue-triage/SKILL.md:56` ~ `.claude/skills/issue-triage/SKILL.md:164` (33 shared 5-line windows)
+- `.claude/skills/plan-task/SKILL.md:57` ~ `.claude/skills/plan-task/SKILL.md:21` (37 shared 5-line windows)
+- `.claude/skills/research/SKILL.md:24` ~ `.claude/skills/research/SKILL.md:17` (3 shared 5-line windows)
+- `.claude/skills/review-code/SKILL.md:347` ~ `.claude/skills/review-code/SKILL.md:417` (5 shared 5-line windows)
+- `.claude/skills/review-issue/SKILL.md:145` ~ `.claude/skills/review-issue/SKILL.md:93` (22 shared 5-line windows)
+- `.claude/skills/review-plan/SKILL.md:334` ~ `.claude/skills/review-plan/SKILL.md:126` (31 shared 5-line windows)
+- `.claude/skills/skill-importer/SKILL.md:14` ~ `.claude/skills/skill-importer/SKILL.md:14` (67 shared 5-line windows)
+- `.claude/skills/test-engineering/SKILL.md:250` ~ `.claude/skills/test-engineering/SKILL.md:192` (3 shared 5-line windows)
+- `.claude/skills/triage-reviews/SKILL.md:75` ~ `.claude/skills/triage-reviews/SKILL.md:30` (80 shared 5-line windows)
+- `.claude/skills/…-brand-guidelines/SKILL.md:48` ~ `.claude/skills/brand-guidelines/SKILL.md:23` (65 shared 5-line windows)
+- `.github/ISSUE_TEMPLATE/feature_track.md:40` ~ `.github/ISSUE_TEMPLATE/feature_track.md:40` (1 shared 5-line windows)
+- `.github/PULL_REQUEST_TEMPLATE.md:39` ~ `.github/PULL_REQUEST_TEMPLATE.md:20` (2 shared 5-line windows)
+- `.github/workflows/validate.yml:85` ~ `.github/workflows/validate.yml:27` (1 shared 5-line windows)
+- `.pre-commit-config.yaml:21` ~ `.pre-commit-config.yaml:14` (14 shared 5-line windows)
+- `AGENTS.md:36` ~ `AGENTS.md:21` (2 shared 5-line windows)
+- `docs/decisions/0001-adopt-architecture-decision-records.md:10` ~ `docs/decisions/0001-adopt-architecture-decision-records.md:10` (19 shared 5-line windows)
+- `docs/decisions/0002-worktree-isolation-over-branch-switching.md:15` ~ `docs/decisions/0002-worktree-isolation-over-branch-switching.md:18` (1 shared 5-line windows)
+- `docs/decisions/0004-enforcement-hierarchy-for-agent-compliance.md:7` ~ `docs/decisions/0004-enforcement-hierarchy-for-agent-compliance.md:10` (23 shared 5-line windows)
+- `docs/decisions/0005-layered-enforcement-strategy.md:7` ~ `docs/decisions/0005-layered-enforcement-strategy.md:7` (30 shared 5-line windows)
+- `docs/decisions/0006-adopt-agents-md-as-shared-instruction-file.md:7` ~ `docs/decisions/0006-adopt-agents-md-as-shared-instruction-file.md:8` (58 shared 5-line windows)
+- `docs/decisions/0007-retain-make-with-dependency-tracking.md:7` ~ `docs/decisions/0007-retain-make-with-dependency-tracking.md:7` (38 shared 5-line windows)
+- `docs/decisions/0008-permit-cross-reference-addendums-in-adrs.md:5` ~ `docs/decisions/0012-permit-cross-reference-addendums-in-adrs.md:5` (33 shared 5-line windows)
+- `docs/decisions/0009-python-package-management-policy.md:7` ~ `docs/decisions/0009-python-package-management-policy.md:7` (31 shared 5-line windows)
+- `docs/decisions/0013-progress-md-entry-type-vocabulary.md:58` ~ `docs/decisions/0013-progress-md-entry-type-vocabulary.md:47` (29 shared 5-line windows)
+- `docs/decisions/0025-backport-entry-type.md:42` ~ `docs/decisions/0013-progress-md-entry-type-vocabulary.md:47` (3 shared 5-line windows)
+
+Limits. Only exact line matches after whitespace normalisation: reworded or reordered copies, a translated or renamed-identifier copy, and copied ideas without copied text are not seen. Binary and image files, and files over 2 MB, were not compared. The clones are their current state, so material that existed only in an earlier version of a followed project is not seen. Only the followed projects with a local copy were compared; a source copied from anywhere else is not covered (a text search on 2026-12-16 found no other named source).
+
+Not checked (digests exist, no local copy, not in the registry): `gastown` and `microsoft-skills`. Every source in `.agent/knowledge/inspiration_registry.yml` (nine repositories) has a local copy and was checked. Five local clones (agent-orchestrator, cc-harness-skills, diffx, harness-starter-kit, overstory) are not in the registry but were compared anyway.
+
+### Principle Alignment
+
+| Principle | Status | Notes |
+|---|---|---|
+| Only what's needed | OK | LICENSE plus a short README statement; no per-file headers asked for. |
+| Look for prior art before building | OK | Standard Apache-2.0 text, unmodified, from the canonical source. |
+| Verify before claiming | OK | Copied-material check done above with method and limits stated. |
+| A change includes its consequences | Watch | `audit-project` checks "license headers" (`docs/design.md:339`). With a LICENSE added, that check may start reporting every file; decide whether it applies to this repository (see Recommendations). |
+
+### ADR Applicability
+
+| ADR | Triggered | Notes |
+|---|---|---|
+| none | No | Adding a license is neither a decision recorded in an ADR nor in conflict with one. |
+
+### Consequences
+
+- `README.md` gets the statement; no other document links to a license today (searched `docs/`, `README.md`, `AGENTS.md`).
+- Contributors: Apache-2.0 section 5 covers contributions submitted to the project, so no separate contributor agreement is needed.
+
+### Recommendations
+
+- Add `LICENSE` with the unmodified Apache-2.0 text, verified against the canonical text, and a README line with the license name, a link to `LICENSE` and "Copyright 2026 Roland Arsenault and contributors".
+- Do not add per-file headers in this pull request. Check what `audit-project`'s license-header item expects and, if it would flag every file, open a separate issue rather than widen this one.
+- Record the copied-material result (no third-party matches) in the pull request description.
+
+### Actions
+- [ ] Add `LICENSE` with the unmodified Apache-2.0 text, verified against the canonical text, and a README line with the license name, a link to `LICENSE` and "Copyright 2026 Roland Arsenault and contributors".
+- [ ] Do not add per-file headers in this pull request. Check what `audit-project`'s license-header item expects and, if it would flag every file, open a separate issue rather than widen this one.
+- [ ] Record the copied-material result (no third-party matches) in the pull request description.
