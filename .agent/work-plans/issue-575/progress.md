@@ -461,3 +461,24 @@ The pull request still has no reviews, comments or checks. All three suggestions
 **Decision**: address
 
 Read the Integrated Review at 47413641: three open suggestions from the cold read, all judged real and low. All three are fixed before the merge question, and the test's list also gains `design-discussion`, which was missing from it before this pull request. Undoing this: revert the fix commits.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-16 09:49 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent adc758b61971dac03, resume 2 of 3)
+
+**PR**: #763 at `f5369c86`
+**Addressed**: Integrated Review at `445d0839` (2026-12-16 09:47 -05:00)
+**Commits**: d674d6cb, f5369c86
+
+### Actions
+- [x] The list of parts to replace names the page title — `.claude/skills/unh-brand-guidelines/SKILL.md:33`
+- [x] The note says, before the first step, to work in your own copy (fork) of the workspace repository — `.claude/skills/unh-brand-guidelines/SKILL.md:24`
+- [x] The suite checks that `unh-brand-guidelines` declares `session_scope: both` when its folder exists, and `design-discussion`, which does declare it, is in the fixed list — `.agent/scripts/tests/test_skill_paths.sh:169`
+
+### Checks
+- The new check, tried on the skill file and then restored (same checksum): with the `session_scope: both` line removed, the suite gives 322 passed, 1 failed, "unh-brand-guidelines should declare session_scope: both (got 'workspace')". With the folder moved away, 322 passed, 0 failed.
+- `test_skill_paths.sh`: 324 passed, 0 failed
+- `test_plugin_manifest.sh`: 12 passed, 0 failed
+- Pre-commit hooks passed on both commits, with `validate-script-tests` skipped as the hook rule says. No full pre-commit pass and no other suite was run.
