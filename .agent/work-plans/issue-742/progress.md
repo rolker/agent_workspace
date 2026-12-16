@@ -108,3 +108,63 @@ Read the Issue Review at 751755a0. All its actions go into the plan. Host decisi
 **Plan**: `.agent/work-plans/issue-742/plan.md` at `4b494a5b`
 
 One pull request: the guide `.agent/knowledge/writing_guide.md` (full text in the plan), AGENTS.md line 72 replaced by a pointer, one paragraph in `script_header_convention.md`, one-line pointers in nine skills, a consequences-map row, an index line. No wording check is added; reviewers apply the guide.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-16 11:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #742 — A user's writing-style preference that applies in every project and agent
+**Plan**: `.agent/work-plans/issue-742/plan.md` at `4b494a5b`
+**Branch**: `feature/issue-742`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One pull request, short text edits. The count is 15 files, not 14 (6 plus 9 skills). |
+| Issue alignment | Needs work | The user and developer documentation wording and the before/after example match the owner's text exactly (compared by script). Every decided point is present, but three changed in meaning and a few things were added (findings 1, 3, 4). **Serves**: the plan names "Trust, control and information" and "Easy to use", `docs/design.md#the-design`; see finding 9. |
+| File targeting | Needs work | The named files exist. Three of the four reviewer pointers are not needed (finding 6). |
+| Consequences | Good | Index line, consequences row and number-label row are covered. No test pins the replaced `AGENTS.md` line or the design-discussion sentence. |
+| Principle alignment | Good | No hook or test for wording, and the plan says so. |
+| ADR compliance | Good | None triggered. The one-line `AGENTS.md` change is approved, and the owner sees the line before the merge. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Issue alignment] The decided "Opening" point changed meaning.** The owner decided that an issue, pull request or report starts with what the work is. The guide lets it start with "the answer or the action, or with what the work is". The plan also cites an opening point in the guide's "Issues, pull requests and reports" section, which has none. Split it. Last "Plain prose" bullet: "Start a reply with the answer or the action, and give the reasoning after it." New first bullet in "Issues, pull requests and reports": "An issue, a pull request or a report starts with what the work is, for a reader who has no context."
+2. **[Consequences] The `AGENTS.md` line stops giving the instruction it replaces.** An agent that reads only `AGENTS.md` sees a remark in parentheses about what another file includes. One line can hold both: "- Lead with the answer or action, not the reasoning; write documents, comments, issues, PRs, commits and replies by `.agent/knowledge/writing_guide.md`".
+3. **[Issue alignment] Two more points drifted from the decision.**
+   - General code built around one case: "not as the purpose" was dropped. Restore it: "the documentation presents that case as an example, not as the purpose."
+   - Numbers: "each time it is mentioned" is stricter than the decision and comes from the host's rule for talking to the owner. Use "Each issue or pull request number comes with a few words saying what it is."
+4. **[Issue alignment] Text the owner did not decide.** Remove it, or show it to him:
+   - "Plain prose": the sentence on bold IDs (**Q1**, **Q2**) and scrolling output. It is his personal preference for terminal lists, and it already lives in `host_standing_rules.md`.
+   - "User and developer documentation": the paragraph on review records, progress entries, plans and decision records. The approved developer wording already allows citations.
+   - "Code and comments": "The aim is clearer code with useful comments, not more comments." The decision says "The aim is not more comments overall."
+   - Images: "Crop it, then place it at its true aspect" reads as an instruction to crop every image. Keep only the decided sentence.
+   - "Which rules apply": "A project session that has no workspace instructions does not see this guide." Nobody who can read the sentence needs it.
+5. **[Issue alignment] Three sentences would misdirect an agent in an ordinary case.**
+   - "How to write ... in this workspace": `AGENTS.md` defines "workspace" as this repository, so an agent in a project would think the guide does not apply. Use "in the workspace and in the projects worked on from it".
+   - "This guide applies to new and existing text" omits that updating existing text is separate work, so an agent may rewrite a whole file it touches. Add: "Updating existing text is separate work: a change does not have to rewrite text it does not otherwise touch."
+   - "A program or a file does not say or know anything" forbids ordinary phrases such as "the plan says", and the guide itself has a slogan that "does not say what the section covers". The issue's complaint is that the phrasing hides which program does the work. Use: "Do not write that a program or a file 'says' or 'knows' something when that hides which program does the work."
+6. **[File targeting] The reviewer pointers would add review rounds over wording.** `review-code` returns `changes-requested` for any surviving finding, suggestions included, and that sends the work through another fix and review round (`host_standing_rules.md`, review-depth row). "The same weight as other doc issues" sets no limit. `review-plan`, `review-issue` and `triage-reviews` already load `principles_review_guide.md`, which gets the new row, and their pointer would have them judge the wording of plans, of the owner's own issues and of review comments. Keep the pointer in `review-code` only: "`$WS_ROOT/.agent/knowledge/writing_guide.md` — for text the change adds or edits. Report a break only when it would mislead a reader or leaves out the reason for something; put all of them in one suggestion, not a must-fix." Use the same limit in the consequences-map row.
+7. **[Issue alignment] The script-header paragraph goes past the decision.** The owner's rule covers the part of the header printed as help text. The plan adds the `# Summary:` line, which goes to the script reference; the help printers checked mostly start at `# Usage:` or skip it. As written it would make 10 of the 84 shell summaries wrong, and the convention's own example ("... (issue 123)"). Use: "Some scripts print part of their header as help text. That part follows the user rule in [`writing_guide.md`](writing_guide.md), and the rest of the header follows the developer rule."
+8. **[File targeting] The design-discussion edit weakens a rule and misses the skill's main use of the guide.** "Never use an issue or PR number as a name" is stricter than the guide's number rule and has its own reason, and the replacement ("applies to everything else") is unclear. Leave that sentence. Put the pointer in step 7, "Record", where the skill writes design text, which is where this issue's problem arose: "Text written into a document, an issue or a comment follows `$WS_ROOT/.agent/knowledge/writing_guide.md`."
+9. **[Principle alignment] Small corrections to the plan's own references.** "A safeguard has to earn its cost" is a line of the README goals, not a principle. The goal closest to this work is "Quality of the work" ("Documentation, code and designs are concise and distilled, so a newcomer can grasp them"). `docs/design.md#the-design` is the section list; the matching section is `docs/design.md#instruction-layers`, which covers `AGENTS.md` pointers and knowledge files.
+
+### Summary
+
+The approach, placement and size are right. The guide's text needs the edits in findings 1 and 3 to 5 before it is written, because it is the product and some of it no longer says what the owner decided. All the edits are exact replacements, so they can be applied without a second plan review.
+
+### Recommended Actions
+
+- [ ] Split the "Opening" point as decided, and add it to "Issues, pull requests and reports" (finding 1).
+- [ ] Keep "Lead with the answer or action, not the reasoning" in the replaced `AGENTS.md` line (finding 2).
+- [ ] Restore the decided wording for the one-case point and the numbers point (finding 3).
+- [ ] Remove the five additions the owner did not decide, or show them to him (finding 4).
+- [ ] Reword the scope, existing-text and "says or knows" sentences (finding 5).
+- [ ] Keep the reviewer pointer in `review-code` only, with a limit on what is reported, and use that limit in the consequences-map row (finding 6).
+- [ ] Limit the script-header paragraph to help text (finding 7).
+- [ ] Leave the design-discussion sentence on numbers and put the pointer in step 7 (finding 8).
+- [ ] Correct the goal, design section, principle label and file count (finding 9).
