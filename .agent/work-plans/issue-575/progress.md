@@ -155,3 +155,54 @@ Host decisions, open to his veto:
 **Plan**: `.agent/work-plans/issue-575/plan.md` at `bc3a891e`
 
 Revised for the owner's answer: the skill ships to project sessions (`session_scope: both`, regenerated `plugin.json`), and findings 2 to 8 of the Plan Review are applied (fork_parity Note only, section references, guidance and license wording, Overview, opening line, description trigger, logo bullet, replacement checks, fork note ending). Onboarding questions and a per-project brand setting are separate work.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-16 09:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #575 — Rename the brand skill to unh-brand-guidelines and keep it as an example for forks
+**Plan**: `.agent/work-plans/issue-575/plan.md` at `bc3a891e`
+**Branch**: `feature/issue-575`
+**Serves**: Light touch on projects and Easy to use, under `docs/design.md#sessions-and-roots`
+
+Second review, limited to the eight findings of the first (plan at `3391fed0`) and to problems the revision could have introduced. All eight are resolved, and nothing new was found.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One skill, its references and the regenerated skill list; one small PR. |
+| Issue alignment | Good | Covers every item of the issue as it now reads, and the owner's answers of 2026-12-16. Onboarding is left to separate work. |
+| File targeting | Good | The fork's path in `docs/fork_parity.md` stays; `plugin.json` is listed. |
+| Consequences | Good | The planned checks now cover delivery and the rename. |
+| Principle alignment | Good | The delivery statement is now true and is checked. |
+| ADR compliance | Good | ADR-0018 decision 2: ships by `session_scope`, with a regenerated manifest. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Earlier findings
+
+| Finding | Result |
+|---|---|
+| 1. Delivery to project sessions | Resolved: `session_scope: both`, regenerated `plugin.json`, Context corrected |
+| 2. `fork_parity.md` row 28 | Resolved: the glob stays, the Note gives the new name |
+| 3. Fork note's section reference and list | Resolved |
+| 4. Who chose the guidance | Resolved: names the owner of the agent_workspace repository, and says it is not the Center's policy |
+| 5. License wording | Resolved: says the choice is open and to ask |
+| 6. Overview, opening line, description, logo bullet | Resolved |
+| 7. Checks | Resolved |
+| 8. Fork note's last paragraph | Resolved, with the text for option A |
+
+### Verification
+
+The skill edits, the rename and the regenerated skill list were applied to a scratch copy of the branch, using the plan's own text:
+
+- The front matter parses as YAML, and `user_tier_install.sh --list-skills` prints `unh-brand-guidelines`.
+- `test_plugin_manifest.sh`: 12 passed, 0 failed. `test_skill_paths.sh`: 322 passed, 0 failed. `test_user_tier_install.sh`: 358 passed, 0 failed.
+- With the two references renamed as well, a search for the old name outside work plans finds only ADR-0018 line 43, the `fork_parity.md` row and the `acme-brand-guidelines` example, as the plan expects.
+- Pre-commit was not run on the scratch copy; the plan has it as a step.
+
+### Summary
+
+Ready for implementation. No actions.
