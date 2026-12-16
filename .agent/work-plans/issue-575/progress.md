@@ -391,3 +391,13 @@ The round 2 suggestion is fixed in `cd2138d8`: step 4 of the fork note names bot
 ### Checks
 - The make target, the manifest generation and both list files were read and match the steps. The steps were not followed in a scratch copy this round.
 - `test_plugin_manifest.sh` 12 passed, `test_skill_paths.sh` 322 passed. Pre-commit on the changed files passed with `validate-script-tests` skipped. The full suite was not run.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 09:44 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the third review is approved with no findings)
+**After**: publish
+**Decision**: publish
+
+Read the third Local Review (Pre-Push) at 14ad65b4: approved, nothing open.
