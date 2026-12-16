@@ -1233,3 +1233,23 @@ Cross-model and specialist sub-reviews: skipped (host scope for this round). `gi
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-16 17:14 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a2db346908b576eeb, resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #769 at `3b6bd5e`
+**Sources**: 2 (Local Review @ `1ea48eb` (covers 3b6bd5e via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No pull-request reviews, inline comments or conversation comments on the head, and no check-run on it. The one open finding from the last triage (the rewrap of line 707 of the design-discussion skill) was fixed in `96ac4eb`, and the Local Review at `1ea48eb` approved it with no findings. I checked that fix at the head: the paragraph's prose lines are 73 to 88 characters. The only change since `1ea48eb` is this issue's progress.md. The sources lookup lists the round 4 pre-push entry at `fccf7a4` as stale; its one finding is the one that was fixed and ticked.
+
+### Findings
+None open.
+
+### False positives
+None.
