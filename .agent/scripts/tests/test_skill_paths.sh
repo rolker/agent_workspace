@@ -833,8 +833,8 @@ if [[ -f "$DD" ]]; then
         'each of these calls adds `-R github.com/<owner/repo>`' \
         '"$WS_ROOT/.agent/scripts/gh_create_pr.sh" --draft -R github.com/<owner/repo> --base <base>' \
         "source it in the anchor repository's checkout (Step 0) instead"
-    has "$DD" "design-discussion carve: carving across two repositories is not supported yet" \
-        'Carving across two repositories is not supported yet'
+    has "$DD" "design-discussion carve: a carve at a root that is not a git repository is not supported yet" \
+        'A carve at a root that is not a git repository is not supported yet'
     has "$DD" "design-discussion step 0: a home_repo line that is not resolved stops for every reason" \
         'show the reason as printed and stop before any tracked write, whatever the reason'
     has "$DD" "design-discussion step 0: the anchor checkout is the top of its own repository under the root, so a nested root never anchors on the enclosing repository" \

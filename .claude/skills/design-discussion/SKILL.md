@@ -76,7 +76,11 @@ session.
 - **Use.**
   - **Revise**: the level has goals, design and roadmap; challenge and revise them.
   - **Carve**: split a sub-component or a new feature off as a part, with its own goals,
-    design and roadmap, as a sub-design of the parent (the Carve section below).
+    design and roadmap, as a sub-design of the parent (the Carve section below). A
+    carve at a root that is not a git repository is not supported yet: the parent
+    roadmap's pointer cells are relative to the project root, and the Carve landing
+    check reads one repository's worktree, so it cannot follow them from inside a
+    package repository. Say so, and record the carve as open on the anchor issue.
   - **Create** (a level with none of the three) is not available yet; it comes in
     Part 2. Say so. The conversation still runs, and what it produces is recorded on the
     anchor issue (Step 7, "No document").
@@ -549,12 +553,7 @@ first and made on the user's yes to it (Step 7's rule), the identity set first (
    sub-roadmap file must sit inside it. Confirm both. Both cells are relative to the
    parent roadmap's root (for a parent that is itself a part, the parent's own `Root`).
    The part's directory must be in the parent's git repository, not a nested repository
-   or submodule. Carving across two repositories is not supported yet. At a root that
-   is not a git repository, a part in a package repository other than the home
-   repository, carved from the project-wide level, would put its files in the package
-   repository and the parent's edits in the home repository, in two worktrees. The
-   landing check below reads one worktree and cannot follow a pointer from one
-   repository into another. Say so, and record the carve as open on the anchor issue.
+   or submodule.
 2. **The part's files.**
    - `design.md`: a goals section (no reader looks for a part's goals anywhere else),
      each goal naming the root goal it serves (ADR-0022 decision 7); then the part's
@@ -571,10 +570,8 @@ first and made on the user's yes to it (Step 7's rule), the identity set first (
    names, and the `design.md` beside it, whether git tracks them or not. Then run the checks against
    the worktree the drafts were committed in (`$WT`), never against the root
    `sitrep_root.sh` reports: that is the main checkout, which does not hold the drafts,
-   so the checks there pass without having read them. For an anchor in a package
-   repository, the drafts' worktree is `<drafts>` and each path is taken under it as
-   Step 0 says. Paths in `<…>` are relative to the root, as the parent roadmap's
-   pointer row writes them:
+   so the checks there pass without having read them. Paths in `<…>` are relative to
+   the root, as the parent roadmap's pointer row writes them:
 
    ```bash
    WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"
