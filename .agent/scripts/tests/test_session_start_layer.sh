@@ -41,7 +41,12 @@ for req in "$HOOK" "$AGENTS_MD"; do
 done
 command -v jq >/dev/null 2>&1 || { echo "FATAL: jq is required" >&2; exit 1; }
 
-SANDBOX="$(mktemp -d)"
+# The hook prints resolved paths, so resolve the sandbox path too (TMPDIR can
+# go through a symlink). mktemp is checked on its own line: `cd ""` succeeds
+# and stays put, so in one nested command a failed mktemp would leave SANDBOX
+# set to the current directory, which the trap deletes.
+SANDBOX="$(mktemp -d)" || { echo "FATAL: mktemp failed" >&2; exit 1; }
+SANDBOX="$(cd "$SANDBOX" && pwd -P)" || exit 1
 trap 'rm -rf "$SANDBOX"' EXIT
 
 # ------------------------------------------------------- heading drift ---

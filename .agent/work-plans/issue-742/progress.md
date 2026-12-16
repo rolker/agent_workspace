@@ -290,7 +290,7 @@ Outside reviewers: Gemini ran (no findings); Codex ran (3 findings: the two belo
 Dropped: Codex noted that the new check would still pass if the hook lost the `.claude/hooks/...` half of its sentence or the Communication Standards section. No text is wrong today, so it is below the bar for this review.
 
 ### Findings
-- [ ] (suggestion) The new check fails when `TMPDIR` goes through a symlink, because the hook prints the resolved path. Reproduced: 4 failures there, 3 of them already in this suite on main. Resolving the sandbox path once, `SANDBOX="$(cd "$(mktemp -d)" && pwd -P)"`, makes all 75 pass (Codex) — `.agent/scripts/tests/test_session_start_layer.sh:44`
+- [x] (suggestion) The new check fails when `TMPDIR` goes through a symlink, because the hook prints the resolved path. Reproduced: 4 failures there, 3 of them already in this suite on main. Resolving the sandbox path once, `SANDBOX="$(cd "$(mktemp -d)" && pwd -P)"`, makes all 75 pass (Codex) — `.agent/scripts/tests/test_session_start_layer.sh:44`
 - [ ] (suggestion) The guide says `review-code` reads new or edited text against it, but a Light review (under 50 lines, at most 3 files, no governance file) runs static analysis only and never loads the guide. Write "In a Standard or Deep review, the `review-code` skill reads the new or edited text against it" (Codex) — `.agent/knowledge/writing_guide.md:9`
 
 ## Checkpoint
