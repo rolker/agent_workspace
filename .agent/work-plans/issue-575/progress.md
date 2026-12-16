@@ -365,3 +365,29 @@ The two files are named by their place in the workspace's `.agent` folder, not a
 - `test_skill_paths.sh`: 322 passed, 0 failed
 - `test_plugin_manifest.sh`: 12 passed, 0 failed
 - Pre-commit hooks passed on the commit, with `validate-script-tests` skipped as the hook rule says. No full pre-commit pass and no other suite was run. The steps were not followed in a scratch copy this time.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-16 09:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent abda6c48746e6e537, resume 2 of 3)
+**Verdict**: approved
+
+**Branch**: feature/issue-575 at `94e1b947`
+**Base**: main
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+The round 2 suggestion is fixed in `cd2138d8`: step 4 of the fork note names both lists that carry the skill's name. The five steps are correct in order: the copy is named and the UNH folder is deleted before the skill list is regenerated, and the commit comes last and covers every file the steps change.
+
+### Findings
+- [ ] No issues found. LGTM.
+
+### Reviewers
+- Gemini and Codex: skipped (round-3 convergence check, per handoff).
+- Claude, fresh context: ran on the steps only; no findings.
+
+### Checks
+- The make target, the manifest generation and both list files were read and match the steps. The steps were not followed in a scratch copy this round.
+- `test_plugin_manifest.sh` 12 passed, `test_skill_paths.sh` 322 passed. Pre-commit on the changed files passed with `validate-script-tests` skipped. The full suite was not run.
