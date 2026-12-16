@@ -500,3 +500,15 @@ fetch_pr_reviews.sh --pr 768 found no reviews, no comments and no check-runs, an
 None open.
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 16:20 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+The host asked, after the decision summary for pull request 768: "Should I merge pull request 768 into main, and should I post that comment on issue 370?" The owner answered: "Yes".
+
+Reviews re-fetched before the merge: 0 reviews, 0 comments, 0 check-runs on the pull request.
