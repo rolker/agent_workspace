@@ -17,8 +17,8 @@ session_scope: both
 > first; at that point the skill is revised or removed, not left as a trial. A rule
 > marked *untested*
 > came from no observed failure and is here for the trial to test. A rule with a *Why*
-> came from a failure seen in a real session (the dated comments on #370); it can go when
-> its reason does.
+> came from a real session, from a failure or from what worked there (the dated comments
+> on #370); it can go when its reason does.
 
 ## Usage
 
