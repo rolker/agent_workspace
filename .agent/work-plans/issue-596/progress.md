@@ -481,3 +481,22 @@ A tool-route layer named `<x>_ws` is now read as `<x>_ws`, so the case the triag
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-16 14:23 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a32705086b2c19a2e, resume 2 of 3)
+**Reviews-read**: none
+
+**PR**: #768 at `02d90ffd4`
+**Sources**: 1 (Local Review @ `7c546b0ff` (covers 02d90ffd4 via bookkeeping), the convergence check on the fix, approved)
+**Cross-source confirmations**: 0
+**CI**: none
+
+fetch_pr_reviews.sh --pr 768 found no reviews, no comments and no check-runs, and printed no fetch warning. At the head, review_progress.sh sources found no open local findings and no candidates. It dropped the Local Review at `0775801ee` as stale, because the fix commit changed test_skill_paths.sh. That review's one open suggestion (the `_ws` strip) is closed: SKILL.md 213-217 now drops `_ws` only for a layer folder under `layers/main/`, which matches `_rc_layer_dir` (ros2_colcon adapter.sh 408-421). I read both. The diff 7c546b0ff..02d90ffd4 touches only this issue's progress.md. The pushurl suggestion stays deferred to the owner with the merge question. Re-run at the head: `bash .agent/scripts/tests/test_skill_paths.sh`: 346 passed, 0 failed.
+
+### Findings
+None open.
+
+### False positives
