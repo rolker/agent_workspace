@@ -823,7 +823,7 @@ if [[ -f "$DD" ]]; then
     has "$DD" "design-discussion step 0: the anchor's package worktree route, its layer asked, --base when needed" \
         '/start-task --issue <owner/repo#N> --type project --project <project> --layer <layer> --package-repos <repo>' \
         'Ask the user for the repository'"'"'s layer, offering as the suggestion the layer folder' \
-        'with `--base <branch>` naming the branch the drafts'"'"' branch starts from'
+        'Add `--base <branch>` naming the branch the drafts'"'"' branch starts from in two cases'
     has "$DD" "design-discussion: the level's own session bullet covers a root that is not a repository" \
         'At a root that is a repository of its own, `gh`, `sitrep_root.sh` and the worktree route all act on the session'"'"'s root'
     has "$DD" "design-discussion step 1: a package anchor is read with -R and re-entered without --layer" \
@@ -848,6 +848,10 @@ if [[ -f "$DD" ]]; then
         '"$WS_ROOT/.agent/scripts/adapter" --from "$PWD" --project <project> session_distro' \
         'a discussion of one distro'"'"'s level is held in a session started in that distro'"'"'s folder' \
         'run the check that line prints, from the workspace checkout (`cd "$WS_ROOT"` first'
+    has "$DD" "design-discussion step 0: the layer (_unnamed included) and the pin are checked before the anchor issue is offered" \
+        'the repository is in the unnamed layer, written `_unnamed`' \
+        '"$WS_ROOT/.agent/scripts/adapter" --project <project> repo_pin <repo> --layer <layer>' \
+        'all of them come before the anchor issue is offered, so a refusal stops before any tracked write'
     if tr '\n' ' ' < "$DD" | tr -s ' ' | grep -qF 'git -C <checkout> remote get-url origin'; then
         fail "design-discussion still takes <owner/repo> from the origin URL"
     else

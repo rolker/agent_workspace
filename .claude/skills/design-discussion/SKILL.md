@@ -200,17 +200,25 @@ session.
     Show `<owner/repo>` to the user before the issues test above.
   - Ask the user for the repository's layer, offering as the suggestion the layer folder
     of the checkout's path: the folder that holds its `src/` folder, without a trailing
-    `_ws`. Ask rather than work it out, because the folder layout differs by how the root
-    was set up.
+    `_ws`. When that folder is the root itself or a distro's folder, the repository is
+    in the unnamed layer, written `_unnamed`. Ask rather than work it out, because the
+    folder layout differs by how the root was set up.
+  - Check the layer and the pin, `"$WS_ROOT/.agent/scripts/adapter" --project <project>
+    repo_pin <repo> --layer <layer>`, `<repo>` being the checkout's last folder. It
+    refuses a layer the project does not define and a repository that layer does not
+    pin: show the refusal, ask again or stop before any tracked write. It prints
+    `<ref>` and its kind, separated by a tab. A `branch` is where the drafts' branch
+    starts. A `tag`, `commit` or `unknown` is no branch, and the worktree route refuses
+    it unless `--base` names a branch: ask the user which branch the drafts start from,
+    and stop before any tracked write when none is named.
   - The drafts' worktree is a package worktree of that one repository:
     `/start-task --issue <owner/repo#N> --type project --project <project> --layer
-    <layer> --package-repos <repo>`, with `--base <branch>` naming the branch the
-    drafts' branch starts from when that branch already exists (a discussion resumed
-    after its worktree was removed) or when the project's pin of the repository is not
-    a branch: without `--base` the route starts the branch from the pin and refuses a
-    pin that is no branch. Only a project type with layers has this route; another
-    type refuses `--layer`. When the route refuses, show the refusal and stop before
-    any tracked write.
+    <layer> --package-repos <repo>`. Add `--base <branch>` naming the branch the
+    drafts' branch starts from in two cases: that branch already exists (a discussion
+    resumed after its worktree was removed), or the pin is no branch (above). Only a
+    project type with layers has this route; another type refuses `--layer`. A refusal
+    here comes after the anchor issue was opened: show it, and stop before any other
+    tracked write.
   - The Documents lookup below is unchanged: it reads the project's settings, whose
     paths are relative to the root.
 - **Documents.** Find the level's documents where every reader finds them. Where one is
