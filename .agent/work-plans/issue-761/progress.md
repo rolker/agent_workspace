@@ -393,3 +393,13 @@ The Codex cold read approved the change with no findings, as the pre-push review
 
 ### Findings
 None open.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 12:21 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+"yes to Q12 and Q13" (Q12: merge pull request 765, which puts agent_workspace under Apache-2.0)
