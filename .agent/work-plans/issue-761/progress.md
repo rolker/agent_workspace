@@ -309,3 +309,29 @@ Checks:
 Skipped: the `validate-script-tests` hook, per the hook rule; the other suites were not run. No script changed.
 
 Still to do at publish: the pull request description carries the LICENSE comparison and the copied-material result with the limits given in the Issue Review.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-16 11:25 -05:00
+**By**: claude-code (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-761 at `8897409b`
+**Base**: origin/main
+**Depth**: Deep (reason: 598 changed lines, over the 200-line threshold; 208 of them outside the work-plan records)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 1 | **Ship**: recommended — no must-fix findings
+
+### Findings
+- [ ] No issues found. LGTM.
+
+### Checks
+
+- LICENSE: fetched https://www.apache.org/licenses/LICENSE-2.0.txt again. The only difference is the leading blank line of the apache.org copy; `diff <(tail -n +2 apache.txt) LICENSE` prints nothing.
+- README: the statement matches `LICENSE` and the manifest, and the relative link resolves to the file at the root.
+- `claude plugin validate .` passes with warnings, none about `license`. `test_plugin_manifest.sh`: 12 passed. `test_design_anchors.sh`: 82 passed.
+- `pre-commit` on the three changed files passes with `validate-script-tests` skipped. The full script-test suite was not run.
+- Plan adherence: the three files match the plan. No ADR is triggered.
+- Claude adversarial pass: ran, no findings.
+- Gemini: ran, no findings; it saw only the diff and the plan's Approach section.
+- Codex: ran, no findings; its read-only sandbox stopped it from running `claude plugin validate`, which passes here.
