@@ -1,21 +1,21 @@
 ---
 name: design-discussion
-description: A two-way conversation that works out the goals, design and roadmap of one level (the workspace, a project, or a part of either). Revises a level that has them, or carves a part out as a sub-design of its parent. Finds blind spots on both sides, and saves every decision, open question and reason in tracked documents and the discussion's issue, so later sessions resume from them. Never implements.
+description: A two-way conversation that works out the goals, design and roadmap of one level (the workspace, a project, or a part of either). Revises a level that has them, creates a project's design and roadmap where it has none, or carves a part out as a sub-design of its parent. Finds blind spots on both sides, and saves every decision, open question and reason in tracked documents and the discussion's issue, so later sessions resume from them. Never implements.
 session_scope: both
 ---
 
 # Design discussion
 
-> **Trial version.** Part 1 of the workspace issue that introduced it (#370): the Revise
-> and Carve uses. It stays a trial until two uses are recorded, one Revise and one Carve.
-> The outcome of those uses, and whether to settle, revise or remove the skill, goes in a
-> comment on rolker/agent_workspace#370 (the full name: a project session's `gh` reads a
-> bare number as the project's issue). Revisit when both uses are done, or on 2026-12-31 if they are not,
-> whichever comes first; at that point the skill is revised or removed, not left as a
-> trial. That date judges Part 1 only. Create (a level with no goals, design or roadmap)
-> comes in Part 2, which waited on #551 (where a project keeps its goals, design and
-> roadmap: now its `goals`, `design` and `roadmap` settings, Step 0); its own trial use
-> keeps the trial open for that use. A rule marked *untested*
+> **Trial version.** From the workspace issue that introduced it (#370; open): Revise,
+> Carve and Create, with the lessons of the uses so far. Recorded: a Revise use
+> (2026-11-23) and a use shaped like Create (2026-12-04, before Create was written); no
+> Carve use yet. The first use of Create and of the lessons as written here is itself a
+> use to record. The outcome of each use, and whether to settle, revise or remove the
+> skill, goes in a comment on rolker/agent_workspace#370 (the full name: a project
+> session's `gh` reads a bare number as the project's issue). Revisit when a Carve use
+> and a Create use are recorded, or on 2026-12-31 if they are not, whichever comes
+> first; at that point the skill is revised or removed, not left as a trial. A rule
+> marked *untested*
 > came from no observed failure and is here for the trial to test. A rule with a *Why*
 > came from a failure seen in a real session (the dated comments on #370); it can go when
 > its reason does.
@@ -81,9 +81,9 @@ session.
     roadmap's pointer cells are relative to the project root, and the Carve landing
     check reads one repository's worktree, so it cannot follow them from inside a
     package repository. Say so, and record the carve as open on the anchor issue.
-  - **Create** (a level with none of the three) is not available yet; it comes in
-    Part 2. Say so. The conversation still runs, and what it produces is recorded on the
-    anchor issue (Step 7, "No document").
+  - **Create**: a project has no design or no roadmap; record where they go, then draft
+    them there (the Create section below). A part with no documents of its own is
+    Carve's.
 - **Anchor issue.** At the start, ask whether the discussion already has an issue: a
   resumed discussion is read from it (Step 1). If it has none, offer to open one before
   the first tracked write (Issue-First Policy); open it only on a yes. Every session
@@ -623,7 +623,9 @@ commit messages?", after the question had gone unanswered three times (#370,
 - **No document.** If the level has no goals, design or roadmap, or a Revise target is
   missing (say, no Direction section), the conversation still runs: drafts and open
   questions go in a comment on the anchor issue, not in a new file at a location no
-  reader looks, and not only in the conversation. Say that Create comes in Part 2.
+  reader looks, and not only in the conversation. Create is the one exception: once the
+  setting naming the new file's place is recorded, the draft goes in that file (the
+  Create section).
 - **Second pass.** On a prune or shelve landing, offer a second pass by a fresh session
   (or a different model) that reads only the tracked record (documents, the anchor issue
   and its comments) and the design's decision record, and reports what the record does not
@@ -685,6 +687,69 @@ first and made on the user's yes to it (Step 7's rule), the identity set first (
      broken pointer, which blocks calling the carve landed. Run on the root's roadmap
      with a nested part, the row shows `not-followed` (the checker follows one level):
      expected, not a failure.
+
+## Create
+
+A project with no design or no roadmap gets them, drafted where every reader will look.
+Each setting, each file written and each commit is a tracked write, shown first and made
+on the user's yes to it (Step 7's rule), the identity set first. One use of this shape is
+recorded (#370, 2026-12-04), before this section was written; the section as written is
+*untested*.
+
+1. **Record the place first.** Before drafting, record the `design` and `roadmap`
+   settings (and `goals` when it is not recorded), each on its own yes, as Step 0
+   "Documents" says. `doc` then answers exit 1, "not written yet", until the drafts are
+   merged and the file is at that path under the project's root. *Why: recording the settings first made the new files' paths
+   ones the readers look at, which is what Step 7's "No document" rule protects (#370,
+   2026-12-04).*
+2. **Which branch.** The skill has no rule for the branch the documents live on, and
+   the sit-rep reads whatever branch a machine has checked out. Ask the user, and record
+   the answer as open in the state comment (Step 7, "Undecided state"). *Why: the
+   checkouts were on one branch while development was moving to another, and the user
+   chose where to start (#370, 2026-12-04).*
+3. **Inventory.** While the anchor issue is settled, a cheaper read-only agent lists in
+   the background what exists: designs, decision records and their status, gaps and
+   stale claims. The first drafts are mostly pointers to those documents (Step 7, in the
+   design itself), with "no design yet" where the inventory found nothing. *Why: a
+   session gathered a design and a roadmap this way in about an hour (#370, 2026-12-04).*
+4. **Review.** Gathered drafts are shown whole (Step 5). Before showing a draft roadmap,
+   run `sitrep_checks.sh` on it (the command of step 5). Show each draft in the review
+   viewer, as a background command, its notes kept out of the drafts' repository:
+
+   ```bash
+   "$WS_ROOT/.agent/scripts/review_viewer.py" <draft.md> --notes <session scratchpad>/<name>.notes.md
+   ```
+
+   The process exiting when the user closes the window is the signal to read the notes
+   file. Only `**Decision**: approve` is a yes to the draft; `changes requested`, `none
+   (notes only)` or no `**Decision**` line approves nothing in it. Exit 2 (no display):
+   show the draft whole in the conversation instead. A purpose question the user answers
+   "not sure" stays open in the state comment and does not block the drafts. *Why: the
+   user approved both drafts of the 2026-12-04 use in the viewer, and a question about
+   the readers was left open on his "not sure" without blocking anything (#370,
+   2026-12-04).*
+5. **Landing check.** Commit the drafts, then run the Carve section's two commands
+   against the drafts' worktree, with the new roadmap as `--roadmap`. Report as that
+   section says: only `check_design_anchors.sh` exit 0 is a pass.
+6. **At a root that is not a git repository.** The drafts go in `<drafts>` (Step 0, the
+   anchor repository): the settings name paths into the anchor repository's checkout,
+   and each file is drafted at its path under `<drafts>`. Three limits, each said to the
+   user and recorded as open in the state comment:
+   - A document that belongs in another of the project's repositories is not written by
+     this route (Step 0): record its draft on the anchor issue (Step 7, "No document").
+   - `sitrep_checks.sh --root <drafts> --roadmap <drafts>/<roadmap>` resolves check
+     paths against the anchor repository's checkout and takes `gh-issue`'s repository
+     from its `origin`. A line whose check names a path or an issue in another of the
+     project's repositories cannot be checked from the drafts: say which lines were not
+     checked, and do not call the roadmap landed on them. Reading such a root's roadmap
+     across its repositories is later work of #596 (design-discussion at a root with no
+     repository; open).
+   - `check_design_anchors.sh <drafts>` reads `<drafts>/docs/design.md` and the fixed
+     roadmap names there, never the `design` or `roadmap` setting: the settings lookup
+     counts a worktree as the project's only when the project's root is the top of its
+     own repository. A design the setting places anywhere else is not read: the check
+     exits 2, or reports on another file when a `docs/design.md` also exists. Say the
+     design's anchors were not checked, never that the check passed.
 
 ## What this is not
 
