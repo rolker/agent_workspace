@@ -1192,3 +1192,13 @@ No pull-request reviews, inline comments or conversation comments on the head; n
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 17:11 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (one valid suggestion is open, a line to rewrap; fixing it is a one-paragraph change)
+**After**: findings
+**Decision**: address
+
+Address the one open finding of the Integrated Review: line 707 of the design-discussion skill is 102 characters against the file's prose wrap of about 88. Rewrap that paragraph; no words change.
