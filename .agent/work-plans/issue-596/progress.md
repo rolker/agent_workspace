@@ -283,3 +283,33 @@ I read Step 0 and Step 7 from top to bottom as a session follows them. Every che
 - `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 344 passed, 0 failed`
 - Every other hook ran on each commit; `validate-script-tests` was skipped per the hook rule. No script under `.agent/scripts/` changed.
 - Not verified by running: `records_home_root`, `session_distro`, `scope_for_pr`, `repo_pin`, `where` and `base` against a real multi-repository root, and gh writes. Each claim was checked against the scripts instead.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-16 14:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent a07d781f85acecf53, resume 2 of 3)
+
+**Branch**: feature/issue-596 at `10025ed75`
+**Base**: origin/main
+**Depth**: Standard (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Cross-model: skipped (round-3 convergence check, per handoff). Scope: the round 2 findings and the fix diff `dce5b3a49..10025ed75`.
+
+Round 2's findings are all closed, checked against the scripts:
+- Must-fix 1 (origin host): origin's own URL must name github.com. I ran the regex on seven URLs: the https, scp and ssh-with-port forms on github.com match; gitlab, a github.com path on another host, and `github.com.evil.com` do not. `scope_for_pr` still gives `<owner/repo>`, a `scope_for_pr` failure stops, and the `gh` check compares `nameWithOwner`.
+- Must-fix 2 (several distros): the home checkout is now `records_home_root "$PWD"`, which takes the calling directory's distro (its header, `_resolve_work_plans_dir.sh` 203-215). At the root of several distros, `session_distro` refuses and the skill stops, so the contradiction is gone. Every home refusal goes through `_wpd_home_refuse`, which prints the `project_setting.sh set` hint (1587-1594); the single_project registration refusals cannot occur at a root that is not a repository.
+- Must-fix 3 (Carve): a carve at a root that is not a git repository is stated as not supported, once, in Step 0's Use. The `<drafts>` mapping is removed from the landing check.
+- The suggestions are closed too:
+  - The issues test and the anchor-issue offer now come after every check, and the test checks the order of eight markers.
+  - The `--issue` ref is spelled as `scope_for_pr` printed it.
+  - The state comment records the base, and a `dispatch_phase.sh base` refusal opens no pull request.
+  - "or prints nothing" is dropped.
+
+`test_skill_paths.sh`: 344 passed, 0 failed. Not verified by running: the package route against a real multi-repository root, and gh writes.
+
+### Findings
+- [ ] No issues found. LGTM.
