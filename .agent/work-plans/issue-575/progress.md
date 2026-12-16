@@ -432,3 +432,22 @@ None open.
 - [ ] (suggestion) The title "UNH CCOM/JHC Brand Styling" is not clearly in the list of parts to replace ("the opening line" is ambiguous), so a copy can keep the UNH title; name the title there (Codex) — `.claude/skills/unh-brand-guidelines/SKILL.md:33`
 - [ ] (suggestion) The steps do not say where to run `make generate-user-tier-skills`; the skill is also read in project sessions, whose folder has no such target; say it is run in your own copy of the workspace repository (Codex) — `.claude/skills/unh-brand-guidelines/SKILL.md:39`
 - [ ] (suggestion) The deliberate list of `session_scope: both` skills in the test omits this skill, so a lost scope line plus a regenerated manifest would pass unnoticed; add a check, made only when the folder exists so that deleting the UNH version still passes (Codex) — `.agent/scripts/tests/test_skill_paths.sh:169`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-16 09:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ad7b60e0b8d0244aa, resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #763 at `445d0839`
+**Sources**: 1 (Local Review @ `445d0839`, a cold read by Codex only)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request still has no reviews, comments or checks. All three suggestions were checked against the files and are real, all low severity. None affects the skill as the Center's projects use it: the first two concern someone making a version for another institution, the third a missing safeguard in a test. No test suite was run in this triage, and nothing was fixed.
+
+### Findings
+- [ ] (suggestion, Local Review @ `445d0839`, Codex) The list of parts to replace does not name the page title, "UNH CCOM/JHC Brand Styling" (line 7). "The opening line" follows "the Overview" there and reads as the Overview's first line, so a copy can keep the UNH title above another institution's rules. Name the title in that item. Round 2 of the pre-push review had judged this not worth raising — `.claude/skills/unh-brand-guidelines/SKILL.md:33`
+- [ ] (suggestion, Local Review @ `445d0839`, Codex) The steps do not say that the copy is made, and `make generate-user-tier-skills` run, in your own copy of the workspace repository. The skill is also read in project sessions, where that make target does not normally exist. Someone who tries it there gets an error from make, not a wrong result. Say where before the steps — `.claude/skills/unh-brand-guidelines/SKILL.md:39`
+- [ ] (suggestion, Local Review @ `445d0839`, Codex) The test's fixed list of skills that must declare `session_scope: both` omits this one. `test_plugin_manifest.sh` compares the manifest with the scope lines, so it catches either one changing alone, but not a lost scope line followed by a regenerated manifest: the skill would leave project sessions with both suites passing. Add a check made only when the folder exists, so that deleting the UNH version still passes. `design-discussion` is missing from the same list, from before this change — `.agent/scripts/tests/test_skill_paths.sh:169`
