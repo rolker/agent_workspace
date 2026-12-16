@@ -839,3 +839,17 @@ A sound structure: rules sit in the steps they extend, and Part D is properly fe
 - [ ] State Create's behaviour at a root that is not a git repository and correct the #596 overlap description (finding 6).
 - [ ] Complete Part D's consequences and correct the "Step 0 not touched" claim (finding 7).
 - [ ] Recut to one pull request for A to C plus a separate D, or state the four-way cut as a departure with reasons that hold (finding 8).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 16:30 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan review found eight must-change points, three of them things the owner said in the trial notes that the plan drops or narrows; the plan is the record later parts are checked against, so it is revised, not corrected in a handoff)
+**After**: plan
+**Decision**: revise
+
+Revise the plan against all eight must-change findings and the suggestions of the Plan Review. Host decisions for the revision:
+
+- Two pull requests, not four. Parts A, B and C share the first, a commit per part and the writing-guide clause as its own commit. Part D stays its own pull request, built only on the owner's yes; it carries `Closes #370` if built, otherwise the first does.
+- Create at a root that is not a git repository (finding 6): the plan checks against the scripts what the skill can do there since pull request 768. If Create can work there through the home repository, it is planned. If not, Create states the limit once, as Carve does, and names what is missing and which part of issue 596 supplies it. The only recorded Create use was at such a root, so the limit is reported to the owner either way.
+- The source of the "keep working notes local" observation is another workspace session's report of 2026-12-16, not checked against the owner's words. The plan records it that way; the default in Part D stays his to confirm.
