@@ -868,6 +868,7 @@ if [[ -f "$DD" ]]; then
     has "$DD" "design-discussion step 0: a session_distro refusal is shown as it is and stops" \
         'A refusal: show its message as it is and stop before any tracked write; when it says the root holds several distros'
     has "$DD" "design-discussion step 0: the layer check names _unnamed, and the pin is read with repo_pin" \
+        'A layer folder under `layers/main/` is named `<layer>_ws`, so the layer is its name without the `_ws`; anywhere else the folder'"'"'s name is the layer' \
         'or `_unnamed` when the layer folder is the root itself or a distro'"'"'s folder' \
         '"$WS_ROOT/.agent/scripts/adapter" --project <project> repo_pin <repo> --layer <layer>'
     # The order, not only the phrases: in the anchor repository's checks, the

@@ -211,9 +211,10 @@ session.
     `-R github.com/<owner/repo>` on every later `gh` call. `false`, or the call fails:
     say so plainly and stop before any tracked write. `true`: go on.
   - The layer is read from the checkout's own path, so the two cannot disagree: the
-    path is `<layer folder>/src/<repo>`, and the layer is the layer folder's name
-    without a trailing `_ws`, or `_unnamed` when the layer folder is the root itself or
-    a distro's folder. The worktree route builds from that same path.
+    path is `<layer folder>/src/<repo>`. A layer folder under `layers/main/` is named
+    `<layer>_ws`, so the layer is its name without the `_ws`; anywhere else the folder's
+    name is the layer, or `_unnamed` when the layer folder is the root itself or a
+    distro's folder. The worktree route builds from that same path.
   - Check the layer and the pin, `"$WS_ROOT/.agent/scripts/adapter" --project <project>
     repo_pin <repo> --layer <layer>`, `<repo>` being the checkout's last folder. It
     refuses a layer the project does not define and a repository that layer does not
