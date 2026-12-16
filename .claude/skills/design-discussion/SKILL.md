@@ -169,8 +169,22 @@ session.
     origin is the enclosing repository's; this check is what keeps the anchor off that
     repository. Only a project type with layers has package repositories under its
     root.
-  - The repository's `<owner/repo>` is its checkout's origin, `git -C <checkout> remote
-    get-url origin`. Show it to the user before the issues test above.
+  - The repository's `<owner/repo>` is what the adapter's contract verb prints for the
+    checkout, `"$WS_ROOT/.agent/scripts/adapter" --project <project> scope_for_pr
+    <checkout>` (ADR-0011): `<owner/repo>` from its origin, on any host. It does not
+    check the host, so check next that the origin is on github.com and that `gh` in the
+    checkout resolves that same repository:
+
+    ```bash
+    (cd <checkout> && gh repo view --json nameWithOwner,url --jq '.nameWithOwner + " " + .url')
+    ```
+
+    It must print `<owner/repo> https://github.com/<owner/repo>`, the names compared
+    ignoring case. If `gh` fails (an origin on a host `gh` does not know), names another
+    host, or names another repository (a checkout with an `upstream` remote, which `gh`
+    prefers when no default is set; `gh repo set-default <owner/repo>` in the checkout
+    fixes that, a change on its own yes), say so and stop before any tracked write.
+    Show `<owner/repo>` to the user before the issues test above.
   - Ask the user for the repository's layer, offering as the suggestion the layer folder
     of the checkout's path: the folder that holds its `src/` folder, without a trailing
     `_ws`. Ask rather than work it out, because the folder layout differs by how the root

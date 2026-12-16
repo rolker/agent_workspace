@@ -840,6 +840,15 @@ if [[ -f "$DD" ]]; then
         'The same evidence is printed for a root nested inside another git repository' \
         'The checkout must be a repository of its own under the root: `git -C <checkout> rev-parse --show-toplevel` prints the checkout itself' \
         'and the checkout is not the root'
+    has "$DD" "design-discussion step 0: the anchor's owner/repo comes from scope_for_pr, and a non-github.com origin stops" \
+        '"$WS_ROOT/.agent/scripts/adapter" --project <project> scope_for_pr <checkout>' \
+        "(cd <checkout> && gh repo view --json nameWithOwner,url --jq '.nameWithOwner + \" \" + .url')" \
+        'It must print `<owner/repo> https://github.com/<owner/repo>`'
+    if tr '\n' ' ' < "$DD" | tr -s ' ' | grep -qF 'git -C <checkout> remote get-url origin'; then
+        fail "design-discussion still takes <owner/repo> from the origin URL"
+    else
+        pass "design-discussion no longer takes <owner/repo> from the origin URL"
+    fi
     bash_blocks_parse "$DD" design-discussion
 else
     fail "design-discussion skill is missing: .claude/skills/design-discussion/SKILL.md"
