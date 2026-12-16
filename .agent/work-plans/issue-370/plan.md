@@ -2,88 +2,117 @@
 
 ## Issue
 
-https://github.com/rolker/agent_workspace/issues/370
+https://github.com/rolker/agent_workspace/issues/370 (open)
 
 ## Context
 
-Part 1 (Revise and Carve) is delivered: pull request 553 merged (Part of #370). This revision plans the rest of the issue. The owner restated the goal on 2026-12-16: "What I really want is to update the design discussion skill with expreince from the project11 design session about the stores and other similar feedback", to run under #370 "with Create". The newest Issue Review (2026-12-16 16:23) sets the scope and the Checkpoint after it (issue-actions, proceed) carries the host's decisions; both bind this plan. The Part 1 plan is kept below, marked delivered.
+Part 1 (Revise and Carve) is delivered: pull request 553 (design-discussion skill, part 1; merged) was `Part of #370`. This revision plans the rest of the issue. The owner restated the goal on 2026-12-16: "What I really want is to update the design discussion skill with expreince from the project11 design session about the stores and other similar feedback", to be run under #370 (A skill for high-level design discussions; open) "with Create". The newest Issue Review (2026-12-16 16:23) and the host's Checkpoint after it (issue-actions, proceed) set the scope; the Plan Review of this plan's first version (needs-work, eight findings) and the host's Checkpoint after it (plan, revise) set this revision. The Part 1 plan is kept below, marked delivered.
 
-#551 (where a project keeps its goals, design and roadmap) is closed, so Create's dependency is met: `project_setting.sh doc <project> goals|design|roadmap` exists and Step 0 already uses it.
+#551 (where a project keeps its goals, design and roadmap; closed) is met: `project_setting.sh doc <project> goals|design|roadmap` exists and Step 0 uses it.
 
-State of the skill: `.claude/skills/design-discussion/SKILL.md` is 619 lines and includes pull request 768 (the first part of #596), which changed Step 0 and Step 7. Step 0 is about 250 of those lines and is not touched here.
+State of the skill: `.claude/skills/design-discussion/SKILL.md` is 619 lines (Step 0 runs lines 61 to 312) and includes pull request 768 (anchor in the repository that owns the level, at a project root that is not a git repository; merged), the first part of #596 (design-discussion stops for a multi-repository project; open). #596's plan names its later parts as Part B, the document lookup for such a root following a setting's path to the repository that owns it, and Part C, `sitrep` and `audit-project` reading such a root.
+
+**The cut, as this plan's own decision (it departs from nothing the host decided):** two pull requests. The first holds Parts A, B and C, one commit per part and the writing-guide clause as its own commit, all `Part of #370`. Part D is its own pull request, built only on the owner's yes, which has not come yet; it carries `Closes #370` if built. If he answers no, the first pull request carries `Closes #370`. While his answer is open, the first pull request's body says: "Part of #370. The change of where reasons, state and the open list are recorded (Part D of the plan) is a separate pull request, built only on the owner's yes, and is not decided here; this pull request leaves Step 1's resume order and Step 7's 'The why' and 'Undecided state' as they are." The host edits that body to `Closes #370` before merge if his answer is no and arrives first.
 
 ## Approach
 
-The work is cut into parts that can each be reviewed. Parts A to C do not depend on D and leave Step 1's resume order and Step 7's "The why" and "Undecided state" alone. Part D is built only on the owner's yes, which the host is asking him for; it can be dropped or kept whole.
+### Part A: the lessons as short rules (commits 1 and 2 of pull request 1)
 
-**Part A: the lessons as short rules, plus the writing-guide clause (pull request 1, `Part of #370`).**
-Each rule is one or two sentences that extend an existing step, with its *Why* in the skill's own form (the owner's dated words, from the trial notes on #370; no project named; no size stated for a design). Placement, with the review's rule numbers (from the note of 2026-12-16):
-1. Step 5: agree the structure before the items (rule 1); extend "sort by level" with: a design level states the need, how it is met goes to the level below (rule 2); mark wording as the owner's or the agent's, a yes to the substance is not a yes to wording he has not seen (rule 3); each item in a batch is understandable alone (rule 4); gathered text is shown whole for review, text the owner writes is settled one item per turn (notes of 2026-12-04, 2026-12-09); plain prose per `writing_guide.md`, not only at Step 7.
-2. Step 1 and Step 5: check before asserting: design claims against the design, code claims against the code, a cited issue read first (rule 5); say whether a cited issue is open or closed (rule 6).
-3. Steps 4 and 6 (Revise): something with a good use is changed, not removed (rule 7); search closed issues for what earlier fixes taught, as the content of the existing upward check (rule 9).
-4. Step 7, "where each kind goes" (not "The why", not "Undecided state"): each idea stated once in the section it belongs to (rule 8); no change log inside a design document, git holds the history (#734); point to designs already documented instead of repeating them (rule 11); look up established terms in the owner's field before defining one (rule 10); record where a statement came from (note of 2026-12-09).
-5. Rule 12 (needs that trace only to an agent, as drop candidates) is not in this part: it belongs to the register (Part C).
-6. Already in the skill, so nothing added: resume order and one-liner first, parking a detail with both conditions, sorting by level, one decision per turn, the decision-list check, the fresh second pass, "look facts up yourself", the pointer to `writing_guide.md` in Step 7.
-7. Stays a note on the issue, not in the skill: the 950-to-554 row counts, the order of the three batches per group, the project's file layout.
-8. Separate commit in the same pull request: add "and whether it is open or closed" to the line of `.agent/knowledge/writing_guide.md` that reads "Each issue or pull request number comes with a few words saying what it is." (line 52).
+Each rule is one or two sentences that extend an existing step, with its *Why* in the skill's own form (the owner's dated words, from the trial notes on #370; no project named). Rule numbers are those of the note of 2026-12-16.
 
-Not in Part A, by departure from the review: the "a session resuming from an anchor with no current state comment says so and asks for one" rule (marked *untested* there). It would edit Step 1's resume order, which this plan leaves alone until the owner answers Part D's question; it moves into Part D, where the state record changes anyway.
+Step 5 (rounds, sort by level):
+1. Agree the structure before the items in it (rule 1; 2026-12-09, 2026-12-16).
+2. Extend "sort by level": a design level states the need, how it is met goes to the level below (rule 2). Each level is kept to a size the owner can digest, agreed with him for that level, with the detail in sub-designs; the skill states no number (note of 2026-12-09: "limited to about one page maybe, and the extra broken out into sub-designs", a suggestion he may revisit). Each statement goes to the level and place it belongs.
+3. Precondition of "goes down a level" (note of 2026-12-16, owner 2026-12-02: "write what we need to remember to deal with it when we focus on the bathy design"): each lower level or sub-design keeps a list of things to remember, so an item moved down is not lost. The skill's parking rule records a parked item; this names the list it goes to for a level below, and a statement is not moved down until that list exists. The skill text takes the owner's words without the example's name.
+4. Mark wording as the owner's or the agent's; a yes to the substance is not a yes to wording he has not seen (rule 3; note of 2026-12-09: "(owner)" must mean his words). Each item in a batch is understandable alone (rule 4). Gathered text is shown whole for review and text the owner writes is settled one item per turn (notes of 2026-12-04 and 2026-12-09). Plain prose per `writing_guide.md`, not only at Step 7.
+5. Rule 2's "need" level sits beside the register (Part C): not repeated there.
 
-**Part B: Create, with the banner and description (pull request 2, `Part of #370`).**
-A short section like Carve's, from the 2026-12-04 use and the 2026-12-09 and 2026-12-16 method:
-1. Replace "Create is not available yet; it comes in Part 2" in Step 0 "Use" and "Say that Create comes in Part 2" in Step 7 "No document" with the Create section's pointer. Overlap with #596: its later parts rewrite Step 0 "Use" and Step 7 "No document", the same lines. Whichever pull request lands second rebases over the first; say so in both pull request descriptions, and do not change either region beyond those two sentences.
-2. Record the place first: set the `design` and `roadmap` settings (each on its own yes, Step 0 already says how) before drafting. This relaxes "No document: a comment, not a new file" for Create only.
-3. Prepare: an inventory of what exists (designs, ADR status, gaps, stale claims) by a cheaper read-only agent in the background; first drafts are mostly pointers to existing documents, with "no design yet" where nothing exists (rule 11 of Part A, cited, not repeated).
-4. Review: show each gathered draft whole; run `sitrep_checks.sh` on the draft roadmap before showing it; leave a purpose question open on "not sure" and record it open.
-5. Landing check: `sitrep_checks.sh` over the new roadmap; `check_design_anchors.sh` is a pass only when it exits 0 (the Carve section already says how).
-6. Which branch the documents live on: the skill has no rule and none is invented. Create asks and records the answer open on the state record. A sit-rep that reads a roadmap from a named branch is not planned here; the host parked it in the inbox (a new issue is the owner's).
-7. A root that is not a git repository is #596's, not this part's.
-8. Banner and frontmatter `description`: say Revise (2026-11-23) and a Create-shaped use (2026-12-04) are recorded, Carve is not, the 2026-12-31 revisit stays, and the first use of the lessons and of Create as written is itself a use to record. Then `make generate-user-tier-skills` only if a check shows the manifest carries the description (`.claude-plugin/plugin.json` lists the skill path; `test_plugin_manifest.sh` says).
-9. `.agent/knowledge/skill_workflows.md`: the `design-discussion` row now says "Create comes later"; update it.
+Steps 1 and 5:
+6. Check before asserting: a design claim against the design, a code claim against the code, a cited issue read first (rule 5, three cases). Say whether a cited issue is open or closed (rule 6).
 
-**Part C: the needs register, a short section marked untested (pull request 3, `Part of #370`).**
-First step, before any line of the skill is written: read the method's own record, not only the trial note. The record is the one the notes of 2026-12-09 and 2026-12-16 name (the project's `needs_register/` folder on its branch: `README.md` for the method and row format, `DECISIONS.md` for the log); read both. If the record cannot be read here, the part stops and says so; it does not write the method from the note. Then a few lines in the skill, for a design that has outgrown one reading: pull every need from the record, tag its origin (the owner, the agent), group by theme and level, agree the structure, walk each group, decisions to a log, rewrite from the log; the three-step order shown to the owner per group in a sentence; rule 12 (needs that trace only to an agent are drop candidates) with its Why from the note. The section is marked *untested* (the one-page rewrite is not done yet) and names no project. The skill states no size for a design.
+Steps 4 and 6 (Revise):
+7. Something with a good use is changed, not removed (rule 7). Search closed issues for what earlier fixes taught, as the content of the existing upward check (rule 9).
 
-**Part D: where the record lives (pull request 4, built only on the owner's yes; this one carries `Closes #370`).**
-If he answers no or not yet, Part D is not built and pull request 3 carries `Closes #370` instead (or the issue stays open until the trial uses are recorded, the owner's call). The evidence is the two trial notes of 2026-11-24 (his words "I'm trying to steer the workspace towards not depending on github issues"; the note headed "Second data point for keeping design progress in tracked files"). Changes, all or none:
-1. Reasons, the state record and the open list live in tracked files beside the design, written at each stop. The anchor issue, where there is one, holds a pointer to them. Step 7 "The why" and "Undecided state" are rewritten to that; the "no document" fallback keeps working (a comment where no file location exists yet).
-2. Step 1's resume order starts from those files; the anchor's comment is read only as the pointer. The state-comment check moved from Part A is added here (asks for a current state record before going on; *untested*).
-3. The Decisions row of `docs/design.md#documentation-layers` changes in the same change (ADR-0017): reasons live in files beside the design, the issue holds a pointer. ADR-0013 stays: the skill never writes `progress.md` on the anchor.
-4. The question of whether the skill asks at the start where unsettled notes go: proposed default, tracked from the first session as now (the 2026-12-16 observation is one session where he wanted notes local until more settled), with a single start question "committed from the first session, or local until you say" that records his answer; the default and the question are his to confirm. Marked as his.
-5. Consequences: `.agent/knowledge/skill_workflows.md` row wording (utility skills table), Step 0 anchor wording that says "every session writes to that issue", the Carve landing text if it cites the anchor comment.
+Step 7, in the intro and "Where each kind goes" only, not "The why" or "Undecided state":
+8. Each idea stated once, in the section it belongs to (rule 8); no change log inside a design document, git holds the history (pull request 743, merged); point to designs already documented instead of repeating them (rule 11); look up established terms in the owner's field before defining one (rule 10); record where a statement came from (2026-12-09).
+9. The three frictions of the note of 2026-11-23, placed:
+   - (a) "Comment" was unclear: the owner asked "do you mean the commit messages?" after the question went unanswered three times. Step 7's intro gets one sentence: when first offering a record, say in plain words what it is for and where it goes ("a note for later sessions, kept in the issue"), not the word "comment" alone. This is in the intro, outside "The why", so A to C stay independent of D; D rewrites the wording of its own offers.
+   - (b) The standing yes covered commits only, and every comment needed its own yes: Step 7's one rule on tracked writes gets one sentence: when the owner gives a standing yes, ask once which kinds of write it covers (commits, pushes, comments) and keep to that. The skill's own standing yes covers pushes only today; this does not widen it without his word.
+   - (c) The agent said an edit was made before making it (and an instruction file's change needs his OK first): not added to this skill. "Verify before claiming" in `AGENTS.md` ("Each claim ... traces to a command run or a file read") and the Ask First list cover it for every skill; rule 5 above sits beside it. No new text.
+10. Rule 12 (needs that trace only to an agent, as candidates to drop) and the register belong to Part C, not here.
+
+Already in the skill, so nothing added: resume order and one-liner first, parking a detail with both conditions, sorting by level, one decision per turn, the decision-list check, the fresh second pass, "look facts up yourself", the pointer to `writing_guide.md` in Step 7. Stays a note on the issue, not in the skill: the 950-to-554 row counts, the order of the four batches the owner saw per group (the three steps go to Part C), and the project's file layout.
+
+Separate commit 2, the writing-guide clause: add "and whether it is open or closed" to the line of `.agent/knowledge/writing_guide.md` that reads "Each issue or pull request number comes with a few words saying what it is." (line 52). It is the Checkpoint's own decision to put it in this pull request.
+
+### Part B: Create, banner, description (commit 3)
+
+A short section like Carve's, from the 2026-12-04 use and the method of 2026-12-09 and 2026-12-16.
+1. Replace "Create is not available yet; it comes in Part 2" in Step 0 "Use" and "Say that Create comes in Part 2" in Step 7 "No document" with a pointer to the Create section. These two sentences, plus Step 0 "Documents", are what #596 Parts B and C will also edit (the real overlap with #596's plan is Step 0's document lookup, which Create's "record the place first" step uses; Step 7 "No document" only for the one sentence). The second pull request to land rebases over the first.
+2. Record the place first: set the `design` and `roadmap` settings (each on its own yes; Step 0 "Documents" already says how) before drafting. This relaxes "No document: a comment, not a new file" for Create only, because the settings make the new files' paths ones the readers look at, which is what that rule protects.
+3. Prepare: an inventory of what exists (designs, ADR status, gaps, stale claims) by a cheaper read-only agent in the background; the first drafts are mostly pointers to existing documents, with "no design yet" where nothing exists (Part A's rule 11).
+4. Review: show each gathered draft whole in `"$WS_ROOT/.agent/scripts/review_viewer.py" <draft.md>` (launched in the background; the process exiting when the owner closes the window is the signal to read the notes file; the owner approved both drafts of the 2026-12-04 use this way; `$WS_ROOT` as the skill's other paths). Run `sitrep_checks.sh` on the draft roadmap before showing it. Leave a purpose question open on "not sure" and record it open on the state record (Step 7).
+5. Landing check: `sitrep_checks.sh` over the new roadmap; `check_design_anchors.sh` is a pass only when it exits 0 (the Carve section says how).
+6. Which branch the documents live on: the skill has no rule and none is invented. Create asks and records the answer open on the state record. The sit-rep reading a roadmap from a named branch (the owner's 2026-12-04 suggestion) is not this pull request's; the host parked it in the inbox, a new issue being the owner's.
+7. Create at a root that is not a git repository (checked against the scripts and the skill, below).
+8. Banner and frontmatter `description`: say Revise (2026-11-23) and a Create-shaped use (2026-12-04) are recorded, Carve is not, the 2026-12-31 revisit stays, and the first use of the lessons and of Create as written is itself a use to record. The manifest `.claude-plugin/plugin.json` carries no per-skill description (checked), so nothing is regenerated.
+9. `.agent/knowledge/skill_workflows.md`: the `design-discussion` row says "Create comes later"; update it.
+
+**Create at a root that is not a git repository (finding 6).** The only recorded Create use (2026-12-04) was at such a root. Checked against what pull request 768 put in Step 0: the anchor is an issue of the home repository (`records_home_root`) for a level that spans the project; the drafts are written in a package worktree of that repository (`/start-task --issue <owner/repo#N> --layer ... --package-repos ...`, `<drafts>` from `dispatch_phase.sh where`); Step 0 "Documents" runs `project_setting.sh doc <project> design|roadmap|goals` and `set` at the root, and says "A document's path in the drafts is its path under the anchor repository's checkout"; a document outside that checkout is "another repository, which this route does not write: say so, and record its drafts on the anchor issue". So Create can work there through the home repository when the new design and roadmap are written inside the home repository's checkout: the settings name root-relative paths into that checkout, the drafts go to `<drafts>/<path>`, and `doc` answers exit 1 ("not written yet", which Step 0 says to report) until they merge. Planned that way. The limits, stated once in the Create section as Carve states its own ("not supported yet; say so and record it as open"):
+- a design or roadmap that belongs in a repository other than the home repository: not written by this route (Step 0's existing sentence); Create says so and records the draft on the anchor.
+- the landing check on a roadmap there: `sitrep_checks.sh` takes `--root` and `--roadmap`; checks whose paths or `gh-issue` repository are relative to the project root (a folder with no `origin`) cannot be resolved from the drafts. What is missing is a `sitrep_checks.sh` and `sitrep` that read a root with no repository across its package repositories: #596 Part C. Create runs the check with `--root <drafts>` and `--roadmap <drafts>/<path>` where every check resolves inside the home repository, and says plainly which Direction lines it could not check; it does not call the roadmap landed on an unchecked line. The implementer verifies this against the fixture in `test_worktree_create.sh` (a root that is not a git repository, with a manifest and `home_repo` set), as #596's own plan does for its route; if the fixture refuses, the section states the refusal as the limit and names it. The document lookup following a setting to the repository that owns it is #596 Part B, which would lift the first limit.
+The limit is reported to the owner in the pull request either way.
+
+### Part C: the needs register, a short section marked untested (commit 4)
+
+The method's own record was read for this revision (read-only: `git show feature/issue-391:docs/world_store_design_session/review/needs_register/README.md`, 132 lines, at `/home/roland/project11/rolling/core/src/unh_marine_autonomy`); the implementer reads its `DECISIONS.md` (833 lines) the same way before writing. The path may be cited as a source in the plan and the pull request; the skill text names no project. What the method needs in a short section (marked *untested*: the one-page rewrite from the decision log is not done yet), for a design that has outgrown one reading:
+1. Pull every need out of the whole record. A need is something the design must do, allow, avoid or guarantee, or a constraint it must respect, in plain words, not a mechanism unless the mechanism was asked for.
+2. One row per need: the need (the owner's own words when he said it), its origin, a quote or field event, its source (file and heading or line, date), a theme, a level, and notes (duplicates, conflicts, later reversal; superseded needs still get a row with the reversal in notes).
+3. Four origins, exactly one each: `owner` (his own idea or words; approving an agent's proposal is not this), `owner-approved` (agent wording the record shows him accepting), `field` (comes from something that happened: a bug, a fix, a measurement), `agent` (an agent's idea with no sign of his acceptance and no field event behind it). When unsure between two, pick the weaker (agent, then owner-approved, then owner) and say why in notes. (Part A's rule 3 and Part C's drop-candidate rule depend on this split.)
+4. Level, one of: purpose, theme, part, sub-design, detail, process. Needs that fit no theme are kept and shown first: they show which themes are missing (note of 2026-12-09); do not force a row into a theme.
+5. Agree the structure with the owner before walking any row (Part A's rule 1). Rows are then sorted into the agreed groups; merge into one row per distinct need with every origin listed, strongest first, and a column for where each stands in the design now.
+6. Per group, the owner sees only what needs him, in this order: (a) the group's topic headings and the rows that leave it for a lower-level list, one yes; (b) conflicts between needs, one per message with proposed wording; (c) batches with no new wording, each for one yes: field lessons the design does not cover; needs marked dropped that his words or a field event still support; needs that trace only to an agent (candidates to drop; rule 12); items earlier groups sent to this group. Step (a) depends on Part A's list of things to remember below each level (its rule 3).
+7. Decisions go to a log; the one-page design is rewritten from the log, not edited in place.
+Not in the skill: the row counts, the group letters and names of the one project's themes, the file names.
+If the `DECISIONS.md` read shows something the method needs that is not above, it is added; if the record cannot be read at implementation time, the part stops and says so rather than writing the method from the note.
+
+### Part D: where the record lives (its own pull request; built only on the owner's yes; `Closes #370`)
+
+The evidence is the two trial notes of 2026-11-23 (posted 2026-11-24; his words "I'm trying to steer the workspace towards not depending on github issues") and the note headed "Second data point for keeping design progress in tracked files". All or none:
+1. Reasons, the state record and the open list live in tracked files beside the design, written at each stop; the anchor issue, where there is one, holds a pointer. Step 7 "The why" and "Undecided state" are rewritten to that; the "no document" fallback keeps a comment where no file location exists yet.
+2. Step 1's resume order starts from those files; the anchor's comment is read only as the pointer. The state-comment check (a session resuming from an anchor with no current state record says so and asks for one before going on; *untested*) goes here. If he answers no, the check goes into pull request 1's Part A as one sentence in Step 1 on the state comment (the resume order itself unchanged otherwise), and the first pull request carries `Closes #370`.
+3. The places this part changes, complete (finding 7): Step 0 "Anchor issue" ("Every session writes to that issue and resumes from it"); Step 0 "No anchor issue, no record" (a declined anchor no longer means nothing can be saved, since the record is files; the rule is rewritten); Step 0 "Documents" last sentence ("record the answer on the anchor issue instead"); Step 0 "Use" and "Carve" lines that record an open item on the anchor issue (lines 83 and 86); Step 1 "On resuming" (line 315); Step 7 intro, "The why", "Undecided state", "No document", "Second pass" ("documents, the anchor issue and its comments"); the banner and the frontmatter `description` ("tracked documents and the discussion's issue"); `.agent/knowledge/skill_workflows.md`; the Decisions row of `docs/design.md#documentation-layers` (ADR-0017, same change); `.agent/scripts/tests/test_skill_paths.sh` checks that pin the changed text.
+4. Overlap with #596 (open): D edits Step 0's anchor wording, so the Context claim of the first version that Step 0 is untouched is withdrawn. Part D does not remove Step 0's "project that uses no issues" test: the 2026-11-24 note's third point (the anchor need not be a GitHub issue) is carried as far as "a declined or missing anchor issue does not end the record", and the rest of the test is left to #544 (GitHub-optional backends; open) and #393 (where a project's records live; open).
+5. The question of whether the skill asks at the start where unsettled notes go. Source of the observation: another workspace session's report of 2026-12-16 that the owner wanted working notes kept local until he was more settled; it is not checked against the owner's words and no trial note on #370 records it, so it is recorded here as reported. Proposed default (his to confirm): tracked from the first session, as now, with one start question "committed from the first session, or local until you say", the answer recorded on the state record. Nothing changes before he answers.
 
 ## Pull requests and order
 
 | Pull request | Parts | Why this grouping |
 |---|---|---|
-| 1 | A (rules, plus the writing-guide clause as its own commit) | The rules are independent of everything else, touch Steps 1, 4, 5, 6, 7 only in non-overlapping lines, and are the part the owner's goal names first. |
-| 2 | B (Create, banner, description, workflow row) | Overlaps #596 in two spots; kept apart so that rebase is small. Lands after or before #596's later parts, whichever merges first; the other rebases. |
-| 3 | C (needs register) | Needs the record read first; if the record is unreadable it waits without holding up 1 and 2. |
-| 4 | D (record location) | Built only on the owner's yes; separable whole. |
-
-Each pull request is `Part of #370`; only the last one built says `Closes #370`.
+| 1 (`Part of #370`; `Closes #370` if the owner says no to D) | A, B, C, a commit per part, the writing-guide clause as its own commit | One review of one skill file and one merge decision for the owner. The parts touch different lines, and each is a separate commit to review on its own. |
+| 2 (`Closes #370`, only on the owner's yes) | D | Changes `docs/design.md`, waits on his answer, and can be dropped whole. |
 
 ## Size
 
-Rough growth from 619 lines: Part A about 40 to 50 lines (about twelve rules at two to four lines each, with their Why), Part B about 40, Part C about 20, Part D about net zero. About 720 to 740 lines, well short of doubling. If length becomes a problem, what could move to `.agent/knowledge/` (a `design_discussion_reference.md` the skill cites): Step 0's location tables and package-repository detail (the largest, but #596's region), the Step 7 identity block and the tracked-write procedures, and the *Why* lines of settled rules. Nothing moves in this work.
+Rough growth from 619 lines: Part A about 50 lines (twelve rules at two to four lines each with Why, the list of things to remember, the three frictions), Part B about 50 with the limits, Part C about 25, Part D about net zero. About 740 to 760 lines, short of doubling. If length becomes a problem, what could move to `.agent/knowledge/` (a reference file the skill cites): Step 0's location tables and package-repository detail (the largest, but #596's region), the Step 7 identity block and the tracked-write procedures, and the *Why* lines of settled rules. Nothing moves in this work.
 
 ## Tests
 
-`.agent/scripts/tests/test_skill_paths.sh` covers the skill's script-path idioms; run it after every pull request that edits the skill (1, 2, 3, 4). `test_plugin_manifest.sh` runs after Part B's description change, and the pre-commit hooks run on every commit (with `SKIP=validate-script-tests`, the host's convention). No test covers the skill's prose: the rules, Create's steps, the register section and Part D's wording are checked only by review and by the trial uses the banner names. The writing-guide clause has no test either; `grep` for the clause is the check. Part D's `docs/design.md` change is covered by the design-anchor checks pre-commit already runs, not by anything about the Decisions row's meaning.
+`.agent/scripts/tests/test_skill_paths.sh` covers the skill's script-path idioms and pins some Step 0 text; run it after each commit that edits the skill. New `has` checks pin the phrases that name scripts and paths (`review_viewer.py`, `sitrep_checks.sh --root`, the Create section's limit sentence), not the prose. No test covers the rest of the skill's prose: the rules, Create's steps, the register section and Part D's wording are checked only by review and by the trial uses the banner names. The writing-guide clause has no test; `grep` for the clause is the check. `test_plugin_manifest.sh` is not needed (the manifest carries no per-skill description), and no script changes. The Create-at-a-root-with-no-repository route is verified against the `test_worktree_create.sh` fixture by running it, not by a new test. The pre-commit hooks run on every commit (with `SKIP=validate-script-tests`, the host's convention).
 
 ## Files to Change
 
 | File | Change | Part |
 |------|--------|------|
-| `.claude/skills/design-discussion/SKILL.md` | Rules in Steps 1, 4, 5, 6, 7; Create section; Step 0 "Use" and Step 7 "No document" sentences; register section; banner and `description`; Part D's Step 1 and Step 7 | A, B, C, D |
+| `.claude/skills/design-discussion/SKILL.md` | Rules in Steps 1, 4, 5, 6, 7; Create section and its limits; Step 0 "Use" and Step 7 "No document" sentences; register section; banner and `description`; Part D's list in its pull request | A, B, C, D |
 | `.agent/knowledge/writing_guide.md` | "and whether it is open or closed" on line 52, own commit | A |
 | `.agent/knowledge/skill_workflows.md` | `design-discussion` row | B (and D if the wording changes) |
-| `.claude-plugin/plugin.json` | Only if the manifest carries the description | B |
+| `.agent/scripts/tests/test_skill_paths.sh` | `has` checks for new script and path text | A, B, C, D |
 | `docs/design.md` | Decisions row of `#documentation-layers` | D only |
 
 ## Prior Art
 
-Part 1's prior art stands (below). New: the trial notes on #370 (2026-11-23, 2026-12-04, 2026-12-09, 2026-12-16) as the evidence for each rule; the needs register is the one method with no counterpart in the skill, and its own record is read before any text is written (Part C). Nothing new is built outside skill text.
+Part 1's prior art stands (below). New: the trial notes on #370 (2026-11-23, 2026-11-24, 2026-12-04, 2026-12-09, 2026-12-16) as the evidence for each rule; the needs register's own `README.md` (read) for Part C; `review_viewer.py` (issue 545's viewer, in this workspace) for Create's whole-draft review; pull request 768's anchor route for Create at a root with no repository. Nothing new is built outside skill text.
 
 ## Serves
 
@@ -98,11 +127,11 @@ Parts A to C: no change to the design picture. Part D changes the Decisions row 
 | Principle | Consideration |
 |---|---|
 | Keep one current design | Part D, the only part that changes the design, is separate and waits for the owner's yes; the rules say each idea once |
-| Capture decisions where they will be found | The default for unsettled notes is proposed in Part D and marked his to confirm; nothing changes before he answers |
-| Small steps | Four parts, three or four pull requests; each rule is a sentence or two in the step it extends |
-| Only what's needed | Rule 12, the register's row format and the per-group procedure are in Part C only, marked *untested* |
-| Look for prior art | The register's own record is read first |
-| Verify before claiming | Rules 5 and 6 are general; rule 6 also goes to the writing guide |
+| Capture decisions where they will be found | The default for unsettled notes is proposed in Part D, marked his to confirm, with the source of the observation said as reported |
+| Small steps | Two pull requests, a commit per part; each rule is a sentence or two in the step it extends |
+| Only what's needed | The register, its four origins and its per-group order are in Part C only, marked *untested* |
+| Look for prior art | The register's own record is read; the viewer and 768's route are reused |
+| Verify before claiming | Rules 5 and 6 are general; this plan states each cited number's state |
 | A safeguard has to earn its cost | Each rule has a *Why*; a rule with none is marked *untested* |
 
 ## ADR Compliance
@@ -119,26 +148,28 @@ Parts A to C: no change to the design picture. Part D changes the Decisions row 
 | If we change... | Also update... | Included in plan? |
 |---|---|---|
 | Skill's Create and trial status | Banner, `description`, `skill_workflows.md` row | Yes (B) |
-| Skill text | `test_skill_paths.sh` run; manifest test if the description changes | Yes |
-| The writing-guide clause | Every skill that follows AGENTS.md's writing rule now says open or closed; no file lists it | Yes (A) |
-| Record location | `docs/design.md#documentation-layers`, Step 0 anchor wording, Step 1 | Yes (D, on the owner's yes) |
-| #596's later parts | Same lines in Step 0 "Use" and Step 7 "No document"; rebase the second to land | Noted in B |
+| Skill text | `test_skill_paths.sh` run and new checks | Yes |
+| The writing-guide clause | Every skill that follows AGENTS.md's writing rule now says open or closed | Yes (A) |
+| Record location | `docs/design.md#documentation-layers`, Step 0 anchor wording and "No anchor issue, no record", Step 1, Step 7 "Second pass", banner, `description` | Yes (D, on the owner's yes) |
+| #596's later parts (open) | Step 0 "Documents" and the two Create sentences; rebase the second to land | Noted in B |
 
 ## Open Questions
 
-- The owner's yes or no on Part D (record location), and his confirmation of the default for unsettled notes. Nothing else waits on it.
-- Whether Part C can read the register's own record from here; if not, the part stops.
-- Whether the manifest carries the skill description (check in Part B).
+- The owner's yes or no on Part D (record location), and his confirmation of the default for unsettled notes. Nothing in pull request 1 waits on it.
+- Whether the home-repository route works for Create's drafts at a root with no repository: verified against the fixture by the implementer; the section states the refusal as the limit if not.
+- Whether `DECISIONS.md` shows more the method needs than the `README.md` read here gives.
 
 ## Estimated Scope
 
-Three pull requests (A, B, C) plus a fourth (D) on the owner's yes. Each `Part of #370`; the last one built `Closes #370`.
+Two pull requests: one for A, B and C (`Part of #370`), one for D on the owner's yes (`Closes #370`); if he says no, the first closes the issue.
 
 ---
 
-# Part 1 (delivered: pull request 553 merged, Part of #370)
+# Part 1 (delivered: pull request 553, merged, Part of #370)
 
 Kept as it was planned and landed. Nothing below is still to do, except the follow-up issue drafts at the end. Headings are one level down.
+
+Numbers in the text below, as they stand now: #393 (records lookup: where a project's work plans and timelines live; open), #398 (orchestrator design session; open), #459 (an issue delivered in several pull requests is routed wrongly after the first merge; closed), #488 (sub-roadmaps: a part carries its own goals, design and roadmap; closed), #551 (where a project keeps its goals, design and roadmap; closed).
 
 ### Context
 
