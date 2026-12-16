@@ -1163,3 +1163,13 @@ Cross-model: skipped (round-4 convergence check, per handoff). Scope: round 3's 
 
 ### Findings
 - [ ] (suggestion) Line 707 is 102 characters, against the file's prose wrap of about 88 (only code blocks and the frontmatter run longer); rewrap the paragraph — `.claude/skills/design-discussion/SKILL.md:707`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 17:09 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (round 4 approved with no must-fix; the one open suggestion is a line to rewrap, which the first fix pass after publishing carries)
+**After**: publish
+**Decision**: publish
+
+Publish the first pull request of this part (Parts A, B and C). Four pre-push rounds: round 1 found 6 must-fix, round 2 found 4, round 3 found 1, round 4 (a narrow check) approved. Gemini, Codex and a fresh Claude adversarial reviewer ran in rounds 1 and 2 and each found things of substance. Not verified by running, in any round: Create's sequence end to end at a root that is not a git repository (the implementer's sandbox run was denied by the session's permission check and was not done another way). One suggestion is open: rewrap one over-long line of the Create section.
