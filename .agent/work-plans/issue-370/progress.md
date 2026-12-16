@@ -767,3 +767,11 @@ Proceed to the plan, with these host decisions on the review's actions and quest
 - The needs register goes in as a short section marked untested, as the review recommends. It is the method of the session the owner's words name.
 - The clause "and whether it is open or closed" is added to the issue-number line of .agent/knowledge/writing_guide.md in this pull request, as its own commit.
 - No issue is opened for the sit-rep reading a roadmap from a named branch: a new issue is the owner's. It is parked in the inbox.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-16 16:26 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-370/plan.md` at `e162b0f6b`
+
+Revised plan for the rest of #370 (Part 1, pull request 553, kept marked delivered), in four parts: A the lessons as short rules plus the writing-guide clause as its own commit (pull request 1); B Create with banner, description and workflow row (pull request 2); C the needs register as a short untested section, after reading the method's own record (pull request 3); D where the record lives, built only on the owner's yes (pull request 4, `Closes #370`; otherwise pull request 3 closes). Departure: the state-comment check moves from Part A to Part D because it edits Step 1's resume order.
