@@ -162,3 +162,9 @@ Instead of dropping agent_workspace in order to make ros2_agent_workspace
 support different projects, I decided to make the simpler agent_workspace
 modular so it could work with different project types, and eventually
 incorporate ros2_agent_workspace's functionality.
+
+## License
+
+agent_workspace is licensed under the Apache License, Version 2.0. The full text is in [`LICENSE`](LICENSE).
+
+Copyright 2026 Roland Arsenault and contributors
