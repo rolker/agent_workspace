@@ -285,3 +285,27 @@ The plan is ready. The planned change was applied in a scratch clone and its che
 Read the Plan Review at dd45be9e (ready, two suggestions). Both are accepted: the implement pass corrects the plan's citations in its first commit, and the pull request description records the copied-material result with its limits.
 
 Host decision, open to the owner's veto: the License section goes at the end of the README. Undoing this: move the section.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-16 11:24 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-761 at `9efe76eb`
+
+What changed:
+
+- `5fb7fdf3`: plan.md corrected per Plan Review findings 1 and 2 (copied-material result goes in the pull request description; goal and principle names; the four license mentions in `audit-project/SKILL.md`).
+- `9efe76eb`: new `LICENSE`, a `## License` section at the end of `README.md`, and `"license": "Apache-2.0"` in `.claude-plugin/plugin.json`.
+
+LICENSE comparison: apache.org's LICENSE-2.0.txt was fetched again after the file was written. `diff <(tail -n +2 apache.txt) LICENSE` prints nothing, and the same diff against the committed file prints nothing. The only difference from the apache.org copy is its leading blank line. `git diff --cached --check` is clean.
+
+Checks:
+
+- `test_plugin_manifest.sh`: "12 passed, 0 failed", including "claude plugin validate passes".
+- `test_design_anchors.sh`: "82 passed, 0 failed".
+- `pre-commit run --files LICENSE README.md .claude-plugin/plugin.json` with `SKIP=validate-script-tests`: exit 0; `LICENSE` has the same sha256 before and after. Run from the workspace's `.venv`, because `pre-commit` is not on `PATH`.
+- `jq -e .license .claude-plugin/plugin.json`: `"Apache-2.0"`, exit 0.
+
+Skipped: the `validate-script-tests` hook, per the hook rule; the other suites were not run. No script changed.
+
+Still to do at publish: the pull request description carries the LICENSE comparison and the copied-material result with the limits given in the Issue Review.
