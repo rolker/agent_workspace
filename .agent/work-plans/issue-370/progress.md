@@ -1270,3 +1270,24 @@ None.
 - [x] (suggestion) A resumed Create finds its setting recorded and `doc` exit 1 until the drafts merge; say that it continues from the drafts on the branch rather than writing them anew — `.claude/skills/design-discussion/SKILL.md:699`
 - [x] (suggestion) Step 3 can replace a recorded `design`/`roadmap` value whose file is missing, and the abandon path offers only `unset`; keep the earlier value and offer to restore it — `.claude/skills/design-discussion/SKILL.md:703`
 - [x] (suggestion) The plan has Create record the branch answer open on the state record; the text records it only on a no (the state comment already names the branch) — `.claude/skills/design-discussion/SKILL.md:690`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-16 17:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent abd7b082ec5154587, resume 1 of 3)
+
+**PR**: #769 at `786c5cb`
+**Addressed**: Local Review at `2742cc8` (2026-12-16 17:16 -05:00)
+**Commits**: 781c130, 59241b0, 41ec35c, 4740e99, 786c5cb
+
+### Actions
+- [x] (must-fix) Create step 6 no longer says a project-root path "fails there": it is read under the checkout and gives `false` or a wrong `true`, so the session reads each line's check itself and names a line whose check names such a path as not checked, whatever the script printed. Checked against `sitrep_checks.sh` `in_root`/`check_path` (path joined to `--root`; a missing parent echoes `false`) and the `file-exists` branch (`[ -e ]` true or false) — `.claude/skills/design-discussion/SKILL.md:748` (781c130)
+- [x] (suggestion) Step 6 says a bare `gh-issue <N>` reads the checkout's origin and an issue of another repository is written `gh-issue <owner/repo>#<N>`; confirmed in `check_gh_issue` — `.claude/skills/design-discussion/SKILL.md:746` (59241b0)
+- [x] (suggestion) Step 3: a resumed Create that finds the setting recorded and `doc` at exit 1 goes on from the drafts on the anchor issue's branch and does not write them again — `.claude/skills/design-discussion/SKILL.md:708` (4740e99)
+- [x] (suggestion) Step 3 records a setting only for a missing document that has none; a recorded setting is kept, never replaced, and its missing file is drafted at the path it names, so the unset offer covers only what Create recorded. Consistent with Step 0 "Documents" (a recorded file that is missing: say so, with the reason) — `.claude/skills/design-discussion/SKILL.md:704` (41ec35c)
+- [x] (suggestion) Step 7 "Undecided state" names where the drafts are (their own branch, draft PR), not the branch they land on, so step 2 says the branch the user confirms is named in the next state comment offered. Step 7 left unchanged — `.claude/skills/design-discussion/SKILL.md:699` (786c5cb)
+
+### Checks
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 352 passed, 0 failed`, after every commit; no pin changed (the step 6 pin 'say which lines were not checked, and do not call the roadmap landed on them' is kept)
+- The skill is 807 lines (800 before); no prose line in Create or the needs register is over 88 characters; Step 1 "On resuming" and Step 7 "The why" and "Undecided state" are unchanged against `origin/main`
