@@ -21,7 +21,7 @@ colors, typography, documentation styling, ocean mapping
 
 ## Making a version for your own institution
 
-This skill is specific to one site, but it is also a worked example. To make a version for another institution, copy this folder, give the copy and the `name:` line in its `SKILL.md` a name that says whose brand it is (for example `acme-brand-guidelines`), and replace these parts with your own:
+This skill is specific to one site, but it is also a worked example. To make a version for another institution, work in your own copy (fork) of the workspace repository, not in a project. There, copy this folder, give the copy and the `name:` line in its `SKILL.md` a name that says whose brand it is (for example `acme-brand-guidelines`), and replace these parts with your own:
 
 - the names and the first-reference rule (Naming Conventions)
 - the colors (Colors)
@@ -30,7 +30,7 @@ This skill is specific to one site, but it is also a worked example. To make a v
 - the style guide, tone and writing patterns (Editorial Standards)
 - the mission statement and institutional details
 - the guidance for repositories (Guidance for the Center's repositories)
-- the Overview, the opening line and the Application Rules, which name the Center
+- the page title ("UNH CCOM/JHC Brand Styling"), the Overview with its opening line, and the Application Rules, which all name the Center
 
 Then finish the change:
 
