@@ -58,3 +58,13 @@ issue: 575
 - [ ] In the guidance section, keep the contact point as a suggestion and the repository name as not required in the README opening, as worded in the issue.
 - [ ] Add a one-line pointer to #742 for the guidelines that apply to every project, rather than duplicating them.
 - [ ] Verify the rename with a final grep for `brand-guidelines` outside old plans and ADR-0018, and run the skill-listing checks (`make generate-skills`, pre-commit).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 08:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (every action is wording or verification inside the scope the owner set; none changes scope)
+**After**: issue-actions
+**Decision**: proceed
+
+Read the Issue Review of 2026-12-16 09:05. All six actions go into the plan, with one change to the fifth: the skill text does not point to issue 742. The skill ships to every project, and the writing guide that issue 742 asks for says documentation does not cite the issues it came from. A pointer to the guide itself can be added by the pull request that creates the guide. Undoing this: one line in the skill.
