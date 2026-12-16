@@ -482,3 +482,35 @@ Read the Integrated Review at 47413641: three open suggestions from the cold rea
 - `test_skill_paths.sh`: 324 passed, 0 failed
 - `test_plugin_manifest.sh`: 12 passed, 0 failed
 - Pre-commit hooks passed on both commits, with `validate-script-tests` skipped as the hook rule says. No full pre-commit pass and no other suite was run.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-16 09:51 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent abda6c48746e6e537, resume 3 of 3)
+**Verdict**: approved
+
+**PR**: #763 at `2ce8500f`
+**Depth**: Deep (reason: 680 changed lines in the whole diff, most of them the plan and progress records; the lead's read was kept to the two fix commits)
+**Must-fix**: 0 | **Suggestions**: 1
+
+The three cold-read fixes are right and broke nothing: the list names the page title, the note says to work in your own fork and not in a project, and the suite checks this skill's scope when its folder exists, and `design-discussion`'s always.
+
+### Findings
+- [ ] (suggestion) Step 3 says regenerating `plugin.json` makes the new skill reach your projects. That is so only where the plugin was installed from this checkout. Someone who installed it from the original repository and then made a separate clone of a fork gets a regenerated list and no new skill in their projects, with no error. Add to step 3: "If your projects use the plugin from another checkout, run `make user-tier-install` in the main checkout of your copy." Codex rated this must-fix. It is a suggestion here because it affects only someone making their own version, and one command corrects it. Round 2 dropped the same point as the installer's subject; the step's own claim is what is incomplete. Read in `.agent/scripts/user_tier_install.sh` (plugin source and take-over), not run — `.claude/skills/unh-brand-guidelines/SKILL.md:39`
+
+### Judged, not raised
+- The check uses the folder, not `SKILL.md` (Gemini): a folder left without its `SKILL.md` fails with a message that names the skill, which is a fair result.
+- `design-discussion` in the fixed list (Gemini, Codex): outside the plan, added on purpose and recorded at the checkpoint. It declares `session_scope: both`.
+- The Keywords line (Gemini): it is part of the Overview, which the list names.
+- The copyright example (Codex) and the Overview's "official" wording next to the repository guidance (Gemini): wording the owner accepted, and the guidance section says itself that it is not the Center's policy.
+
+### Reviewers
+- Gemini: ran on the whole diff; nothing of substance.
+- Codex: ran on the whole diff; one finding of substance (step 3).
+- Claude, fresh context: ran on the two fix commits; no findings.
+
+### Checks
+- `test_skill_paths.sh` 324 passed, `test_plugin_manifest.sh` 12 passed. Pre-commit on the changed files passed, shellcheck included, with `validate-script-tests` skipped. The full suite was not run.
+- No review comments and no CI checks on the pull request.
+- The pull request body says "No script changes", which `f5369c86` made untrue: a test script changed.
