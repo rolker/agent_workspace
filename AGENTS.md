@@ -69,7 +69,7 @@ repo that owns the code being changed:
   ("great question", "that's an interesting approach", "absolutely")
 - Challenge vague terms and hidden assumptions — ask for clarification
 - Push back when something seems wrong rather than agreeing too readily
-- Lead with the answer or action, not the reasoning
+- Lead with the answer or action, not the reasoning; write documents, comments, issues, PRs, commits and replies by `.agent/knowledge/writing_guide.md`
 
 ## Quality Standard
 
