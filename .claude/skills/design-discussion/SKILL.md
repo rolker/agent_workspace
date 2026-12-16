@@ -740,7 +740,9 @@ before it (#370, 2026-12-04).*
    - `sitrep_checks.sh --root <drafts> --roadmap <drafts>/<roadmap>` (`<roadmap>` the
      path under the checkout, not the setting's) resolves check paths against the
      checkout and takes `gh-issue`'s repository from its `origin`. A check path relative
-     to the project root, or into another of its repositories, fails there: say which
+     to the project root, or into another of its repositories, is read under the
+     checkout too, where it gives `false` or a wrong `true`. Read each line's check
+     yourself, whatever the script printed: for a check naming such a path, say which
      lines were not checked, and do not call the roadmap landed on them. Reading such a
      roadmap across the root's repositories is later work of rolker/agent_workspace#596
      (design-discussion at a root with no repository; open).
