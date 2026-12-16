@@ -943,3 +943,39 @@ Proceed to implement the first pull request (Parts A, B and C), with the second 
 - Must-change 2: Create states a third limit beside the other two. At such a root `check_design_anchors.sh`, run on the drafts, reads only `docs/design.md` there and not the `design` setting. For a design placed elsewhere, Create says the anchors were not checked and does not call that check passed. The skill does not fix where a project puts its design.
 - Must-change 3 concerns Part D only, which is not built in this pull request and waits on the owner's answer. The plan's Part D is revised before it is built, at the plan checkpoint after the first pull request merges.
 - Both suggestions are taken: cite `docs/principles.md#verify-before-claiming`; only Part B of issue 596 touches Step 0 "Documents".
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-16 16:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-370 at `4c57f37f8`
+
+Parts A, B and C of the plan (`plan.md` at `c182ebdda`), with the second Plan Review's findings and the host's Checkpoint (plan, proceed) as binding corrections. Part D is not built.
+
+Commits:
+- `1b4201755` Part A: the lessons as short rules, each with its *Why* from the dated trial notes. Step 1: check before asserting, and say whether a cited issue is open or closed. Step 4: something with a good use is changed, not dropped. Step 5: structure before items; a design states the need, and how it is met goes down a level; a size the user can digest, with no number; a list of things to remember below each level; gathered text shown whole; whose wording; each batch item stands alone; plain prose. Step 6: search closed issues. Step 7 intro: say what a record is for, and ask what a standing yes covers. "Where each kind goes": each idea once, point to what is documented, no change log (pull request 743, merged), look up terms, record the source.
+- `202caa6c9` The `writing_guide.md` clause: "and whether it is open or closed".
+- `0832c094f` Part B: the Create section, Step 0 "Use" and Step 7 "No document" pointing to it, the banner, the description, the `skill_workflows.md` row, and five `test_skill_paths.sh` checks.
+- `aae9380a7` Part C: the needs register section, marked *untested*, with a pointer from Step 5.
+- `4c57f37f8` Banner: a *Why* may come from what worked, not only from a failure. This belongs to Part B. Folding it in with `git rebase --autosquash` was denied by auto mode, so it is a separate commit.
+
+Corrections:
+1. Create's route at a root that is not a git repository was checked against the scripts and the package-route fixtures. `test_package_issue_loop.sh` and `test_ros2_colcon.sh` both pass on this branch, which covers the package worktree, `dispatch_phase.sh where` and `records_home_root` with `home_repo`. I wrote a sandbox to run Create's whole sequence at a root outside every repository: settings into the home checkout, `doc` exit 1, drafts, both checks, and a design placed elsewhere. Auto mode denied it, so that sequence was not run. The Create section states only what the scripts show. `_project_document_value_error` accepts a root-relative path into a package checkout. `sitrep_checks.sh`'s header says `--root` resolves check paths and the `gh-issue` repository from that root. No refusal from another cause was written in as a limit.
+2. The third limit is stated. I checked it against `check_design_anchors.sh` lines 206-239 and `project_document_name_for_root` (`_project_registry.sh`, the worktree branch). At `<drafts>` the lookup finds no project, because the root is not the top of its own repository. So the check reads the fixed candidates: `docs/design.md` and the roadmap names. A design placed elsewhere either gives exit 2 or the result for another file, and Create says its anchors were not checked.
+3. Part D is not built. Step 1's resume order and Step 7's "The why" and "Undecided state" are unchanged. Every Part A to C rule could be written without touching them. The needs register's files are working drafts on the anchor issue's branch, and reasons are still recorded as Step 7 says.
+4. Friction (c) adds no skill text. `docs/principles.md#verify-before-claiming` (heading checked) is the citation for the pull request, not the elided AGENTS.md line. Only Step 0 "Use" was touched in Step 0, not "Documents".
+
+Sources (read-only): the trial notes on #370 (`gh issue view 370 --comments`), and the method's `README.md` and `DECISIONS.md` on rolker/unh_marine_autonomy `feature/issue-391`, `docs/world_store_design_session/review/needs_register/`, read with `git show`. From `DECISIONS.md`, Part C also takes these points: one log line per decision, in the order made; where a row goes is decided by which group a reader would look in; and the rewrite is drafted one heading per message and replaces the design only on the user's yes. Its 2026-12-16 line "use one page as a very rough guide. Don't make things more complicated just so you can hit a one page target" agrees with the no-number size rule. That line is not on #370, so the skill does not quote it.
+
+Checked by reading only: the `review_viewer.py` header (background launch, notes path, decision values, exit 2 for no display). A grep finds no project name, repository, branch or path in the added text. `grep -rn` under `.claude/`, `.agent/knowledge/` and `docs/` finds no other "Create comes in Part 2" text; the `skill_workflows.md` row was the only one. The plugin manifest carries no per-skill description.
+
+Design picture: `docs/design.md` is unchanged. Its Decisions row (the anchor issue's comments for a discussion's reasons) is Part D's to change.
+
+Size: the skill went from 619 to 801 lines, about 60 lines over the plan's 720 to 740. Part A took about 77 lines, Part B about 65 and Part C about 40. If that is too long, Step 0's anchor-repository detail (about 110 lines) and Create's three limits at a root with no repository could move to a `.agent/knowledge/` file the skill cites. That region is #596's (design-discussion at a root with no repository; open). Nothing was moved here.
+
+Suites:
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 351 passed, 0 failed` (346 before Part B's five new checks).
+- `bash .agent/scripts/tests/test_package_issue_loop.sh`: `test_package_issue_loop: 256 passed, 0 failed`.
+- `bash .agent/scripts/tests/test_ros2_colcon.sh`: `=== Results: 1924 passed, 0 failed, 0 skipped ===`.
+
+No test covers the rules' prose, the register section or Create's steps. Review and the trial uses named in the banner check them.
