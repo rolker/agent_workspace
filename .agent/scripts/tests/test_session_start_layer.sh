@@ -192,6 +192,17 @@ else
     fail "the workspace-root idiom does not precede the workspace rules (idiom=$idiom_at rules=$rules_at)"
 fi
 
+# The rules name knowledge files as well as scripts by workspace-relative path,
+# and a project can have its own `.agent/` folder (the demo project does), so
+# the idiom must cover all of `.agent/` and say whose folder is meant.
+flat=$(tr '\n' ' ' <<< "$out")
+# shellcheck disable=SC2016  # literal backticks to find in the hook's output
+if [[ "$flat" == *'In the workspace rules below, every path written as `.agent/...`'*"relative to the WORKSPACE ROOT ($WSC)"*'even if the project has an `.agent/` folder of its own'* ]]; then
+    pass "the idiom covers every .agent/ path in the rules and names the workspace's folder"
+else
+    fail "the idiom does not cover every .agent/ path in the rules, or does not say whose .agent/ folder is meant"
+fi
+
 # The project's own agent guide is included verbatim when it exists.
 printf '# demo conventions\nAlways run the demo linter.\n' > "$PROOT/.agent/CLAUDE.md"
 out=$(run_hook "$PROOT")

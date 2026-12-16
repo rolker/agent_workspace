@@ -216,18 +216,22 @@ echo ""
 
 # --- the workspace-root idiom -------------------------------------------
 # Stated once, before the workspace layer, because the AGENTS.md sections
-# below quote workspace scripts by their workspace-relative path
-# (`.agent/scripts/...`). From a project cwd those paths do not resolve
-# on their own, and nothing in a tool-call shell knows where the workspace
-# is -- this file is how a command chain finds out.
+# below name workspace scripts and knowledge files by their
+# workspace-relative path (`.agent/...`). From a project cwd such a path is
+# missing, or is the project's own file when the project has an `.agent/`
+# folder, and nothing in a tool-call shell knows where the workspace is --
+# this file is how a command chain finds out. The sentence is limited to the
+# workspace rules because the project's own guide, printed after them, can
+# name paths in the project's `.agent/`.
 echo "--- Workspace root ---"
-echo "Every path written as \`.agent/scripts/...\` or \`.claude/hooks/...\`"
-echo "below is relative to the WORKSPACE ROOT ($WS_ROOT), not to this"
-echo "project's root ($P_PATH). Those are different directories, so a bare"
-echo "relative path will not resolve from this session's cwd."
+echo "In the workspace rules below, every path written as \`.agent/...\` or"
+echo "\`.claude/hooks/...\` is relative to the WORKSPACE ROOT ($WS_ROOT),"
+echo "not to this project's root ($P_PATH), even if the project has an"
+echo "\`.agent/\` folder of its own. A bare relative path does not reach the"
+echo "workspace's file from this session's cwd."
 echo ""
 echo "The workspace root is recorded in ~/.claude/agent-workspace-root. Read"
-echo "it at the head of any command chain that needs a workspace script:"
+echo "it at the head of any command chain that needs a workspace file:"
 echo ""
 echo "    WS_ROOT=\"\$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)\""
 echo "    \"\$WS_ROOT/.agent/scripts/<script>\" ..."
