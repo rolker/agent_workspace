@@ -750,3 +750,20 @@ Comment: https://github.com/rolker/agent_workspace/issues/370#issuecomment-77862
 - [ ] Ask the owner: does the needs register become a short section of the skill for a design that has outgrown one reading, or stay a documented method on this issue until the one-page rewrite shows it works? This review recommends the short section marked untested.
 - [ ] For the host, not the owner: hold the proposal to add "open or closed" to `.agent/knowledge/writing_guide.md` as its own small change or fold it into this PR; and open an issue for a sit-rep that reads a roadmap from a named branch (2026-12-04) if the owner wants it, not here.
 - [ ] Sequence this PR and #596's later parts: the second to land rebases over the first.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 16:24 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the review's scope is the owner's restated goal; its one design-changing question goes to the owner on its own and is planned as a separable part, so nothing waits on it)
+**After**: issue-actions
+**Decision**: proceed
+
+Proceed to the plan, with these host decisions on the review's actions and questions:
+
+- The lessons and Create are planned together, as the review sets out.
+- Where the record lives (reasons, state and the open list in tracked files beside the design, the issue holding a pointer) changes the design, so it is asked of the owner on its own. The plan carries it as a separate last part, built only on his yes. Until then the plan's other parts leave Step 1's resume order and Step 7's "The why" and "Undecided state" alone.
+- Whether the skill asks at the start where unsettled notes go belongs to that same part, since it is the same text. The plan proposes a default there; it is the owner's with the part.
+- The needs register goes in as a short section marked untested, as the review recommends. It is the method of the session the owner's words name.
+- The clause "and whether it is open or closed" is added to the issue-number line of .agent/knowledge/writing_guide.md in this pull request, as its own commit.
+- No issue is opened for the sit-rep reading a roadmap from a named branch: a new issue is the owner's. It is parked in the inbox.
