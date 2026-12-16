@@ -76,3 +76,57 @@ Read the Issue Review of 2026-12-16 09:05. All six actions go into the plan, wit
 **Plan**: `.agent/work-plans/issue-575/plan.md` at `3391fed0`
 
 Rename the skill directory and name to unh-brand-guidelines, put a Center-only limit first in the description, add a fork note and a guidance section for the Center's repositories, and update the three references. Single PR; no open questions.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-16 09:02 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #575 — Rename the brand skill to unh-brand-guidelines and keep it as an example for forks
+**Plan**: `.agent/work-plans/issue-575/plan.md` at `3391fed0`
+**Branch**: `feature/issue-575`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One skill and its references; one small PR. |
+| Issue alignment | Needs work | Every item of the issue is covered, but the issue and the plan both say the skill ships to every project, and it does not (finding 1). **Serves**: Light touch on projects and Easy to use, under `docs/design.md#sessions-and-roots`; both goals and the anchor exist. |
+| File targeting | Needs work | The `docs/fork_parity.md` path names a file in the fork, not here (finding 2). |
+| Consequences | Needs work | The planned checks do not cover skill delivery, and the planned grep cannot pass (finding 7). |
+| Principle alignment | Needs work | "Verify before claiming": the delivery claim, and "the last section" (finding 3). |
+| ADR compliance | Needs work | ADR-0018 decision 2 ships only skills that declare `session_scope: project` or `both`. This one declares neither. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Issue alignment, must fix]** The skill does not reach project sessions. It has no `session_scope` line, it is not in `.claude-plugin/plugin.json`, and `user_tier_install.sh --list-skills` does not print it. So "the skill is loaded for every project" in the fork note is false, and a session started in one of the Center's repositories would not get the new guidance. This needs a decision on what the skill should reach:
+   - **A, ship it**: add `session_scope: both`, run `make generate-user-tier-skills`, and commit `plugin.json`. The guidance reaches the Center's repositories, and the description is what keeps it out of other projects. Recommended, because the guidance is for those repositories; the skill calls no workspace scripts, so nothing in it breaks there.
+   - **B, leave it workspace-only**: no delivery change, and the plan and the fork note stop saying it is loaded for every project. The guidance then does not reach sessions started in the Center's own repositories.
+2. **[File targeting, must fix]** `docs/fork_parity.md` row 28 lists the glob under "Fork paths", which the document defines as relative to the fork's root. The fork's folder is still `brand-guidelines`, so changing the glob makes the record wrong. Leave the glob and add to the row's Note: "`brand-guidelines` is `unh-brand-guidelines` here (#575)."
+3. **[Skill text, must fix]** The fork note calls the repository guidance "the last section", but step 5 puts it before "Application Rules", which stays last. The list also leaves out the Overview and Application Rules, which name the Center, its colors and its mission. Replace the last list item with two: "the guidance for repositories (Guidance for the Center's repositories)" and "the Overview, the opening line and the Application Rules, which name the Center".
+4. **[Skill text, must fix]** "The repository owner's choice" is ambiguous. In a section about the Center's repositories, an agent will read it as the owner of the repository it is working in. "When it applies to a README or a repository ..., follow it" is also circular. Suggested: "The owner of the agent_workspace repository chose this guidance for this skill. It is not the Center's policy; do not describe it as the Center's policy. Follow it when you write or update the README of one of the Center's repositories, or set up a new repository for the Center."
+5. **[Skill text, must fix]** "No license is approved for the Center's repositories" can be read as a Center ruling, or as no license being allowed. Suggested: "If the repository has no license, ask which license to use. Do not choose one yourself: the choice is open, and different repositories use different licenses (new ROS packages, for example, use Apache-2.0)."
+6. **[Skill text, should fix]** The limit and the rest of the file do not fully agree:
+   - The existing Overview still says to apply the guidelines to "any project artifacts". Change the end of that sentence to "or other artifacts of the Center's projects."
+   - The opening line says "the Center" before the body defines it, and gives no help when the project's owner is unclear. Suggested: "Use this skill only for projects of the Center for Coastal and Ocean Mapping / Joint Hydrographic Center (CCOM/JHC) at the University of New Hampshire, called "the Center" below. Do not apply it to any other project. If you cannot tell whether a project is the Center's, ask."
+   - The new description drops the "Use when" trigger. After the limit, add: "Use when writing or updating the Center's project documentation, README files, web content or presentations."
+   - The logo bullet does not say what to do without the file, or point to the existing rules. Add: "Follow the rules under Logo Usage. If you do not have the official file, ask for it."
+7. **[Consequences, should fix]** Two checks in step 7 do not check the rename. `make generate-skills` writes only the `/make_*` commands; run `test_plugin_manifest.sh` and `test_skill_paths.sh` instead. `grep "brand-guidelines"` also matches the new name; use `git grep -nP '(?<!unh-)brand-guidelines'`, which should find only old work plans, ADR-0018 line 43, the `fork_parity.md` row, and the `acme-brand-guidelines` example.
+8. **[Skill text, depends on finding 1]** The fork note's last paragraph must match the choice. For A: "Also change the limit in the `description` so it names your institution, and keep the limit first: the description is offered in every project that has the workspace plugin, and it is what keeps the skill out of work it does not apply to. Then run `make generate-user-tier-skills` and commit `.claude-plugin/plugin.json`, so that the renamed skill reaches your projects." For B: "Also change the limit in the `description` so it names your institution, and keep the limit first."
+
+### Summary
+
+The scope is right and the owner's decisions are followed, but the plan rests on a false statement about where the skill is delivered, and one planned edit would make a record wrong. Finding 1 needs a decision; the rest are wording and check corrections that can go into the plan directly.
+
+### Recommended Actions
+
+- [ ] Decide whether the skill ships to project sessions (A) or stays workspace-only (B), and correct the plan's Context, files list and self-check to match (finding 1)
+- [ ] Leave the fork path in `docs/fork_parity.md` row 28 and add the new name to its Note (finding 2)
+- [ ] Correct the fork note's section reference and add the missing parts to its list (finding 3)
+- [ ] Reword the guidance section's opening paragraph (finding 4)
+- [ ] Reword the license bullet (finding 5)
+- [ ] Align the Overview, opening line, description and logo bullet (finding 6)
+- [ ] Replace the two checks in step 7 (finding 7)
+- [ ] Reword the fork note's last paragraph for the choice made (finding 8)
