@@ -89,3 +89,54 @@ Owner's direction for this drive (2026-12-16): "What I really want is to update 
 **Plan**: `.agent/work-plans/issue-596/plan.md` at `c3487b302`
 
 Part A only (pull request says Part of #596): design-discussion Step 0 takes a qualified anchor `owner/repo#N` with layer and package repository (home repository for project-wide levels, found through `project_setting.sh list`'s home_repo line, plain refusal naming `home_repo=<repo>` when unset), and stops on the root's github and issues facts only when the root has a repository of its own. Skill text plus test_skill_paths.sh; no script change unless the home repository fails the package route. Parts B and C are named, not planned. No design change.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-16 13:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #596 — design-discussion stops for a multi-repository project: the root has no repository, its package repositories do
+**Plan**: `.agent/work-plans/issue-596/plan.md` at `c3487b302`
+**Branch**: `feature/issue-596`
+**Repository**: rolker/agent_workspace
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Part A only, one skill file and one test file; Parts B and C named, not planned; records placement taken from the owner's 2026-12-09 decision as the checkpoint says. |
+| Issue alignment | Needs work | Covers the issue's first two bullets. The route it gives for the anchor's worktree and draft PR is incomplete (no layer source for the home repository, no `--base`, wrong reading of `gh_create_pr.sh`), and two other places in the skill that assume the root's own repository are left as they are (findings 4 to 6). |
+| File targeting | Needs work | `SKILL.md` Step 7 (comment and draft PR lines), the "level's own session" bullet and Carve also need edits; Approach 6 names a fixture that cannot exercise the route. |
+| Consequences | Good | Consequences table fits Part A; #370 trial notes correctly out of scope. |
+| Principle alignment | Needs work | "Only what's needed": Approach 3 adds a second check where the audit's evidence already answers the question. "Verify before claiming": the `gh_create_pr.sh` claim in Approach 1 does not match the code. Serves: README "Light touch on projects" and "Modular" (both under `## Workspace goals`), `docs/design.md#worktrees` and `docs/design.md#sessions-and-roots` — checked, present. |
+| ADR compliance | Good | ADR-0012, 0011, 0013, 0022, 0017 named and addressed; nothing writes `progress.md` from the skill. |
+| ROS conventions | N/A | Workspace plan (the ros2_colcon adapter's layer layout matters only for finding 2). |
+
+### Findings
+
+1. **[Principle alignment — Only what's needed] Approach 3: the audit's evidence already separates the two cases; drop the `git -C <root> rev-parse --show-toplevel` check.** `project_integration_audit.sh` prints the fixed evidence `the root is not the top of a git repository, so it has no remote of its own` (line 435) only when `IS_GIT=0` (lines 319-323: not inside a work tree, or inside one whose top, physically resolved, is not the root, so a root nested in another repository also lands here). "gh could not read it" is `github: unknown` with a different evidence (`REPO_WHY`, gh missing, not logged in, other exit: lines 431-432, 451-453, 466-474); the other two `no` cases have their own phrases ("the repository has no remote", line 441; "gh repo view finds no remote on github.com", line 465). Key the two-case rule on that phrase. A bare `git -C <root> rev-parse --show-toplevel` would be wrong for a root nested in another repository (it prints the enclosing top) unless it repeats the audit's `pwd -P` comparison, which is the duplicate lookup the review warned against.
+2. **[Issue alignment] Approaches 1 and 2: the plan does not say how the session learns the home repository's layer, and the route command lacks `--base` and `--project`.** The package route needs `--layer` (ros2_colcon `adapter_worktree_repos`, adapter.sh 2820-2858, refuses without it). Approach 2 gives the name and `owner/repo` from `project_setting.sh list`'s `# home_repo:` path but no layer, and no verb prints a repository's layer. The path's layout differs by route (`_rc_layer_dir`, adapter.sh 408-421: `<root>/<layer>/src/<repo>` on a flat tool root, `<root>/<distro>/<layer>/src/<repo>` on a dirs root, `<root>/layers/main/<layer>_ws/src/<repo>` on the bootstrap route, and `_unnamed` for the unnamed layer). Pick one stated rule (ask the user, with the path's layer folder offered as a suggestion; or the adapter's own "package repo 'X' is in layer 'Y'" refusal, adapter.sh 2869-2876) and write it in Step 0. Also: an owning branch that already exists (a resumed discussion, the issue's `feature/issue-391` case) needs `--base <branch>`, and a new one takes the project's pin and is refused when the pin is no branch (`start-task` SKILL.md line 212); the issue's own working command used `--project project11 --base jazzy`. The route text must carry `--base` and say when it is needed.
+3. **[File targeting] Approach 6 checks the wrong thing with the wrong fixture.** The fixture at `test_worktree_create.sh` lines 1691-1709 is a stub type that answers only `repos`; it has no layers and no `worktree_repos`, so `--layer`/`--package-repos` cannot run there. The question is answered by the code: the package route never calls `records_home_root`; `worktree_repos` accepts any repository at `<layer_dir>/src/<name>` that is the top of its own repository (adapter.sh 2862-2894), and on ros2_colcon `adapter repos` lists only such repositories (adapter.sh 2800-2818), so `home_repo`, which must be one of those names, always passes once its layer is known. Replace Approach 6 with that conclusion (and finding 2's layer rule); say the route exists only for ros2_colcon (single_project refuses `--layer`, its adapter.sh 175-178, and needs a git root anyway).
+4. **[Issue alignment] Step 7's draft PR and comments (SKILL.md lines 331-334, 357-359) need `-R` and `--base` written into them; the plan's reading of `gh_create_pr.sh` is wrong.** Without `-R`, `gh_create_pr.sh` accepts only the workspace's repository, a registered root's (`registry_repo_slugs`), or the project's home repository (lines 158-191); a package repository that is not the home repository is refused. With `-R` that check is skipped entirely (line 140). And without `--base` the PR targets the repository's default branch, not the pinned branch the drafts started from (`run-issue` SKILL.md lines 885-891). Approach 1's "gh_create_pr.sh already refuses a repository that is not the workspace's or a registered project's" is neither the protection nor the limit. The plan must edit Step 7: `gh issue comment <N> -R github.com/<owner/repo>` and `gh_create_pr.sh --draft -R <owner/repo> --base <base>` for an anchor in a package repository, as `run-issue` does. List Step 7 in Files to Change.
+5. **[Issue alignment] "The level's own session" bullet (SKILL.md lines 67-71) stays false.** It says `gh`, `sitrep_root.sh` and the worktree route all act on the session's root; the issue quotes exactly this as "not so for this project type". After Part A the anchor's `gh` calls and worktree are the package repository's. Amend the bullet (the level is still discussed from the project's root session; its anchor repository may be a package repository under it), or the skill contradicts its new Step 0.
+6. **[Issue alignment] Carve assumes one repository (SKILL.md lines 414-415, 426-440).** "The part's directory must be in the parent's git repository" and a landing check run against one `$WT`. Carving a part inside a package repository from the project-wide level puts the part's files in the package repository and the parent's edits (design pointer, `| Sub-roadmap | Root |` row) in the home repository: two repositories, two worktrees, and a pointer the checkers cannot follow across repositories. Part A must say this plainly in Carve as a limit (Part B, the document lookup, is where it can be solved), not leave it to be discovered.
+
+### Suggestions
+
+- Step 7 "Identity first" (SKILL.md 326-328): a write before any worktree sources identity "in the root's own checkout". At a root that is not a repository, `set_git_identity_env.sh` reads `git config user.email` in the current directory (its lines 17, 31), so only the global setting answers there. Say to source it in the anchor repository's checkout (the home path, or the package repository's) instead.
+- Test: pin the audit's evidence phrase both in the skill and in `project_integration_audit.sh` (one `has` check on each), so a rewording of the audit breaks the test, not the skill silently.
+- Resume (Approach 4): name re-entry too; an existing package worktree is re-entered with the qualified `--issue owner/repo#N --type project --project <name>` and never `--layer`/`--package-repos` again (`start-task` SKILL.md 212), which `/start-task` already handles.
+
+### Summary
+
+The plan is scoped right and reuses the right mechanisms, and the first deferred check resolves cleanly in its favour (the audit's evidence separates the cases). But the route it gives for the home repository's worktree has no source for the layer and no `--base`, Approach 6's verification cannot run where it says, and Step 7's draft PR, the "level's own session" bullet and Carve still assume the root's own repository. Revise before implementation.
+
+### Recommended Actions
+
+- [ ] Approach 3: key the two-case rule on the audit's fixed evidence phrase (audit line 435); drop the `git -C rev-parse` check.
+- [ ] Approaches 1-2: state how the anchor repository's layer is learned (one rule), and include `--project` and `--base` (when needed) in the route.
+- [ ] Replace Approach 6 with the code-read conclusion (package route works for any listed repository once its layer is known; ros2_colcon only).
+- [ ] Add Step 7 to Files to Change: `-R github.com/<owner/repo>` on comments, `gh_create_pr.sh --draft -R <owner/repo> --base <base>` for a package anchor; correct Approach 1's claim about the wrapper.
+- [ ] Amend the "level's own session" bullet (SKILL.md 67-71).
+- [ ] State in Carve that carving across repositories is not supported in Part A.
