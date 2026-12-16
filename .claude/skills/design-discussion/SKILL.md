@@ -100,17 +100,20 @@ session.
   - `github` is `no` with the evidence `the root is not the top of a git repository, so
     it has no remote of its own`: the root's `github` and `issues` facts are about a
     folder with no repository, not about the project's repositories, so they do not
-    stop the discussion. They stay as the audit prints them. Find the anchor
-    repository (below) and run the issues test of the `yes` case on it, `gh repo view
-    github.com/<owner/repo> --json hasIssuesEnabled --jq .hasIssuesEnabled`, with
-    `-R github.com/<owner/repo>` on every later `gh` call. `false`, or the call fails:
-    say so plainly and stop before any tracked write. `true`: proceed to the anchor
-    issue, offering to open one there if the discussion has none.
+    stop the discussion. They stay as the audit prints them. The same evidence is
+    printed for a root nested inside another git repository, so the anchor repository
+    (below) must be a checkout under the root that is the top of its own repository
+    before anything asks `gh` or git about it. Never ask `gh` from the root here: `gh`
+    walks up from a folder, so at a nested root it would resolve the enclosing
+    repository. Find the anchor repository and run the issues test of the `yes` case on
+    it, `gh repo view github.com/<owner/repo> --json hasIssuesEnabled --jq
+    .hasIssuesEnabled`, with `-R github.com/<owner/repo>` on every later `gh` call.
+    `false`, or the call fails: say so plainly and stop before any tracked write.
+    `true`: proceed to the anchor issue, offering to open one there if the discussion
+    has none.
   - `github` is `no` with any other evidence, or `unknown` (no GitHub repository of the
     root's own, or one gh could not read): say so plainly and stop before any tracked
-    write: no worktree, commit, comment or file. Never ask `gh` from the root here:
-    `gh` walks up from a folder, so a root nested in another git repository would
-    resolve that enclosing repository.
+    write: no worktree, commit, comment or file.
   - `github` is `yes`: its evidence names the repository (`gh repo view resolves the
     repository to github.com/<owner/repo>`). Show that `<owner/repo>` to the user and
     query it explicitly, `gh repo view github.com/<owner/repo> --json hasIssuesEnabled --jq
@@ -158,6 +161,14 @@ session.
     file); the discussion goes on once it is set. If the next line says
     the root holds several distros, run the check it prints, from the folder of the
     distro the discussion is about.
+  - The checkout must be a repository of its own under the root:
+    `git -C <checkout> rev-parse --show-toplevel` prints the checkout itself (compare
+    the two as physical paths, `pwd -P`), and the checkout is not the root. Otherwise
+    say so and stop before any tracked write. At a single-repository project's root
+    nested in another repository, `adapter repos` prints the root itself, and its
+    origin is the enclosing repository's; this check is what keeps the anchor off that
+    repository. Only a project type with layers has package repositories under its
+    root.
   - The repository's `<owner/repo>` is its checkout's origin, `git -C <checkout> remote
     get-url origin`. Show it to the user before the issues test above.
   - Ask the user for the repository's layer, offering as the suggestion the layer folder

@@ -836,6 +836,10 @@ if [[ -f "$DD" ]]; then
         'Carving across two repositories is not supported yet'
     has "$DD" "design-discussion step 0: a home_repo line that is not resolved stops for every reason" \
         'show the reason as printed and stop before any tracked write, whatever the reason'
+    has "$DD" "design-discussion step 0: the anchor checkout is the top of its own repository under the root, so a nested root never anchors on the enclosing repository" \
+        'The same evidence is printed for a root nested inside another git repository' \
+        'The checkout must be a repository of its own under the root: `git -C <checkout> rev-parse --show-toplevel` prints the checkout itself' \
+        'and the checkout is not the root'
     bash_blocks_parse "$DD" design-discussion
 else
     fail "design-discussion skill is missing: .claude/skills/design-discussion/SKILL.md"
