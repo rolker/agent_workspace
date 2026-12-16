@@ -835,8 +835,9 @@ if [[ -f "$DD" ]]; then
         "source it in the anchor repository's checkout (Step 0) instead"
     has "$DD" "design-discussion carve: a carve at a root that is not a git repository is not supported yet" \
         'A carve at a root that is not a git repository is not supported yet'
-    has "$DD" "design-discussion step 0: a home_repo line that is not resolved stops for every reason" \
-        'show the reason as printed and stop before any tracked write, whatever the reason'
+    has "$DD" "design-discussion step 0: the home checkout is records_home_root from the session's directory, and its refusal stops for every reason" \
+        '(source "$WS_ROOT/.agent/scripts/_resolve_work_plans_dir.sh" && records_home_root "$PWD")' \
+        'When it refuses, show its message as printed and stop before any tracked write, whatever the reason'
     has "$DD" "design-discussion step 0: the anchor checkout is the top of its own repository under the root, so a nested root never anchors on the enclosing repository" \
         'The same evidence is printed for a root nested inside another git repository' \
         'The checkout must be a repository of its own under the root: `git -C <checkout> rev-parse --show-toplevel` prints the checkout itself' \
@@ -853,10 +854,15 @@ if [[ -f "$DD" ]]; then
     else
         pass "design-discussion no longer takes <owner/repo> from the origin URL"
     fi
-    has "$DD" "design-discussion step 0: several distros are checked before the anchor issue, and the printed home check runs from the workspace checkout" \
+    has "$DD" "design-discussion step 0: at a root of several distros the session is started in the distro's folder, and at the root itself the skill stops" \
         '"$WS_ROOT/.agent/scripts/adapter" --from "$PWD" --project <project> session_distro' \
-        'a discussion of one distro'"'"'s level is held in a session started in that distro'"'"'s folder' \
-        'run the check that line prints, from the workspace checkout (`cd "$WS_ROOT"` first'
+        'a discussion there is held in a session started inside the distro'"'"'s folder' \
+        'say the session must be started in the distro'"'"'s folder, and stop before any tracked write'
+    if tr '\n' ' ' < "$DD" | tr -s ' ' | grep -qF 'run the check that line prints'; then
+        fail "design-discussion still runs project_setting.sh list's several-distros check after a not-resolved stop"
+    else
+        pass "design-discussion has one several-distros rule, with no exception to the home stop"
+    fi
     has "$DD" "design-discussion step 0: the layer (_unnamed included) and the pin are checked before the anchor issue is offered" \
         'the repository is in the unnamed layer, written `_unnamed`' \
         '"$WS_ROOT/.agent/scripts/adapter" --project <project> repo_pin <repo> --layer <layer>' \

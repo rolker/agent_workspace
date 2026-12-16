@@ -149,35 +149,36 @@ session.
   project-wide records only (decided on rolker/agent_workspace#727). Never fall back to
   the root and never guess a repository. Each check below only reads, and all of them
   come before the anchor issue is offered, so a refusal stops before any tracked write.
-  - The distro. At a root that holds several distros, the adapter calls below and the
-    worktree route refuse a call from the root itself: the directory a call comes from
-    chooses the distro. Ask the adapter from the session's directory,
-    `"$WS_ROOT/.agent/scripts/adapter" --from "$PWD" --project <project>
+  - The distro. At a root that holds several distros, the directory a call comes from
+    chooses the distro, and the adapter, the home lookup and the worktree route refuse
+    a call from the root itself. So a discussion there is held in a session started
+    inside the distro's folder (`<root>/<distro>/`). Ask the adapter from the session's
+    directory, `"$WS_ROOT/.agent/scripts/adapter" --from "$PWD" --project <project>
     session_distro` (as `start-task` does). A distro name, or nothing (a type or route
-    with no distro), goes on. A refusal: show it, say that a discussion of one distro's
-    level is held in a session started in that distro's folder (`<root>/<distro>/`),
-    and stop before any tracked write.
+    with no distro), goes on. A refusal (the session is at the root of several
+    distros): show it, say the session must be started in the distro's folder, and
+    stop before any tracked write. Every call below runs from the session's directory.
   - A part that lives inside one package repository anchors on an issue of that
     repository. Ask the user which repository it is. Its checkout is the path
     `"$WS_ROOT/.agent/scripts/adapter" --project <project> repos` prints for that name
-    (each line is `<name>:<path>`), run from the session's directory. When it refuses,
-    or prints no line of that name, show what it printed and stop before any tracked
-    write.
+    (each line is `<name>:<path>`). When it refuses, or prints no line of that name,
+    show what it printed and stop before any tracked write.
   - A level that spans the project (the project's own goals, design or roadmap)
-    anchors on an issue of the project's home repository. Its checkout is the path on
-    the `# home_repo:` line of `"$WS_ROOT/.agent/scripts/project_setting.sh" list
-    <project>`, and its name is that path's last folder. When the line says `not
-    resolved`, show the reason as printed and stop before any tracked write, whatever
-    the reason: an unset `home_repo`, a name the project's repositories do not have, a
-    path that is not the top of its own repository, or an adapter that failed. Each
-    leaves no repository to anchor on, and none is guessed. When the reason is that the
-    project sets no `home_repo`, also name `project_setting.sh set <project>
-    home_repo=<repo>` (a write on its own yes, in the workspace checkout's settings
-    file); the discussion goes on once it is set. If the next line says the root holds
-    several distros, `list` cannot resolve the line from the root: run the check that
-    line prints, from the workspace checkout (`cd "$WS_ROOT"` first: it names the
-    workspace's scripts by a relative path and does its own `cd`), with `<distro>` the
-    distro the discussion is about. Its answer is the checkout; a refusal stops as above.
+    anchors on an issue of the project's home repository. Its checkout is what the
+    workspace's home lookup prints, run from the session's directory:
+
+    ```bash
+    (source "$WS_ROOT/.agent/scripts/_resolve_work_plans_dir.sh" && records_home_root "$PWD")
+    ```
+
+    When it refuses, show its message as printed and stop before any tracked write,
+    whatever the reason (an unset `home_repo`, a name the project's repositories do
+    not have, a path that is not the top of its own repository, an adapter that
+    failed): none leaves a repository to anchor on, and none is guessed. Its message
+    names `project_setting.sh set <project> home_repo=<repo>`; setting it is a write on
+    its own yes, in the workspace checkout's settings file. `project_setting.sh list`
+    is not used here: it resolves from the root, so at a root of several distros its
+    `# home_repo:` line is never resolved.
   - The checkout must be a repository of its own under the root:
     `git -C <checkout> rev-parse --show-toplevel` prints the checkout itself (compare
     the two as physical paths, `pwd -P`), and the checkout is not the root. Otherwise
