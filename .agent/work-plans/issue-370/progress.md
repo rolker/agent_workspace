@@ -1041,3 +1041,33 @@ All fixes are in one commit, `d3add92c5`, because they rewrite one section toget
 - [x] (suggestion) Writing guide: no break was found, and none is needed. — `.claude/skills/design-discussion/SKILL.md` (deferred: no change asked: the review found no misleading break, and the trial-note citations are source citations)
 
 Verified by reading only: `worktree_create.sh` and `_wt_default_start_point` (the default start point), the `review_viewer.py` header and `NotesWriter`, `sitrep_checks.sh`'s output and result rules, and `check_design_anchors.sh`'s lookup. The sandbox route run stays blocked, so nothing about a root that is not a git repository was run again.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-16 17:02 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a3c0e981f107b7f65, resume 1 of 3)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-370 at `79132afc1`
+**Base**: origin/main
+**Depth**: Standard (reason: fix-round re-review classified on the whole diff; skill and governance knowledge files)
+**Must-fix**: 4 | **Suggestions**: 9
+**Round**: 2 | **Ship**: continue — round 2: 4 must-fix is high; another independent read warranted
+
+Round 1's six must-fix are met (fix diff `335f24c2b..79132afc1`, code in `d3add92c5`). Judged: the branch statement (default start point via `_wt_default_start_point`, `gh_create_pr.sh` passing `--base` through, the package `base=`) holds; missing-only Create holds; step 5's result names match `sitrep_checks.sh` (section, format, unchecked, unknown, false; exit 0 when rows print), with gaps below; the fresh notes file per round is right (`NotesWriter` rotates only at first write); the register's tie-break leaving out `field` matches its README (agent < roland-approved < roland; merge order roland, field, roland-approved, agent), read with `git show`. Step 5 "Plain prose" folded into Step 7 "Wording" with its Why: no rule lost. Step 1 "On resuming", Step 7 "The why" and "Undecided state" unchanged against origin/main. test_skill_paths 351 passed, 0 failed. Cross-model: gemini and codex complete, substantive; fresh Claude adversarial subagent ran.
+
+### Findings
+- [ ] (must-fix) Create's intro says each file is made on the user's yes, but step 4 writes the draft uncommitted before the viewer's yes; say the intro covers settings and commits, and that a rejected or abandoned uncommitted draft is removed — `.claude/skills/design-discussion/SKILL.md:687-688,708`
+- [ ] (must-fix) Viewer fallback has no yes: only exit 0 with approve is the yes, yet exit 1 or 2 shows the draft in the conversation; say the user's yes there is the yes to commit — `.claude/skills/design-discussion/SKILL.md:719-723`
+- [ ] (must-fix) Landing check always runs sitrep_checks "with the new roadmap"; when only the design is drafted (roadmap exists or is `none`) there is no new roadmap; make the roadmap check conditional, or run it on the existing roadmap — `.claude/skills/design-discussion/SKILL.md:727-728`
+- [ ] (must-fix) The pass rule accepts broken pointers: a `| Sub-roadmap | Root |` row's `part` result can be `unchecked` or `unknown` with exit 0 (sitrep_checks.sh header 125-150); require `part` rows `true` as Carve does, and name a deferral cell with several checks (can be `partial`) — `.claude/skills/design-discussion/SKILL.md:730-735`
+- [ ] (suggestion) Branch: tell the user which branch the documents land on and ask if that is the one before recording settings (plan B.6 asked; note of 2026-12-04 has the user choosing); another stays open — `.claude/skills/design-discussion/SKILL.md:695-707`
+- [ ] (suggestion) A new notes path each round loses the viewer's changes-since-last-round highlights; from round 2 pass `--previous <name>-<round-1>.reviewed` when that file exists — `.claude/skills/design-discussion/SKILL.md:711-716`
+- [ ] (suggestion) Step 4's pre-review sitrep_checks run has no result rule; point it at step 5's, and at step 6's `--root <drafts>` form at a root that is not a repository — `.claude/skills/design-discussion/SKILL.md:709-710`
+- [ ] (suggestion) A recorded `design` setting naming a not-yet-merged file makes check_design_anchors exit 2 in the project's other checkouts until merge (check_design_anchors.sh 153-155, 223-227); one sentence — `.claude/skills/design-discussion/SKILL.md:695-701`
+- [ ] (suggestion) A path row with "no lines (no design yet)" is unchecked by design; say it is expected so it is not read as a failure — `.claude/skills/design-discussion/SKILL.md:730-735`
+- [ ] (suggestion) Bare #596 in a section whose open items go into a project's state comment; write rolker/agent_workspace#596 — `.claude/skills/design-discussion/SKILL.md:745`
+- [ ] (suggestion) A project with a design and `roadmap=none` (or the reverse) is routed to Create, which drafts nothing, and has no route to Revise its existing document — `.claude/skills/design-discussion/SKILL.md:76-87`
+- [ ] (suggestion) Needs register 5(c): the placements (covered, lower-level list, dropped) have none for a field lesson or restored need kept at this level — `.claude/skills/design-discussion/SKILL.md:783-786`
+- [ ] (suggestion) Writing guide clause: "open, closed or merged" fits pull requests better than "open or closed" — `.agent/knowledge/writing_guide.md:52`
