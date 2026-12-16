@@ -379,3 +379,32 @@ I read Step 0 top to bottom again. The order is: distro; the repository and its 
 - `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 346 passed, 0 failed`
 - Every other hook ran on each commit; `validate-script-tests` was skipped per the hook rule. No script changed.
 - Not verified by running: `adapter repos` with one name in two layers on a real root, and the derivation of the layer from a path on each layout. Both were checked against adapter_repos, _rc_layer_dir and adapter_worktree_repos.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-16 14:19 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent a07d781f85acecf53, resume 3 of 3)
+
+**PR**: #768 at `0775801ee`
+**Depth**: Standard (reason: narrow convergence check on the cold read's findings and the fix diff `a32aa7dde..0775801ee`, per handoff; three pre-push rounds and the Codex cold read each read the whole diff)
+**Must-fix**: 0 | **Suggestions**: 1
+
+Cross-model: skipped (convergence check on the fix only, per handoff).
+
+The cold read's must-fix is closed, checked against ros2_colcon `adapter.sh`:
+- `adapter_repos` prints one `<name>:<path>` line for every layer that holds the repository (2800-2818), so a name can repeat. The skill now asks which line when it does.
+- The layer is now read from the chosen line's path, and the rule matches `_rc_layer_dir` (403-420) for every layout:
+  - `layers/main/<layer>_ws` on the bootstrap route: without `_ws`, the layer.
+  - `<root>/<distro>/<layer>` on the tool route with distro folders, and `<root>/<layer>` on a flat tool root: the layer.
+  - `<root>/<distro>`, or `<root>` itself, for the unnamed layer: `_unnamed`.
+- `adapter_worktree_repos` builds from `_rc_layer_dir(<layer>)/src/<repo>`, the same path, so the issue's checkout and the worktree's cannot differ.
+- `repo_pin`'s refusal now stops, where it used to ask again.
+
+The `session_distro` suggestion is closed: every refusal is shown as it is and stops, and the distro-folder advice is tied to the "holds several distros" refusal text (adapter.sh 1145). The pushurl suggestion is deferred by the host and not raised again.
+
+`test_skill_paths.sh`: 346 passed, 0 failed.
+
+### Findings
+- [ ] (suggestion) The `_ws` strip applies only on the bootstrap layout (`layers/main/<layer>_ws`). On a tool-route root, a layer whose own name ends in `_ws` would be stripped wrongly. `repo_pin` then refuses and the skill stops, so no wrong write follows. Say "without the trailing `_ws` on the `layers/main/` layout" — `.claude/skills/design-discussion/SKILL.md:213-216`
