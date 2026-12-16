@@ -1307,3 +1307,23 @@ Cross-model and specialist sub-reviews: skipped (host scope). Read the whole Cre
 
 ### Findings
 - [ ] (suggestion) A resumed Create "goes on from the drafts on the anchor issue's branch and does not write them again", but a session cut off after step 3 recorded the setting and before a draft was committed finds no draft on the branch (step 4's drafts are uncommitted until approved); say that a draft not yet on the branch, or not in the worktree, is drafted as step 4 says — `.claude/skills/design-discussion/SKILL.md:708`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-16 17:22 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a2db346908b576eeb, resume 2 of 3)
+**Reviews-read**: none
+
+**PR**: #769 at `36df5a3`
+**Sources**: 2 (Local Review @ `1fba79a` (covers 36df5a3 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request has no reviews, no inline or conversation comments, and no check-run on the head. The Codex cold read at `2742cc8` raised five findings, and the Implementation ticked all five in `781c130`..`786c5cb`. The Local Review at `1fba79a` checked each of those fixes against the script it names and approved them. The only change since `1fba79a` is this issue's progress.md. That review's one suggestion holds at the head, read against step 4. Step 4 writes each draft uncommitted and commits it only on the user's approval, and step 5 commits the drafts. A session that ends after step 3 records the setting, but before step 5, leaves no draft on the branch. A draft may still be in the worktree uncommitted, or there may be no draft at all. In that case "goes on from the drafts on the anchor issue's branch and does not write them again" (line 708) leaves the resumed session with nothing to go on from and no instruction. Nothing is lost: a draft can be rewritten. So this is a suggestion, not a must-fix.
+
+### Findings
+- [ ] (suggestion, Local Review @ `1fba79a` covers 36df5a3 via bookkeeping) A resumed Create goes on from the drafts on the anchor issue's branch, but one cut off after step 3 and before step 5's commit finds none there, since drafts stay uncommitted until approved. Say that a draft not yet on the branch is taken from the worktree when it is there, or else drafted as step 4 says, and reviewed before it is committed — `.claude/skills/design-discussion/SKILL.md:708`
+
+### False positives
+None.
