@@ -533,3 +533,13 @@ Outside the files: the pull request body still says "No script changes", and `f5
 
 ### Findings
 - [ ] (suggestion, Local Review @ `2ce8500f`, Codex) Step 3 says that regenerating `plugin.json` makes the new skill reach your projects. The plugin reads the skills of the one checkout it was installed from (ADR-0018), so this is true only if that is your copy. With the plugin installed from another checkout, the new skill does not reach the projects and nothing says so. Not a must-fix: it touches only someone making their own version whose plugin comes from another checkout, nothing is lost or damaged, and the Center's projects are not affected. The proposed remedy, `make user-tier-install`, refuses in exactly this case: the installer it runs, tried in a throwaway home folder that named another checkout, stopped with exit 1 and asked for `--force`. Suggested sentence for step 3: "If your projects use the plugin from another checkout, also run `make user-tier-install` in the main checkout of your copy; it stops and tells you how to take over from the other one." — `.claude/skills/unh-brand-guidelines/SKILL.md:39`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 10:34 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+The owner was asked: "Should I merge pull request 763 now, and add the open gap to issue 762 as a comment?" His answer: "yes, use that wording in the guide and merge 763" (the wording is for the writing guide, issue 742). The open gap, S4, is deferred to issue 762, asking at onboarding whether a project follows a brand guideline.
