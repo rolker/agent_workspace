@@ -168,3 +168,41 @@ Not checked (digests exist, no local copy, not in the registry): `gastown` and `
 **Decision**: proceed
 
 Read the Issue Review at 55c891ac: no copied third-party material found, within the limits it states. Its actions go into the plan. No per-file headers are added: the owner chose that for repositories in general on 2026-12-16 ("each project's choice"), and this issue does not ask for them.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-16 11:19 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+
+**Issue**: #761
+
+### Plan
+
+One pull request, three changes: a new `LICENSE`, one new `README.md` section, one `license` field in `.claude-plugin/plugin.json`. No per-file headers, no `NOTICE`, no design text. Nothing about employers or ownership is written.
+
+**1. `LICENSE`.** The full Apache-2.0 text including the appendix, whose `Copyright [yyyy] [name of copyright owner]` placeholder stays as published (the owner's copyright line goes in the README only). Source: `gh api licenses/apache-2.0 --jq .body` (GitHub's copy), checked against https://www.apache.org/licenses/LICENSE-2.0.txt. I fetched both on 2026-12-16 (each 11358 bytes). They differ in exactly two places: the apache.org file starts with one blank line, and GitHub's body ends with one extra blank line; every other line is identical (`diff` of apache.org minus its first line against GitHub minus its last line prints nothing). Neither file has trailing spaces or tabs. Pre-commit: `trailing-whitespace` (excluded only for `.md`) finds nothing to change; `end-of-file-fixer` would strip GitHub's extra final blank line, so the committed file is the GitHub body with that one trailing blank line removed, which is the apache.org text without its leading blank line. Implementation writes it as `gh api ... --jq .body | sed '$d' > LICENSE` and the proof is repeated in the PR description: re-fetch both, run `diff <(tail -n +2 apache.txt) LICENSE` (no output) and show `git diff --check` clean and a pre-commit run that leaves the file unchanged. Any difference beyond those two blank lines stops the change.
+
+**2. `README.md`.** A new final section after `## History` (the last section; the goals text and the owner's history are untouched, the diff only appends). Verbatim:
+
+```
+## License
+
+agent_workspace is licensed under the Apache License, Version 2.0. The full text is in [`LICENSE`](LICENSE).
+
+Copyright 2026 Roland Arsenault and contributors
+```
+
+The `check-design-anchors` hook runs on `README.md` but cites no anchor here, so it stays quiet.
+
+**3. `.claude-plugin/plugin.json`.** Add `"license": "Apache-2.0"` (SPDX id). `plugin.json` is partly generated: `make generate-user-tier-skills` (`user_tier_install.sh --generate-plugin-manifest`, line 869) runs `jq '.skills = $s'`, so it rewrites only `skills` and keeps other keys. The `license` field is therefore a one-time hand edit the generator preserves; no generator change. `test_plugin_manifest.sh` forbids only the keys commands, agents, hooks, mcpServers, lspServers, outputStyles, so `license` passes; that suite runs `claude plugin validate` when the CLI exists, which is the check that the format accepts the field. If validate rejects `license`, drop this change and say so. `marketplace.json` gets nothing (its plugin entry is not a license carrier here).
+
+**4. No `NOTICE`.** Apache-2.0 section 4(d) applies only to a work that ships a NOTICE; there is none and the copied-material check found no third-party material needing attribution. `audit-project` does not look for a license file in a workspace-level check: its metadata step (`SKILL.md:266`, "Does it have a license?") is per component, and the hygiene row "License headers" (`SKILL.md:303`, `docs/design.md:339`) is always "open issue or queue", never auto-fixed, so a root `LICENSE` creates no false finding. It stays as is. No headers are added, which matches the owner's choice. `docs/design.md` is not edited (no design change).
+
+### Checks to run
+- `bash .agent/scripts/tests/test_plugin_manifest.sh`
+- `bash .agent/scripts/tests/test_design_anchors.sh`
+- `pre-commit run --files LICENSE README.md .claude-plugin/plugin.json` (the `validate-script-tests` hook fires because of `plugin.json`: `suites_for_files.sh` maps it to many suites; per the interim rule agents run touched suites only and the host runs the full pass once before publishing). `LICENSE` alone maps to no suite and is outside that hook's `files:`.
+- `jq -e .license .claude-plugin/plugin.json`
+
+### Open question
+None blocking. Placement is the end of the README (after History); say if the owner prefers it before "Workspace goals".
