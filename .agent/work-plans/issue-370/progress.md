@@ -1145,3 +1145,21 @@ The skill stays at 800 lines. Suite: `bash .agent/scripts/tests/test_skill_paths
 ### Actions
 - [x] (must-fix) The pass rule now also allows `false` on `subline` and `subdeferral` rows. These are the row kinds the header of `sitrep_checks.sh` gives for a followed part's lines and deferrals (header line 152). A `subformat` row is always `unchecked`, so the rule "every row `true`" still blocks it. The paragraph stays the same length. — `.claude/skills/design-discussion/SKILL.md:728-735`
 - [x] (suggestion) The exit-2 note is narrowed: until the drafts merge, `check_design_anchors.sh` exits 2 on a recorded `design` at a single-repository root. — `.claude/skills/design-discussion/SKILL.md:705-706`
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-16 17:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a3c0e981f107b7f65, resume 3 of 3)
+**Verdict**: approved
+
+**Branch**: feature/issue-370 at `fccf7a44c`
+**Base**: origin/main
+**Depth**: Standard (reason: round 4 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+**Round**: 4 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Cross-model: skipped (round-4 convergence check, per handoff). Scope: round 3's two findings and the fix diff `933f6de98..fccf7a44c` (code in `6727d8e80`). Both closed. The landing rule now excepts `false` on `line`, `deferral`, `subline` and `subdeferral` rows; `subformat` is the sub-roadmap's `format` rows, which are always `unchecked`, so it still blocks (sitrep_checks.sh header "Row kinds for parts" and the ROW_RE at line 473). The exit-2 note holds as narrowed: at a single-repository root a recorded `design` naming a missing file gives `project_document_for_dir` a non-zero rc and `check_design_anchors.sh` exits 2 ("no design file under"); a missing roadmap only leaves ROADMAP_FILE empty. test_skill_paths: 352 passed, 0 failed.
+
+### Findings
+- [ ] (suggestion) Line 707 is 102 characters, against the file's prose wrap of about 88 (only code blocks and the frontmatter run longer); rewrap the paragraph — `.claude/skills/design-discussion/SKILL.md:707`
