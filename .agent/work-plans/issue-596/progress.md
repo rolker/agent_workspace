@@ -408,3 +408,24 @@ The `session_distro` suggestion is closed: every refusal is shown as it is and s
 
 ### Findings
 - [ ] (suggestion) The `_ws` strip applies only on the bootstrap layout (`layers/main/<layer>_ws`). On a tool-route root, a layer whose own name ends in `_ws` would be stripped wrongly. `repo_pin` then refuses and the skill stops, so no wrong write follows. Say "without the trailing `_ws` on the `layers/main/` layout" — `.claude/skills/design-discussion/SKILL.md:213-216`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-16 14:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a32705086b2c19a2e, resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #768 at `8b1b0e166`
+**Sources**: 1 (Local Review @ `0775801ee` (covers 8b1b0e166 via bookkeeping), the narrow re-review after the Codex cold read, approved)
+**Cross-source confirmations**: 0
+**CI**: none
+
+fetch_pr_reviews.sh --pr 768: no reviews, no comments, no check-runs, no fetch warning. review_progress.sh sources at the head: one open local finding, no dropped entries, no candidates. The diff 0775801ee..8b1b0e166 touches only this issue's progress.md. The cold read's must-fix and session_distro suggestion are closed (re-review at 0775801ee); its pushurl suggestion was deferred in the fix pass by the host's direction, for the owner with the merge question, and is not re-listed. Re-run at the head: `bash .agent/scripts/tests/test_skill_paths.sh`: 346 passed, 0 failed.
+
+The open suggestion is valid. `_rc_layer_dir` (ros2_colcon adapter.sh 408-421) appends `_ws` only on the bootstrap route (`layers/main/<layer>_ws`). On the tool route the folder is the layer's own name, so the skill's "without a trailing `_ws`" misreads a tool-route layer named `<x>_ws`. Usually `repo_pin` then refuses and the skill stops. But if the project also defines a layer `<x>` that pins the same repository, the check passes, and the worktree is built from `<x>`'s checkout, not the chosen one. The fix is a one-clause wording change.
+
+### Findings
+- [ ] (suggestion, Local Review @ `0775801ee`) Strip the trailing `_ws` only on the `layers/main/` layout. On the tool route the layer folder's name is the layer — `.claude/skills/design-discussion/SKILL.md:213-216`
+
+### False positives
