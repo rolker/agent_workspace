@@ -246,3 +246,26 @@ Dropped: Gemini asked whether the six edited skills need regenerated files. They
 **Decision**: address
 
 Read the Local Review (Pre-Push) at 1dbb02d1: approved, no must-fix, two suggestions raised by both outside reviewers. S2 is fixed in the hook's sentence, so the AGENTS.md line stays as planned. Undoing this: revert the fix commits.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-16 11:21 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-742 at `c4978a4b`
+**Addressed**: Local Review (Pre-Push) at `e68385f0` (2026-12-16 11:17 -05:00)
+**Commits**: e7cc73bb, c4978a4b
+
+### Actions
+- [x] The consequences-map row and the guide name `review-code` as the only reviewer of wording, and the row says that a plan or an issue does not need to list the guide — `.agent/knowledge/principles_review_guide.md:74`, `.agent/knowledge/writing_guide.md:9` (and the plan's copy of the guide text)
+- [x] The session hook says that every `.agent/...` path in the workspace rules is relative to the workspace root, even if the project has its own `.agent/` folder — `.claude/hooks/session_start_project_layer.sh:227`. The sentence is limited to the workspace rules because the hook prints the project's own guide after them, and that guide can name the project's own `.agent/` paths. A new check in `test_session_start_layer.sh` failed before the hook change (74 passed, 1 failed) and passes after it.
+
+Not changed, outside the finding: the rendered rules also name `docs/principles.md`, a workspace file outside `.agent/`, and the hook's sentence does not cover it.
+
+Suites run, each on its own with `bash`:
+- `test_session_start_layer.sh`: 75 passed, 0 failed
+- `test_skill_paths.sh`: 324 passed, 0 failed
+- `test_user_tier_guard.sh`: 72 passed, 0 failed
+- `test_user_tier_install.sh`: 358 passed, 0 failed
+
+The `validate-script-tests` hook was skipped on every commit, as the handoff says; the other hooks ran. Nothing was pushed.
