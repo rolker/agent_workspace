@@ -514,3 +514,22 @@ The three cold-read fixes are right and broke nothing: the list names the page t
 - `test_skill_paths.sh` 324 passed, `test_plugin_manifest.sh` 12 passed. Pre-commit on the changed files passed, shellcheck included, with `validate-script-tests` skipped. The full suite was not run.
 - No review comments and no CI checks on the pull request.
 - The pull request body says "No script changes", which `f5369c86` made untrue: a test script changed.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-16 09:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ad7b60e0b8d0244aa, resume 2 of 3)
+**Reviews-read**: none
+
+**PR**: #763 at `2ce8500f`
+**Sources**: 1 (Local Review @ `2ce8500f`)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request still has no reviews, comments or checks. The three findings of the previous Integrated Review are fixed in `d674d6cb` and `f5369c86`, read in the diff. The one new suggestion (S4) is real, and the command it proposes is not enough by itself. No test suite was run in this triage, and nothing was fixed.
+
+Outside the files: the pull request body still says "No script changes", and `f5369c86` changed a test script. The body needs correcting before the merge question.
+
+### Findings
+- [ ] (suggestion, Local Review @ `2ce8500f`, Codex) Step 3 says that regenerating `plugin.json` makes the new skill reach your projects. The plugin reads the skills of the one checkout it was installed from (ADR-0018), so this is true only if that is your copy. With the plugin installed from another checkout, the new skill does not reach the projects and nothing says so. Not a must-fix: it touches only someone making their own version whose plugin comes from another checkout, nothing is lost or damaged, and the Center's projects are not affected. The proposed remedy, `make user-tier-install`, refuses in exactly this case: the installer it runs, tried in a throwaway home folder that named another checkout, stopped with exit 1 and asked for `--force`. Suggested sentence for step 3: "If your projects use the plugin from another checkout, also run `make user-tier-install` in the main checkout of your copy; it stops and tells you how to take over from the other one." — `.claude/skills/unh-brand-guidelines/SKILL.md:39`
