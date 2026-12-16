@@ -853,3 +853,12 @@ Revise the plan against all eight must-change findings and the suggestions of th
 - Two pull requests, not four. Parts A, B and C share the first, a commit per part and the writing-guide clause as its own commit. Part D stays its own pull request, built only on the owner's yes; it carries `Closes #370` if built, otherwise the first does.
 - Create at a root that is not a git repository (finding 6): the plan checks against the scripts what the skill can do there since pull request 768. If Create can work there through the home repository, it is planned. If not, Create states the limit once, as Carve does, and names what is missing and which part of issue 596 supplies it. The only recorded Create use was at such a root, so the limit is reported to the owner either way.
 - The source of the "keep working notes local" observation is another workspace session's report of 2026-12-16, not checked against the owner's words. The plan records it that way; the default in Part D stays his to confirm.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-16 16:33 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Dispatch**: resumed (agent aa1fdc76f0dffe447, resume 1 of 3)
+**Plan**: `.agent/work-plans/issue-370/plan.md` at `c182ebdda`
+
+Revised after the Plan Review (needs-work, eight findings). Two pull requests: Parts A (rules, with the size-per-level and things-to-remember rules and the three 2026-11-23 frictions placed; writing-guide clause its own commit), B (Create, naming the review viewer) and C (the register with its four origins, planned from its README) in the first, a commit per part, `Part of #370`; Part D (record location, its full list of places) its own pull request on the owner's yes, `Closes #370`, else the first closes. Create at a root with no repository works through the home repository for drafting (pull request 768's route); its limits (documents outside the home checkout, landing check on roadmap lines resolving outside it, #596 Parts B and C) are stated once and verified against the `test_worktree_create.sh` fixture by the implementer.
