@@ -642,3 +642,19 @@ Full pass: .venv/bin/pre-commit run --files $(git diff --name-only origin/main..
 **Decision**: merge
 
 Owner answered "Merge" for PR #553 (Part 1 of #370): reviews clean (round 3 approved, triage no open findings), all 10 CI checks passed. The issue stays open; Part 2 (Create plus the location question) depends on #551.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 13:51 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: plan
+**Decision**: restart
+
+The owner restated the goal for the rest of this issue (2026-12-16). His words:
+
+"What I really want is to update the design discussion skill with expreince from the project11 design session about the stores and other similar feedback"
+
+Asked where that work should be tracked, with Create (the mode still owed here as Part 2) named as overlapping it: "run the lessons under issue 370, with Create"
+
+The experience he means is recorded on this issue as trial notes (2026-11-23, 2026-12-04, 2026-12-09, 2026-12-16). The drive starts again at issue review, against this goal. Issue 596 (the skill stops at a multi-repository project's root) is driven separately and changes the same skill file.
