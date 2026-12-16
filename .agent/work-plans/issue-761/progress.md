@@ -217,3 +217,12 @@ None blocking. Placement is the end of the README (after History); say if the ow
 **Phase**: plan-task
 
 The Plan Authored entry at 6c94fc99 reports complete and the exit check passed, but no plan.md was committed: the plan's text is in the progress entry itself. Review-plan and implement read plan.md. The same agent writes the file and appends a new Plan Authored entry that points to it.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-16 11:20 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-761/plan.md` at `e14aee5d`
+**Dispatch**: resumed (agent a21e31613da448ba1, resume 1 of 3)
+
+The plan is now in plan.md: add `LICENSE` (Apache-2.0, verified against apache.org), append a README license section, and set `license` in `.claude-plugin/plugin.json`. No NOTICE, no per-file headers. The earlier entry carried the same plan text inside the entry only.
