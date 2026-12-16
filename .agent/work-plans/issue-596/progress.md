@@ -356,3 +356,26 @@ None open.
 - [x] (must-fix) The package anchor's checkout is taken from `adapter repos` before the layer is asked, and that verb lists every layer, so one name can print two lines; the text covers no line but not two, and nothing ties the layer answered (checked by `repo_pin` by name only) back to the chosen checkout, while `worktree_repos` builds from `<layer>_ws/src/<repo>`: the issue can be opened against one checkout's repository and the worktree made from another. Ask which line when the name repeats, and check the layer's `src/<repo>` is the chosen checkout before the issue is offered — `.claude/skills/design-discussion/SKILL.md:160`
 - [x] (suggestion) `session_distro` also refuses when nothing is resolved, the chosen distro is not resolved, or the root is unusable; the text reads every refusal as "start in the distro's folder". Give that advice only for the several-distros refusal — `.claude/skills/design-discussion/SKILL.md:155`
 - [x] (suggestion) The origin check reads the fetch URL only; a `remote.origin.pushurl` elsewhere would send the drafts' push to another repository. Check `git remote get-url --push origin` the same way, or say why not — `.claude/skills/design-discussion/SKILL.md:500` (deferred: no workspace route sets a pushurl on a project checkout (only background_checks/test_suite, on its own scratch copy, to disable pushes); rated rare by the reviewer; for the owner with the merge question)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-16 14:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent af536a69e9f6be99e, resume 2 of 3)
+
+**PR**: #768 at `c0ee1f5a4`
+**Addressed**: Local Review at `a32aa7dde` (2026-12-16 14:15 -05:00)
+**Commits**: b45d70de9 (box ticks: c0ee1f5a4)
+
+### Actions
+- [x] (must-fix) A repository name on several lines of `adapter repos`. Each line is `<name>:<path>`, one for every layer that holds the repository (ros2_colcon adapter_repos loops over the layers). When the name repeats, the skill now shows those lines and asks which one. The layer is no longer asked: it is read from that line's path (`<layer folder>/src/<repo>`: the folder name without `_ws`, or `_unnamed` for the root or a distro's folder, per _rc_layer_dir). adapter_worktree_repos builds the worktree from `_rc_layer_dir(<layer>)/src/<repo>`, the same path, so the issue's checkout and the worktree's checkout cannot differ, and no second lookup was added. `repo_pin`'s "ask again" became a stop. The home checkout (records_home_root) refuses a name on several repositories, so it gives one path — `.claude/skills/design-discussion/SKILL.md:160-165,213-216,220` (commit b45d70de9)
+- [x] (suggestion) `session_distro` refusals. Every refusal is shown as it is and stops. Starting the session in the distro's folder is named only for the several-distros refusal. The function's comment lists four refusals: several distros, nothing resolved, the chosen distro not resolved, and an unusable root — `.claude/skills/design-discussion/SKILL.md:155-157` (commit b45d70de9)
+- [x] (suggestion) The pushurl check — `.claude/skills/design-discussion/SKILL.md:500` (deferred: no workspace route sets a pushurl on a project checkout; only background_checks/test_suite sets one, on its own scratch copy, to disable pushes. The reviewer rated it rare. It goes to the owner with the merge question. audit-project already notes a push URL that differs from the fetch URL, for the root's own repository.)
+
+### Order read
+I read Step 0 top to bottom again. The order is: distro; the repository and its line, asked when the name repeats; the top-of-own-repository check; `scope_for_pr`; origin's host; gh's resolution; the issues test; the layer from the path; `repo_pin`. Only then is the anchor issue offered, and the worktree and `where` come after it. Nothing tracked comes before a check that can refuse. Nothing moved this pass.
+
+### Checks
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 346 passed, 0 failed`
+- Every other hook ran on each commit; `validate-script-tests` was skipped per the hook rule. No script changed.
+- Not verified by running: `adapter repos` with one name in two layers on a real root, and the derivation of the layer from a path on each layout. Both were checked against adapter_repos, _rc_layer_dir and adapter_worktree_repos.
