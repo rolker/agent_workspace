@@ -216,3 +216,30 @@ Ready for implementation. No actions.
 **Decision**: proceed
 
 Read the second Plan Review (ec5499ea): all eight earlier findings resolved, nothing new. The plan follows the owner's answer A (ship the skill to project sessions) and leaves the onboarding question to separate work.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-16 09:25 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-575 at `642c88ac`
+
+- Renamed `.claude/skills/brand-guidelines/` to `.claude/skills/unh-brand-guidelines/`. `SKILL.md` has the plan's text: new name, description, `session_scope: both`, opening line, Overview sentence, "Making a version for your own institution", and "Guidance for the Center's repositories" before "Application Rules". The existing brand content is unchanged.
+- Regenerated `.claude-plugin/plugin.json` with `make generate-user-tier-skills` (19 skills, one more than before).
+- Updated the skill's name in `.agent/AGENT_ONBOARDING.md`, its row in `.agent/knowledge/skill_workflows.md` (the Center's projects only), and the Note of row 28 in `docs/fork_parity.md`.
+
+**Suites**, each run on its own, before the commit, on the same content:
+
+- `test_plugin_manifest.sh`: 12 passed, 0 failed
+- `test_skill_paths.sh`: 322 passed, 0 failed
+- `test_user_tier_install.sh`: 358 passed, 0 failed
+- `test_design_anchors.sh`: 82 passed, 0 failed
+- `test_register_session_root.sh`: 100 passed, 0 failed
+- `test_project_file.sh`: 953 passed, 1 failed, in four runs out of four. The failing check is "interrupt: temporary file removed". It fails the same way in the main checkout at `782f67f0`, without this change, and this branch changes no script. The suite names `plugin.json` only for files it makes in its own sandbox. Not fixed here. Likely cause, shown only in a small reproduction and not in the suite itself: the test looks for the file as soon as the outer shell has ended, while the subshell that removes it is still running its cleanup.
+
+**Other checks**
+
+- `user_tier_install.sh --list-skills` prints `unh-brand-guidelines`.
+- `git grep -nP '(?<!unh-)brand-guidelines'` finds only work plans, ADR-0018 line 43, the `docs/fork_parity.md` row, and the `acme-brand-guidelines` example.
+- Pre-commit hooks passed on the commit, with `validate-script-tests` skipped as the hook rule says. No full pre-commit pass was run.
+
+**Placement**: the plan says the opening line goes "after the Overview heading's text" and also calls it the first line of the body. It is the first paragraph under the Overview heading.
