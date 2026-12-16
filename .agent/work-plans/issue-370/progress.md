@@ -775,3 +775,67 @@ Proceed to the plan, with these host decisions on the review's actions and quest
 **Plan**: `.agent/work-plans/issue-370/plan.md` at `e162b0f6b`
 
 Revised plan for the rest of #370 (Part 1, pull request 553, kept marked delivered), in four parts: A the lessons as short rules plus the writing-guide clause as its own commit (pull request 1); B Create with banner, description and workflow row (pull request 2); C the needs register as a short untested section, after reading the method's own record (pull request 3); D where the record lives, built only on the owner's yes (pull request 4, `Closes #370`; otherwise pull request 3 closes). Departure: the state-comment check moves from Part A to Part D because it edits Step 1's resume order.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-16 16:29 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #370 — A skill for high-level design discussions
+**Plan**: `.agent/work-plans/issue-370/plan.md` at `e162b0f6b`
+**Branch**: `feature/issue-370`
+
+Repository: rolker/agent_workspace. Judged against the owner's restated goal (2026-12-16), the newest Issue Review (2026-12-16 16:23) and the host's Checkpoint after it (issue-actions, proceed). Every trial note on the issue was read in full (2026-11-23, posted 2026-11-24; 2026-11-24 second data point; 2026-12-04; 2026-12-09; 2026-12-16), with the issue's comments read through `gh`.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Needs work | Four pull requests where the review said one and the checkpoint said "in this pull request" (writing-guide clause); the departure is not stated as one, and the reasons for keeping A, B and C apart do not hold (finding 8). |
+| Issue alignment | Needs work | Most of the 2026-12-16 rules are placed faithfully and each checked against its note. Dropped or narrowed: the owner's 2026-12-09 direction on a digestible size per level (finding 1), the "list of things to remember" below each level (finding 2), the review viewer (finding 3), the register's four origins (finding 4), the three frictions of the 2026-11-23 note (finding 5). Serves: "The long view and Trust, control and information (`README.md#workspace-goals`); `docs/design.md#documentation-layers` (Decisions row, Part D only) and `docs/design.md#instruction-layers` (skills)." Both anchors exist; no rule broken. |
+| File targeting | Good | Files right. `.claude-plugin/plugin.json` lists only the skill path and a generic description, so B8's conditional can be settled now: no manifest regeneration. |
+| Consequences | Needs work | Part D's list misses Step 0 "No anchor issue, no record", the frontmatter `description`, the banner, and Step 7 "Second pass", all of which name the anchor issue as the record (finding 7). |
+| Principle alignment | Good | Each rule carries a dated Why; untested ones are marked; no size stated; no project named in skill text. |
+| ADR compliance | Good | ADR-0017 (Part D changes the Decisions row in the same change), ADR-0022, ADR-0013 (no `progress.md` on the anchor) handled. |
+| ROS conventions | N/A | Workspace plan. |
+
+Claims checked against files: the skill is 619 lines and Step 0 runs lines 61 to 312; the quoted sentences in Step 0 "Use" (line 84) and Step 7 "No document" (line 549) exist; `writing_guide.md` line 52 is the issue-number line; the `skill_workflows.md` row says "Create comes later"; `project_setting.sh doc` exists and Step 0 says how to set a key on its own yes; `check_design_anchors.sh` reads the `design` setting; the Decisions row of `docs/design.md#documentation-layers` names "the anchor issue's comments"; #551 (where a project keeps its goals, design and roadmap) is closed; #734 (drop the design document's change log) is closed by pull request 743 "Drop the design document's Change log; git keeps its history"; `test_skill_paths.sh`, `test_plugin_manifest.sh` and `.agent/scripts/review_viewer.py` exist.
+
+Part C's record: readable on this machine, read-only. The registered project's home repository checkout has `feature/issue-391`, local and `origin` both at `bd8642da` (2026-12-16 13:59 -05:00, matching `git ls-remote`), with `docs/world_store_design_session/review/needs_register/README.md` (132 lines) and `DECISIONS.md` (833 lines) plus the group files. Part C's stop condition does not apply.
+
+Part D's independence: Parts A to C, as planned, leave Step 1's resume order and Step 7's "The why" and "Undecided state" alone (A4 goes to "Where each kind goes"). Nothing in A or C becomes wrong if D lands. B does if its Create text writes "the anchor issue" for the open purpose question and the branch question; written as "the state record (Step 7)", it needs no rework. B8's banner and description would be edited again by D.
+
+### Findings
+
+1. **[Issue alignment, Part A]** The owner's 2026-12-09 direction ("limited to about one page maybe, and the extra broken out into sub-designs"; each thought to the level and place it belongs) is not planned as a rule. The plan says only that no size is stated. The Issue Review's form is the rule: each level is kept to a size the owner can digest, agreed with him for that level, with detail in sub-designs, no number. Add it to Step 5's sort-by-level extension (rule 2), Why from the 2026-12-09 note.
+2. **[Issue alignment, Part A]** Rule 2 ("how it is met goes down a level") lacks its precondition from the 2026-12-16 note, in the owner's words of 2026-12-02: "write what we need to remember to deal with it when we focus on the bathy design". Each lower level or sub-design keeps a list of things to remember, so an item moved down is not lost. The skill's parking rule records a parked item but names no such list. Add it with rule 2 (the skill text names no project).
+3. **[Issue alignment, Part B]** The 2026-12-04 note says "The skill does not mention the viewer": the owner approved both whole drafts in `review_viewer.py`, and that is `.agent/scripts/review_viewer.py` in this workspace (launched in the background, the notes file read when the window closes). B4's "show each gathered draft whole" should name it as the way to show a whole draft, `$WS_ROOT`-qualified.
+4. **[Issue alignment, Part C]** "Tag its origin (the owner, the agent)" narrows the method. The record's README (read here) uses four origins: the owner's own words, agent wording he approved, a field event, agent only, with "pick the weaker when unsure". Rule 3 ("(owner) must mean his words") and rule 12 (agent-only as drop candidates) depend on that split, and the field origin feeds the "field lessons the design doesn't cover" batch. Plan the four.
+5. **[Issue alignment]** The 2026-11-23 note's frictions are not placed anywhere (not a rule, not "already in the skill", not "stays a note"). (a) "Comment" was unclear: the skill should say what a reason record is for and where it goes when it first offers one. (b) The owner's standing yes covered commits only, and every comment needed its own yes, which added turns (the skill's standing yes covers pushes only). (c) The agent said an edit was made before making it. Place each: (a) and (b) belong with Part D's record if they concern comments, or to Step 7 now; (c) may be judged already covered by AGENTS.md, but say so.
+6. **[Part B, #596]** B7 hands a root that is not a git repository to #596 (the skill stops for a multi-repository project; open). #596's plan names its later parts as Part B, the document lookup for such a root, and Part C, `sitrep` and `audit-project`. Neither adds Create there, and the one recorded Create use (2026-12-04) was at such a root. Create's section should say what it does there now, as the Carve bullet does ("not supported yet; say so and record it as open"), or wait on #596 Part B and say so. The plan's overlap claim (Step 0 "Use", Step 7 "No document") is not what #596's plan describes: the real overlap is Step 0's document lookup, which Create's "record the place first" step uses. Order B after #596's Part B, or state the limit.
+7. **[Consequences, Part D, Context]** The Context says Step 0 "is not touched here", but D5 edits Step 0's anchor wording, so D also overlaps #596. D's consequences miss: Step 0 "No anchor issue, no record" ("every record path in Step 7 ... needs it"); the frontmatter `description` ("in tracked documents and the discussion's issue"); the banner; and Step 7 "Second pass" ("documents, the anchor issue and its comments"). Also say whether D takes up the 2026-11-24 note's third point (the anchor need not be a GitHub issue, which removes most of Step 0's "project that uses no issues" test) or leaves it to #596.
+8. **[Scope]** The four-pull-request cut departs from the Issue Review ("Plan one PR") and the Checkpoint ("in this pull request") without saying so. The reasons given do not hold. A touches lines B and C do not. B's overlap with #596 is a few sentences whichever way it ships. C waits on an unreadable record, and the record is readable here. Each pull request costs the owner a merge decision and a decision summary, and runs a full review loop. Ship A, B and C as one pull request (the writing-guide clause its own commit, a commit per part), and keep D separate. It waits on his answer, changes `docs/design.md`, and carries `Closes #370` when built. State the cut as the plan's own decision.
+
+### Suggestions
+
+- A7 says "the order of the three batches per group"; the 2026-12-16 note has three steps, and four batches in step 3. Name which stays a note (the four batches' order) and which goes to Part C (the three steps).
+- D4 cites a "2026-12-16 observation" that the owner wanted notes kept local. No trial note on the issue records it; only the Issue Review mentions it. Ask the host to record its source on the issue, or label it as reported, before it shapes a default.
+- The state-record check moved into D: say where it goes if the owner answers no (into the A to C pull request, or dropped).
+- Part C: add the 2026-12-09 point that needs fitting no theme show which themes are missing.
+- B8: the manifest carries no per-skill description (checked), so drop the conditional regeneration step.
+- Practise rule 6 in the plan text itself: #734 is cited without saying it is closed.
+
+### Summary
+
+A sound structure: rules sit in the steps they extend, and Part D is properly fenced off. Several items the trial notes record as the owner's experience or direction are dropped or narrowed (findings 1 to 5). Create's behaviour at the root of its only recorded use is unspecified (finding 6). The pull-request cut should be two, not four (finding 8). Fix those before implementation.
+
+### Recommended Actions
+
+- [ ] Add the digestible-size-per-level rule (no number) and the "things to remember" list below each level to Part A (findings 1, 2).
+- [ ] Name `review_viewer.py` in Create's whole-draft review (finding 3).
+- [ ] Plan the register's four origins in Part C (finding 4).
+- [ ] Place each 2026-11-23 friction (finding 5).
+- [ ] State Create's behaviour at a root that is not a git repository and correct the #596 overlap description (finding 6).
+- [ ] Complete Part D's consequences and correct the "Step 0 not touched" claim (finding 7).
+- [ ] Recut to one pull request for A to C plus a separate D, or state the four-way cut as a departure with reasons that hold (finding 8).
