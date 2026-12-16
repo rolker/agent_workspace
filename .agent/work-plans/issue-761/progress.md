@@ -206,3 +206,14 @@ The `check-design-anchors` hook runs on `README.md` but cites no anchor here, so
 
 ### Open question
 None blocking. Placement is the end of the README (after History); say if the owner prefers it before "Workspace goals".
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 11:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the phase left out its main output; the content is there and only needs to go in the right file)
+**After**: phase-failed
+**Decision**: retry
+**Phase**: plan-task
+
+The Plan Authored entry at 6c94fc99 reports complete and the exit check passed, but no plan.md was committed: the plan's text is in the progress entry itself. Review-plan and implement read plan.md. The same agent writes the file and appends a new Plan Authored entry that points to it.
