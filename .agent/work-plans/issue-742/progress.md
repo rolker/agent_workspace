@@ -302,3 +302,28 @@ Dropped: Codex noted that the new check would still pass if the hook lost the `.
 **Decision**: address
 
 Read the Local Review (Pre-Push) at 71fc761a: approved, no must-fix, two suggestions (T1 the test's temp directory behind a symlink, T2 the guide's sentence about which reviews check wording). Both are fixed with the review's text before publishing. Undoing this: revert the fix commit.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-16 11:25 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a464105c968f8ec9b, resume 2 of 3)
+
+**Branch**: feature/issue-742 at `6a79486b`
+**Addressed**: Local Review (Pre-Push) at `e749972f` (2026-12-16 11:24 -05:00)
+**Commits**: 918906fa, 6a79486b
+
+### Actions
+- [x] The test resolves its sandbox path, so it passes when `TMPDIR` goes through a symlink — `.agent/scripts/tests/test_session_start_layer.sh:44`
+- [x] The guide says that the wording is read in a Standard or Deep review — `.agent/knowledge/writing_guide.md:9` (and the plan's copy of the guide text)
+
+Deviation: the review's one-line replacement for the sandbox path was not used as written. When `mktemp` fails, `cd ""` succeeds and stays in the current directory, so `SANDBOX` becomes the current directory and the suite's exit trap runs `rm -rf` on it. A run of that line alone with a missing `TMPDIR` printed the current directory with exit status 0. The fix uses two lines: the first stops the suite if `mktemp` fails, and the second resolves the path.
+
+Suites run, each on its own with `bash`:
+- `test_session_start_layer.sh`: 75 passed, 0 failed
+- `test_session_start_layer.sh` with `TMPDIR` set to a symlinked directory: 75 passed, 0 failed (71 passed, 4 failed before the fix)
+- `test_skill_paths.sh`: 324 passed, 0 failed
+
+With `TMPDIR` set to a missing directory, the suite stops with "FATAL: mktemp failed" and exit status 1, and the directory it was run from is untouched.
+
+The `validate-script-tests` hook was skipped on every commit, as the handoff says; the other hooks ran. Nothing was pushed.
