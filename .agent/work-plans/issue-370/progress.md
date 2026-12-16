@@ -1202,3 +1202,19 @@ None.
 **Decision**: address
 
 Address the one open finding of the Integrated Review: line 707 of the design-discussion skill is 102 characters against the file's prose wrap of about 88. Rewrap that paragraph; no words change.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-16 17:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #769 at `96ac4eb`
+**Addressed**: Integrated Review at `4c03f55` (2026-12-16 17:11 -05:00)
+**Commits**: 96ac4eb
+
+### Actions
+- [x] Rewrapped Create step 3 ("Record the place") to the file's 88-character prose wrap, no word changes: old lines 706 (89 chars) to 708 became lines 706 to 708, the longest now 88 — `.claude/skills/design-discussion/SKILL.md:706`
+- [x] Checked the rest of Create and the needs-register section for prose over 88: none; line 718 (109) is a command inside an indented bash fence and was left as is
+
+### Checks
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 352 passed, 0 failed` (its `has` pins read the file flattened, so the moved line breaks cannot break a pin)
