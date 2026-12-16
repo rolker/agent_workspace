@@ -417,3 +417,18 @@ The pull request has no reviews, inline comments, conversation comments or check
 
 ### Findings
 None open.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-16 09:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #763 at `445d0839`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 3
+
+### Findings
+- [ ] (suggestion) The title "UNH CCOM/JHC Brand Styling" is not clearly in the list of parts to replace ("the opening line" is ambiguous), so a copy can keep the UNH title; name the title there (Codex) — `.claude/skills/unh-brand-guidelines/SKILL.md:33`
+- [ ] (suggestion) The steps do not say where to run `make generate-user-tier-skills`; the skill is also read in project sessions, whose folder has no such target; say it is run in your own copy of the workspace repository (Codex) — `.claude/skills/unh-brand-guidelines/SKILL.md:39`
+- [ ] (suggestion) The deliberate list of `session_scope: both` skills in the test omits this skill, so a lost scope line plus a regenerated manifest would pass unnoticed; add a check, made only when the folder exists so that deleting the UNH version still passes (Codex) — `.agent/scripts/tests/test_skill_paths.sh:169`
