@@ -451,3 +451,13 @@ The pull request still has no reviews, comments or checks. All three suggestions
 - [ ] (suggestion, Local Review @ `445d0839`, Codex) The list of parts to replace does not name the page title, "UNH CCOM/JHC Brand Styling" (line 7). "The opening line" follows "the Overview" there and reads as the Overview's first line, so a copy can keep the UNH title above another institution's rules. Name the title in that item. Round 2 of the pre-push review had judged this not worth raising — `.claude/skills/unh-brand-guidelines/SKILL.md:33`
 - [ ] (suggestion, Local Review @ `445d0839`, Codex) The steps do not say that the copy is made, and `make generate-user-tier-skills` run, in your own copy of the workspace repository. The skill is also read in project sessions, where that make target does not normally exist. Someone who tries it there gets an error from make, not a wrong result. Say where before the steps — `.claude/skills/unh-brand-guidelines/SKILL.md:39`
 - [ ] (suggestion, Local Review @ `445d0839`, Codex) The test's fixed list of skills that must declare `session_scope: both` omits this one. `test_plugin_manifest.sh` compares the manifest with the scope lines, so it catches either one changing alone, but not a lost scope line followed by a regenerated manifest: the skill would leave project sessions with both suites passing. Add a check made only when the folder exists, so that deleting the UNH version still passes. `design-discussion` is missing from the same list, from before this change — `.agent/scripts/tests/test_skill_paths.sh:169`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 09:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (three small real fixes; a fix, its check and a triage have taken about five minutes together on this issue)
+**After**: findings
+**Decision**: address
+
+Read the Integrated Review at 47413641: three open suggestions from the cold read, all judged real and low. All three are fixed before the merge question, and the test's list also gains `design-discussion`, which was missing from it before this pull request. Undoing this: revert the fix commits.
