@@ -158,3 +158,13 @@ Not checked (digests exist, no local copy, not in the registry): `gastown` and `
 - [ ] Add `LICENSE` with the unmodified Apache-2.0 text, verified against the canonical text, and a README line with the license name, a link to `LICENSE` and "Copyright 2026 Roland Arsenault and contributors".
 - [ ] Do not add per-file headers in this pull request. Check what `audit-project`'s license-header item expects and, if it would flag every file, open a separate issue rather than widen this one.
 - [ ] Record the copied-material result (no third-party matches) in the pull request description.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 11:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the actions stay inside the owner's decision)
+**After**: issue-actions
+**Decision**: proceed
+
+Read the Issue Review at 55c891ac: no copied third-party material found, within the limits it states. Its actions go into the plan. No per-file headers are added: the owner chose that for repositories in general on 2026-12-16 ("each project's choice"), and this issue does not ask for them.
