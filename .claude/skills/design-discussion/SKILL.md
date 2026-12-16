@@ -350,6 +350,13 @@ session.
 - Look facts up yourself. Ask the user only what they alone know. A statement about what
   the system does today comes from the code or the records, not memory. *Why: such
   statements made from memory were wrong twice (#370, 2026-10-02 and 2026-10-12).*
+- Check before asserting. A claim about what the design implies is checked against the
+  design, and a claim about what the code does against the code. An issue cited as
+  evidence is read first, and each cited issue is named with whether it is open or
+  closed. *Why: an agent said a need could be dropped when the design said the
+  opposite; two sub-designs described code behaviour that had changed months before;
+  an issue cited for one event described a different bug; and the user often asks
+  himself "Didn't we fix that? I think we started on that?" (#370, 2026-12-16).*
 
 ### 2. Purpose before critique
 
@@ -373,26 +380,70 @@ why the work had been started; the real reason came out four rounds in.*
 - **Revise:** say what would be lost by changing course. Then go through the design's
   own decision list, item by item, and mark each one *kept*, *waits*, *changed* or
   *dropped*. *Why: "what do we lose" answered in features hid decisions that were quietly
-  reversed.*
+  reversed.* Something with a good use is not dropped: it is changed when there is a
+  better alternative. *Why: a pass that shortened a design removed three things that
+  had to be restored; the user: "let's make sure we don't remove items from the design
+  that has a good use. We can change it if we have a better alternative." (#370,
+  2026-12-16).*
 - **Carve:** make the case for keeping it inside the parent's design, and the case for the
   smallest part.
 - Correct anything you oversold in step 3.
 
 ### 5. Rounds
 
-- Take a position on each answer and say what would change it.
+- Take a position on each answer and say what would change it. A claim put to the user
+  is checked first (Step 1, check before asserting).
 - After the user answers, say which of your written assumptions broke and whether your
   position moved.
 - List your own assumptions and invite the user to attack them. The user can say
   "attack this", "defend this" or "switch sides" at any time.
+- **Structure before items.** Agree the structure (the purpose, the topics, the levels)
+  with the user before settling any item in it: a long list is grouped under topics
+  first. *Why: the user on a flat list of 14 statements: "a bit of a grab bag rather than
+  a coherent design" (#370, 2026-12-09 and 2026-12-16).*
 - **Sort by level.** Sort what the user says, and each finding, by level before showing
   it: goal, principle, design, or detail. Check each sentence of draft goal text for its
   level; text that says how rather than what moves to the design, it is not lost. *Why:
   review findings were shown as "missing goals" when they were details, and the user cut
-  draft goal bullets twice for saying how (#370, 2026-10-02).*
-- **One item per turn** when settling text: the current and the proposed text side by
-  side, starting from the user's words and making the smallest edit. *Why: the user
-  refused a batch edit so he could add context to each item (#370, 2026-10-02).*
+  draft goal bullets twice for saying how (#370, 2026-10-02).* The same holds between a
+  design and its sub-designs: a design states the need, and how it is met goes down a
+  level. Each statement goes to the level and the place it belongs. *Why: the agent
+  proposed how a per-cell source would be stored, and the user answered "I'm not sure we
+  should settle how that metadata is saved at this level of the design" (#370,
+  2026-12-16).*
+- **A size the user can digest.** Each level is kept to a size the user can digest,
+  agreed with him for that level, and the detail goes to sub-designs (Carve). The skill
+  sets no number. *Why: a design grew past what the user could review as one document;
+  he closed a review of a long draft with no notes: "We need to find a better way for me
+  to digest something this big." About one page was his suggestion, not a settled limit
+  (#370, 2026-12-09).*
+- **A list of things to remember below each level.** Each sub-design or lower-level
+  topic keeps a list of what to deal with when its turn comes, in a place the user
+  agrees. A statement moves down a level only once that list exists, and it is added to
+  the list, so it is not lost. *Why: rows could leave the top level only because each
+  lower level had such a list; the user: "the point of the splitting out the sub design
+  is to not need to worry about it now, so write what we need to remember to deal with it
+  when we focus on [that] design" (#370, 2026-12-16).*
+- **One item per turn** when settling text the user writes: the current and the proposed
+  text side by side, starting from the user's words and making the smallest edit. *Why:
+  the user refused a batch edit so he could add context to each item (#370, 2026-10-02).*
+  Gathered text (drafts made mostly from what already exists) is shown whole for review
+  instead. *Why: nothing in two gathered documents was settled sentence by sentence; the
+  user read each whole draft and approved it with one note (#370, 2026-12-04).*
+- **Whose wording.** Mark each piece of wording as the user's, as the agent's, or as
+  coming from an event in the field, and keep that mark with the statement where it is
+  recorded. A yes to the substance is not a yes to wording the user has not seen, and a
+  statement marked as his holds his own words, not agent text he approved. *Why:
+  "(owner)" on a statement must mean his words; wording he had approved hid his intent,
+  and during a later walk he reworded or cut agent wording in several statements he kept
+  (#370, 2026-12-09 and 2026-12-16).*
+- **Each item in a batch stands alone.** An item shown in a batch can be understood
+  without the others. *Why: twice the user had to ask what a compressed item meant
+  ("What does 5 mean?", #370, 2026-12-16).*
+- **Plain prose.** Wording offered at any step follows
+  `$WS_ROOT/.agent/knowledge/writing_guide.md`, not only what Step 7 writes. *Why:
+  wording the user had approved turned out to be "clever sounding AI style" that hid his
+  intent (#370, 2026-12-09).*
 - **"Let's keep thinking" is a mode.** When the user says it, stop offering text to
   accept: say what the history shows, where you would push back, and ask a few
   independent questions. *Why: the goal sentence that stuck came from the user, not
@@ -431,7 +482,9 @@ why the work had been started; the real reason came out four rounds in.*
     level, its evidence labelled *counted*, *sampled* or *judged*. A judged finding alone
     does not change a goal. *Why: the upward check found a gap and statements the
     history contradicted that the downward pass could not (#370, 2026-10-02).*
-    *(untested in this skill)*
+    *(untested in this skill)* In that history, search the closed issues for what
+    earlier fixes taught, and check that the draft does not undo one. *Why: "I want to
+    make sure we don't break something I already had to fix" (#370, 2026-12-16).*
 
   "The existing design still stands" is not a landing statement on its own. *Why: a
   landing that said so left settled items unnamed, changed others without saying, and
@@ -451,6 +504,15 @@ before the session ends. One rule covers every tracked write (a commit, a push, 
 PR, an issue, a comment): it is shown first and made only on the user's yes to that
 item. A no makes no write: the item stays open, and the next state comment offered
 lists it among the open questions. Never start building.
+
+When first offering a record, say in plain words what it is for and where it goes ("a
+note for later sessions, kept in the issue"), not the word "comment" alone. *Why: asked
+whether reasons should be posted per goal or gathered, the user asked "do you mean the
+commit messages?", after the question had gone unanswered three times (#370,
+2026-11-23).* When the user gives a standing yes, ask once which kinds of write it covers
+(commits, pushes, comments) and keep to that answer; it is not widened without his word.
+*Why: a standing yes to commit left every comment needing its own yes, which added turns
+(#370, 2026-11-23).*
 
 - **Identity first.** Before the first commit or comment, set the agent identity in the
   same command chain as the write (shell state does not persist between tool calls), in
@@ -526,6 +588,21 @@ lists it among the open questions. Never start building.
     reason and what brings it back;
   - a pruned or rejected option under Decided Against, with its reason;
   - an offered but unsettled idea under To Consider, marked offered.
+
+  In the design itself:
+  - Each idea is stated once, in the section it belongs to. *Why: the same act was found
+    worded two ways in two sections, and the user asked for a review for "consistent,
+    makes sense, elegant, concise" (#370, 2026-12-16).*
+  - A design already documented or built elsewhere is pointed to, not repeated. *Why:
+    "we already have some of the ideas documented and implemented in various places"
+    (#370, 2026-12-16).*
+  - The design keeps no change log: git keeps its history, as the workspace's own design
+    does since its change log was dropped (pull request 743, merged). *Why: a design
+    grew an 850-line change log beside about 640 lines of design (#370, 2026-12-09).*
+  - A term is looked up in the user's field before it is defined or reused. *Why: a
+    design used a term that means something else in the user's field, and it was renamed
+    after a lookup (#370, 2026-12-16).*
+  - Where each statement came from is recorded with it (Step 5, whose wording).
 
   If the roadmap lacks the section or table for an item's kind, say so and record that
   item on the anchor issue (below) rather than adding a section the readers do not know.
