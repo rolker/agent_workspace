@@ -254,3 +254,32 @@ Cross-model: gemini ran (10 findings; the origin-host, several-distros contradic
 - [x] (suggestion) The spelling of the qualified ref. `adapter_worktree_repos` names the owning branch `feature/issue-<N>` only when `scope_for_pr` matches the ref's owner/repo exactly, case included (ros2_colcon adapter.sh 2891-2895). Say that `--issue <owner/repo#N>` uses the spelling `scope_for_pr` printed — `.claude/skills/design-discussion/SKILL.md:214`
 - [x] (suggestion) The base on resume and its failure. For a package anchor, the state comment should record `base=`, since a resume after the worktree was removed needs `--base`. Say what to do when `dispatch_phase.sh base` refuses or prints no `base=` line (stop, as for `where`) — `.claude/skills/design-discussion/SKILL.md:214-220,488-497`
 - [x] (suggestion) A small wording point: `dispatch_phase.sh where` never exits 0 having printed nothing (cmd_where 855-861), so drop "or prints nothing" — `.claude/skills/design-discussion/SKILL.md:229`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-16 14:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent af536a69e9f6be99e, resume 1 of 3)
+
+**Branch**: feature/issue-596 at `e963fa95a`
+**Addressed**: Local Review (Pre-Push) at `500e09f3e` (2026-12-16 14:05 -05:00)
+**Commits**: a5acd8c75, 4cd28ea91, 0aa45755a, 2ed83a690 (box ticks: e963fa95a)
+
+### Actions
+- [x] (must-fix 1) Origin's host. `scope_for_pr` stays the source of `<owner/repo>` (spelled as it prints), and its failure stops. One check reads origin's own URL and stops unless it names github.com (https with or without user info, ssh:// with or without a port, scp form). The URL is never printed, because it can hold a credential. I tried the pattern on 8 URL forms: the 5 github.com forms pass, and gitlab and `github.com.evil.com` do not. I kept the `gh repo view` check, narrowed to `nameWithOwner`, because it still guards something: `dispatch_phase.sh where` (resolve_issue_dir, check_gh=1) refuses the same mismatch, but only after the issue and the worktree exist. The test's negative check now matches only the round 1 wording — `.claude/skills/design-discussion/SKILL.md:190-206`, `.agent/scripts/tests/test_skill_paths.sh:844-855` (commit 4cd28ea91)
+- [x] (must-fix 2) Several distros, now one rule. A discussion at such a root is held in a session started in the distro's folder; at the root itself `session_distro` refuses and the skill stops. I did not add the exception the review proposed. The home checkout now comes from `records_home_root "$PWD"`, sourced from `$WS_ROOT`, as inspiration-tracker step 1 does. It resolves from a distro's folder (_wpd_records_home_root: --from is the calling directory), and every refusal stops. `project_setting.sh list` is dropped here: its home line resolves from the registered root (`_PDIR`), so it never resolves at a root of several distros. A negative test fails on the old "run the check that line prints" text — `.claude/skills/design-discussion/SKILL.md:149-178`, `.agent/scripts/tests/test_skill_paths.sh:838-840,856-865` (commit 0aa45755a)
+- [x] (must-fix 3) Carve, the review's first option. The Carve use in Step 0 now says, once and with the reason, that a carve at a root that is not a git repository is not supported yet: the pointer cells are relative to the project root, and the landing check reads one repository's worktree. The round 1 two-repository limit in Carve step 1 and the `<drafts>` path mapping in the landing check are removed — `.claude/skills/design-discussion/SKILL.md:79-83,557,585-586` (commit a5acd8c75)
+- [x] (suggestion 4) Check order. The issues test moves into the anchor repository's list, after the origin and gh checks. The anchor issue is offered in one bullet ("Only now offer the anchor issue"), after the layer and pin checks, and the Anchor issue bullet says the offer waits for those checks. A new test checks the order of eight markers. Moving the offer before the distro check by hand made it fail; the file was then restored. The two labels that claimed an order now name only what they check — `.claude/skills/design-discussion/SKILL.md:91-93,111-113,207-225`, `.agent/scripts/tests/test_skill_paths.sh:866-890` (commit 2ed83a690)
+- [x] (suggestion 5) The `--issue <owner/repo#N>` ref is spelled as `scope_for_pr` printed it, case included, because adapter_worktree_repos compares the two exactly (ros2_colcon adapter.sh 2893-2895) — `.claude/skills/design-discussion/SKILL.md:228-230` (commit 2ed83a690)
+- [x] (suggestion 6) When `dispatch_phase.sh base` refuses or prints no `base=` line, the skill opens no pull request. The state comment of a package anchor names its base branch for a resume that needs `--base` — `.claude/skills/design-discussion/SKILL.md:505-506,513-514` (commit 2ed83a690)
+- [x] (suggestion 7) I dropped "or prints nothing" for `where` (cmd_where exits 2 on an empty or missing directory) — `.claude/skills/design-discussion/SKILL.md:243` (commit 2ed83a690)
+
+### Order read
+I read Step 0 and Step 7 from top to bottom as a session follows them. Every check that can refuse now runs before any tracked write: the audit facts, the distro, the repository's checkout, the top-of-own-repository check, `scope_for_pr`, the origin host, gh's resolution, the issues test, the layer and the pin. Only then is the anchor issue offered or opened. The worktree, `where`, the commits and the PR come after it.
+- Moved: the issues test (from the not-a-repository case into the list, after the host checks) and the offer of the anchor issue (from the issues test's `true` to its own bullet after the pin check).
+- Still possible after the issue exists: a refusal from `/start-task` (stated in the text) or from `where`'s records gate. The gh-mismatch refusal of `where` is now checked before the issue is offered.
+
+### Checks
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 344 passed, 0 failed`
+- Every other hook ran on each commit; `validate-script-tests` was skipped per the hook rule. No script under `.agent/scripts/` changed.
+- Not verified by running: `records_home_root`, `session_distro`, `scope_for_pr`, `repo_pin`, `where` and `base` against a real multi-repository root, and gh writes. Each claim was checked against the scripts instead.
