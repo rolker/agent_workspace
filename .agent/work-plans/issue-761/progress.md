@@ -345,3 +345,19 @@ Still to do at publish: the pull request description carries the LICENSE compari
 **Decision**: publish
 
 Read the Local Review (Pre-Push) at 3b13150f: approved, no findings from any reviewer. Its summary says a full script-test run and CI come before the merge. Neither applies to this repository's pull requests (owner, 2026-12-04), so the pull request body leaves that out and says what was run.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-16 11:27 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #765 at `d1d5076c`
+**Sources**: 1 (Local Review (Pre-Push) @ `8897409b`, covers `d1d5076c` via bookkeeping)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request has no reviews, inline comments or conversation comments. Only this issue's `progress.md` changed between `8897409b` and `d1d5076c`, so the reviewed `LICENSE`, `README.md` and `.claude-plugin/plugin.json` are what the pull request contains.
+
+### Findings
+None open.
