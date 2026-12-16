@@ -273,3 +273,15 @@ The plan is ready. The planned change was applied in a scratch clone and its che
 
 - [ ] Record the copied-material result and its limits in the pull request description.
 - [ ] Correct the goal and principle names in the plan's `## Serves` and `## Principles Self-Check`.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 11:22 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the review says ready; both suggestions come with their exact fix)
+**After**: plan
+**Decision**: proceed
+
+Read the Plan Review at dd45be9e (ready, two suggestions). Both are accepted: the implement pass corrects the plan's citations in its first commit, and the pull request description records the copied-material result with its limits.
+
+Host decision, open to the owner's veto: the License section goes at the end of the README. Undoing this: move the section.
