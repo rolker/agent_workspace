@@ -1188,7 +1188,7 @@ Publish the first pull request of this part (Parts A, B and C). Four pre-push ro
 No pull-request reviews, inline comments or conversation comments on the head; no check-run on the head (the workspace's CI runs on no pull request; no Copilot review requested). The local timeline carries one open suggestion from round 4; read at the head, line 707 of the skill is still 102 characters, against the prose wrap of about 88 around it.
 
 ### Findings
-- [ ] (suggestion, Local Review (Pre-Push) @ `fccf7a4` covers 4c03f55 via bookkeeping) Line 707 is 102 characters, against the file's prose wrap of about 88; rewrap the paragraph of Create step 3 ("Record the place") — `.claude/skills/design-discussion/SKILL.md:707`
+- [x] (suggestion, Local Review (Pre-Push) @ `fccf7a4` covers 4c03f55 via bookkeeping) Line 707 is 102 characters, against the file's prose wrap of about 88; rewrap the paragraph of Create step 3 ("Record the place") — `.claude/skills/design-discussion/SKILL.md:707`
 
 ### False positives
 None.
