@@ -146,3 +146,12 @@ A is: ship it (`session_scope: both`, `make generate-user-tier-skills`, commit `
 Host decisions, open to his veto:
 - The onboarding question and a per-project brand setting are a separate piece of work, proposed to him as its own issue, not part of this pull request. They change the onboarding skill and the project settings. Undoing this: widen this plan.
 - Findings 2 to 8 are accepted as the review words them, with the A text for finding 8. Undoing this: wording edits.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-16 09:09 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Dispatch**: resumed (agent a998e1384de017127, resume 1 of 3)
+**Plan**: `.agent/work-plans/issue-575/plan.md` at `bc3a891e`
+
+Revised for the owner's answer: the skill ships to project sessions (`session_scope: both`, regenerated `plugin.json`), and findings 2 to 8 of the Plan Review are applied (fork_parity Note only, section references, guidance and license wording, Overview, opening line, description trigger, logo bullet, replacement checks, fork note ending). Onboarding questions and a per-project brand setting are separate work.
