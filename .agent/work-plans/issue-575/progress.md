@@ -206,3 +206,13 @@ The skill edits, the rename and the regenerated skill list were applied to a scr
 ### Summary
 
 Ready for implementation. No actions.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 09:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the second Plan Review is ready with no findings, and the owner has answered the one scope question)
+**After**: plan
+**Decision**: proceed
+
+Read the second Plan Review (ec5499ea): all eight earlier findings resolved, nothing new. The plan follows the owner's answer A (ship the skill to project sessions) and leaves the onboarding question to separate work.
