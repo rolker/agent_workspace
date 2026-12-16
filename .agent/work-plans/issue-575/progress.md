@@ -333,3 +333,13 @@ Both round 1 suggestions are fixed in `c1fcebb3`: the note now says to rename th
 
 ### Checks
 - `test_plugin_manifest.sh` 12 passed, `test_skill_paths.sh` 322 passed. Pre-commit on the changed files passed with `validate-script-tests` skipped. The full suite was not run.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 09:41 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (one sentence to add, found by all three reviewers; the cold read after publishing would raise it again)
+**After**: publish
+**Decision**: address
+
+Read the second Local Review (Pre-Push) at 7ce16d4b: approved, no must-fix, one suggestion (S3). It is fixed before the pull request is opened, together with the reviewer's optional wording "rewrite the `description`". Undoing this: revert one wording commit.
