@@ -168,13 +168,23 @@ fi
 # typo in the field name would silently drop a skill from the user tier.
 for name in start-task plan-task review-plan review-code triage-reviews \
             test-engineering sitrep run-issue review-issue address-findings \
-            orchestrator research brainstorm inspiration-tracker; do
+            orchestrator research brainstorm inspiration-tracker \
+            design-discussion; do
     f="$SKILLS/$name/SKILL.md"
     [[ -f "$f" ]] || { fail "expected skill is missing: $name"; continue; }
     [[ "$(scope_of "$f")" == "both" ]] \
         && pass "$name declares session_scope: both" \
         || fail "$name should declare session_scope: both (got '$(scope_of "$f")')"
 done
+# Checked only when its folder exists: the skill is specific to one site, and
+# its own text tells a fork that it may delete the folder.
+name=unh-brand-guidelines
+if [[ -d "$SKILLS/$name" ]]; then
+    f="$SKILLS/$name/SKILL.md"
+    [[ "$(scope_of "$f")" == "both" ]] \
+        && pass "$name declares session_scope: both" \
+        || fail "$name should declare session_scope: both (got '$(scope_of "$f")')"
+fi
 for name in document-project audit-project onboard-project; do
     f="$SKILLS/$name/SKILL.md"
     [[ -f "$f" ]] || { fail "expected skill is missing: $name"; continue; }
