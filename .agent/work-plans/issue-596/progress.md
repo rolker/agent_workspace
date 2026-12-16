@@ -81,3 +81,11 @@ Proceed, delivered in parts under this issue, design-discussion first (Part A of
 The review's goal question (do a part's discussion records belong to its package repository's issue or to the home repository) is not asked again: the owner decided it on 2026-12-09, recorded on issue 727 under "Decided" and kept when that discussion was shelved: "Issues live with the repository", and "Each repository keeps its own records branch, close to its code; the home repository keeps project-wide records only, so it is not overwhelmed." His words on issue 393 (2026-12-08): "a default repo should be used, such as unh_marine_autonomy for project11, but more targeted research could land in other repos when that makes sense. It's a bit like how issues are opened on the appropriate repo." So a part inside a package repository anchors on that repository's issue; the home repository's issue is for project-wide levels.
 
 Owner's direction for this drive (2026-12-16): "What I really want is to update the design discussion skill with expreince from the project11 design session about the stores and other similar feedback". The trial-note lessons on issue 370 are separate work, out of this issue's scope.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-16 14:10 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-596/plan.md` at `c3487b302`
+
+Part A only (pull request says Part of #596): design-discussion Step 0 takes a qualified anchor `owner/repo#N` with layer and package repository (home repository for project-wide levels, found through `project_setting.sh list`'s home_repo line, plain refusal naming `home_repo=<repo>` when unset), and stops on the root's github and issues facts only when the root has a repository of its own. Skill text plus test_skill_paths.sh; no script change unless the home repository fails the package route. Parts B and C are named, not planned. No design change.
