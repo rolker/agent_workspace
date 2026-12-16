@@ -68,11 +68,11 @@ session.
   `sitrep_root.sh` and the worktree route all act on the session's root (the cwd).
   Discuss a level in a session started at its root: a project's level from a workspace
   session, or the reverse, writes to the wrong repository. If the level belongs to
-  another root, say so and stop before any tracked write. A project whose root is not a git repository of its own (a folder holding its
-  package repositories) is still discussed from a session at that root, but there `gh`
-  and the worktree act on the anchor repository instead (below): the anchor issue and
-  its drafts belong to one of the package repositories, and every `gh` call names it
-  with `-R`.
+  another root, say so and stop before any tracked write. A project whose root is not
+  a git repository of its own (a folder holding its package repositories) is still
+  discussed from a session at that root, but there `gh` and the worktree act on the
+  anchor repository instead (below): the anchor issue and its drafts belong to one of
+  the package repositories, and every `gh` call names it with `-R`.
 - **Use.**
   - **Revise**: the level has goals, design and roadmap; challenge and revise them.
   - **Carve**: split a sub-component or a new feature off as a part, with its own goals,
