@@ -809,7 +809,8 @@ if [[ -f "$DD" ]]; then
         'gh repo view github.com/<owner/repo> --json hasIssuesEnabled --jq .hasIssuesEnabled'
     has "$WS_ROOT/.agent/scripts/project_integration_audit.sh" "project_integration_audit.sh: the github fact's evidence for a root that is not a repository is the phrase design-discussion keys on" \
         "fact github no \"$DD_NOT_GIT\""
-    if grep -qF '`github` is `no` or `unknown`' "$DD"; then
+    # Flattened like has(), so a re-wrapped old stop is still found.
+    if tr '\n' ' ' < "$DD" | tr -s ' ' | grep -qF '`github` is `no` or `unknown`'; then
         fail "design-discussion still stops on github no or unknown for every root"
     else
         pass "design-discussion no longer stops on github no for a root that is not a repository"
