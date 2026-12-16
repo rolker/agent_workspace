@@ -401,3 +401,19 @@ The round 2 suggestion is fixed in `cd2138d8`: step 4 of the fork note names bot
 **Decision**: publish
 
 Read the third Local Review (Pre-Push) at 14ad65b4: approved, nothing open.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-16 09:44 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #763 at `445d0839`
+**Sources**: 1 (Local Review (Pre-Push) round 3 @ `94e1b947`, covers `445d0839` via bookkeeping)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request has no reviews, inline comments, conversation comments or checks. Rounds 1 and 2 gave three suggestions; each was read against the skill's text at this head and is fixed. The only changes since round 3 are its own progress records. The old skill name remains only in ADR-0018's history and in the fork's path in `docs/fork_parity.md`, both intended. No test suite was run in this triage.
+
+### Findings
+None open.
