@@ -168,3 +168,18 @@ The approach, placement and size are right. The guide's text needs the edits in 
 - [ ] Limit the script-header paragraph to help text (finding 7).
 - [ ] Leave the design-discussion sentence on numbers and put the pointer in step 7 (finding 8).
 - [ ] Correct the goal, design section, principle label and file count (finding 9).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 11:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the review gives an exact replacement for every finding and says a second plan review is not needed)
+**After**: plan
+**Decision**: proceed
+
+Read the Plan Review at 685f0c47 (needs-work, F1 to F9). All nine are accepted as the review words them. The implement pass puts them into plan.md first, in its own commit, then builds from the corrected plan.
+
+Host decisions, open to the owner's veto:
+- F4: the five additions he did not decide are removed from the guide. Undoing this: add the sentence back.
+- F6: only review-code gets a pointer among the review skills, and wording breaks go into one suggestion, reported only when they would mislead a reader or leave out a reason. Undoing this: one line in each skill.
+- F2: one line in AGENTS.md keeps "Lead with the answer or action, not the reasoning" and names the guide. He is shown that line before the merge.
