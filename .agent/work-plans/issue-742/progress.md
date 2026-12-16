@@ -360,3 +360,26 @@ Outside reviewers: Gemini and Codex skipped (round-3 convergence check, per hand
 **Decision**: publish
 
 Read the Local Review (Pre-Push) at c38a5d87: approved, nothing open. Gemini and Codex did not read the last two fixes; Codex reads the whole diff after publishing.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-16 11:28 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #766 at `3029ecfe`
+**Sources**: 3 (Local Review (Pre-Push) @ `e68385f0`, Local Review (Pre-Push) @ `e749972f`, Local Review (Pre-Push) @ `a4c4f320` (covers `3029ecfe` via bookkeeping))
+**Cross-source confirmations**: 0
+**CI**: none
+
+The three local reviews approved the change. The four suggestions were checked by reading the files at the head, and all are fixed:
+
+- S1: the consequences-map row names `review-code` as the only reviewer of wording, and so does the guide — `.agent/knowledge/principles_review_guide.md:74`, `.agent/knowledge/writing_guide.md:9`
+- S2: the session hook says that every `.agent/...` path in the workspace rules is relative to the workspace root — `.claude/hooks/session_start_project_layer.sh`
+- T1: the test stops if `mktemp` fails, then resolves its sandbox path — `.agent/scripts/tests/test_session_start_layer.sh`
+- T2: the guide says that wording is read in a Standard or Deep review — `.agent/knowledge/writing_guide.md:9`
+
+Only this `progress.md` changed since the last reviewed commit, `a4c4f320`. The pull request has no GitHub reviews or comments. No test suite was run in this triage. The Codex read of the whole diff that the last checkpoint plans for after publishing is not on the timeline yet.
+
+### Findings
+None open.
