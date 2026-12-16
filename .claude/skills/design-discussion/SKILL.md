@@ -67,8 +67,8 @@ session.
 - **The level's own session.** At a root that is a repository of its own, `gh`,
   `sitrep_root.sh` and the worktree route all act on the session's root (the cwd).
   Discuss a level in a session started at its root: a project's level from a workspace
-  session, or the reverse, writes to the wrong repository. If the level belongs to another root, say so and stop before any tracked
-  write. A project whose root is not a git repository of its own (a folder holding its
+  session, or the reverse, writes to the wrong repository. If the level belongs to
+  another root, say so and stop before any tracked write. A project whose root is not a git repository of its own (a folder holding its
   package repositories) is still discussed from a session at that root, but there `gh`
   and the worktree act on the anchor repository instead (below): the anchor issue and
   its drafts belong to one of the package repositories, and every `gh` call names it
@@ -446,9 +446,10 @@ lists it among the open questions. Never start building.
   A write made before any worktree exists (opening the anchor issue, a comment on a
   path with no drafts yet) sources it in the root's own checkout instead, the session's
   starting directory: `cd <root> && source … && …`. At a root that is not a git
-  repository, source it in the anchor repository's checkout (Step 0) instead: the
-  script reads `git config user.email` in the directory it runs in, and a folder
-  outside every repository has only the global setting.
+  repository, source it in the anchor repository's checkout (Step 0) instead. The
+  script reads `git config user.email` in the directory it runs in: a root outside
+  every repository has only the global setting, and a root nested in another
+  repository has that repository's.
   It sets the commit identity and `AGENT_NAME` and `AGENT_MODEL`, which the signature
   below needs.
 - **Every comment is signed.** Each comment the skill posts (a reason, the undecided
@@ -548,13 +549,12 @@ first and made on the user's yes to it (Step 7's rule), the identity set first (
    sub-roadmap file must sit inside it. Confirm both. Both cells are relative to the
    parent roadmap's root (for a parent that is itself a part, the parent's own `Root`).
    The part's directory must be in the parent's git repository, not a nested repository
-   or submodule. Carving across two repositories is not supported yet: at a root that
-   is not a git repository, a part inside a package repository other than the home
+   or submodule. Carving across two repositories is not supported yet. At a root that
+   is not a git repository, a part in a package repository other than the home
    repository, carved from the project-wide level, would put its files in the package
-   repository and the parent's edits in the home repository, in two worktrees, and the
+   repository and the parent's edits in the home repository, in two worktrees. The
    landing check below reads one worktree and cannot follow a pointer from one
-   repository into another. Say so,
-   and record the carve as open on the anchor issue.
+   repository into another. Say so, and record the carve as open on the anchor issue.
 2. **The part's files.**
    - `design.md`: a goals section (no reader looks for a part's goals anywhere else),
      each goal naming the root goal it serves (ADR-0022 decision 7); then the part's
