@@ -154,3 +154,27 @@ Proceed with corrections. The plan at `c3487b302` is implemented with the `## Pl
 Host decision on finding 2 (how the session learns the anchor repository's layer), which the review left as a choice: the skill asks the user for the layer, offering the layer folder of the repository's path as the suggestion; it does not parse an adapter refusal message. The route also takes `--project` and, where the branch exists or the pin is not a branch, `--base`, as the review says.
 
 Finding 6 (Carve across two repositories) is answered as the review proposes: Part A says it is not supported yet. The review's three suggestions are taken too, as they are small and in the same text.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-16 13:46 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-596 at `6e40c17ff`
+
+Part A (design-discussion), commit `6e40c17ff`. Files: `.claude/skills/design-discussion/SKILL.md`, `.agent/scripts/tests/test_skill_paths.sh`.
+
+- Step 0 "The level's own session": the sentence that `gh` and the worktree route act on the session's root now holds for a root that is a repository of its own; a root that is not one is still discussed from its own session, with `gh` and the worktree acting on the anchor repository (finding 5).
+- Step 0 stop rule, two cases keyed on the audit's fixed evidence `the root is not the top of a git repository, so it has no remote of its own` (`project_integration_audit.sh`): that case runs the `hasIssuesEnabled` test on the anchor repository; any other `github` no, or unknown, still stops. The audit is unchanged (finding 1).
+- Step 0 new bullet, the anchor repository: a part inside one package repository anchors there (checkout from `adapter --project <project> repos`); a project-wide level anchors on the home repository (`# home_repo:` line of `project_setting.sh list`), with a plain stop naming `project_setting.sh set <project> home_repo=<repo>` when unset, and the several-distros line followed; `<owner/repo>` from the checkout's origin; the layer is asked, with the layer folder of the path as the suggestion (finding 2, host's choice); route `/start-task --issue <owner/repo#N> --type project --project <project> --layer <layer> --package-repos <repo>` with `--base` when the branch exists or the pin is no branch; only a project type with layers has the route.
+- Step 1 resume: a package anchor is read with `-R`, and its worktree re-entered with the qualified `--issue`, never `--layer`/`--package-repos` again (suggestion).
+- Step 7: identity sourced in the anchor repository's checkout at a root that is not a repository (suggestion); comments add `-R github.com/<owner/repo>`; the draft PR is `gh_create_pr.sh --draft -R <owner/repo> --base <base>`, with the wrapper's behaviour stated as the code has it (finding 4).
+- Carve: carving across two repositories is stated as not supported yet (finding 6).
+- Test: `has` checks for each of the above, the audit's phrase checked in both the skill and `project_integration_audit.sh` (suggestion), and a check that the old unconditional "`github` is `no` or `unknown`" stop is gone.
+
+Deviations from the plan: Approach 3's `git -C rev-parse` check dropped for the audit's phrase (finding 1); layer asked of the user, and `--project`/`--base` added (finding 2); Approach 6's fixture run replaced by the review's code-read conclusion (the package route accepts any repository at `<layer>/src/<name>` that is the top of its own repository and never calls `records_home_root`; single_project refuses `--layer`), written into the skill as "only a project type with layers has this route" (finding 3); Step 7 edited, and the plan's `gh_create_pr.sh` claim not used (finding 4); "level's own session" bullet amended (finding 5); Carve limit added (finding 6). The new anchor-repository bullet has no bold lead-in (writing guide), unlike its bold siblings.
+
+Design picture: unchanged, confirmed: `docs/design.md` already says project-wide records go to the home repository and a record about one repository may go to that one (the home repository paragraph under Worktrees' Target); the skill is named only in the Decisions row, still true.
+
+Suites run: `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 333 passed, 0 failed`. No script under `.agent/scripts/` changed, so no other suite applies.
+
+Not verified by running: the package route and the draft pull request against a real multi-repository root (no gh writes were made, and no workspace fixture exercises the route end to end from the skill); the several-distros `home_repo` line from a session at such a root.
