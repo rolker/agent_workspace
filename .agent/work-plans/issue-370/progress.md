@@ -1327,3 +1327,13 @@ The pull request has no reviews, no inline or conversation comments, and no chec
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 17:22 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (one valid suggestion is open, in text this pull request adds; the fix is one clause)
+**After**: findings
+**Decision**: address
+
+Address the one open finding of the third Integrated Review: Create step 3 tells a resumed Create to go on from the drafts on the branch, but a session that ended after the setting was recorded and before a draft was committed finds none there. Say what it does then: take the draft from the worktree if it is there, else draft it as step 4 says, and review it before it is committed.
