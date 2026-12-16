@@ -300,3 +300,36 @@ Both fixes are in one commit, since they complete one set of steps. Added beyond
 - `test_skill_paths.sh`: 322 passed, 0 failed
 - `test_plugin_manifest.sh`: 12 passed, 0 failed
 - Pre-commit hooks passed on the commit, with `validate-script-tests` skipped as the hook rule says. No full pre-commit pass and no other suite was run.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-16 09:41 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent abda6c48746e6e537, resume 1 of 3)
+**Verdict**: approved
+
+**Branch**: feature/issue-575 at `81bd1827`
+**Base**: main
+**Depth**: Deep (reason: 480 changed lines in the whole diff, 436 of them the plan and progress records; the fix since round 1 is two sentences in one file)
+**Must-fix**: 0 | **Suggestions**: 1
+**Round**: 2 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Both round 1 suggestions are fixed in `c1fcebb3`: the note now says to rename the copy and its `name:` line, to delete the UNH folder if it is not needed, and to commit the folder changes with `plugin.json`. The fix broke nothing.
+
+### Findings
+- [ ] (suggestion) The fork note now offers to delete the UNH folder, but not to update the two lists that name the skill, so a fork that deletes it has lists pointing agents at a missing skill, and its own skill is in neither. Add after the sentence about `make generate-user-tier-skills`: "Also update the skill's name in `.agent/AGENT_ONBOARDING.md` and `.agent/knowledge/skill_workflows.md`, and commit those files too." (found by Gemini, Codex and the Claude reviewer) — `.claude/skills/unh-brand-guidelines/SKILL.md:35`
+
+### Judged, not raised
+- The note says to change only the limit in the `description`, and "the Center's" stays in the rest of that line (also raised by Codex). The limit decides when the skill is used, and the leftover words are on the line being edited.
+- The page title is not in the list of parts to replace. It is the first line of the copied page and names the Center plainly; nothing depends on it.
+- The copy keeps the fork note itself. Harmless.
+- How the plugin is installed, or moved from another checkout: the installer's own subject, and the note already speaks of projects that have the plugin.
+- When the repository guidance applies, and its copyright example: wording the owner accepted or the plan review settled.
+
+### Reviewers
+- Gemini: ran; one finding of substance (the two lists).
+- Codex: ran; one finding of substance (the two lists).
+- Claude, fresh context: ran; the same finding.
+
+### Checks
+- `test_plugin_manifest.sh` 12 passed, `test_skill_paths.sh` 322 passed. Pre-commit on the changed files passed with `validate-script-tests` skipped. The full suite was not run.
