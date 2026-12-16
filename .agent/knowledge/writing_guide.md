@@ -49,7 +49,7 @@ A script header serves both. The part a script prints as help text follows the u
 ## Issues, pull requests and reports
 
 - An issue, a pull request or a report starts with what the work is, for a reader who has no context.
-- Each issue or pull request number comes with a few words saying what it is, and whether it is open or closed.
+- Each issue or pull request number comes with a few words saying what it is, and whether it is open, closed or, for a pull request, merged.
 - Pull request titles and summaries say what kind of change it is: new code, reuse of something existing, or configuration only.
 - A problem report gives the symptom, the cause and the evidence. Proposed fixes go in a separate part.
 - Describe how another project works without judging it. Report bugs plainly, with evidence.

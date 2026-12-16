@@ -1070,4 +1070,4 @@ Round 1's six must-fix are met (fix diff `335f24c2b..79132afc1`, code in `d3add9
 - [ ] (suggestion) Bare #596 in a section whose open items go into a project's state comment; write rolker/agent_workspace#596 — `.claude/skills/design-discussion/SKILL.md:745`
 - [ ] (suggestion) A project with a design and `roadmap=none` (or the reverse) is routed to Create, which drafts nothing, and has no route to Revise its existing document — `.claude/skills/design-discussion/SKILL.md:76-87`
 - [ ] (suggestion) Needs register 5(c): the placements (covered, lower-level list, dropped) have none for a field lesson or restored need kept at this level — `.claude/skills/design-discussion/SKILL.md:783-786`
-- [ ] (suggestion) Writing guide clause: "open, closed or merged" fits pull requests better than "open or closed" — `.agent/knowledge/writing_guide.md:52`
+- [x] (suggestion) Writing guide clause: "open, closed or merged" fits pull requests better than "open or closed" — `.agent/knowledge/writing_guide.md:52`
