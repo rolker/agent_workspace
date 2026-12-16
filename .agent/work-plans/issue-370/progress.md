@@ -1071,3 +1071,32 @@ Round 1's six must-fix are met (fix diff `335f24c2b..79132afc1`, code in `d3add9
 - [x] (suggestion) A project with a design and `roadmap=none` (or the reverse) is routed to Create, which drafts nothing, and has no route to Revise its existing document — `.claude/skills/design-discussion/SKILL.md:76-87`
 - [x] (suggestion) Needs register 5(c): the placements (covered, lower-level list, dropped) have none for a field lesson or restored need kept at this level — `.claude/skills/design-discussion/SKILL.md:783-786`
 - [x] (suggestion) Writing guide clause: "open, closed or merged" fits pull requests better than "open or closed" — `.agent/knowledge/writing_guide.md:52`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-16 17:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a3f555a64bb621fa3, resume 2 of 3)
+
+**Branch**: feature/issue-370 at `fe067a60b`
+**Addressed**: Local Review (Pre-Push) at `79132afc1` (2026-12-16 17:02 -05:00)
+**Commits**: 6bc211c6f, fe067a60b
+
+The skill stays at 800 lines. Suite: `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 352 passed, 0 failed`. The pins were updated for the conversation yes, the branch question, the roadmap-only `sitrep_checks.sh` run with `part` rows `true`, and the full `rolker/agent_workspace#596`.
+
+### Actions
+- [x] (must-fix) The intro now says the yes covers settings and commits, and that an uncommitted review draft that is rejected or abandoned is removed. — `.claude/skills/design-discussion/SKILL.md:682-689`
+- [x] (must-fix) On viewer exit 1 or 2 the draft is shown whole in the conversation, and the user's yes there is the yes to commit. — `.claude/skills/design-discussion/SKILL.md:719-727`
+- [x] (must-fix) `check_design_anchors.sh` always runs. `sitrep_checks.sh` runs only when Create drafted the roadmap. — `.claude/skills/design-discussion/SKILL.md:728-731`
+- [x] (must-fix) The pass rule is taken from the header of `sitrep_checks.sh`. The script must exit 0 and every row must be `true`, except three kinds of row expected on a new roadmap: a `false` line or deferral (not yet true, or not yet due), a `path` row whose path has no lines yet, and a `not-followed` part row. Any other row blocks landing, including a `part` row that is not `true` and a `partial` result. Each row of the new roadmap gets one check. — `.claude/skills/design-discussion/SKILL.md:731-735`
+- [x] (suggestion) Branch. After the anchor and its checks, and before any setting is recorded, the user is told the branch the documents land on and asked whether it is the one. On a no, the skill says it has no route for another branch, records that as open, and asks whether to go on or stop. — `.claude/skills/design-discussion/SKILL.md:695-701`
+- [x] (suggestion) From round 2, the viewer is started with `--previous <name>-<last round>.reviewed` when that file exists. This was checked against the `review_viewer.py` header: the snapshot is named `<notes path without .notes.md>.reviewed`, and a `--previous` file that is missing is a usage error. — `.claude/skills/design-discussion/SKILL.md:709-715`
+- [x] (suggestion) The roadmap check before review now points to step 5's rule, and to step 6's form at a root that is not a git repository. — `.claude/skills/design-discussion/SKILL.md:709-711`
+- [x] (suggestion) Until the drafts merge, `check_design_anchors.sh` in the project's other checkouts exits 2 on the recorded `design` setting. This was checked against `check_design_anchors.sh` lines 223-227. — `.claude/skills/design-discussion/SKILL.md:702-706`
+- [x] (suggestion) A path with no lines yet is expected. This is met by the pass rule. — `.claude/skills/design-discussion/SKILL.md:733`
+- [x] (suggestion) #596 is now written as `rolker/agent_workspace#596`. — `.claude/skills/design-discussion/SKILL.md:745`
+- [x] (suggestion) A project whose only missing document is answered `none` is now Revise. — `.claude/skills/design-discussion/SKILL.md:86`
+- [x] (suggestion) The needs register: an item that needs new wording at this level leaves its batch and is settled like a conflict. This was checked read-only with `git show` against the method's decision log, where a field lesson that needed wording was added with its own proposed text, outside the "placed without new design wording" batches. — `.claude/skills/design-discussion/SKILL.md:784-788`
+- [x] (suggestion) `writing_guide.md` now says "whether it is open, closed or, for a pull request, merged". — `.agent/knowledge/writing_guide.md:52`
+
+Verified by reading only: the headers of `sitrep_checks.sh` and `review_viewer.py`, and lines 223-227 of `check_design_anchors.sh`. The sandbox run stays blocked. No register tag name holding a person's name is copied: the skill keeps `owner` and `owner-approved`.
