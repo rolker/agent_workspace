@@ -100,3 +100,11 @@ The only skills that write text to people but carry no wording rule at all: `pla
 **Decision**: proceed
 
 Read the Issue Review at 751755a0. All its actions go into the plan. Host decisions, open to the owner's veto: the guide is `.agent/knowledge/writing_guide.md`; reviewers apply it through the consequences map in `principles_review_guide.md`, with no automatic check; the plan names the `AGENTS.md` line the pointer replaces, and the owner is shown it before the merge. Skills whose wording rules are about their own output keep them.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-16 11:08 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-742/plan.md` at `4b494a5b`
+
+One pull request: the guide `.agent/knowledge/writing_guide.md` (full text in the plan), AGENTS.md line 72 replaced by a pointer, one paragraph in `script_header_convention.md`, one-line pointers in nine skills, a consequences-map row, an index line. No wording check is added; reviewers apply the guide.
