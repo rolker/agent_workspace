@@ -841,10 +841,18 @@ if [[ -f "$DD" ]]; then
         'The same evidence is printed for a root nested inside another git repository' \
         'The checkout must be a repository of its own under the root: `git -C <checkout> rev-parse --show-toplevel` prints the checkout itself' \
         'and the checkout is not the root'
-    has "$DD" "design-discussion step 0: the anchor's owner/repo comes from scope_for_pr, and a non-github.com origin stops" \
+    has "$DD" "design-discussion step 0: the anchor's owner/repo comes from scope_for_pr, origin's own URL must name github.com, and gh in the checkout must resolve the same repository" \
         '"$WS_ROOT/.agent/scripts/adapter" --project <project> scope_for_pr <checkout>' \
-        "(cd <checkout> && gh repo view --json nameWithOwner,url --jq '.nameWithOwner + \" \" + .url')" \
-        'It must print `<owner/repo> https://github.com/<owner/repo>`'
+        'When it fails, show its message and stop before any tracked write' \
+        'check that origin'"'"'s own URL names github.com, without printing the URL' \
+        "git -C <checkout> remote get-url origin | grep -Eiq '^(https://([^/@]+@)?github\\.com/" \
+        '(cd <checkout> && gh repo view --json nameWithOwner --jq .nameWithOwner)'
+    # The round 1 text took <owner/repo> from the origin URL itself.
+    if tr '\n' ' ' < "$DD" | tr -s ' ' | grep -qF 'is its checkout'"'"'s origin, `git -C <checkout> remote get-url origin`'; then
+        fail "design-discussion still takes <owner/repo> from the origin URL"
+    else
+        pass "design-discussion no longer takes <owner/repo> from the origin URL"
+    fi
     has "$DD" "design-discussion step 0: several distros are checked before the anchor issue, and the printed home check runs from the workspace checkout" \
         '"$WS_ROOT/.agent/scripts/adapter" --from "$PWD" --project <project> session_distro' \
         'a discussion of one distro'"'"'s level is held in a session started in that distro'"'"'s folder' \
@@ -860,11 +868,6 @@ if [[ -f "$DD" ]]; then
         'push and run it from `<drafts>` (Step 0)' \
         '"$WS_ROOT/.agent/scripts/dispatch_phase.sh" base --issue <owner/repo#N> --type project --project <project>` prints' \
         'A document'"'"'s path in the drafts is its path under the anchor repository'"'"'s checkout'
-    if tr '\n' ' ' < "$DD" | tr -s ' ' | grep -qF 'git -C <checkout> remote get-url origin'; then
-        fail "design-discussion still takes <owner/repo> from the origin URL"
-    else
-        pass "design-discussion no longer takes <owner/repo> from the origin URL"
-    fi
     bash_blocks_parse "$DD" design-discussion
 else
     fail "design-discussion skill is missing: .claude/skills/design-discussion/SKILL.md"

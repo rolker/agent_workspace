@@ -188,20 +188,25 @@ session.
     root.
   - The repository's `<owner/repo>` is what the adapter's contract verb prints for the
     checkout, `"$WS_ROOT/.agent/scripts/adapter" --project <project> scope_for_pr
-    <checkout>` (ADR-0011): `<owner/repo>` from its origin, on any host. It does not
-    check the host, so check next that the origin is on github.com and that `gh` in the
-    checkout resolves that same repository:
+    <checkout>` (ADR-0011), and every later `<owner/repo>` is spelled exactly as it
+    printed. When it fails, show its message and stop before any tracked write. It
+    drops the host, so check that origin's own URL names github.com, without printing
+    the URL (it can hold a credential):
 
     ```bash
-    (cd <checkout> && gh repo view --json nameWithOwner,url --jq '.nameWithOwner + " " + .url')
+    git -C <checkout> remote get-url origin | grep -Eiq '^(https://([^/@]+@)?github\.com/|ssh://([^/@]+@)?github\.com(:[0-9]+)?/|[^/@:]+@github\.com:)' && echo "origin is on github.com" || echo "origin is not on github.com"
     ```
 
-    It must print `<owner/repo> https://github.com/<owner/repo>`, the names compared
-    ignoring case. If `gh` fails (an origin on a host `gh` does not know), names another
-    host, or names another repository (a checkout with an `upstream` remote, which `gh`
-    prefers when no default is set; `gh repo set-default <owner/repo>` in the checkout
-    fixes that, a change on its own yes), say so and stop before any tracked write.
-    Show `<owner/repo>` to the user before the issues test above.
+    Not on github.com: say so and stop before any tracked write. Then check that `gh`
+    in the checkout resolves that same repository, `(cd <checkout> && gh repo view
+    --json nameWithOwner --jq .nameWithOwner)`, the names compared ignoring case. Every
+    `gh` call here names `-R`, but `dispatch_phase.sh where` (below) makes this check
+    and refuses on a mismatch, after the anchor issue and the worktree exist; a
+    checkout with an `upstream` remote is the usual cause, since `gh` prefers it when
+    no default is set. On a mismatch or a failure, say so and stop before any tracked
+    write (`gh repo set-default <owner/repo>` in the checkout fixes the mismatch, a
+    change on its own yes). Show `<owner/repo>` to the user before the issues test
+    above.
   - Ask the user for the repository's layer, offering as the suggestion the layer folder
     of the checkout's path: the folder that holds its `src/` folder, without a trailing
     `_ws`. When that folder is the root itself or a distro's folder, the repository is
