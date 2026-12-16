@@ -1337,3 +1337,20 @@ None.
 **Decision**: address
 
 Address the one open finding of the third Integrated Review: Create step 3 tells a resumed Create to go on from the drafts on the branch, but a session that ended after the setting was recorded and before a draft was committed finds none there. Say what it does then: take the draft from the worktree if it is there, else draft it as step 4 says, and review it before it is committed.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-16 17:23 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent abd7b082ec5154587, resume 2 of 3)
+
+**PR**: #769 at `32f09d3f5`
+**Addressed**: Integrated Review at `36df5a3` (2026-12-16 17:22 -05:00)
+**Commits**: 32f09d3f5
+
+### Actions
+- [x] (suggestion) Create step 3's resume sentence now covers a draft not yet committed: it is taken from the worktree if it is there, else drafted as step 4 says, and is reviewed before it is committed. The paragraph is rewrapped at 88, with no other words changed — `.claude/skills/design-discussion/SKILL.md:708-714`
+
+### Checks
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 352 passed, 0 failed`; no pin changed
+- The skill is 809 lines
