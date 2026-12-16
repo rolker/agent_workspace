@@ -149,10 +149,13 @@ session.
     anchors on an issue of the project's home repository. Its checkout is the path on
     the `# home_repo:` line of `"$WS_ROOT/.agent/scripts/project_setting.sh" list
     <project>`, and its name is that path's last folder. When the line says `not
-    resolved`, show the reason as printed. If the reason is that the project sets no
-    `home_repo`, say so plainly, name `project_setting.sh set <project>
+    resolved`, show the reason as printed and stop before any tracked write, whatever
+    the reason: an unset `home_repo`, a name the project's repositories do not have, a
+    path that is not the top of its own repository, or an adapter that failed. Each
+    leaves no repository to anchor on, and none is guessed. When the reason is that the
+    project sets no `home_repo`, also name `project_setting.sh set <project>
     home_repo=<repo>` (a write on its own yes, in the workspace checkout's settings
-    file), and stop before any tracked write until it is set. If the next line says
+    file); the discussion goes on once it is set. If the next line says
     the root holds several distros, run the check it prints, from the folder of the
     distro the discussion is about.
   - The repository's `<owner/repo>` is its checkout's origin, `git -C <checkout> remote

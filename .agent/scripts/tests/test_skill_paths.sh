@@ -834,6 +834,8 @@ if [[ -f "$DD" ]]; then
         "source it in the anchor repository's checkout (Step 0) instead"
     has "$DD" "design-discussion carve: carving across two repositories is not supported yet" \
         'Carving across two repositories is not supported yet'
+    has "$DD" "design-discussion step 0: a home_repo line that is not resolved stops for every reason" \
+        'show the reason as printed and stop before any tracked write, whatever the reason'
     bash_blocks_parse "$DD" design-discussion
 else
     fail "design-discussion skill is missing: .claude/skills/design-discussion/SKILL.md"
