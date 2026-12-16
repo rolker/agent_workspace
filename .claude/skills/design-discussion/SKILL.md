@@ -152,14 +152,16 @@ session.
     inside the distro's folder (`<root>/<distro>/`). Ask the adapter from the session's
     directory, `"$WS_ROOT/.agent/scripts/adapter" --from "$PWD" --project <project>
     session_distro` (as `start-task` does). A distro name, or nothing (a type or route
-    with no distro), goes on. A refusal (the session is at the root of several
-    distros): show it, say the session must be started in the distro's folder, and
-    stop before any tracked write. Every call below runs from the session's directory.
+    with no distro), goes on. A refusal: show its message as it is and stop before any
+    tracked write; when it says the root holds several distros, the fix is a session
+    started in the distro's folder. Every call below runs from the session's directory.
   - A part that lives inside one package repository anchors on an issue of that
     repository. Ask the user which repository it is. Its checkout is the path
     `"$WS_ROOT/.agent/scripts/adapter" --project <project> repos` prints for that name
-    (each line is `<name>:<path>`). When it refuses, or prints no line of that name,
-    show what it printed and stop before any tracked write.
+    (each line is `<name>:<path>`, one per layer that holds it). When it refuses, or
+    prints no line of that name, show what it printed and stop before any tracked
+    write. When the name is on more than one line, show those lines and ask which
+    one; the checkout and the layer (below) both come from that one line.
   - A level that spans the project (the project's own goals, design or roadmap)
     anchors on an issue of the project's home repository. Its checkout is what the
     workspace's home lookup prints, run from the session's directory:
@@ -208,15 +210,14 @@ session.
     github.com/<owner/repo> --json hasIssuesEnabled --jq .hasIssuesEnabled`, with
     `-R github.com/<owner/repo>` on every later `gh` call. `false`, or the call fails:
     say so plainly and stop before any tracked write. `true`: go on.
-  - Ask the user for the repository's layer, offering as the suggestion the layer folder
-    of the checkout's path: the folder that holds its `src/` folder, without a trailing
-    `_ws`. When that folder is the root itself or a distro's folder, the repository is
-    in the unnamed layer, written `_unnamed`. Ask rather than work it out, because the
-    folder layout differs by how the root was set up.
+  - The layer is read from the checkout's own path, so the two cannot disagree: the
+    path is `<layer folder>/src/<repo>`, and the layer is the layer folder's name
+    without a trailing `_ws`, or `_unnamed` when the layer folder is the root itself or
+    a distro's folder. The worktree route builds from that same path.
   - Check the layer and the pin, `"$WS_ROOT/.agent/scripts/adapter" --project <project>
     repo_pin <repo> --layer <layer>`, `<repo>` being the checkout's last folder. It
     refuses a layer the project does not define and a repository that layer does not
-    pin: show the refusal, ask again or stop before any tracked write. It prints
+    pin: show the refusal and stop before any tracked write. It prints
     `<ref>` and its kind, separated by a tab. A `branch` is where the drafts' branch
     starts. A `tag`, `commit` or `unknown` is no branch, and the worktree route refuses
     it unless `--base` names a branch: ask the user which branch the drafts start from,

@@ -823,7 +823,7 @@ if [[ -f "$DD" ]]; then
         'Never fall back to the root and never guess a repository'
     has "$DD" "design-discussion step 0: the anchor's package worktree route, its layer asked, --base when needed" \
         '/start-task --issue <owner/repo#N> --type project --project <project> --layer <layer> --package-repos <repo>' \
-        'Ask the user for the repository'"'"'s layer, offering as the suggestion the layer folder' \
+        'The layer is read from the checkout'"'"'s own path, so the two cannot disagree' \
         'Add `--base <branch>` naming the branch the drafts'"'"' branch starts from in two cases'
     has "$DD" "design-discussion: the level's own session bullet covers a root that is not a repository" \
         'At a root that is a repository of its own, `gh`, `sitrep_root.sh` and the worktree route all act on the session'"'"'s root'
@@ -857,14 +857,18 @@ if [[ -f "$DD" ]]; then
     has "$DD" "design-discussion step 0: at a root of several distros the session is started in the distro's folder, and at the root itself the skill stops" \
         '"$WS_ROOT/.agent/scripts/adapter" --from "$PWD" --project <project> session_distro' \
         'a discussion there is held in a session started inside the distro'"'"'s folder' \
-        'say the session must be started in the distro'"'"'s folder, and stop before any tracked write'
+        'the fix is a session started in the distro'"'"'s folder'
     if tr '\n' ' ' < "$DD" | tr -s ' ' | grep -qF 'run the check that line prints'; then
         fail "design-discussion still runs project_setting.sh list's several-distros check after a not-resolved stop"
     else
         pass "design-discussion has one several-distros rule, with no exception to the home stop"
     fi
+    has "$DD" "design-discussion step 0: a repository name on several lines of adapter repos is asked, and the checkout and the layer come from the one line chosen" \
+        'When the name is on more than one line, show those lines and ask which one; the checkout and the layer (below) both come from that one line'
+    has "$DD" "design-discussion step 0: a session_distro refusal is shown as it is and stops" \
+        'A refusal: show its message as it is and stop before any tracked write; when it says the root holds several distros'
     has "$DD" "design-discussion step 0: the layer check names _unnamed, and the pin is read with repo_pin" \
-        'the repository is in the unnamed layer, written `_unnamed`' \
+        'or `_unnamed` when the layer folder is the root itself or a distro'"'"'s folder' \
         '"$WS_ROOT/.agent/scripts/adapter" --project <project> repo_pin <repo> --layer <layer>'
     # The order, not only the phrases: in the anchor repository's checks, the
     # distro, the checkout, scope_for_pr, the issues test, the layer and the pin
@@ -873,7 +877,7 @@ if [[ -f "$DD" ]]; then
     dd_order_ok=1 dd_prev=0
     for dd_mark in '  - The distro. At a root' 'The checkout must be a repository of its own' \
             'scope_for_pr <checkout>` (ADR-0011)' '  - The issues test of the `yes` case, on that repository' \
-            'Ask the user for the repository'"'"'s layer' 'repo_pin <repo> --layer <layer>`' \
+            'The layer is read from the checkout'"'"'s own path' 'repo_pin <repo> --layer <layer>`' \
             '  - Only now offer the anchor issue' '/start-task --issue <owner/repo#N> --type project --project <project> --layer'; do
         dd_mark="$(tr -s ' ' <<< "$dd_mark")"
         dd_rest="${dd_flat#*"$dd_mark"}"
