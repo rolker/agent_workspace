@@ -426,7 +426,7 @@ fetch_pr_reviews.sh --pr 768: no reviews, no comments, no check-runs, no fetch w
 The open suggestion is valid. `_rc_layer_dir` (ros2_colcon adapter.sh 408-421) appends `_ws` only on the bootstrap route (`layers/main/<layer>_ws`). On the tool route the folder is the layer's own name, so the skill's "without a trailing `_ws`" misreads a tool-route layer named `<x>_ws`. Usually `repo_pin` then refuses and the skill stops. But if the project also defines a layer `<x>` that pins the same repository, the check passes, and the worktree is built from `<x>`'s checkout, not the chosen one. The fix is a one-clause wording change.
 
 ### Findings
-- [ ] (suggestion, Local Review @ `0775801ee`) Strip the trailing `_ws` only on the `layers/main/` layout. On the tool route the layer folder's name is the layer — `.claude/skills/design-discussion/SKILL.md:213-216`
+- [x] (suggestion, Local Review @ `0775801ee`) Strip the trailing `_ws` only on the `layers/main/` layout. On the tool route the layer folder's name is the layer — `.claude/skills/design-discussion/SKILL.md:213-216`
 
 ### False positives
 
