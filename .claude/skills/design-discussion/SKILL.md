@@ -739,7 +739,8 @@ before it (#370, 2026-12-04).*
      this route (Step 0): record its draft on the anchor issue (Step 7, "No document").
    - `sitrep_checks.sh --root <drafts> --roadmap <drafts>/<roadmap>` (`<roadmap>` the
      path under the checkout, not the setting's) resolves check paths against the
-     checkout and takes `gh-issue`'s repository from its `origin`. A check path relative
+     checkout and takes a bare `gh-issue <N>`'s repository from its `origin` (write an
+     issue of another repository as `gh-issue <owner/repo>#<N>`). A check path relative
      to the project root, or into another of its repositories, is read under the
      checkout too, where it gives `false` or a wrong `true`. Read each line's check
      yourself, whatever the script printed: for a check naming such a path, say which
