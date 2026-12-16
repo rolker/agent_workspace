@@ -4,6 +4,7 @@
   "author": {
     "name": "agent_workspace"
   },
+  "license": "Apache-2.0",
   "skills": [
     "./.claude/skills/address-findings",
     "./.claude/skills/audit-project",
