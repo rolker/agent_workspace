@@ -143,11 +143,22 @@ session.
   anchor issue belongs to the repository that owns the level, because each repository
   keeps its own records branch, close to its code, and the home repository keeps
   project-wide records only (decided on rolker/agent_workspace#727). Never fall back to
-  the root and never guess a repository.
+  the root and never guess a repository. Each check below only reads, and all of them
+  come before the anchor issue is offered, so a refusal stops before any tracked write.
+  - The distro. At a root that holds several distros, the adapter calls below and the
+    worktree route refuse a call from the root itself: the directory a call comes from
+    chooses the distro. Ask the adapter from the session's directory,
+    `"$WS_ROOT/.agent/scripts/adapter" --from "$PWD" --project <project>
+    session_distro` (as `start-task` does). A distro name, or nothing (a type or route
+    with no distro), goes on. A refusal: show it, say that a discussion of one distro's
+    level is held in a session started in that distro's folder (`<root>/<distro>/`),
+    and stop before any tracked write.
   - A part that lives inside one package repository anchors on an issue of that
     repository. Ask the user which repository it is. Its checkout is the path
     `"$WS_ROOT/.agent/scripts/adapter" --project <project> repos` prints for that name
-    (each line is `<name>:<path>`).
+    (each line is `<name>:<path>`), run from the session's directory. When it refuses,
+    or prints no line of that name, show what it printed and stop before any tracked
+    write.
   - A level that spans the project (the project's own goals, design or roadmap)
     anchors on an issue of the project's home repository. Its checkout is the path on
     the `# home_repo:` line of `"$WS_ROOT/.agent/scripts/project_setting.sh" list
@@ -158,9 +169,11 @@ session.
     leaves no repository to anchor on, and none is guessed. When the reason is that the
     project sets no `home_repo`, also name `project_setting.sh set <project>
     home_repo=<repo>` (a write on its own yes, in the workspace checkout's settings
-    file); the discussion goes on once it is set. If the next line says
-    the root holds several distros, run the check it prints, from the folder of the
-    distro the discussion is about.
+    file); the discussion goes on once it is set. If the next line says the root holds
+    several distros, `list` cannot resolve the line from the root: run the check that
+    line prints, from the workspace checkout (`cd "$WS_ROOT"` first: it names the
+    workspace's scripts by a relative path and does its own `cd`), with `<distro>` the
+    distro the discussion is about. Its answer is the checkout; a refusal stops as above.
   - The checkout must be a repository of its own under the root:
     `git -C <checkout> rev-parse --show-toplevel` prints the checkout itself (compare
     the two as physical paths, `pwd -P`), and the checkout is not the root. Otherwise

@@ -844,6 +844,10 @@ if [[ -f "$DD" ]]; then
         '"$WS_ROOT/.agent/scripts/adapter" --project <project> scope_for_pr <checkout>' \
         "(cd <checkout> && gh repo view --json nameWithOwner,url --jq '.nameWithOwner + \" \" + .url')" \
         'It must print `<owner/repo> https://github.com/<owner/repo>`'
+    has "$DD" "design-discussion step 0: several distros are checked before the anchor issue, and the printed home check runs from the workspace checkout" \
+        '"$WS_ROOT/.agent/scripts/adapter" --from "$PWD" --project <project> session_distro' \
+        'a discussion of one distro'"'"'s level is held in a session started in that distro'"'"'s folder' \
+        'run the check that line prints, from the workspace checkout (`cd "$WS_ROOT"` first'
     if tr '\n' ' ' < "$DD" | tr -s ' ' | grep -qF 'git -C <checkout> remote get-url origin'; then
         fail "design-discussion still takes <owner/repo> from the origin URL"
     else
