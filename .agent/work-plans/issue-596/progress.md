@@ -140,3 +140,17 @@ The plan is scoped right and reuses the right mechanisms, and the first deferred
 - [ ] Add Step 7 to Files to Change: `-R github.com/<owner/repo>` on comments, `gh_create_pr.sh --draft -R <owner/repo> --base <base>` for a package anchor; correct Approach 1's claim about the wrapper.
 - [ ] Amend the "level's own session" bullet (SKILL.md 67-71).
 - [ ] State in Carve that carving across repositories is not supported in Part A.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 13:52 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan review's six must-change findings each name the file, the lines and the fix, and none changes the scope; they go to the implement pass as binding corrections instead of a second plan round)
+**After**: plan
+**Decision**: proceed
+
+Proceed with corrections. The plan at `c3487b302` is implemented with the `## Plan Review` entry's must-change findings 1 to 6 as binding corrections; where the plan and a finding differ, the finding holds, and the implement entry names each deviation from the plan.
+
+Host decision on finding 2 (how the session learns the anchor repository's layer), which the review left as a choice: the skill asks the user for the layer, offering the layer folder of the repository's path as the suggestion; it does not parse an adapter refusal message. The route also takes `--project` and, where the branch exists or the pin is not a branch, `--base`, as the review says.
+
+Finding 6 (Carve across two repositories) is answered as the review proposes: Part A says it is not supported yet. The review's three suggestions are taken too, as they are small and in the same text.
