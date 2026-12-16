@@ -1100,3 +1100,22 @@ The skill stays at 800 lines. Suite: `bash .agent/scripts/tests/test_skill_paths
 - [x] (suggestion) `writing_guide.md` now says "whether it is open, closed or, for a pull request, merged". — `.agent/knowledge/writing_guide.md:52`
 
 Verified by reading only: the headers of `sitrep_checks.sh` and `review_viewer.py`, and lines 223-227 of `check_design_anchors.sh`. The sandbox run stays blocked. No register tag name holding a person's name is copied: the skill keeps `owner` and `owner-approved`.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-16 17:07 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a3c0e981f107b7f65, resume 2 of 3)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-370 at `d882d6b32`
+**Base**: origin/main
+**Depth**: Standard (reason: round 3 convergence check per handoff)
+**Must-fix**: 1 | **Suggestions**: 1
+**Round**: 3 | **Ship**: recommended — round 3: 1 mechanical must-fix (prev 4), not rising — fix and ship rather than another full round
+
+Cross-model: skipped (round-3 convergence check, per handoff). Scope: round 2's findings and the fix diff `5f9ae930d..d882d6b32` (code in `6bc211c6f`, `fe067a60b`). Round 2's four must-fix are met: the intro now covers settings and commits and removes a rejected uncommitted draft; exit 1 or 2 shows the draft in the conversation where the user's yes is the yes; sitrep_checks runs only on a drafted roadmap; `part` rows must be `true`, `not-followed` expected (sitrep_checks.sh header, part kinds). Suggestions met: the branch question asked after the anchor and before any setting; `--previous <name>-<last round>.reviewed` when it exists (review_viewer.py: `--previous FILE`, a missing one exits 1, snapshot named from the notes path); the step-4 check points at step 5 and step 6; the other-checkouts exit 2; `no lines (no design yet)` path rows expected; `rolker/agent_workspace#596`; a `none` answer is Revise; the register's new-wording item settled like a conflict; the writing-guide "merged". Step 1 "On resuming", Step 7 "The why" and "Undecided state" unchanged against origin/main (only "No document" after them differs, as planned). test_skill_paths 352 passed, 0 failed.
+
+### Findings
+- [ ] (must-fix) The pass rule excepts only a `line` or `deferral` that is `false`; a pointer row is followed and the sub-roadmap's rows print as `subline` and `subdeferral` (sitrep_checks.sh header), so a pointed-to part's not-yet-true lines block landing; except `subline`/`subdeferral` `false` too — `.claude/skills/design-discussion/SKILL.md:730-735`
+- [ ] (suggestion) "check_design_anchors.sh in the project's other checkouts exits 2" holds for a recorded `design` setting at a single-repository root, not for a roadmap setting nor a package checkout; narrow it — `.claude/skills/design-discussion/SKILL.md:703-706`
