@@ -702,9 +702,9 @@ before it (#370, 2026-12-04).*
 3. **Record the place.** Then record the `design` or `roadmap` setting for each missing
    document, as Step 0 "Documents" says, before drafting it. Until the drafts are merged
    and pulled, readers of the setting find no file: `doc` answers exit 1 ("not written
-   yet"), and `check_design_anchors.sh` in the project's other checkouts exits 2. If
-   Create is abandoned before its drafts merge, offer to unset each setting it recorded
-   (`project_setting.sh unset <project> <key>`, its own yes). *Why: it put the new
+   yet"), and at a single-repository root `check_design_anchors.sh` exits 2 on a
+   recorded `design`. If Create is abandoned before its drafts merge, offer to unset each
+   setting it recorded (`project_setting.sh unset <project> <key>`, its own yes). *Why: it put the new
    files where the readers look (#370, 2026-12-04).*
 4. **Review.** Write each draft, uncommitted, into its file in the drafts' worktree
    (`<drafts>` at a root that is not a git repository), and check a draft roadmap as
@@ -726,13 +726,13 @@ before it (#370, 2026-12-04).*
    open in the state comment and does not block the drafts. *Why: both worked in the one
    use (#370, 2026-12-04).*
 5. **Landing check.** Commit the drafts, then run the Carve section's commands against
-   the drafts' worktree: `check_design_anchors.sh` always, passing only on exit 0
-   (Carve step 4), and `sitrep_checks.sh` only when Create drafted the roadmap, with it
-   as `--roadmap`. Give each row of the new roadmap one check. It passes when the script
-   exits 0 and every row is `true`, except a line or deferral that is `false` (not yet
-   true, or not yet due), a `path` row whose path has no lines yet, and a `not-followed`
-   part row (Carve step 4), each expected on a new roadmap. Name any other row (a
-   `part` row not `true` included), and do not call the roadmap landed on it.
+   the drafts' worktree: `check_design_anchors.sh` always, passing only on exit 0, and
+   `sitrep_checks.sh` only when Create drafted the roadmap, with it as `--roadmap`. Give
+   each row one check. It passes on exit 0 with every row `true`, except, as expected on
+   a new roadmap, a `line`, `deferral`, `subline` or `subdeferral` row that is `false`
+   (not yet true, or not yet due), a `path` row with no lines yet, and a `not-followed`
+   part row. Name any other row (a `part` row not `true` included), and do not call the
+   roadmap landed on it.
 6. **At a root that is not a git repository.** Each file is drafted under `<drafts>`
    (Step 0). Three limits; say each and record it as open in the state comment:
    - A document that belongs in another of the project's repositories is not written by
