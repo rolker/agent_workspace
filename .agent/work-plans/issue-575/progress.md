@@ -343,3 +343,25 @@ Both round 1 suggestions are fixed in `c1fcebb3`: the note now says to rename th
 **Decision**: address
 
 Read the second Local Review (Pre-Push) at 7ce16d4b: approved, no must-fix, one suggestion (S3). It is fixed before the pull request is opened, together with the reviewer's optional wording "rewrite the `description`". Undoing this: revert one wording commit.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-16 09:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent adc758b61971dac03, resume 1 of 3)
+
+**Branch**: feature/issue-575 at `cd2138d8`
+**Addressed**: Local Review (Pre-Push) at `81bd1827` (2026-12-16 09:41 -05:00)
+**Commits**: cd2138d8
+
+### Actions
+- [x] The note says to add the new skill's name to `AGENT_ONBOARDING.md` and `knowledge/skill_workflows.md` in the workspace's `.agent` folder, and to take the UNH name out of both if that version was deleted — `.claude/skills/unh-brand-guidelines/SKILL.md:35`
+
+With it, as the handoff asked: "change the limit in the `description`" is now "rewrite the `description`", and the closing paragraph is five numbered steps that say once, at the end, to commit everything together.
+
+The two files are named by their place in the workspace's `.agent` folder, not as `.agent/knowledge/...`: `test_skill_paths.sh` failed on that form (321 passed, 1 failed), because this skill is also used in project sessions.
+
+### Checks
+- `test_skill_paths.sh`: 322 passed, 0 failed
+- `test_plugin_manifest.sh`: 12 passed, 0 failed
+- Pre-commit hooks passed on the commit, with `validate-script-tests` skipped as the hook rule says. No full pre-commit pass and no other suite was run. The steps were not followed in a scratch copy this time.
