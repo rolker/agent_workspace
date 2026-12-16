@@ -456,3 +456,28 @@ Address the one open finding of the second Integrated Review: the layer read fro
 ### Checks
 - `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 346 passed, 0 failed`
 - Every other hook ran on each commit; `validate-script-tests` was skipped per the hook rule. No script changed.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-16 14:23 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #768 at `7c546b0ff`
+**Depth**: Standard (reason: round 3 convergence check per handoff; the one finding of the Integrated Review at `8b1b0e166` and its fix diff `8b1b0e166..7c546b0ff`, code commit `a0845d96f`; the whole diff was read by three pre-push rounds, the Codex read after publishing and the re-review at `0775801ee`)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Cross-model: skipped (round-3 convergence check, per handoff). Specialist sub-reviews: skipped, per handoff.
+
+The finding is closed. The new sentence (`.claude/skills/design-discussion/SKILL.md:213-217`) checked against `_rc_layer_dir` (ros2_colcon `adapter.sh` 403-421), layout by layout:
+- Bootstrap route, `<root>/layers/main/<layer>_ws`: the sentence drops `_ws`, giving the layer. Matches line 420.
+- Tool route with distro folders, `<root>/<distro>/<layer>`: the folder's name is the layer, no strip. Matches 410-416.
+- Flat tool root, `<root>/<layer>`: the folder's name is the layer. Matches 412, 416.
+- Unnamed layer, `<root>/<distro>` or `<root>` itself: `_unnamed`. Matches 413-414.
+
+A tool-route layer named `<x>_ws` is now read as `<x>_ws`, so the case the triage found (a project with layers `<x>_ws` and `<x>` pinning the same repository) no longer resolves to the wrong checkout. The test pin added in `test_skill_paths.sh:871` holds the new sentence's exact text. The pushurl suggestion stays deferred to the owner and is not raised again.
+
+`bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 346 passed, 0 failed`.
+
+### Findings
+- [ ] No issues found. LGTM.
