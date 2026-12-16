@@ -12,6 +12,7 @@ version-controlled and apply whichever projects are registered
 - **[Skill Workflows](skill_workflows.md)**: Per-issue lifecycle sequence, governance skill index, and utility skill catalog.
 - **[Host Standing Rules](host_standing_rules.md)**: The owner's standing rules for a session that drives issues and talks to him, each with its reason; read by `/orchestrator` and, by hand, by Codex or `agy` hosts.
 - **[Principles Review Guide](principles_review_guide.md)**: Evaluation criteria for workspace principles and ADRs. Used by lifecycle skills (triage, planning, review) and as a manual checklist.
+- **[Writing Guide](writing_guide.md)**: How to write documents, code comments, issues, pull requests, commit messages and replies: plain prose, and what goes in user and developer documentation.
 - **[Documentation Verification](documentation_verification.md)**: Mandatory verification workflow for writing accurate package documentation. Includes command cookbook and hallucination anti-patterns.
 - **[Build & Test](build_and_test.md)**: a project's settings file (`project_setting.sh`), the `make` targets and the project-type adapter they dispatch through (ADR-0011); moved from `AGENTS.md`.
 - **[GitHub CLI Patterns](github_cli_patterns.md)**: The PR wrapper, `--body-file`, looking up URLs, `-R` in scratchpad clones, merging from worktrees; moved from `AGENTS.md`.

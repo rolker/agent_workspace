@@ -37,7 +37,7 @@ How to write documents, code comments, issues, pull requests, commit messages an
 
 ## Which rules apply
 
-For text written to the user (replies, questions, reports), the user's own preferences come first. They live in the user's own instruction files for each tool, outside this repository. In a project that has its own style, that style comes first. Otherwise this guide applies.
+For text written to the user (replies, questions, reports), the user's own preferences come first. They cover how agents write to that user, and anything the user wants stricter than this guide. They live in the user's own instruction files for each tool, outside this repository. In a project that has its own style, that style comes first. Otherwise this guide applies.
 
 This guide applies to new and existing text. Updating existing text is separate work: a change does not have to rewrite text it does not otherwise touch. No hook checks it. A reviewer reads the new or edited text against it (see the consequences map in `principles_review_guide.md`).
 
