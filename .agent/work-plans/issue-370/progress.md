@@ -1129,3 +1129,19 @@ Cross-model: skipped (round-3 convergence check, per handoff). Scope: round 2's 
 **Decision**: address
 
 Address the round 3 review's one must-fix and its one suggestion before publishing. The must-fix: the Create landing rule allows `false` only on `line` and `deferral` rows, so a new roadmap that points at existing sub-roadmaps would fail to land on every part line not yet true (`subline`, `subdeferral`). This is the first host `address` answer at a rounds checkpoint in this drive.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-16 17:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a3f555a64bb621fa3, resume 3 of 3)
+
+**Branch**: feature/issue-370 at `6727d8e80`
+**Addressed**: Local Review (Pre-Push) at `d882d6b32` (2026-12-16 17:07 -05:00)
+**Commits**: 6727d8e80
+
+The skill stays at 800 lines. Suite: `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 352 passed, 0 failed`. No test pins the changed wording, so no pin was changed.
+
+### Actions
+- [x] (must-fix) The pass rule now also allows `false` on `subline` and `subdeferral` rows. These are the row kinds the header of `sitrep_checks.sh` gives for a followed part's lines and deferrals (header line 152). A `subformat` row is always `unchecked`, so the rule "every row `true`" still blocks it. The paragraph stays the same length. — `.claude/skills/design-discussion/SKILL.md:728-735`
+- [x] (suggestion) The exit-2 note is narrowed: until the drafts merge, `check_design_anchors.sh` exits 2 on a recorded `design` at a single-repository root. — `.claude/skills/design-discussion/SKILL.md:705-706`
