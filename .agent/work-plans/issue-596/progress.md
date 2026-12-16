@@ -341,3 +341,18 @@ fetch_pr_reviews.sh --pr 768 returned no reviews, no inline or conversation comm
 None open.
 
 ### False positives
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-16 14:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #768 at `a32aa7dde`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 1 | **Suggestions**: 2
+
+### Findings
+- [ ] (must-fix) The package anchor's checkout is taken from `adapter repos` before the layer is asked, and that verb lists every layer, so one name can print two lines; the text covers no line but not two, and nothing ties the layer answered (checked by `repo_pin` by name only) back to the chosen checkout, while `worktree_repos` builds from `<layer>_ws/src/<repo>`: the issue can be opened against one checkout's repository and the worktree made from another. Ask which line when the name repeats, and check the layer's `src/<repo>` is the chosen checkout before the issue is offered — `.claude/skills/design-discussion/SKILL.md:160`
+- [ ] (suggestion) `session_distro` also refuses when nothing is resolved, the chosen distro is not resolved, or the root is unusable; the text reads every refusal as "start in the distro's folder". Give that advice only for the several-distros refusal — `.claude/skills/design-discussion/SKILL.md:155`
+- [ ] (suggestion) The origin check reads the fetch URL only; a `remote.origin.pushurl` elsewhere would send the drafts' push to another repository. Check `git remote get-url --push origin` the same way, or say why not — `.claude/skills/design-discussion/SKILL.md:500`
