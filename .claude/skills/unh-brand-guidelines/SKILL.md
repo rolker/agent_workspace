@@ -21,7 +21,7 @@ colors, typography, documentation styling, ocean mapping
 
 ## Making a version for your own institution
 
-This skill is specific to one site, but it is also a worked example. To make a version for another institution, copy this folder, give it a name that says whose brand it is (for example `acme-brand-guidelines`), and replace these parts with your own:
+This skill is specific to one site, but it is also a worked example. To make a version for another institution, copy this folder, give the copy and the `name:` line in its `SKILL.md` a name that says whose brand it is (for example `acme-brand-guidelines`), and replace these parts with your own:
 
 - the names and the first-reference rule (Naming Conventions)
 - the colors (Colors)
@@ -32,7 +32,7 @@ This skill is specific to one site, but it is also a worked example. To make a v
 - the guidance for repositories (Guidance for the Center's repositories)
 - the Overview, the opening line and the Application Rules, which name the Center
 
-Also change the limit in the `description` so it names your institution, and keep the limit first: the description is offered in every project that has the workspace plugin, and it is what keeps the skill out of work it does not apply to. Then run `make generate-user-tier-skills` and commit `.claude-plugin/plugin.json`, so that the renamed skill reaches your projects.
+Also change the limit in the `description` so it names your institution, and keep the limit first: the description is offered in every project that has the workspace plugin, and it is what keeps the skill out of work it does not apply to. If you do not need the UNH version, delete its folder. Then run `make generate-user-tier-skills`, and commit the new folder (and the deletion, if you made one) together with `.claude-plugin/plugin.json`, so that the new skill reaches your projects.
 
 ## Naming Conventions
 
