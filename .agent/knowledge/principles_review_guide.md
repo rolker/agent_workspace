@@ -71,7 +71,7 @@ Skip rows that clearly do not apply.
 | A template in `.agent/templates/` | Docs that reference the template; skills that use it |
 | A framework skill (e.g., `.claude/skills/`) | That framework's adapter file; regenerate skills if needed |
 | Workflow skill list (add/remove a skill) | The skill tables in `.agent/knowledge/skill_workflows.md`; skill list in `.agent/AGENT_ONBOARDING.md` (the only adapter file with one; `.github/copilot-instructions.md` has none); skill count in `docs/design.md#instruction-layers`; plugin manifest via `make generate-user-tier-skills` when `session_scope` is `project` or `both` |
-| Documents, code comments, issues, PR text or commit messages (written or edited) | Follow `.agent/knowledge/writing_guide.md`. A reviewer reports a break only when it would mislead a reader or leaves out the reason for something, and puts all of them in one suggestion, not a must-fix |
+| Documents, code comments, issues, PR text or commit messages (written or edited) | Follow `.agent/knowledge/writing_guide.md`. Only `review-code` checks the wording. It reports a break only when it would mislead a reader or leaves out the reason for something, and puts all of them in one suggestion, not a must-fix. A plan or an issue does not need to list the guide |
 | Project interfaces or public APIs | Downstream consumers, documentation, tests |
 | Worktree scripts | `.agent/WORKTREE_GUIDE.md` (the command blocks); `AGENTS.md` Worktree Workflow (the rule) |
 | `review-code` skill | `.agent/knowledge/review_depth_classification.md`; `.agent/scripts/cross_model_review.sh` |

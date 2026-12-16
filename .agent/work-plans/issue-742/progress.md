@@ -234,7 +234,7 @@ Outside reviewers: Gemini ran (3 suggestions: the two below, and one dropped); C
 Dropped: Gemini asked whether the six edited skills need regenerated files. They do not: `make generate-skills` writes only the `/make_*` commands, and the plugin manifest depends on `session_scope`, which did not change.
 
 ### Findings
-- [ ] (suggestion) The consequences-map row says "A reviewer", and `review-plan` and `review-issue` also check against this map, so they can ask every plan and issue for a writing-guide line although only `review-code` is meant to check wording. Name `review-code` in the row, and in the guide's matching sentence (Gemini, Codex) — `.agent/knowledge/principles_review_guide.md:74`, `.agent/knowledge/writing_guide.md:9`
+- [x] (suggestion) The consequences-map row says "A reviewer", and `review-plan` and `review-issue` also check against this map, so they can ask every plan and issue for a writing-guide line although only `review-code` is meant to check wording. Name `review-code` in the row, and in the guide's matching sentence (Gemini, Codex) — `.agent/knowledge/principles_review_guide.md:74`, `.agent/knowledge/writing_guide.md:9`
 - [ ] (suggestion) In a project session the pointer is shown as written, but the session hook says only `.agent/scripts/...` and `.claude/hooks/...` paths are relative to the workspace root, so an agent can look for the guide in the project. Widen the hook's sentence to `.agent/...` (Gemini, Codex) — `AGENTS.md:72`, `.claude/hooks/session_start_project_layer.sh:224`
 
 ## Checkpoint
