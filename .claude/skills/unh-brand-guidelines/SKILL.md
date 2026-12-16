@@ -1,19 +1,44 @@
 ---
-name: brand-guidelines
-description: Applies UNH CCOM/JHC official brand colors, typography, naming conventions, and editorial style to documentation and artifacts. Use when writing or updating project documentation, README files, web content, presentations, or any material that should reflect the Center's institutional identity.
+name: unh-brand-guidelines
+description: Only for projects of the UNH Center for Coastal and Ocean Mapping / Joint Hydrographic Center (CCOM/JHC); do not use it for any other project. Use when writing or updating the Center's project documentation, README files, web content or presentations. Applies the Center's brand colors, typography, naming conventions and editorial style, and gives guidance for the README, logo, license, copyright and contact point of the Center's repositories.
+session_scope: both
 ---
 
 # UNH CCOM/JHC Brand Styling
 
 ## Overview
 
+Use this skill only for projects of the Center for Coastal and Ocean Mapping / Joint Hydrographic Center (CCOM/JHC) at the University of New Hampshire, called "the Center" below. Do not apply it to any other project. If you cannot tell whether a project is the Center's, ask.
+
 This skill provides the official brand identity and editorial standards for the
 Center for Coastal and Ocean Mapping / Joint Hydrographic Center (CCOM/JHC) at
 the University of New Hampshire (UNH). Apply these guidelines when creating or
-updating documentation, web content, presentations, or any project artifacts.
+updating documentation, web content, presentations, or other artifacts of the
+Center's projects.
 
 **Keywords**: branding, CCOM, JHC, UNH, visual identity, editorial style, brand
 colors, typography, documentation styling, ocean mapping
+
+## Making a version for your own institution
+
+This skill is specific to one site, but it is also a worked example. To make a version for another institution, work in your own copy (fork) of the workspace repository, not in a project. There, copy this folder, give the copy and the `name:` line in its `SKILL.md` a name that says whose brand it is (for example `acme-brand-guidelines`), and replace these parts with your own:
+
+- the names and the first-reference rule (Naming Conventions)
+- the colors (Colors)
+- the typography (Typography)
+- the logo rules (Logo Usage)
+- the style guide, tone and writing patterns (Editorial Standards)
+- the mission statement and institutional details
+- the guidance for repositories (Guidance for the Center's repositories)
+- the page title ("UNH CCOM/JHC Brand Styling"), the Overview with its opening line, and the Application Rules, which all name the Center
+
+Then finish the change:
+
+1. Rewrite the `description` for your institution, and keep the limit first: the description is offered in every project that has the workspace plugin, and it is what keeps the skill out of work it does not apply to.
+2. If you do not need the UNH version, delete its folder.
+3. Run `make generate-user-tier-skills`, which updates `.claude-plugin/plugin.json` so that the new skill reaches your projects.
+4. Add the new skill's name to two files in the workspace's `.agent` folder, `AGENT_ONBOARDING.md` and `knowledge/skill_workflows.md`. If you deleted the UNH version, take its name out of both.
+5. Commit all of these changes together.
 
 ## Naming Conventions
 
@@ -125,6 +150,16 @@ Use when a mission reference is needed:
 | Email | info@ccom.unh.edu |
 | Website | ccom.unh.edu |
 | IHO Recognition | Category A (highest level) |
+
+## Guidance for the Center's repositories
+
+The owner of the agent_workspace repository chose this guidance for this skill. It is not the Center's policy; do not describe it as the Center's policy. Follow it when you write or update the README of one of the Center's repositories, or set up a new repository for the Center.
+
+- **README opening.** Start with the project's name and a short description of what it does, followed by a screenshot or figure where one helps. The repository's name is not required.
+- **Logo.** Include a CCOM or UNH logo in the README, using only the official logo file. Follow the rules under Logo Usage. If you do not have the official file, ask for it.
+- **License.** The README has a one-line license statement, and the repository has a `LICENSE` file. If the repository has no license, ask which license to use. Do not choose one yourself: the choice is open, and different repositories use different licenses (new ROS packages, for example, use Apache-2.0).
+- **Copyright.** The README has a copyright line, for example "Copyright © 2026 University of New Hampshire and contributors". Whether every source file also carries a header is each project's choice.
+- **Contact (a suggestion, not a requirement).** Consider saying who to contact about the project, and how to cite it if it supports published work. Prefer a group or project contact over one person's email where there is one.
 
 ## Application Rules
 
