@@ -658,3 +658,95 @@ The owner restated the goal for the rest of this issue (2026-12-16). His words:
 Asked where that work should be tracked, with Create (the mode still owed here as Part 2) named as overlapping it: "run the lessons under issue 370, with Create"
 
 The experience he means is recorded on this issue as trial notes (2026-11-23, 2026-12-04, 2026-12-09, 2026-12-16). The drive starts again at issue review, against this goal. Issue 596 (the skill stops at a multi-repository project's root) is driven separately and changes the same skill file.
+
+## Issue Review
+**Status**: complete
+**When**: 2026-12-16 16:23 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+
+**Issue**: #370
+
+Comment: https://github.com/rolker/agent_workspace/issues/370#issuecomment-7786225826
+
+### Scope Assessment
+
+**Well-scoped?** Yes, as one PR, if the lessons go in as short rules placed in the steps they extend and Create is written with them. Part 1 (Revise and Carve) merged as #553. #551 (where a project keeps its goals, design and roadmap) is closed, so the dependency Part 2 waited on is met: `project_setting.sh doc <project> goals|design|roadmap` exists and Step 0 already uses it. The review of 2026-11-21 recommended Part 2 as a separate later PR; the owner's restated goal (2026-12-16) replaces that, so Create is planned with the lessons. The size is moderate: the skill is 619 lines, Step 0 is about 250 of them and is not touched here (issue 596 owns it).
+**Right repo?** Yes. A workspace skill, `session_scope: both`.
+**Serves**: "The long view" and "Trust, control and information" (the owner's limited attention) of `README.md#workspace-goals`; design section `docs/design.md#documentation-layers` (the Decisions row, see Design picture).
+**Design picture?** No change for the rules and Create themselves. One question changes it: the 2026-11-23 and 2026-11-24 notes record the owner's direction that reasons, state and the open list live in tracked files beside the design, not in anchor-issue comments ("I'm trying to steer the workspace towards not depending on github issues"). The skill's Step 7 ("The why", "Undecided state") and the Decisions row of `docs/design.md#documentation-layers` still name anchor-issue comments. Moving them changes that row, so it goes to the owner on its own (first Action).
+**Dependencies**: #551 closed. #596 (the skill at a root that is not a git repository) is open; its later parts rewrite parts of Step 0 and Step 7, the same regions Create touches ("Use", "No document"), so the two PRs conflict textually; land one, rebase the other. #544 and #393 (GitHub-optional records) are where the answer to the first question is implemented, not here. Closed and not blocking: #742 (writing preference), #734 (change log dropped from the design document).
+
+**What the experience supports (checked against the 2026-12-16 note, the earlier notes and the skill's current text).** Several lessons are already in the skill: the resume order and one-liner first, parking a detail with both conditions, sorting by level, one decision per turn, the decision-list check, the fresh second pass, "look facts up yourself", and the pointer to `writing_guide.md` in Step 7. The review therefore sorts the new material into three groups.
+
+*Becomes a rule in an existing step, one or two sentences each, each with its *Why* in the skill's form (the owner's dated words, no project named):*
+- Step 5, agree the structure before the items (rule 1; 2026-12-09, 2026-12-16). Extend "sort by level" with: a design level states the need, how it is met goes to the level below (rule 2).
+- Step 5, wording: mark wording as the owner's or the agent's, and a yes to the substance is not a yes to wording he has not seen (rule 3); each item in a batch is understandable alone (rule 4); gathered text is shown whole for review, text the owner writes is settled one item per turn (2026-12-04, 2026-12-09). Plain prose per `writing_guide.md`, not only at Step 7.
+- Step 1 and Step 5, check before asserting (rule 5: design claims against the design, code claims against the code, a cited issue read first), and say whether a cited issue is open or closed (rule 6).
+- Step 4 and Step 6 (Revise): something with a good use is changed, not removed (rule 7); search closed issues for what earlier fixes taught (rule 9, with the upward check).
+- Step 7, where each kind goes: each idea stated once in the section it belongs to (rule 8); no change log inside a design document, git holds the history (#734; an agent's observation, but it matches the closed issue and the owner's own act); point to designs already documented instead of repeating them (rule 11); look up established terms in the owner's field before defining one (rule 10). Record where a statement came from (2026-12-09).
+- Step 1, a state comment is the resume point for a long-lived anchor issue: the skill already offers one at every ending; add that a session resuming from an anchor with no current state comment says so and asks for one before going on (an agent's observation, no failure behind it yet: mark it *untested*).
+
+*Needs the owner (open questions below):* the record location, the local notes choice, the needs register.
+
+*Stays a note on the issue, not in the skill:* the 950-to-554 row counts, the order of the three batches shown to the owner per group, and the project's file layout; they are one session's figures and one project's paths. The skill carries the method in a few lines at most (third question) and names no project.
+
+**Create.** Planned with the lessons. What the trial notes give it (2026-12-04, the one use, plus the 2026-12-09 and 2026-12-16 method):
+- Replaces "Create is not available yet" in Step 0 "Use" and "Say that Create comes in Part 2" in Step 7 "No document".
+- Record the place first: set the `design` and `roadmap` settings (each on its own yes, Step 0 already says how) before drafting, so the new files sit where every reader looks. This relaxes "No document → a comment, not a new file" for Create only.
+- Prepare: an inventory of what exists (designs, ADR status, gaps, stale claims) run by a cheaper read-only agent in the background; the first drafts are mostly pointers to existing documents, with "no design yet" where nothing exists (rule 11).
+- Review: show each gathered draft whole; run the sit-rep's checks (`sitrep_checks.sh`) on the draft roadmap before showing it; leave a purpose question open on "not sure" and record it open.
+- Landing check: `sitrep_checks.sh` over the new roadmap; `check_design_anchors.sh` is a pass only when it exits 0 (the Carve section already says how).
+- Which branch the documents live on: the sit-rep reads the branch checked out on a machine, and the skill has no rule. Do not invent one; Create asks which branch the documents live on and records the answer open on the state record, and a reader-side change (the sit-rep reading a named branch, the owner's 2026-12-04 suggestion) goes to its own issue.
+- A root that is not a git repository (the case of the 2026-12-04 use) is #596's, not this PR's.
+- Trial status: the banner says Part 1 and a trial of Revise and Carve. Update it to say Revise (2026-11-23) and a Create-shaped use (2026-12-04) are recorded, Carve is not, and the 2026-12-31 revisit stays. The first use of the lessons and of Create as written here is itself a use to record.
+
+**Size per level.** The skill states no size and no line limit. The only rule is "a size the owner can digest, agreed with him for the level", which is the owner's own statement and settles nothing about the number (his "about one page maybe" of 2026-12-09 is a suggestion).
+
+### Principle Alignment
+
+| Principle | Status | Notes |
+|---|---|---|
+| Keep one current design | Action needed | Bring to the owner on its own: whether the skill's record of reasons, state and open questions moves from anchor-issue comments to tracked files beside the design, the issue holding a pointer (his 2026-11-23 and 2026-11-24 direction). It changes the Decisions row of `docs/design.md#documentation-layers`, Step 7 "The why" and "Undecided state", and Step 1's resume order. Until he answers, the PR makes no change to those parts. |
+| Capture decisions where they will be found | Action needed | The skill says "no decision waits in scratch", and the 2026-12-16 observation says that in one review the owner asked to keep working notes local until he was more settled. Ask the owner whether the skill asks at the start where unsettled notes go (tracked drafts from the first session, as now, or local until he says), and what the default is. Do not change the rule before he answers. |
+| Small steps; step back when they stop converging | Watch | Twelve rules plus Create in one PR is large. Keep each rule to the sentence that extends an existing step, write Create as a short section like Carve's, and stop at the rules above. The skill is 619 lines already; check the growth and name what could move to `.agent/knowledge/` if it doubles. |
+| Only what's needed | Watch | Rule 12 (agent-only needs as drop candidates), the register's row format and the per-group procedure are tied to the register; they go in only if the owner answers yes to the third question. |
+| Look for prior art before building | Watch | The register is the one method here with no counterpart in the skill. The method's record is in the project's session folder; read it (not just the note) before writing a line of it into the skill, and write the skill text without the project's name. |
+| Verify before claiming | Watch | Rules 5 and 6 are general. Put them in this skill, and propose (host decision) one clause in `.agent/knowledge/writing_guide.md` ("each issue or pull request number comes with a few words saying what it is, and whether it is open or closed"), which every skill that writes about an issue follows through AGENTS.md. |
+| A safeguard has to earn its cost | Watch | Each new rule carries its *Why*; a rule with none (the state-comment check, rule 12 if kept) is marked *untested*, as the skill does. |
+
+### ADR Applicability
+
+| ADR | Triggered | Notes |
+|---|---|---|
+| ADR-0017 (design is the current picture) | Yes | The rules about one statement in its place and no change log apply it. The first Action changes the Decisions row of the design if the owner agrees: update `docs/design.md` in the same change. |
+| ADR-0022 (a part owns its inside) | Yes | Create at project level writes the level's design and roadmap; a part's own goals are Carve's. The structure rules (need above, how below) apply between a design and its sub-designs. |
+| ADR-0013 (progress timeline) | Watch | The skill never writes `progress.md` on the anchor; keep that rule if the record moves to files. |
+| ADR-0018 (plugin skill delivery) | No | No new skill; the name and `session_scope` do not change. |
+
+### Consequences
+
+- `.agent/knowledge/skill_workflows.md` row for `design-discussion` says "trial (Revise and Carve; Create comes in Part 2)": update with the skill.
+- The skill's own frontmatter `description` and its trial banner name Revise and Carve only: add Create and the trial status.
+- `docs/design.md#documentation-layers` Decisions row, if the owner moves the record to files.
+- `.agent/scripts/tests/test_skill_paths.sh` covers the skill's script paths; run it after the edit. No other test covers the skill's prose, so say so in the PR.
+- `.agent/knowledge/writing_guide.md`, one clause for rule 6, if the host takes it.
+- Sequencing with #596's later parts (same regions of Step 0 and Step 7).
+
+### Recommendations
+
+- Plan one PR: the rules grouped as above, each in the step it extends, with a *Why* in the skill's form citing the dated note on this issue, no project named and no size stated; plus Create as described; the banner, description and `skill_workflows.md` row updated. Closes #370 when merged and the trial uses are recorded as the banner says.
+- Ask the owner, on its own and before the plan fixes Step 7: do reasons, state and the open list move to tracked files beside the design, the issue holding a pointer (his 2026-11-23 and 2026-11-24 direction)?
+- Ask the owner: should the skill ask at the start where unsettled notes go (tracked from the first session, or local until he says), and with which default?
+- Ask the owner: does the needs register become a short section of the skill for a design that has outgrown one reading (a few lines: pull every need from the record, tag its origin, group by theme and level, agree the structure, walk each group, decisions to a log, rewrite from the log), or stay a documented method on this issue until the one-page rewrite shows it works? This review recommends the short section marked *untested*, because the register is what let him decide 554 rows, but the 2026-12-16 note itself leaves it open.
+- For the host, not the owner: hold the proposal to add "open or closed" to `.agent/knowledge/writing_guide.md` as its own small change or fold it into this PR; and open an issue for a sit-rep that reads a roadmap from a named branch (2026-12-04) if the owner wants it, not here.
+- Sequence this PR and #596's later parts: the second to land rebases over the first.
+
+### Actions
+- [ ] Bring to the owner on its own: whether the skill's record of reasons, state and the open list moves from anchor-issue comments to tracked files beside the design, the issue holding a pointer (his 2026-11-23 and 2026-11-24 direction). It changes the Decisions row of `docs/design.md#documentation-layers`, Step 7 "The why" and "Undecided state", and Step 1's resume order. Until he answers, the PR makes no change to those parts.
+- [ ] Ask the owner whether the skill asks at the start where unsettled notes go (tracked drafts from the first session, as now, or local until he says), and what the default is. Do not change the rule before he answers.
+- [ ] Plan one PR: the rules grouped as above, each in the step it extends, with a Why in the skill's form citing the dated note on this issue, no project named and no size stated; plus Create as described; the banner, description and `skill_workflows.md` row updated. Closes #370 when merged and the trial uses are recorded as the banner says.
+- [ ] Ask the owner, on its own and before the plan fixes Step 7: do reasons, state and the open list move to tracked files beside the design, the issue holding a pointer (his 2026-11-23 and 2026-11-24 direction)?
+- [ ] Ask the owner: should the skill ask at the start where unsettled notes go (tracked from the first session, or local until he says), and with which default?
+- [ ] Ask the owner: does the needs register become a short section of the skill for a design that has outgrown one reading, or stay a documented method on this issue until the one-page rewrite shows it works? This review recommends the short section marked untested.
+- [ ] For the host, not the owner: hold the proposal to add "open or closed" to `.agent/knowledge/writing_guide.md` as its own small change or fold it into this PR; and open an issue for a sit-rep that reads a roadmap from a named branch (2026-12-04) if the owner wants it, not here.
+- [ ] Sequence this PR and #596's later parts: the second to land rebases over the first.
