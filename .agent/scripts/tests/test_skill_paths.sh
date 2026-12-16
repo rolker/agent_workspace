@@ -797,6 +797,114 @@ if [[ -f "$DD" ]]; then
     else
         pass "design-discussion no longer calls the documents' location unsettled"
     fi
+    # Issue 596 part A: a root that is not a git repository (a folder of
+    # package repositories) does not stop on its own github and issues
+    # facts; the anchor names its repository. The two-case rule keys on the
+    # audit's fixed evidence phrase, checked in both files so a rewording of
+    # the audit breaks here rather than silently in the skill.
+    DD_NOT_GIT='the root is not the top of a git repository, so it has no remote of its own'
+    has "$DD" "design-discussion step 0: the two-case stop rule keys on the audit's evidence for a root that is not a repository" \
+        "\`github\` is \`no\` with the evidence \`$DD_NOT_GIT\`" \
+        "\`github\` is \`no\` with any other evidence, or \`unknown\`" \
+        'gh repo view github.com/<owner/repo> --json hasIssuesEnabled --jq .hasIssuesEnabled'
+    has "$WS_ROOT/.agent/scripts/project_integration_audit.sh" "project_integration_audit.sh: the github fact's evidence for a root that is not a repository is the phrase design-discussion keys on" \
+        "fact github no \"$DD_NOT_GIT\""
+    # Flattened like has(), so a re-wrapped old stop is still found.
+    if tr '\n' ' ' < "$DD" | tr -s ' ' | grep -qF '`github` is `no` or `unknown`'; then
+        fail "design-discussion still stops on github no or unknown for every root"
+    else
+        pass "design-discussion no longer stops on github no for a root that is not a repository"
+    fi
+    has "$DD" "design-discussion step 0: a part in a package repository anchors there, a project-wide level on the home repository" \
+        'A part that lives inside one package repository anchors on an issue of that repository' \
+        "anchors on an issue of the project's home repository" \
+        '# home_repo:' \
+        'project_setting.sh set <project> home_repo=<repo>' \
+        'Never fall back to the root and never guess a repository'
+    has "$DD" "design-discussion step 0: the anchor's package worktree route, its layer asked, --base when needed" \
+        '/start-task --issue <owner/repo#N> --type project --project <project> --layer <layer> --package-repos <repo>' \
+        'The layer is read from the checkout'"'"'s own path, so the two cannot disagree' \
+        'Add `--base <branch>` naming the branch the drafts'"'"' branch starts from in two cases'
+    has "$DD" "design-discussion: the level's own session bullet covers a root that is not a repository" \
+        'At a root that is a repository of its own, `gh`, `sitrep_root.sh` and the worktree route all act on the session'"'"'s root'
+    has "$DD" "design-discussion step 1: a package anchor is read with -R and re-entered without --layer" \
+        '/start-task --issue <owner/repo#N> --type project --project <project>`, never with `--layer` or `--package-repos` again'
+    has "$DD" "design-discussion step 7: a package anchor's comments and draft PR name its repository and base" \
+        'each of these calls adds `-R github.com/<owner/repo>`' \
+        '"$WS_ROOT/.agent/scripts/gh_create_pr.sh" --draft -R github.com/<owner/repo> --base <base>' \
+        "source it in the anchor repository's checkout (Step 0) instead"
+    has "$DD" "design-discussion carve: a carve at a root that is not a git repository is not supported yet" \
+        'A carve at a root that is not a git repository is not supported yet'
+    has "$DD" "design-discussion step 0: the home checkout is records_home_root from the session's directory, and its refusal stops for every reason" \
+        '(source "$WS_ROOT/.agent/scripts/_resolve_work_plans_dir.sh" && records_home_root "$PWD")' \
+        'When it refuses, show its message as printed and stop before any tracked write, whatever the reason'
+    has "$DD" "design-discussion step 0: the anchor checkout is the top of its own repository under the root, so a nested root never anchors on the enclosing repository" \
+        'The same evidence is printed for a root nested inside another git repository' \
+        'The checkout must be a repository of its own under the root: `git -C <checkout> rev-parse --show-toplevel` prints the checkout itself' \
+        'and the checkout is not the root'
+    has "$DD" "design-discussion step 0: the anchor's owner/repo comes from scope_for_pr, origin's own URL must name github.com, and gh in the checkout must resolve the same repository" \
+        '"$WS_ROOT/.agent/scripts/adapter" --project <project> scope_for_pr <checkout>' \
+        'When it fails, show its message and stop before any tracked write' \
+        'check that origin'"'"'s own URL names github.com, without printing the URL' \
+        "git -C <checkout> remote get-url origin | grep -Eiq '^(https://([^/@]+@)?github\\.com/" \
+        '(cd <checkout> && gh repo view --json nameWithOwner --jq .nameWithOwner)'
+    # The round 1 text took <owner/repo> from the origin URL itself.
+    if tr '\n' ' ' < "$DD" | tr -s ' ' | grep -qF 'is its checkout'"'"'s origin, `git -C <checkout> remote get-url origin`'; then
+        fail "design-discussion still takes <owner/repo> from the origin URL"
+    else
+        pass "design-discussion no longer takes <owner/repo> from the origin URL"
+    fi
+    has "$DD" "design-discussion step 0: at a root of several distros the session is started in the distro's folder, and at the root itself the skill stops" \
+        '"$WS_ROOT/.agent/scripts/adapter" --from "$PWD" --project <project> session_distro' \
+        'a discussion there is held in a session started inside the distro'"'"'s folder' \
+        'the fix is a session started in the distro'"'"'s folder'
+    if tr '\n' ' ' < "$DD" | tr -s ' ' | grep -qF 'run the check that line prints'; then
+        fail "design-discussion still runs project_setting.sh list's several-distros check after a not-resolved stop"
+    else
+        pass "design-discussion has one several-distros rule, with no exception to the home stop"
+    fi
+    has "$DD" "design-discussion step 0: a repository name on several lines of adapter repos is asked, and the checkout and the layer come from the one line chosen" \
+        'When the name is on more than one line, show those lines and ask which one; the checkout and the layer (below) both come from that one line'
+    has "$DD" "design-discussion step 0: a session_distro refusal is shown as it is and stops" \
+        'A refusal: show its message as it is and stop before any tracked write; when it says the root holds several distros'
+    has "$DD" "design-discussion step 0: the layer check names _unnamed, and the pin is read with repo_pin" \
+        'A layer folder under `layers/main/` is named `<layer>_ws`, so the layer is its name without the `_ws`; anywhere else the folder'"'"'s name is the layer' \
+        'or `_unnamed` when the layer folder is the root itself or a distro'"'"'s folder' \
+        '"$WS_ROOT/.agent/scripts/adapter" --project <project> repo_pin <repo> --layer <layer>'
+    # The order, not only the phrases: in the anchor repository's checks, the
+    # distro, the checkout, scope_for_pr, the issues test, the layer and the pin
+    # each come before the one place the anchor issue is offered.
+    dd_flat="$(tr '\n' ' ' < "$DD" | tr -s ' ')"
+    dd_order_ok=1 dd_prev=0
+    for dd_mark in '  - The distro. At a root' 'The checkout must be a repository of its own' \
+            'scope_for_pr <checkout>` (ADR-0011)' '  - The issues test of the `yes` case, on that repository' \
+            'The layer is read from the checkout'"'"'s own path' 'repo_pin <repo> --layer <layer>`' \
+            '  - Only now offer the anchor issue' '/start-task --issue <owner/repo#N> --type project --project <project> --layer'; do
+        dd_mark="$(tr -s ' ' <<< "$dd_mark")"
+        dd_rest="${dd_flat#*"$dd_mark"}"
+        if [[ "$dd_rest" == "$dd_flat" ]]; then dd_order_ok=0; break; fi
+        dd_pos=$(( ${#dd_flat} - ${#dd_rest} ))
+        if (( dd_pos <= dd_prev )); then dd_order_ok=0; break; fi
+        dd_prev=$dd_pos
+    done
+    if (( dd_order_ok )); then
+        pass "design-discussion step 0: every anchor-repository check comes before the anchor issue is offered, and the worktree after it"
+    else
+        fail "design-discussion step 0: the anchor-repository checks are out of order, or one is missing ('$dd_mark')"
+    fi
+    has "$DD" "design-discussion step 0: the anchor issue's offer waits for the anchor repository's checks" \
+        'the offer waits until every check under the anchor repository (below) has passed'
+    has "$DD" "design-discussion: the qualified ref is spelled as scope_for_pr printed it, and the base is recorded and its refusal stops" \
+        '`<owner/repo>` spelled exactly as `scope_for_pr` printed it, case included' \
+        'When it refuses or prints no `base=` line, show that and open no pull request' \
+        'it also names the base branch: a resume after the worktree was removed passes it as `--base`'
+    has "$DD" "design-discussion: a package anchor's writes run in the owning checkout dispatch_phase.sh where prints, never the worktree's top folder" \
+        '"$WS_ROOT/.agent/scripts/dispatch_phase.sh" where --issue <owner/repo#N> --type project --project <project>` prints' \
+        'Call it `<drafts>`' \
+        '`<worktree>` is `<drafts>`, the owning repository'"'"'s checkout inside the package worktree, never the worktree'"'"'s top folder' \
+        'push and run it from `<drafts>` (Step 0)' \
+        '"$WS_ROOT/.agent/scripts/dispatch_phase.sh" base --issue <owner/repo#N> --type project --project <project>` prints' \
+        'A document'"'"'s path in the drafts is its path under the anchor repository'"'"'s checkout'
     bash_blocks_parse "$DD" design-discussion
 else
     fail "design-discussion skill is missing: .claude/skills/design-discussion/SKILL.md"
