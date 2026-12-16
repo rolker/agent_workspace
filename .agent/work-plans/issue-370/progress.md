@@ -1119,3 +1119,13 @@ Cross-model: skipped (round-3 convergence check, per handoff). Scope: round 2's 
 ### Findings
 - [ ] (must-fix) The pass rule excepts only a `line` or `deferral` that is `false`; a pointer row is followed and the sub-roadmap's rows print as `subline` and `subdeferral` (sitrep_checks.sh header), so a pointed-to part's not-yet-true lines block landing; except `subline`/`subdeferral` `false` too — `.claude/skills/design-discussion/SKILL.md:730-735`
 - [ ] (suggestion) "check_design_anchors.sh in the project's other checkouts exits 2" holds for a recorded `design` setting at a single-repository root, not for a roadmap setting nor a package checkout; narrow it — `.claude/skills/design-discussion/SKILL.md:703-706`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 17:07 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (round 3 left one mechanical must-fix, down from four; publishing with it would ship a landing rule that blocks a good roadmap)
+**After**: rounds
+**Decision**: address
+
+Address the round 3 review's one must-fix and its one suggestion before publishing. The must-fix: the Create landing rule allows `false` only on `line` and `deferral` rows, so a new roadmap that points at existing sub-roadmaps would fail to land on every part line not yet true (`subline`, `subdeferral`). This is the first host `address` answer at a rounds checkpoint in this drive.
