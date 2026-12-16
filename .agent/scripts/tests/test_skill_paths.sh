@@ -797,6 +797,43 @@ if [[ -f "$DD" ]]; then
     else
         pass "design-discussion no longer calls the documents' location unsettled"
     fi
+    # Issue 596 part A: a root that is not a git repository (a folder of
+    # package repositories) does not stop on its own github and issues
+    # facts; the anchor names its repository. The two-case rule keys on the
+    # audit's fixed evidence phrase, checked in both files so a rewording of
+    # the audit breaks here rather than silently in the skill.
+    DD_NOT_GIT='the root is not the top of a git repository, so it has no remote of its own'
+    has "$DD" "design-discussion step 0: the two-case stop rule keys on the audit's evidence for a root that is not a repository" \
+        "\`github\` is \`no\` with the evidence \`$DD_NOT_GIT\`" \
+        "\`github\` is \`no\` with any other evidence, or \`unknown\`" \
+        'gh repo view github.com/<owner/repo> --json hasIssuesEnabled --jq .hasIssuesEnabled'
+    has "$WS_ROOT/.agent/scripts/project_integration_audit.sh" "project_integration_audit.sh: the github fact's evidence for a root that is not a repository is the phrase design-discussion keys on" \
+        "fact github no \"$DD_NOT_GIT\""
+    if grep -qF '`github` is `no` or `unknown`' "$DD"; then
+        fail "design-discussion still stops on github no or unknown for every root"
+    else
+        pass "design-discussion no longer stops on github no for a root that is not a repository"
+    fi
+    has "$DD" "design-discussion step 0: a part in a package repository anchors there, a project-wide level on the home repository" \
+        'A part that lives inside one package repository anchors on an issue of that repository' \
+        "anchors on an issue of the project's home repository" \
+        '# home_repo:' \
+        'project_setting.sh set <project> home_repo=<repo>' \
+        'Never fall back to the root and never guess a repository'
+    has "$DD" "design-discussion step 0: the anchor's package worktree route, its layer asked, --base when needed" \
+        '/start-task --issue <owner/repo#N> --type project --project <project> --layer <layer> --package-repos <repo>' \
+        'Ask the user for the repository'"'"'s layer, offering as the suggestion the layer folder' \
+        'with `--base <branch>` naming the branch the drafts'"'"' branch starts from'
+    has "$DD" "design-discussion: the level's own session bullet covers a root that is not a repository" \
+        'At a root that is a repository of its own, `gh`, `sitrep_root.sh` and the worktree route all act on the session'"'"'s root'
+    has "$DD" "design-discussion step 1: a package anchor is read with -R and re-entered without --layer" \
+        '/start-task --issue <owner/repo#N> --type project --project <project>`, never with `--layer` or `--package-repos` again'
+    has "$DD" "design-discussion step 7: a package anchor's comments and draft PR name its repository and base" \
+        'each of these calls adds `-R github.com/<owner/repo>`' \
+        '"$WS_ROOT/.agent/scripts/gh_create_pr.sh" --draft -R <owner/repo> --base <base>' \
+        "source it in the anchor repository's checkout (Step 0) instead"
+    has "$DD" "design-discussion carve: carving across two repositories is not supported yet" \
+        'Carving across two repositories is not supported yet'
     bash_blocks_parse "$DD" design-discussion
 else
     fail "design-discussion skill is missing: .claude/skills/design-discussion/SKILL.md"

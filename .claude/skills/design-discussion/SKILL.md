@@ -64,11 +64,15 @@ session.
   of either (ADR-0022). For a part, read its parent's goals first. *Why: the same failures
   showed up on a workspace redesign and a project redesign; the level and its parent's
   goals were never named up front (#370, 2026-10-12).*
-- **The level's own session.** `gh`, `sitrep_root.sh` and the worktree route all act on
-  the session's root (the cwd). Discuss a level in a session started at its root: a
-  project's level from a workspace session, or the reverse, writes to the wrong
-  repository. If the level belongs to another root, say so and stop before any tracked
-  write.
+- **The level's own session.** At a root that is a repository of its own, `gh`,
+  `sitrep_root.sh` and the worktree route all act on the session's root (the cwd).
+  Discuss a level in a session started at its root: a project's level from a workspace
+  session, or the reverse, writes to the wrong repository. If the level belongs to another root, say so and stop before any tracked
+  write. A project whose root is not a git repository of its own (a folder holding its
+  package repositories) is still discussed from a session at that root, but there `gh`
+  and the worktree act on the anchor repository instead (below): the anchor issue and
+  its drafts belong to one of the package repositories, and every `gh` call names it
+  with `-R`.
 - **Use.**
   - **Revise**: the level has goals, design and roadmap; challenge and revise them.
   - **Carve**: split a sub-component or a new feature off as a part, with its own goals,
@@ -80,7 +84,8 @@ session.
   resumed discussion is read from it (Step 1). If it has none, offer to open one before
   the first tracked write (Issue-First Policy); open it only on a yes. Every session
   writes to that issue and resumes from it. Drafts go on that issue's branch, in a
-  worktree made by the root's own route for issues.
+  worktree made by the root's own route for issues. At a root that is not a repository
+  of its own, the issue is the anchor repository's and so is the worktree (below).
 - **No anchor issue, no record.** If the user declines the anchor issue, say plainly
   that nothing from this session can be saved for later sessions: every record path in
   Step 7 (drafts, reasons, the state comment) needs it. The conversation may still run,
@@ -92,11 +97,20 @@ session.
   --format text`, run in the project's root; ask the user when it is `unknown`. The
   audit's `no` covers more than one case. Read its `github` fact from the same output
   first:
-  - `github` is `no` or `unknown` (no GitHub repository of the root's own, for example
-    a root that is not the top of a git repository, or one gh could not read): say so
-    plainly and stop before any tracked write: no worktree, commit, comment or file.
-    Never ask `gh` from the root here: `gh` walks up from a folder, so a root nested
-    in another git repository would resolve that enclosing repository.
+  - `github` is `no` with the evidence `the root is not the top of a git repository, so
+    it has no remote of its own`: the root's `github` and `issues` facts are about a
+    folder with no repository, not about the project's repositories, so they do not
+    stop the discussion. They stay as the audit prints them. Find the anchor
+    repository (below) and run the issues test of the `yes` case on it, `gh repo view
+    github.com/<owner/repo> --json hasIssuesEnabled --jq .hasIssuesEnabled`, with
+    `-R github.com/<owner/repo>` on every later `gh` call. `false`, or the call fails:
+    say so plainly and stop before any tracked write. `true`: proceed to the anchor
+    issue, offering to open one there if the discussion has none.
+  - `github` is `no` with any other evidence, or `unknown` (no GitHub repository of the
+    root's own, or one gh could not read): say so plainly and stop before any tracked
+    write: no worktree, commit, comment or file. Never ask `gh` from the root here:
+    `gh` walks up from a folder, so a root nested in another git repository would
+    resolve that enclosing repository.
   - `github` is `yes`: its evidence names the repository (`gh repo view resolves the
     repository to github.com/<owner/repo>`). Show that `<owner/repo>` to the user and
     query it explicitly, `gh repo view github.com/<owner/repo> --json hasIssuesEnabled --jq
@@ -122,6 +136,42 @@ session.
   modular-workflow issue (#544: GitHub-optional backends, files as work items, work keyed
   by branch) and the records-lookup issue (#393: where a project's records live) are
   where that support comes from.
+- The anchor repository, at a root that is not the top of a git repository: the
+  anchor issue belongs to the repository that owns the level, because each repository
+  keeps its own records branch, close to its code, and the home repository keeps
+  project-wide records only (decided on rolker/agent_workspace#727). Never fall back to
+  the root and never guess a repository.
+  - A part that lives inside one package repository anchors on an issue of that
+    repository. Ask the user which repository it is. Its checkout is the path
+    `"$WS_ROOT/.agent/scripts/adapter" --project <project> repos` prints for that name
+    (each line is `<name>:<path>`).
+  - A level that spans the project (the project's own goals, design or roadmap)
+    anchors on an issue of the project's home repository. Its checkout is the path on
+    the `# home_repo:` line of `"$WS_ROOT/.agent/scripts/project_setting.sh" list
+    <project>`, and its name is that path's last folder. When the line says `not
+    resolved`, show the reason as printed. If the reason is that the project sets no
+    `home_repo`, say so plainly, name `project_setting.sh set <project>
+    home_repo=<repo>` (a write on its own yes, in the workspace checkout's settings
+    file), and stop before any tracked write until it is set. If the next line says
+    the root holds several distros, run the check it prints, from the folder of the
+    distro the discussion is about.
+  - The repository's `<owner/repo>` is its checkout's origin, `git -C <checkout> remote
+    get-url origin`. Show it to the user before the issues test above.
+  - Ask the user for the repository's layer, offering as the suggestion the layer folder
+    of the checkout's path: the folder that holds its `src/` folder, without a trailing
+    `_ws`. Ask rather than work it out, because the folder layout differs by how the root
+    was set up.
+  - The drafts' worktree is a package worktree of that one repository:
+    `/start-task --issue <owner/repo#N> --type project --project <project> --layer
+    <layer> --package-repos <repo>`, with `--base <branch>` naming the branch the
+    drafts' branch starts from when that branch already exists (a discussion resumed
+    after its worktree was removed) or when the project's pin of the repository is not
+    a branch: without `--base` the route starts the branch from the pin and refuses a
+    pin that is no branch. Only a project type with layers has this route; another
+    type refuses `--layer`. When the route refuses, show the refusal and stop before
+    any tracked write.
+  - The Documents lookup below is unchanged: it reads the project's settings, whose
+    paths are relative to the root.
 - **Documents.** Find the level's documents where every reader finds them. Where one is
   missing, say so and ask; never guess a location.
   - **A project's root:** its goals, design and roadmap are where the project's settings
@@ -189,6 +239,11 @@ session.
   "Undecided state") and its other comments, which hold the reasons (Step 7, "The why");
   the level's design; the roadmap's
   Direction lines; the branch or draft PR holding the drafts; open issues that cite them.
+  An anchor in a package repository (Step 0, the anchor repository) is read with
+  `-R github.com/<owner/repo>`, and its drafts from that repository's branch. Re-enter
+  its existing package worktree with `/start-task --issue <owner/repo#N> --type project
+  --project <project>`, never with `--layer` or `--package-repos` again: those flags
+  are for creating the worktree only, and `worktree_enter.sh` does not take them.
   The first output is the one-liner of the overall task, then progress against the
   roadmap's lines (which are true, which is next), then only the context needed for the
   detail being resumed. *Why: a resumed session went straight into the detail, and the
@@ -325,14 +380,19 @@ lists it among the open questions. Never start building.
   `cd <worktree> && source "$WS_ROOT/.agent/scripts/set_git_identity_env.sh" --agent <framework> "<model id>" && …`.
   A write made before any worktree exists (opening the anchor issue, a comment on a
   path with no drafts yet) sources it in the root's own checkout instead, the session's
-  starting directory: `cd <root> && source … && …`.
+  starting directory: `cd <root> && source … && …`. At a root that is not a git
+  repository, source it in the anchor repository's checkout (Step 0) instead: the
+  script reads `git config user.email` in the directory it runs in, and a folder
+  outside every repository has only the global setting.
   It sets the commit identity and `AGENT_NAME` and `AGENT_MODEL`, which the signature
   below needs.
 - **Every comment is signed.** Each comment the skill posts (a reason, the undecided
   state, drafts with no document), and each issue body it opens, is written to a file in
   the session's scratchpad and posted with `gh issue comment <N> --body-file <file>` (or
   `gh issue create --body-file <file>`), never `--body`; the file is
-  removed afterwards. The body ends with the AI signature, the variables expanded to
+  removed afterwards. For an anchor in a package repository (Step 0), each of these
+  calls adds `-R github.com/<owner/repo>`, since the cwd's repository is not the
+  anchor's. The body ends with the AI signature, the variables expanded to
   their values:
 
   ```markdown
@@ -356,7 +416,15 @@ lists it among the open questions. Never start building.
   rest of the session; then push each one and say so. Open a draft PR with
   `"$WS_ROOT/.agent/scripts/gh_create_pr.sh" --draft --title <title> --body-file <file>`,
   never raw `gh pr create`: the wrapper adds the signature and refuses a repository
-  that is not the workspace's or a registered project's. The state comment (below) names the branch, the draft PR if there is one,
+  that is not the workspace's or a registered project's. For an anchor in a package
+  repository, run it as `"$WS_ROOT/.agent/scripts/gh_create_pr.sh" --draft -R
+  <owner/repo> --base <base> --title <title> --body-file <file>`, `<base>` being the
+  branch the drafts' branch started from (the worktree's `.worktree-repos` records it
+  as `base=`). Without `-R` the wrapper refuses a package repository that is neither a
+  registered root's nor the project's home repository; with `-R` it skips that check,
+  so pass the `<owner/repo>` shown to the user in Step 0. Without
+  `--base` the pull request targets the repository's default branch, not the branch
+  the drafts started from. The state comment (below) names the branch, the draft PR if there is one,
   and whether the latest draft commit is pushed; when it is not, it says the drafts are
   on this machine only.
 - **Where each kind goes:**
@@ -412,7 +480,13 @@ first and made on the user's yes to it (Step 7's rule), the identity set first (
    sub-roadmap file must sit inside it. Confirm both. Both cells are relative to the
    parent roadmap's root (for a parent that is itself a part, the parent's own `Root`).
    The part's directory must be in the parent's git repository, not a nested repository
-   or submodule.
+   or submodule. Carving across two repositories is not supported yet: at a root that
+   is not a git repository, a part inside a package repository other than the home
+   repository, carved from the project-wide level, would put its files in the package
+   repository and the parent's edits in the home repository, in two worktrees, and the
+   landing check below reads one worktree and cannot follow a pointer from one
+   repository into another. Say so,
+   and record the carve as open on the anchor issue.
 2. **The part's files.**
    - `design.md`: a goals section (no reader looks for a part's goals anywhere else),
      each goal naming the root goal it serves (ADR-0022 decision 7); then the part's
