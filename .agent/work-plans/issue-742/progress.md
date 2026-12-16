@@ -350,3 +350,13 @@ Outside reviewers: Gemini and Codex skipped (round-3 convergence check, per hand
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 11:28 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 3 approved with no findings)
+**After**: publish
+**Decision**: publish
+
+Read the Local Review (Pre-Push) at c38a5d87: approved, nothing open. Gemini and Codex did not read the last two fixes; Codex reads the whole diff after publishing.
