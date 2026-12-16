@@ -178,3 +178,29 @@ Design picture: unchanged, confirmed: `docs/design.md` already says project-wide
 Suites run: `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 333 passed, 0 failed`. No script under `.agent/scripts/` changed, so no other suite applies.
 
 Not verified by running: the package route and the draft pull request against a real multi-repository root (no gh writes were made, and no workspace fixture exercises the route end to end from the skill); the several-distros `home_repo` line from a session at such a root.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-16 13:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-596 at `e56e21106`
+**Base**: origin/main
+**Depth**: Standard (reason: `.claude/skills/*/SKILL.md` is a governance override trigger; 2 code files, about 160 lines)
+**Must-fix**: 4 | **Suggestions**: 4
+**Round**: 1 | **Ship**: continue — round 1: 4 must-fix; first round always re-reviews after fixes
+
+Plan Review findings 1 to 6 are all done as the plan checkpoint required (evidence phrase, layer asked with --project/--base, ros2_colcon-only route, Step 7 -R/--base, level's-own-session bullet, Carve limit), and the three plan-review suggestions too. Verified against the scripts: the audit phrase and its IS_GIT gate (project_integration_audit.sh 319-323, 435), `# home_repo:` lines (project_setting.sh 324-341), `adapter repos` `<name>:<path>` (ros2_colcon adapter.sh 2800-2818), worktree_repos and the single_project --layer refusal, --base/pin/base= (worktree_create.sh 1371-1410, start-task SKILL.md 212), gh_create_pr.sh with and without -R (137-206). `test_skill_paths.sh`: 333 passed, 0 failed; shellcheck clean. Not verified by running: the package route, issue creation and the draft PR against a real multi-repository root (no fixture or gh writes). No real project is named in the mechanism text.
+
+Cross-model: gemini ran (8 findings; the worktree-cwd, origin-URL, nested-root and unresolved-home_repo ones are of substance, the -R "contradiction" and Step 0/Step 1 resume ones are not); codex ran (4 findings; the worktree-cwd, origin-URL and unresolved-home_repo ones are of substance). Claude adversarial subagent ran (worktree cwd, `_unnamed` layer, several distros, ordering).
+
+### Findings
+- [ ] (must-fix) Step 7 writes run at the package worktree's top folder, which is not a git repository: identity (`cd <worktree> && source ...`), commits, and `gh_create_pr.sh`, which exits 3 at its line 79 before reading `-R`; and the Documents lookup's root-relative paths do not exist inside the worktree. Name the owning checkout `<worktree>/<layer>_ws/src/<repo>` (the `.worktree-repos` path) as the cwd for every write and map the document paths onto it — `.claude/skills/design-discussion/SKILL.md:172,380,420`
+- [ ] (must-fix) The audit's phrase also fires for a root nested inside another repository (audit 319-323), which now takes the proceed case. For a nested single_project root, `adapter repos` prints the root itself, whose origin is the enclosing repository's, so the issues test and the offer to open an issue land on that enclosing repository before `--layer` is refused. Require a project type with layers (or an anchor checkout that is the top of its own repository under the root) before the issues test, and move the "gh walks up" reason to the case it now guards — `.claude/skills/design-discussion/SKILL.md:100-113,141-148`
+- [ ] (must-fix) `git -C <checkout> remote get-url origin` prints a URL, not `<owner/repo>`, and a non-github.com origin is not stopped. Use the adapter's contract verb `"$WS_ROOT/.agent/scripts/adapter" --project <project> scope_for_pr <checkout>` (ADR-0011) and stop when the origin is not on github.com — `.claude/skills/design-discussion/SKILL.md:156-157`
+- [ ] (must-fix) A `# home_repo: not resolved` line stops only when the reason is an unset `home_repo`; every other reason (stale name, path not the top of a repository, adapter failure) must stop before any tracked write too — `.claude/skills/design-discussion/SKILL.md:149-157`
+- [ ] (suggestion) Refusals found only after the anchor issue is opened: the layer suggestion is wrong for the unnamed layer (it is `_unnamed`, ros2_colcon adapter.sh 403-418), and a pin that is no branch is refused only at `/start-task`; say `_unnamed`, and check the layer and pin (`adapter repo_pin`) before offering to open the issue — `.claude/skills/design-discussion/SKILL.md:158-174`
+- [ ] (suggestion) Several distros: the package-part bullet's `adapter --project <project> repos` refuses from such a root as the home bullet's lookup does; say so there too, and say the printed several-distros check is run from the workspace checkout (it uses a relative `.agent/scripts/` path and does its own `cd`) — `.claude/skills/design-discussion/SKILL.md:144-155`
+- [ ] (suggestion) Test: the negative check is a single-line `grep -qF`, so a re-wrapped old stop passes; and nothing pins the owning-checkout cwd once must-fix 1 is done — `.agent/scripts/tests/test_skill_paths.sh:812`
+- [ ] (suggestion) Wording (writing_guide.md): `-R github.com/<owner/repo>` and `-R <owner/repo>` both used; the "level's own session" bullet has one unwrapped long line; the Carve limit and the `--base` sentence are each one long sentence better as two; "a folder outside every repository has only the global setting" is false for a nested root — `.claude/skills/design-discussion/SKILL.md:70,165-172,383-385,420,483-489`
