@@ -425,3 +425,13 @@ Both dropped suggestions are true observations, and neither has to be fixed befo
 
 ### Findings
 None open.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 12:22 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+"yes to Q12 and Q13" (Q13: merge pull request 766, which adds the writing guide and the AGENTS.md line, after he was shown that line and the guide's text)
