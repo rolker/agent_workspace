@@ -1291,3 +1291,19 @@ None.
 ### Checks
 - `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 352 passed, 0 failed`, after every commit; no pin changed (the step 6 pin 'say which lines were not checked, and do not call the roadmap landed on them' is kept)
 - The skill is 807 lines (800 before); no prose line in Create or the needs register is over 88 characters; Step 1 "On resuming" and Step 7 "The why" and "Undecided state" are unchanged against `origin/main`
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-16 17:21 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a38c0b3f656bb1ea1, resume 1 of 3)
+**Verdict**: approved
+
+**PR**: #769 at `1fba79a`
+**Depth**: Light (reason: narrow convergence check of the five findings from the Local Review at `2742cc8` and their fix diff `d60b7bc85..1fba79ae4`; four pre-push rounds and an earlier read by Codex covered the whole diff)
+**Must-fix**: 0 | **Suggestions**: 1
+
+Cross-model and specialist sub-reviews: skipped (host scope). Read the whole Create section and Step 0 "Documents", and checked each fix against the script it names. (1) Step 6 holds against `sitrep_checks.sh`: `in_root` joins the path to `--root`, `check_path` echoes `false` for a missing parent, and the `file-exists` branch tests `[ -e ]`, so a path relative to the project root gives `false` or a wrong `true`; the session now reads each line's check itself, which overrides step 5's acceptance of `false` line rows. (2) `check_gh_issue` takes a bare number's repository from `git -C <root> remote get-url origin` and accepts `<owner/repo>#<N>`. (3) Step 3 records only where no setting is recorded and keeps a recorded one; this matches Step 0 "Documents" (a recorded file that is missing gives `doc` exit 1, "say so"), and the unset offer still covers only what Create recorded. (4) The resumed-Create sentence is present; see the suggestion. (5) Step 2 names the confirmed branch in the next state comment; Step 1 "On resuming" and Step 7 "The why" and "Undecided state" have the same bytes as `origin/main`. No prose line in Create is over 88 characters (line 722 is a code block that was already there). The changed text names no real project. test_skill_paths: 352 passed, 0 failed.
+
+### Findings
+- [ ] (suggestion) A resumed Create "goes on from the drafts on the anchor issue's branch and does not write them again", but a session cut off after step 3 recorded the setting and before a draft was committed finds no draft on the branch (step 4's drafts are uncommitted until approved); say that a draft not yet on the branch, or not in the worktree, is drafted as step 4 says — `.claude/skills/design-discussion/SKILL.md:708`
