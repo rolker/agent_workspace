@@ -1354,3 +1354,19 @@ Address the one open finding of the third Integrated Review: Create step 3 tells
 ### Checks
 - `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 352 passed, 0 failed`; no pin changed
 - The skill is 809 lines
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-16 17:23 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a38c0b3f656bb1ea1, resume 2 of 3)
+**Verdict**: approved
+
+**PR**: #769 at `9234806`
+**Depth**: Light (reason: narrow convergence check of one suggestion's fix, commit `32f09d3`, the resume sentence of Create step 3; four pre-push rounds, an earlier Codex read and the last check of its fixes covered the rest, unchanged since)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Cross-model and specialist sub-reviews: skipped (host scope). The word diff of `32f09d3` on the skill replaces only "again." with "again; a draft not on the branch is taken from the worktree if it is there, else drafted as step 4 says, and is reviewed before it is committed."; every other change is a line break. The sentence now covers a session that ended after step 3 recorded the setting and before a draft was committed. It agrees with step 4, where drafts are written uncommitted and only an approval commits them, and with step 5, which commits them. The commit's progress.md change ticks the suggestion's box. Create step 3's prose lines are 46 to 88 characters. test_skill_paths: 352 passed, 0 failed.
+
+### Findings
+- [ ] No issues found. LGTM.
