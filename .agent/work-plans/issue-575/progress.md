@@ -68,3 +68,11 @@ issue: 575
 **Decision**: proceed
 
 Read the Issue Review of 2026-12-16 09:05. All six actions go into the plan, with one change to the fifth: the skill text does not point to issue 742. The skill ships to every project, and the writing guide that issue 742 asks for says documentation does not cite the issues it came from. A pointer to the guide itself can be added by the pull request that creates the guide. Undoing this: one line in the skill.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-16 09:30 -05:00
+**By**: claude-code (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-575/plan.md` at `3391fed0`
+
+Rename the skill directory and name to unh-brand-guidelines, put a Center-only limit first in the description, add a fork note and a guidance section for the Center's repositories, and update the three references. Single PR; no open questions.
