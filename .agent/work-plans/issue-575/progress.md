@@ -243,3 +243,29 @@ Read the second Plan Review (ec5499ea): all eight earlier findings resolved, not
 - Pre-commit hooks passed on the commit, with `validate-script-tests` skipped as the hook rule says. No full pre-commit pass was run.
 
 **Placement**: the plan says the opening line goes "after the Overview heading's text" and also calls it the first line of the body. It is the first paragraph under the Overview heading.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-16 09:38 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-575 at `133e0299`
+**Base**: main
+**Depth**: Deep (reason: 423 changed lines, 379 of them the plan and progress records; a skill definition and a knowledge document are changed)
+**Must-fix**: 0 | **Suggestions**: 2
+**Round**: 1 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+### Findings
+- [ ] (suggestion) The fork note does not say to change the `name:` line in the copied `SKILL.md`, and it says to commit only `plugin.json`. Followed literally in a scratch clone, it gives two skills both named `unh-brand-guidelines`, and the manifest and skill-path suites still pass; a commit of `plugin.json` alone would list a folder that is not in the repository. Say "give the folder and the `name:` line in its `SKILL.md` a name that says whose brand it is", and "commit the new folder together with `.claude-plugin/plugin.json`" (found by Gemini and Codex) — `.claude/skills/unh-brand-guidelines/SKILL.md:24`
+- [ ] (suggestion) The fork note says to copy the folder but not what to do with the original, so the fork's projects are offered both skills. Add, before "Then run `make generate-user-tier-skills`": "If you do not need the UNH version, delete its folder." (found by the Claude reviewer) — `.claude/skills/unh-brand-guidelines/SKILL.md:35`
+
+### Reviewers
+- Gemini: ran; one finding of substance (the `name:` line). Its question about a stale manifest entry was checked: there is none. Its note that the Overview gives the full name twice was dropped as minor.
+- Codex: ran; one finding of substance (the `name:` line and the commit).
+- Claude, fresh context: ran; one finding kept. Two parts dropped: running `make user-tier-install` again (the plugin loads skills from the checkout in place, ADR-0018), and crediting the guidelines' source in the skill (the issue does that, and the plan review settled this wording).
+
+### Checks
+- Governance: ADR-0018 is followed (19 skills in `plugin.json`, the same 19 from `--list-skills`). The skill references the consequences map names are updated; the count of 25 skills in `docs/design.md` is still right. No principle concerns.
+- Plan: every planned file and text is in the diff, and nothing else is.
+- `test_plugin_manifest.sh` 12 passed, `test_skill_paths.sh` 322 passed, `test_design_anchors.sh` 82 passed. The script-test hook ran 80 suites: 79 passed, and `test_project_file.sh` failed, which the Implementation entry reports as failing on main too. The other pre-commit hooks passed on the changed files.
