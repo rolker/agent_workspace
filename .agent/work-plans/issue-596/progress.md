@@ -439,3 +439,20 @@ The open suggestion is valid. `_rc_layer_dir` (ros2_colcon adapter.sh 408-421) a
 **Decision**: address
 
 Address the one open finding of the second Integrated Review: the layer read from a checkout's path drops a trailing `_ws` on every layout, and only the `layers/main/<layer>_ws` layout adds one. The triage showed a case where the pin check does not catch the misreading (a project with both a layer `<x>_ws` and a layer `<x>` pinning the same repository), so it is fixed, not deferred.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-16 14:22 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent af536a69e9f6be99e, resume 3 of 3)
+
+**PR**: #768 at `0cba7d731`
+**Addressed**: Integrated Review at `8b1b0e166` (2026-12-16 14:20 -05:00)
+**Commits**: a0845d96f (box tick: 0cba7d731)
+
+### Actions
+- [x] (suggestion) The layer read from a checkout's path now drops `_ws` only for a layer folder under `layers/main/`. On every other layout the folder's name is the layer, or `_unnamed` for the root or a distro's folder. This matches `_rc_layer_dir` (ros2_colcon adapter.sh 403-421), which adds `_ws` only on the `layers/main/<layer>_ws` layout. No pin held the old wording; the existing layer pin now also pins the new sentence — `.claude/skills/design-discussion/SKILL.md:213-217`, `.agent/scripts/tests/test_skill_paths.sh` (commit a0845d96f)
+
+### Checks
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 346 passed, 0 failed`
+- Every other hook ran on each commit; `validate-script-tests` was skipped per the hook rule. No script changed.
