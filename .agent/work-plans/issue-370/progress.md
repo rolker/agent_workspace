@@ -862,3 +862,69 @@ Revise the plan against all eight must-change findings and the suggestions of th
 **Plan**: `.agent/work-plans/issue-370/plan.md` at `c182ebdda`
 
 Revised after the Plan Review (needs-work, eight findings). Two pull requests: Parts A (rules, with the size-per-level and things-to-remember rules and the three 2026-11-23 frictions placed; writing-guide clause its own commit), B (Create, naming the review viewer) and C (the register with its four origins, planned from its README) in the first, a commit per part, `Part of #370`; Part D (record location, its full list of places) its own pull request on the owner's yes, `Closes #370`, else the first closes. Create at a root with no repository works through the home repository for drafting (pull request 768's route); its limits (documents outside the home checkout, landing check on roadmap lines resolving outside it, #596 Parts B and C) are stated once and verified against the `test_worktree_create.sh` fixture by the implementer.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-16 16:35 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a69ab253030ee31c0, resume 1 of 3)
+**Verdict**: needs-work
+
+**Issue**: #370 — A skill for high-level design discussions
+**Plan**: `.agent/work-plans/issue-370/plan.md` at `c182ebdda`
+**Branch**: `feature/issue-370`
+
+Re-review of the revised plan, judged on `git diff e162b0f6b c182ebdda -- .agent/work-plans/issue-370/plan.md` against the earlier Plan Review (16:29), the host's Checkpoint (plan, revise, 16:30) and the owner's restated goal. Serves (unchanged, checked): "The long view and Trust, control and information (`README.md#workspace-goals`); `docs/design.md#documentation-layers` (Decisions row, Part D only) and `docs/design.md#instruction-layers` (skills)."
+
+### Earlier findings
+
+| Earlier | Met? | Where |
+|---|---|---|
+| 1 digestible size per level, no number | Met | A2 |
+| 2 list of things to remember below a level | Met | A3; "not moved down until that list exists" follows from the 2026-12-16 note ("Step 1 depends on every sub-design ... having a list") |
+| 3 the review viewer | Met | B4; launch and notes-file use match the script's header |
+| 4 four origins | Met | C3, matching the register README |
+| 5 the 2026-11-23 frictions | Met | A9 (a), (b), (c) placed; (c) see judgement 2 |
+| 6 Create at a root with no repository | Partly | B7 and its paragraph; see findings 1 and 2 |
+| 7 Part D's consequences, the Step 0 claim | Met | D3, D4; see finding 3 for a new problem in D3 |
+| 8 the cut | Met | Context and the pull request table: two pull requests, stated as the plan's own decision, in line with the host's Checkpoint |
+| Suggestions (batches, observation source, state check on a no, themes missing, manifest, open or closed) | All met | A, D5, D2, C4, B8, Context |
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Two pull requests: A, B and C with a commit per part, then D on the owner's yes. |
+| Issue alignment | Good | Every trial-note item from the first review is now placed. |
+| File targeting | Good | `test_skill_paths.sh` added for the new `has` checks. |
+| Consequences | Needs work | Finding 2 (a third limit of Create at a root with no repository); finding 3 (Part D). |
+| Principle alignment | Needs work | "Test what breaks": the verification names a fixture that cannot run the route (finding 1). |
+| ADR compliance | Good | Unchanged from the first review. |
+| ROS conventions | N/A | Workspace plan. |
+
+### The three judgements
+
+1. **Create at a root that is not a git repository: the route holds, with one limit missing and the wrong fixture named.** Checked against Step 0 on this branch. The home-repository anchor is real (`records_home_root`). So is the package worktree (`/start-task ... --layer ... --package-repos`), with `<drafts>` from `dispatch_phase.sh where`. Step 0 says "A document's path in the drafts is its path under the anchor repository's checkout", and that a document outside it is "in another repository, which this route does not write". `doc` exit 1 is "not written yet". The `sitrep_checks.sh` limit (#596 Part C) is right. Two things do not hold: the fixture (finding 1) and `check_design_anchors.sh` (finding 2).
+2. **The edit claimed before it was made: the judgement holds.** The plan's own quote does not support it, though. The AGENTS.md line it cites reads "Each claim in a PR description, a hand-back or a document traces to ...", and the plan's "..." drops the narrowing. A statement to the owner in conversation is none of those. `docs/principles.md#verify-before-claiming` ("Check before saying that something is done ...") does cover it, and so does the Ask First list for the instruction file. Cite the principle (suggestion).
+3. **Part D's partial take on the third point is right as scope.** Leaving the rest to #544 (GitHub-optional backends; open) and #393 (where a project's records live; open) matches Step 0, which already names those two as "where that support comes from". But the one piece D keeps does not work as written (finding 3).
+
+### Findings
+
+1. **[Part B, Tests, Open Questions]** The plan has the implementer verify Create's route against "the fixture in `test_worktree_create.sh` (a root that is not a git repository, with a manifest and `home_repo` set)". That file has no package-worktree fixture: it has no `--package-repos` at all. Its root with no repository (the issue 728 case) uses a stub type whose `adapter.sh` is empty and answers only `repos`, for `records_home_root`. Step 0 says only a type with layers has the `--layer` route, so a run there refuses for a reason that is not Create's. The plan says to state a refusal as the limit, so the implementer would write a false limit into the skill. Name the fixtures that do exercise the route: `test_package_issue_loop.sh` (a `ros2_colcon` project, package worktrees for `owner/pkg_a#7`), and `test_ros2_colcon.sh` (`records_home_root` with `home_repo` on a tool root).
+2. **[Part B, Create at a root with no repository]** A third limit is missing. Create's landing check runs `check_design_anchors.sh` against `<drafts>`. There `project_document_for_dir` finds no project (`_project_registry.sh` lines 1785 to 1788: a worktree counts only when the root is the top of its own repository, and this root is not). So the script ignores the `design` setting and reads `<drafts>/docs/design.md`. A design the settings place anywhere else in the home repository gets exit 2, which the plan rightly never counts as a pass, so Create could never land it and would not say why. Either have Create put the design at `docs/design.md` of the home repository there, or state the limit beside the other two. The plan currently says the limits are two.
+3. **[Part D, item 3]** "A declined anchor no longer means nothing can be saved, since the record is files; the rule is rewritten" has no route behind it. Tracked files need a branch, and Step 0 says the skill has "no worktree route that needs no issue": drafts go on the anchor issue's branch, and `design-discussion` is not in the Skill Worktree Exception allowlist of `worktree_create.sh`. So without an anchor issue there is nowhere to commit the files. D must name the route for writing with no anchor (a change to the allowlist or the route, which is #544's or #393's) or keep the rule as it is and carry only the pointer change. This holds only on the owner's yes, so it does not block pull request 1.
+
+### Suggestions
+
+- A9 (c): cite `docs/principles.md#verify-before-claiming` instead of the elided AGENTS.md line (judgement 2).
+- B1 says #596 "Parts B and C will also edit" Step 0 "Documents". Per #596's plan, Part C is `sitrep` and `audit-project`, not the skill. Say Part B.
+
+### Summary
+
+Every first-round finding and suggestion is met in the text. Three new problems remain. Two are in Create at a root with no repository: a verification fixture that cannot run the route, and a landing-check limit left out. The third is in Part D: no write route without an anchor issue. All three are short fixes to the plan.
+
+### Recommended Actions
+
+- [ ] Name `test_package_issue_loop.sh` and `test_ros2_colcon.sh` as the fixtures for Create's route (finding 1).
+- [ ] State the `check_design_anchors.sh` limit, or fix the design's place, for Create at a root with no repository (finding 2).
+- [ ] Give Part D's "declined anchor" rewrite a route, or drop it (finding 3).
