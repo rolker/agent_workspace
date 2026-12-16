@@ -15,10 +15,9 @@ session_scope: both
 > session's `gh` reads a bare number as the project's issue). Revisit when a Carve use
 > and a Create use are recorded, or on 2026-12-31 if they are not, whichever comes
 > first; at that point the skill is revised or removed, not left as a trial. A rule
-> marked *untested*
-> came from no observed failure and is here for the trial to test. A rule with a *Why*
-> came from a real session, from a failure or from what worked there (the dated comments
-> on #370); it can go when its reason does.
+> marked *untested* came from no observed failure and is here for the trial to test. A
+> rule with a *Why* came from a real session, from a failure or from what worked there
+> (the dated comments on #370); it can go when its reason does.
 
 ## Usage
 
@@ -74,16 +73,17 @@ session.
   anchor repository instead (below): the anchor issue and its drafts belong to one of
   the package repositories, and every `gh` call names it with `-R`.
 - **Use.**
-  - **Revise**: the level has goals, design and roadmap; challenge and revise them.
+  - **Revise**: the level has goals, design and roadmap; challenge and revise them. A
+    project with a design and a roadmap but no goals is Revise too (Step 0 "Documents").
   - **Carve**: split a sub-component or a new feature off as a part, with its own goals,
     design and roadmap, as a sub-design of the parent (the Carve section below). A
     carve at a root that is not a git repository is not supported yet: the parent
     roadmap's pointer cells are relative to the project root, and the Carve landing
     check reads one repository's worktree, so it cannot follow them from inside a
     package repository. Say so, and record the carve as open on the anchor issue.
-  - **Create**: a project has no design or no roadmap; record where they go, then draft
-    them there (the Create section below). A part with no documents of its own is
-    Carve's.
+  - **Create**: a project has no design or no roadmap; record where the missing one goes,
+    then draft it there (the Create section below). A part with no documents of its own
+    is Carve's.
 - **Anchor issue.** At the start, ask whether the discussion already has an issue: a
   resumed discussion is read from it (Step 1). If it has none, offer to open one before
   the first tracked write (Issue-First Policy); open it only on a yes. Every session
@@ -353,10 +353,9 @@ session.
 - Check before asserting. A claim about what the design implies is checked against the
   design, and a claim about what the code does against the code. An issue cited as
   evidence is read first, and each cited issue is named with whether it is open or
-  closed. *Why: an agent said a need could be dropped when the design said the
-  opposite; two sub-designs described code behaviour that had changed months before;
-  an issue cited for one event described a different bug; and the user often asks
-  himself "Didn't we fix that? I think we started on that?" (#370, 2026-12-16).*
+  closed. *Why: in one design each of the three claims went wrong at least once, and
+  the user often asks "Didn't we fix that? I think we started on that?" (#370,
+  2026-12-16).*
 
 ### 2. Purpose before critique
 
@@ -413,26 +412,24 @@ why the work had been started; the real reason came out four rounds in.*
   should settle how that metadata is saved at this level of the design" (#370,
   2026-12-16).*
 - **A size the user can digest.** Each level is kept to a size the user can digest,
-  agreed with him for that level, and the detail goes to sub-designs (Carve). The skill
-  sets no number. *Why: a design grew past what the user could review as one document;
-  he closed a review of a long draft with no notes: "We need to find a better way for me
-  to digest something this big." About one page was his suggestion, not a settled limit
-  (#370, 2026-12-09).*
+  and the detail goes to sub-designs (Carve). The skill sets no number: the user's
+  "limited to about one page maybe, and the extra broken out into sub-designs" is a
+  suggestion he may revisit. *Why: he closed a review of a long draft with no notes: "We
+  need to find a better way for me to digest something this big" (#370, 2026-12-09).*
 - **A list of things to remember below each level.** Each sub-design or lower-level
   topic keeps a list of what to deal with when its turn comes, in a place the user
-  agrees. A statement moves down a level only once that list exists, and it is added to
-  the list, so it is not lost. *Why: rows could leave the top level only because each
-  lower level had such a list; the user: "the point of the splitting out the sub design
-  is to not need to worry about it now, so write what we need to remember to deal with it
-  when we focus on [that] design" (#370, 2026-12-16).*
+  agrees. A statement moves down a level only once that list exists, and goes on it.
+  *Why: "the point of the splitting out the sub design is to not need to worry about it
+  now, so write what we need to remember to deal with it when we focus on [that] design"
+  (the user, #370, 2026-12-16).*
 - **One item per turn** when settling text the user writes: the current and the proposed
   text side by side, starting from the user's words and making the smallest edit. *Why:
   the user refused a batch edit so he could add context to each item (#370, 2026-10-02).*
-  Gathered text (drafts made mostly from what already exists) is shown whole for review
-  instead. *Why: nothing in two gathered documents was settled sentence by sentence; the
-  user read each whole draft and approved it with one note (#370, 2026-12-04).*
-- **Whose wording.** Mark each piece of wording as the user's, as the agent's, or as
-  coming from an event in the field, and keep that mark with the statement where it is
+  Gathered text (drafts made mostly from what already exists) is shown whole instead.
+  *Why: the user read two gathered drafts whole and approved them with one note (#370,
+  2026-12-04).*
+- **Whose wording.** Mark each piece of wording as the user's, as agent wording he
+  approved, as the agent's, or as coming from an event in the field, and keep that mark with the statement where it is
   recorded. A yes to the substance is not a yes to wording the user has not seen, and a
   statement marked as his holds his own words, not agent text he approved. *Why:
   "(owner)" on a statement must mean his words; wording he had approved hid his intent,
@@ -441,10 +438,6 @@ why the work had been started; the real reason came out four rounds in.*
 - **Each item in a batch stands alone.** An item shown in a batch can be understood
   without the others. *Why: twice the user had to ask what a compressed item meant
   ("What does 5 mean?", #370, 2026-12-16).*
-- **Plain prose.** Wording offered at any step follows
-  `$WS_ROOT/.agent/knowledge/writing_guide.md`, not only what Step 7 writes. *Why:
-  wording the user had approved turned out to be "clever sounding AI style" that hid his
-  intent (#370, 2026-12-09).*
 - **"Let's keep thinking" is a mode.** When the user says it, stop offering text to
   accept: say what the history shows, where you would push back, and ask a few
   independent questions. *Why: the goal sentence that stuck came from the user, not
@@ -507,13 +500,11 @@ item. A no makes no write: the item stays open, and the next state comment offer
 lists it among the open questions. Never start building.
 
 When first offering a record, say in plain words what it is for and where it goes ("a
-note for later sessions, kept in the issue"), not the word "comment" alone. *Why: asked
-whether reasons should be posted per goal or gathered, the user asked "do you mean the
-commit messages?", after the question had gone unanswered three times (#370,
-2026-11-23).* When the user gives a standing yes, ask once which kinds of write it covers
-(commits, pushes, comments) and keep to that answer; it is not widened without his word.
-*Why: a standing yes to commit left every comment needing its own yes, which added turns
-(#370, 2026-11-23).*
+note for later sessions, kept in the issue"), not the word "comment" alone. When the
+user gives a standing yes, ask once which kinds of write it covers (commits, pushes,
+comments), and keep to that. *Why: the user asked "do you mean the commit messages?"
+after a question about reason comments went unanswered three times, and a standing yes
+to commit left every comment needing its own yes (#370, 2026-11-23).*
 
 - **Identity first.** Before the first commit or comment, set the agent identity in the
   same command chain as the write (shell state does not persist between tool calls), in
@@ -545,8 +536,10 @@ commit messages?", after the question had gone unanswered three times (#370,
   **Authored-By**: `$AGENT_NAME`
   **Model**: `$AGENT_MODEL`
   ```
-- **Wording.** Text written into a document, an issue or a comment follows
-  `$WS_ROOT/.agent/knowledge/writing_guide.md`.
+- **Wording.** Text written into a document, an issue or a comment, and wording offered
+  at any step, follows `$WS_ROOT/.agent/knowledge/writing_guide.md`. *Why: wording the
+  user had approved turned out to be "clever sounding AI style" that hid his intent
+  (#370, 2026-12-09).*
 - **Drafts live in the documents from the first session.** The first time the user says
   something is decided, propose the target document and section. On the user's yes, put
   the draft into that document on the anchor issue's branch and commit it. Each later
@@ -591,15 +584,13 @@ commit messages?", after the question had gone unanswered three times (#370,
   - an offered but unsettled idea under To Consider, marked offered.
 
   In the design itself:
-  - Each idea is stated once, in the section it belongs to. *Why: the same act was found
-    worded two ways in two sections, and the user asked for a review for "consistent,
-    makes sense, elegant, concise" (#370, 2026-12-16).*
+  - Each idea is stated once, in the section it belongs to. *Why: the same act was
+    worded two ways in two sections (#370, 2026-12-16).*
   - A design already documented or built elsewhere is pointed to, not repeated. *Why:
     "we already have some of the ideas documented and implemented in various places"
     (#370, 2026-12-16).*
-  - The design keeps no change log: git keeps its history, as the workspace's own design
-    does since its change log was dropped (pull request 743, merged). *Why: a design
-    grew an 850-line change log beside about 640 lines of design (#370, 2026-12-09).*
+  - The design keeps no change log; git keeps its history (pull request 743, merged).
+    *Why: a design grew an 850-line change log (#370, 2026-12-09).*
   - A term is looked up in the user's field before it is defined or reused. *Why: a
     design used a term that means something else in the user's field, and it was renamed
     after a lookup (#370, 2026-12-16).*
@@ -691,74 +682,80 @@ first and made on the user's yes to it (Step 7's rule), the identity set first (
 
 ## Create
 
-A project with no design or no roadmap gets them, drafted where every reader will look.
-Each setting, each file written and each commit is a tracked write, shown first and made
-on the user's yes to it (Step 7's rule), the identity set first. One use of this shape is
-recorded (#370, 2026-12-04), before this section was written; the section as written is
-*untested*.
+Create records and drafts only the design or roadmap the project lacks: a document that
+exists, or one answered `none`, is kept as it is, and no setting is recorded for a
+document this run does not draft. Each setting, file and commit is made on the user's
+yes to it (Step 7), the identity set first. *Untested as written; one use of this shape
+came before it (#370, 2026-12-04).*
 
-1. **Record the place first.** Before drafting, record the `design` and `roadmap`
-   settings (and `goals` when it is not recorded), each on its own yes, as Step 0
-   "Documents" says. `doc` then answers exit 1, "not written yet", until the drafts are
-   merged and the file is at that path under the project's root. *Why: recording the settings first made the new files' paths
-   ones the readers look at, which is what Step 7's "No document" rule protects (#370,
-   2026-12-04).*
-2. **Which branch.** The skill has no rule for the branch the documents live on, and
-   the sit-rep reads whatever branch a machine has checked out. Ask the user, and record
-   the answer as open in the state comment (Step 7, "Undecided state"). *Why: the
-   checkouts were on one branch while development was moving to another, and the user
-   chose where to start (#370, 2026-12-04).*
-3. **Inventory.** While the anchor issue is settled, a cheaper read-only agent lists in
-   the background what exists: designs, decision records and their status, gaps and
-   stale claims. The first drafts are mostly pointers to those documents (Step 7, in the
-   design itself), with "no design yet" where the inventory found nothing. *Why: a
-   session gathered a design and a roadmap this way in about an hour (#370, 2026-12-04).*
-4. **Review.** Gathered drafts are shown whole (Step 5). Before showing a draft roadmap,
-   run `sitrep_checks.sh` on it (the command of step 5). Show each draft in the review
-   viewer, as a background command, its notes kept out of the drafts' repository:
+1. **Inventory.** While the anchor question is asked (Step 0), a cheaper read-only agent
+   lists in the background what exists: designs, decision records and their status,
+   gaps and stale claims. The first drafts are mostly pointers to those documents (Step
+   7, in the design itself), with "no design yet" where the inventory found nothing.
+2. **Record the place.** Only once the anchor issue exists and every Step 0 check that
+   can refuse has passed (the anchor repository's too, where they apply), record the
+   `design` or `roadmap` setting for each missing document, as Step 0 "Documents" says,
+   before drafting it. `doc` answers exit 1, "not written yet", until the file is at
+   that path under the root (merged and pulled). If Create is abandoned before its
+   drafts merge, offer to unset each setting it recorded (`project_setting.sh unset
+   <project> <key>`, its own yes). *Why: recording the settings first made the new
+   files' paths ones the readers look at (#370, 2026-12-04).*
+3. **The branch.** The documents land on the branch the drafts' pull request targets:
+   at a single-repository root, the default branch the worktree starts from; in a
+   package worktree, the base Step 7 passes as `--base` (the pin's branch, or the
+   worktree's `--base`). If the user wants another branch, say the skill has no route
+   for that yet, and record it as open in the state comment.
+4. **Review.** Write each draft, uncommitted, into its file in the drafts' worktree
+   (`<drafts>` at a root that is not a git repository). Run the `sitrep_checks.sh` line
+   of Carve step 4 on a draft roadmap before showing it. Show each draft whole in the
+   review viewer, as a background command, with a notes file that did not exist before
+   this round (an old one is moved aside only at the viewer's first write), outside the
+   drafts' repository:
 
    ```bash
-   "$WS_ROOT/.agent/scripts/review_viewer.py" <draft.md> --notes <session scratchpad>/<name>.notes.md
+   "$WS_ROOT/.agent/scripts/review_viewer.py" <draft.md> --notes <session scratchpad>/<name>-<round>.notes.md
    ```
 
-   The process exiting when the user closes the window is the signal to read the notes
-   file. Only `**Decision**: approve` is a yes to the draft; `changes requested`, `none
-   (notes only)` or no `**Decision**` line approves nothing in it. Exit 2 (no display):
-   show the draft whole in the conversation instead. A purpose question the user answers
-   "not sure" stays open in the state comment and does not block the drafts. *Why: the
-   user approved both drafts of the 2026-12-04 use in the viewer, and a question about
-   the readers was left open on his "not sure" without blocking anything (#370,
+   Read the notes when it exits, before the session ends (the scratchpad may be
+   cleared). Only exit 0 with `**Decision**: approve` is the yes to commit the draft.
+   Any other decision, or exit 1 (a usage error or a failed window) or exit 2 (no
+   display or no tkinter), approves nothing; on exit 1 or 2, show the draft whole in the
+   conversation instead. A purpose question answered "not sure" stays open in the state
+   comment and does not block the drafts. *Why: both drafts of the one use were approved
+   in the viewer, and a question left open on "not sure" blocked nothing (#370,
    2026-12-04).*
 5. **Landing check.** Commit the drafts, then run the Carve section's two commands
-   against the drafts' worktree, with the new roadmap as `--roadmap`. Report as that
-   section says: only `check_design_anchors.sh` exit 0 is a pass.
-6. **At a root that is not a git repository.** The drafts go in `<drafts>` (Step 0, the
-   anchor repository): the settings name paths into the anchor repository's checkout,
-   and each file is drafted at its path under `<drafts>`. Three limits, each said to the
-   user and recorded as open in the state comment:
+   against the drafts' worktree, with the new roadmap as `--roadmap`.
+   `check_design_anchors.sh` passes only on exit 0 (Carve step 4). Give each line of a
+   new roadmap one check, so no row is `partial`. The roadmap passes `sitrep_checks.sh`
+   when it exits 0 with no `section` row (roadmap not found or not readable, no
+   Direction section, table or rows), no `format` row and no `unchecked` line or
+   deferral (a check its header's grammar does not take). A `false` line is expected
+   on a new roadmap; an `unknown` one could not run: name it, and do not call the
+   roadmap landed on it.
+6. **At a root that is not a git repository.** Each file is drafted under `<drafts>`
+   (Step 0). Three limits; say each and record it as open in the state comment:
    - A document that belongs in another of the project's repositories is not written by
      this route (Step 0): record its draft on the anchor issue (Step 7, "No document").
-   - `sitrep_checks.sh --root <drafts> --roadmap <drafts>/<roadmap>` resolves check
-     paths against the anchor repository's checkout and takes `gh-issue`'s repository
-     from its `origin`. A line whose check names a path or an issue in another of the
-     project's repositories cannot be checked from the drafts: say which lines were not
-     checked, and do not call the roadmap landed on them. Reading such a root's roadmap
-     across its repositories is later work of #596 (design-discussion at a root with no
-     repository; open).
+   - `sitrep_checks.sh --root <drafts> --roadmap <drafts>/<roadmap>` (`<roadmap>` the
+     path under the checkout, not the setting's) resolves check paths against the
+     checkout and takes `gh-issue`'s repository from its `origin`. A check path relative
+     to the project root, or into another of its repositories, fails there: say which
+     lines were not checked, and do not call the roadmap landed on them. Reading such a
+     roadmap across the root's repositories is later work of #596 (design-discussion at
+     a root with no repository; open).
    - `check_design_anchors.sh <drafts>` reads `<drafts>/docs/design.md` and the fixed
-     roadmap names there, never the `design` or `roadmap` setting: the settings lookup
-     counts a worktree as the project's only when the project's root is the top of its
-     own repository. A design the setting places anywhere else is not read: the check
-     exits 2, or reports on another file when a `docs/design.md` also exists. Say the
-     design's anchors were not checked, never that the check passed.
+     roadmap names there, not the settings, so a design drafted at `docs/design.md` is
+     checked. A design placed anywhere else is not read, and a roadmap under another
+     name has its pointer table not followed: say those were not checked, never that
+     the check passed.
 
 ## Needs register
 
-For a design that has outgrown one reading, when the user can no longer review it as one
-document. *(untested in this skill: the method let the user decide every group of one
-large design, but the design has not yet been rewritten from its log; #370,
-2026-12-09 and 2026-12-16.)* Its files are working drafts on the anchor issue's branch;
-each decision's reason is still recorded as Step 7 says.
+For a design the user can no longer review as one document. *(Untested in this skill:
+it let him decide every group of one large design, which is not yet rewritten from its
+log; #370, 2026-12-09 and 2026-12-16.)* Its files are working drafts on the anchor
+issue's branch; each decision's reason is still recorded as Step 7 says.
 
 1. **Pull out every need.** Agents read the whole record and write one row per need: a
    thing the design must do, allow, avoid or guarantee, or a constraint it must respect,
@@ -770,23 +767,25 @@ each decision's reason is still recorded as Step 7 says.
 2. **Origin, exactly one:** `owner` (the user's own idea or words; approving an agent's
    proposal is not this), `owner-approved` (agent wording the record shows him
    accepting), `field` (a bug, a fix, a measurement or another event), or `agent` (no
-   sign of his acceptance and no field event). When unsure, pick the weaker (`agent`,
-   then `owner-approved`, then `owner`) and say why in the notes.
+   sign of his acceptance and no field event). Unsure between `agent`, `owner-approved`
+   and `owner`: pick the weaker, in that order, and say why in the notes.
 3. **Level, exactly one:** purpose, theme, part, sub-design, detail or process. A need
    that fits no theme is kept and shown first, never forced into one: those rows show
    which themes are missing.
 4. **Agree the structure** (Step 5, structure before items). The test for where a row
    goes is which group a reader would look in to find it. Rows are then merged into one
-   row per distinct need, every origin listed, strongest first, with where each stands
-   in the design now.
+   row per distinct need, every origin listed strongest first (`owner`, `field`,
+   `owner-approved`, `agent`), with where each stands in the design now.
 5. **Walk each group.** The user sees only what needs him, in this order: (a) the
    group's topic headings and the rows that leave it for a lower-level list (Step 5),
    for one yes; (b) each conflict between needs, one per message, with proposed
-   wording; (c) batches with no new wording, each for one yes: field lessons the design
-   does not cover, needs marked dropped that his words or a field event still support,
-   needs that trace only to an agent (candidates to drop), and items earlier groups sent
-   to this one. *Why, for the agent-only batch: of 28 such needs reviewed in three
-   groups, none led to new top-level wording (#370, 2026-12-16).*
+   wording; (c) batches with no new wording: field lessons the design does not cover,
+   needs marked dropped that his words or a field event still support, needs that trace
+   only to an agent (candidates to drop), and items earlier groups sent to this one.
+   Each item names where the agent places it (covered by a passage, a lower-level list,
+   dropped), and one yes accepts every placement in the batch, as logged. *Why, for
+   the agent-only batch: of 28 such needs reviewed in three groups, none led to new
+   top-level wording (#370, 2026-12-16).*
 6. **Log, then rewrite.** Each decision is one line in a log, in the order made. The
    design is rewritten from the log, not edited in place: drafted beside it one heading
    per message, and put in its place only on the user's yes.
