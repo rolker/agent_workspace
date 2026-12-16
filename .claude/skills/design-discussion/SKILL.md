@@ -400,7 +400,8 @@ why the work had been started; the real reason came out four rounds in.*
 - **Structure before items.** Agree the structure (the purpose, the topics, the levels)
   with the user before settling any item in it: a long list is grouped under topics
   first. *Why: the user on a flat list of 14 statements: "a bit of a grab bag rather than
-  a coherent design" (#370, 2026-12-09 and 2026-12-16).*
+  a coherent design" (#370, 2026-12-09 and 2026-12-16).* For a design that has
+  outgrown one reading, the Needs register section below is a way to get there.
 - **Sort by level.** Sort what the user says, and each finding, by level before showing
   it: goal, principle, design, or detail. Check each sentence of draft goal text for its
   level; text that says how rather than what moves to the design, it is not lost. *Why:
@@ -750,6 +751,45 @@ recorded (#370, 2026-12-04), before this section was written; the section as wri
      own repository. A design the setting places anywhere else is not read: the check
      exits 2, or reports on another file when a `docs/design.md` also exists. Say the
      design's anchors were not checked, never that the check passed.
+
+## Needs register
+
+For a design that has outgrown one reading, when the user can no longer review it as one
+document. *(untested in this skill: the method let the user decide every group of one
+large design, but the design has not yet been rewritten from its log; #370,
+2026-12-09 and 2026-12-16.)* Its files are working drafts on the anchor issue's branch;
+each decision's reason is still recorded as Step 7 says.
+
+1. **Pull out every need.** Agents read the whole record and write one row per need: a
+   thing the design must do, allow, avoid or guarantee, or a constraint it must respect,
+   in plain words, not a mechanism unless the mechanism was asked for. A row holds the
+   need (the user's own words when he said it), its origin, a quote or the field event,
+   its source (file and heading or line, and the date), a theme, a level and notes
+   (duplicates, conflicts, a later reversal). A need that was dropped later still gets a
+   row, with the reversal in its notes.
+2. **Origin, exactly one:** `owner` (the user's own idea or words; approving an agent's
+   proposal is not this), `owner-approved` (agent wording the record shows him
+   accepting), `field` (a bug, a fix, a measurement or another event), or `agent` (no
+   sign of his acceptance and no field event). When unsure, pick the weaker (`agent`,
+   then `owner-approved`, then `owner`) and say why in the notes.
+3. **Level, exactly one:** purpose, theme, part, sub-design, detail or process. A need
+   that fits no theme is kept and shown first, never forced into one: those rows show
+   which themes are missing.
+4. **Agree the structure** (Step 5, structure before items). The test for where a row
+   goes is which group a reader would look in to find it. Rows are then merged into one
+   row per distinct need, every origin listed, strongest first, with where each stands
+   in the design now.
+5. **Walk each group.** The user sees only what needs him, in this order: (a) the
+   group's topic headings and the rows that leave it for a lower-level list (Step 5),
+   for one yes; (b) each conflict between needs, one per message, with proposed
+   wording; (c) batches with no new wording, each for one yes: field lessons the design
+   does not cover, needs marked dropped that his words or a field event still support,
+   needs that trace only to an agent (candidates to drop), and items earlier groups sent
+   to this one. *Why, for the agent-only batch: of 28 such needs reviewed in three
+   groups, none led to new top-level wording (#370, 2026-12-16).*
+6. **Log, then rewrite.** Each decision is one line in a log, in the order made. The
+   design is rewritten from the log, not edited in place: drafted beside it one heading
+   per message, and put in its place only on the user's yes.
 
 ## What this is not
 
