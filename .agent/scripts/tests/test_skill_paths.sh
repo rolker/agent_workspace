@@ -863,10 +863,36 @@ if [[ -f "$DD" ]]; then
     else
         pass "design-discussion has one several-distros rule, with no exception to the home stop"
     fi
-    has "$DD" "design-discussion step 0: the layer (_unnamed included) and the pin are checked before the anchor issue is offered" \
+    has "$DD" "design-discussion step 0: the layer check names _unnamed, and the pin is read with repo_pin" \
         'the repository is in the unnamed layer, written `_unnamed`' \
-        '"$WS_ROOT/.agent/scripts/adapter" --project <project> repo_pin <repo> --layer <layer>' \
-        'all of them come before the anchor issue is offered, so a refusal stops before any tracked write'
+        '"$WS_ROOT/.agent/scripts/adapter" --project <project> repo_pin <repo> --layer <layer>'
+    # The order, not only the phrases: in the anchor repository's checks, the
+    # distro, the checkout, scope_for_pr, the issues test, the layer and the pin
+    # each come before the one place the anchor issue is offered.
+    dd_flat="$(tr '\n' ' ' < "$DD" | tr -s ' ')"
+    dd_order_ok=1 dd_prev=0
+    for dd_mark in '  - The distro. At a root' 'The checkout must be a repository of its own' \
+            'scope_for_pr <checkout>` (ADR-0011)' '  - The issues test of the `yes` case, on that repository' \
+            'Ask the user for the repository'"'"'s layer' 'repo_pin <repo> --layer <layer>`' \
+            '  - Only now offer the anchor issue' '/start-task --issue <owner/repo#N> --type project --project <project> --layer'; do
+        dd_mark="$(tr -s ' ' <<< "$dd_mark")"
+        dd_rest="${dd_flat#*"$dd_mark"}"
+        if [[ "$dd_rest" == "$dd_flat" ]]; then dd_order_ok=0; break; fi
+        dd_pos=$(( ${#dd_flat} - ${#dd_rest} ))
+        if (( dd_pos <= dd_prev )); then dd_order_ok=0; break; fi
+        dd_prev=$dd_pos
+    done
+    if (( dd_order_ok )); then
+        pass "design-discussion step 0: every anchor-repository check comes before the anchor issue is offered, and the worktree after it"
+    else
+        fail "design-discussion step 0: the anchor-repository checks are out of order, or one is missing ('$dd_mark')"
+    fi
+    has "$DD" "design-discussion step 0: the anchor issue's offer waits for the anchor repository's checks" \
+        'the offer waits until every check under the anchor repository (below) has passed'
+    has "$DD" "design-discussion: the qualified ref is spelled as scope_for_pr printed it, and the base is recorded and its refusal stops" \
+        '`<owner/repo>` spelled exactly as `scope_for_pr` printed it, case included' \
+        'When it refuses or prints no `base=` line, show that and open no pull request' \
+        'it also names the base branch: a resume after the worktree was removed passes it as `--base`'
     has "$DD" "design-discussion: a package anchor's writes run in the owning checkout dispatch_phase.sh where prints, never the worktree's top folder" \
         '"$WS_ROOT/.agent/scripts/dispatch_phase.sh" where --issue <owner/repo#N> --type project --project <project>` prints' \
         'Call it `<drafts>`' \

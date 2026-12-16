@@ -89,7 +89,8 @@ session.
   the first tracked write (Issue-First Policy); open it only on a yes. Every session
   writes to that issue and resumes from it. Drafts go on that issue's branch, in a
   worktree made by the root's own route for issues. At a root that is not a repository
-  of its own, the issue is the anchor repository's and so is the worktree (below).
+  of its own, the issue is the anchor repository's and so is the worktree, and the
+  offer waits until every check under the anchor repository (below) has passed.
 - **No anchor issue, no record.** If the user declines the anchor issue, say plainly
   that nothing from this session can be saved for later sessions: every record path in
   Step 7 (drafts, reasons, the state comment) needs it. The conversation may still run,
@@ -109,12 +110,8 @@ session.
     (below) must be a checkout under the root that is the top of its own repository
     before anything asks `gh` or git about it. Never ask `gh` from the root here: `gh`
     walks up from a folder, so at a nested root it would resolve the enclosing
-    repository. Find the anchor repository and run the issues test of the `yes` case on
-    it, `gh repo view github.com/<owner/repo> --json hasIssuesEnabled --jq
-    .hasIssuesEnabled`, with `-R github.com/<owner/repo>` on every later `gh` call.
-    `false`, or the call fails: say so plainly and stop before any tracked write.
-    `true`: proceed to the anchor issue, offering to open one there if the discussion
-    has none.
+    repository. Go through the anchor repository's checks (below), the issues test
+    among them, in their order.
   - `github` is `no` with any other evidence, or `unknown` (no GitHub repository of the
     root's own, or one gh could not read): say so plainly and stop before any tracked
     write: no worktree, commit, comment or file.
@@ -206,8 +203,11 @@ session.
     checkout with an `upstream` remote is the usual cause, since `gh` prefers it when
     no default is set. On a mismatch or a failure, say so and stop before any tracked
     write (`gh repo set-default <owner/repo>` in the checkout fixes the mismatch, a
-    change on its own yes). Show `<owner/repo>` to the user before the issues test
-    above.
+    change on its own yes). Show `<owner/repo>` to the user.
+  - The issues test of the `yes` case, on that repository: `gh repo view
+    github.com/<owner/repo> --json hasIssuesEnabled --jq .hasIssuesEnabled`, with
+    `-R github.com/<owner/repo>` on every later `gh` call. `false`, or the call fails:
+    say so plainly and stop before any tracked write. `true`: go on.
   - Ask the user for the repository's layer, offering as the suggestion the layer folder
     of the checkout's path: the folder that holds its `src/` folder, without a trailing
     `_ws`. When that folder is the root itself or a distro's folder, the repository is
@@ -221,9 +221,13 @@ session.
     starts. A `tag`, `commit` or `unknown` is no branch, and the worktree route refuses
     it unless `--base` names a branch: ask the user which branch the drafts start from,
     and stop before any tracked write when none is named.
+  - Only now offer the anchor issue, if the discussion has none, in that repository,
+    `-R github.com/<owner/repo>`, its body written and signed as Step 7 says.
   - The drafts' worktree is a package worktree of that one repository:
     `/start-task --issue <owner/repo#N> --type project --project <project> --layer
-    <layer> --package-repos <repo>`. Add `--base <branch>` naming the branch the
+    <layer> --package-repos <repo>`, `<owner/repo>` spelled exactly as `scope_for_pr`
+    printed it, case included: the adapter puts the drafts on `feature/issue-<N>` only
+    when the two match exactly. Add `--base <branch>` naming the branch the
     drafts' branch starts from in two cases: that branch already exists (a discussion
     resumed after its worktree was removed), or the pin is no branch (above). Only a
     project type with layers has this route; another type refuses `--layer`. A refusal
@@ -236,7 +240,7 @@ session.
     `"$WS_ROOT/.agent/scripts/dispatch_phase.sh" where --issue <owner/repo#N> --type
     project --project <project>` prints, the lookup `run-issue` uses for a package
     issue; it refuses when `gh` there resolves another repository. Call it `<drafts>`.
-    When it refuses or prints nothing, show that and stop before any write.
+    When it refuses, show that and stop before any write.
   - The Documents lookup below reads the project's settings, whose paths are relative
     to the root. A document's path in the drafts is its path under the anchor
     repository's checkout (`<checkout>` above), taken from under `<drafts>` instead: a
@@ -498,14 +502,16 @@ lists it among the open questions. Never start building.
   <base> --title <title> --body-file <file>`. `<base>` is the branch the drafts'
   branch started from, which the line `base=<base>` of
   `"$WS_ROOT/.agent/scripts/dispatch_phase.sh" base --issue <owner/repo#N> --type
-  project --project <project>` prints (from the worktree's `.worktree-repos`). Without
+  project --project <project>` prints (from the worktree's `.worktree-repos`). When it
+  refuses or prints no `base=` line, show that and open no pull request. Without
   `-R` the wrapper refuses a package repository that is neither a registered root's
   nor the project's home repository. With `-R` it skips that check, so pass the
   `<owner/repo>` shown to the user in Step 0. Without `--base` the pull request
   targets the repository's default branch, not the branch the drafts started from.
   The state comment (below) names the branch, the draft PR if there is one, and
   whether the latest draft commit is pushed; when it is not, it says the drafts are on
-  this machine only.
+  this machine only. For an anchor in a package repository it also names the base
+  branch: a resume after the worktree was removed passes it as `--base` (Step 0).
 - **Where each kind goes:**
   - a design decision into the level's design: one current picture, edited in place, no
     revision layers (ADR-0017); follow the design's own change rule, or say it is set
