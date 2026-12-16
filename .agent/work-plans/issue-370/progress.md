@@ -928,3 +928,18 @@ Every first-round finding and suggestion is met in the text. Three new problems 
 - [ ] Name `test_package_issue_loop.sh` and `test_ros2_colcon.sh` as the fixtures for Create's route (finding 1).
 - [ ] State the `check_design_anchors.sh` limit, or fix the design's place, for Create at a root with no repository (finding 2).
 - [ ] Give Part D's "declined anchor" rewrite a route, or drop it (finding 3).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 16:36 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the second plan review found all fourteen earlier points met and three new ones, each a short fix; two are corrections the implementation can carry, the third is in the part that is not built yet)
+**After**: plan
+**Decision**: proceed
+
+Proceed to implement the first pull request (Parts A, B and C), with the second Plan Review's findings as binding corrections:
+
+- Must-change 1: Create's route at a root that is not a git repository is verified against the fixtures that run the package route (`test_package_issue_loop.sh`, `test_ros2_colcon.sh`), not `test_worktree_create.sh`. A refusal that has another cause is not written into the skill as a limit.
+- Must-change 2: Create states a third limit beside the other two. At such a root `check_design_anchors.sh`, run on the drafts, reads only `docs/design.md` there and not the `design` setting. For a design placed elsewhere, Create says the anchors were not checked and does not call that check passed. The skill does not fix where a project puts its design.
+- Must-change 3 concerns Part D only, which is not built in this pull request and waits on the owner's answer. The plan's Part D is revised before it is built, at the plan checkpoint after the first pull request merges.
+- Both suggestions are taken: cite `docs/principles.md#verify-before-claiming`; only Part B of issue 596 touches Step 0 "Documents".
