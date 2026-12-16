@@ -219,8 +219,21 @@ session.
     project type with layers has this route; another type refuses `--layer`. A refusal
     here comes after the anchor issue was opened: show it, and stop before any other
     tracked write.
-  - The Documents lookup below is unchanged: it reads the project's settings, whose
-    paths are relative to the root.
+  - Where the drafts are written. The package worktree's top folder is no git
+    repository: the owning repository's checkout inside it is. Every write for this
+    anchor runs there (Step 7's identity, each commit, the push and `gh_create_pr.sh`,
+    which refuses a folder outside every repository). That directory is the one line
+    `"$WS_ROOT/.agent/scripts/dispatch_phase.sh" where --issue <owner/repo#N> --type
+    project --project <project>` prints, the lookup `run-issue` uses for a package
+    issue; it refuses when `gh` there resolves another repository. Call it `<drafts>`.
+    When it refuses or prints nothing, show that and stop before any write.
+  - The Documents lookup below reads the project's settings, whose paths are relative
+    to the root. A document's path in the drafts is its path under the anchor
+    repository's checkout (`<checkout>` above), taken from under `<drafts>` instead: a
+    document at `<root>/<x>/docs/design.md` with `<checkout>` at `<root>/<x>` is
+    drafted at `<drafts>/docs/design.md`. A document outside the anchor repository's
+    checkout is in another repository, which this route does not write: say so, and
+    record its drafts on the anchor issue (Step 7, "No document").
 - **Documents.** Find the level's documents where every reader finds them. Where one is
   missing, say so and ask; never guess a location.
   - **A project's root:** its goals, design and roadmap are where the project's settings
@@ -427,6 +440,9 @@ lists it among the open questions. Never start building.
   same command chain as the write (shell state does not persist between tool calls), in
   the worktree the drafts go in:
   `cd <worktree> && source "$WS_ROOT/.agent/scripts/set_git_identity_env.sh" --agent <framework> "<model id>" && …`.
+  For an anchor in a package repository (Step 0), `<worktree>` is `<drafts>`, the
+  owning repository's checkout inside the package worktree, never the worktree's top
+  folder.
   A write made before any worktree exists (opening the anchor issue, a comment on a
   path with no drafts yet) sources it in the root's own checkout instead, the session's
   starting directory: `cd <root> && source … && …`. At a root that is not a git
@@ -466,16 +482,19 @@ lists it among the open questions. Never start building.
   `"$WS_ROOT/.agent/scripts/gh_create_pr.sh" --draft --title <title> --body-file <file>`,
   never raw `gh pr create`: the wrapper adds the signature and refuses a repository
   that is not the workspace's or a registered project's. For an anchor in a package
-  repository, run it as `"$WS_ROOT/.agent/scripts/gh_create_pr.sh" --draft -R
-  <owner/repo> --base <base> --title <title> --body-file <file>`, `<base>` being the
-  branch the drafts' branch started from (the worktree's `.worktree-repos` records it
-  as `base=`). Without `-R` the wrapper refuses a package repository that is neither a
-  registered root's nor the project's home repository; with `-R` it skips that check,
-  so pass the `<owner/repo>` shown to the user in Step 0. Without
-  `--base` the pull request targets the repository's default branch, not the branch
-  the drafts started from. The state comment (below) names the branch, the draft PR if there is one,
-  and whether the latest draft commit is pushed; when it is not, it says the drafts are
-  on this machine only.
+  repository, push and run it from `<drafts>` (Step 0), as
+  `"$WS_ROOT/.agent/scripts/gh_create_pr.sh" --draft -R github.com/<owner/repo> --base
+  <base> --title <title> --body-file <file>`. `<base>` is the branch the drafts'
+  branch started from, which the line `base=<base>` of
+  `"$WS_ROOT/.agent/scripts/dispatch_phase.sh" base --issue <owner/repo#N> --type
+  project --project <project>` prints (from the worktree's `.worktree-repos`). Without
+  `-R` the wrapper refuses a package repository that is neither a registered root's
+  nor the project's home repository. With `-R` it skips that check, so pass the
+  `<owner/repo>` shown to the user in Step 0. Without `--base` the pull request
+  targets the repository's default branch, not the branch the drafts started from.
+  The state comment (below) names the branch, the draft PR if there is one, and
+  whether the latest draft commit is pushed; when it is not, it says the drafts are on
+  this machine only.
 - **Where each kind goes:**
   - a design decision into the level's design: one current picture, edited in place, no
     revision layers (ADR-0017); follow the design's own change rule, or say it is set
@@ -552,8 +571,10 @@ first and made on the user's yes to it (Step 7's rule), the identity set first (
    names, and the `design.md` beside it, whether git tracks them or not. Then run the checks against
    the worktree the drafts were committed in (`$WT`), never against the root
    `sitrep_root.sh` reports: that is the main checkout, which does not hold the drafts,
-   so the checks there pass without having read them. Paths in `<…>` are relative to
-   the root, as the parent roadmap's pointer row writes them:
+   so the checks there pass without having read them. For an anchor in a package
+   repository, the drafts' worktree is `<drafts>` and each path is taken under it as
+   Step 0 says. Paths in `<…>` are relative to the root, as the parent roadmap's
+   pointer row writes them:
 
    ```bash
    WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="${WS_ROOT:-.}"

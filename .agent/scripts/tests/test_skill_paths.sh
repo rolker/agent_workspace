@@ -830,7 +830,7 @@ if [[ -f "$DD" ]]; then
         '/start-task --issue <owner/repo#N> --type project --project <project>`, never with `--layer` or `--package-repos` again'
     has "$DD" "design-discussion step 7: a package anchor's comments and draft PR name its repository and base" \
         'each of these calls adds `-R github.com/<owner/repo>`' \
-        '"$WS_ROOT/.agent/scripts/gh_create_pr.sh" --draft -R <owner/repo> --base <base>' \
+        '"$WS_ROOT/.agent/scripts/gh_create_pr.sh" --draft -R github.com/<owner/repo> --base <base>' \
         "source it in the anchor repository's checkout (Step 0) instead"
     has "$DD" "design-discussion carve: carving across two repositories is not supported yet" \
         'Carving across two repositories is not supported yet'
@@ -852,6 +852,13 @@ if [[ -f "$DD" ]]; then
         'the repository is in the unnamed layer, written `_unnamed`' \
         '"$WS_ROOT/.agent/scripts/adapter" --project <project> repo_pin <repo> --layer <layer>' \
         'all of them come before the anchor issue is offered, so a refusal stops before any tracked write'
+    has "$DD" "design-discussion: a package anchor's writes run in the owning checkout dispatch_phase.sh where prints, never the worktree's top folder" \
+        '"$WS_ROOT/.agent/scripts/dispatch_phase.sh" where --issue <owner/repo#N> --type project --project <project>` prints' \
+        'Call it `<drafts>`' \
+        '`<worktree>` is `<drafts>`, the owning repository'"'"'s checkout inside the package worktree, never the worktree'"'"'s top folder' \
+        'push and run it from `<drafts>` (Step 0)' \
+        '"$WS_ROOT/.agent/scripts/dispatch_phase.sh" base --issue <owner/repo#N> --type project --project <project>` prints' \
+        'A document'"'"'s path in the drafts is its path under the anchor repository'"'"'s checkout'
     if tr '\n' ' ' < "$DD" | tr -s ' ' | grep -qF 'git -C <checkout> remote get-url origin'; then
         fail "design-discussion still takes <owner/repo> from the origin URL"
     else
