@@ -183,3 +183,36 @@ Host decisions, open to the owner's veto:
 - F4: the five additions he did not decide are removed from the guide. Undoing this: add the sentence back.
 - F6: only review-code gets a pointer among the review skills, and wording breaks go into one suggestion, reported only when they would mislead a reader or leave out a reason. Undoing this: one line in each skill.
 - F2: one line in AGENTS.md keeps "Lead with the answer or action, not the reasoning" and names the guide. He is shown that line before the merge.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-16 11:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-742 at `4c8b9b7d`
+
+The writing guide is in place, with one pointer line in `AGENTS.md`. This is text only; no script changed.
+
+- `bc00613c`: `plan.md` corrected with the plan review's findings F1 to F9.
+- `4f7018ea`: `.agent/knowledge/writing_guide.md` (new, 56 lines), its index line, the paragraph in `script_header_convention.md`, and the source cell of the number-label row in `host_standing_rules.md`.
+- `dfdc65f7`: one line of `AGENTS.md` replaced; the file stays at 200 lines.
+- `4c8b9b7d`: pointers in `plan-task`, `address-findings`, `document-project`, `design-discussion` (step 7), `review-code` (with the F6 limit) and `unh-brand-guidelines`; the consequences-map row has the same limit.
+
+Deviation: one sentence was added to the guide and to the plan's copy of it: "They cover how agents write to that user, and anything the user wants stricter than this guide." The owner's decision comment says this, and neither the plan nor the plan review had it. Without it, the guide would seem to override a stricter preference of his for documents. All nine replacements fitted the files.
+
+Check against the owner's decision comment, point by point:
+- A script compared the user and developer documentation wording and the before and after example with the issue. Both match exactly.
+- Every decided point is in the guide with its meaning unchanged. The five additions named in F4 are gone.
+- The guide also has a few sentences that are not in the decision comment: no hook checks it, a reviewer reads new text against it, and a pointer to "Verify Before Claiming" in `AGENTS.md`. They come from the reviewed plan.
+- The guide was read against its own rules, and no break was found. Its bold lead phrases are in the owner's verbatim wording and the quoted example.
+
+Suites run, each on its own with `bash`, before the commits and on the same text:
+- `test_agents_md_budget.sh`: 7 passed, 0 failed
+- `test_session_start_layer.sh`: 74 passed, 0 failed
+- `test_skill_paths.sh`: 324 passed, 0 failed
+- `test_checkpoint_269.sh`: 43 passed, 0 failed
+- `test_generate_script_reference.sh`: 72 passed, 0 failed
+- `test_project_integration_audit.sh`: 286 passed, 0 failed
+- `test_review_code_convergence.sh`: 54 passed, 0 failed
+- `test_issue_repo.sh`: 116 passed, 0 failed
+
+The `validate-script-tests` hook was skipped on every commit, as the handoff says; the other hooks ran. Nothing was pushed.
