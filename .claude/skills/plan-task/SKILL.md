@@ -145,6 +145,7 @@ is the issue body).
 ### 2. Load governance context
 
 - `$WS_ROOT/.agent/knowledge/principles_review_guide.md` — evaluation criteria
+- `$WS_ROOT/.agent/knowledge/writing_guide.md` — wording of the plan and of commit messages
 - `docs/principles.md` — workspace principles
 - `docs/decisions/*.md` — ADR titles (read triggered ADRs in full)
 - Project-level governance if the issue targets a project repo
