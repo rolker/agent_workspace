@@ -67,3 +67,17 @@ Checked against today's code:
 - [ ] For Part A, when home_repo is unset on a root with no repository, report plainly, naming the `project_setting.sh set` command; do not fall back to the root.
 - [ ] Leave the design-discussion rewrite from the project11 session (stores, trial notes on #370) out of this issue's pull requests.
 - [ ] Goal question for the owner: records of a part in one package repository belong to that package repository's issue or to the project's home repository?
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 13:38 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the review's actions keep the issue's scope and order its delivery; the one goal question it raises is already answered in the record)
+**After**: issue-actions
+**Decision**: proceed
+
+Proceed, delivered in parts under this issue, design-discussion first (Part A of the review: a qualified anchor in a package repository, and Step 0 no longer stopping on the root's `github` and `issues` facts for a root with no repository of its own). Parts B and C (the document lookup, then the sit-rep and audit-project) stay later parts of this issue; no sub-issue is opened by the host.
+
+The review's goal question (do a part's discussion records belong to its package repository's issue or to the home repository) is not asked again: the owner decided it on 2026-12-09, recorded on issue 727 under "Decided" and kept when that discussion was shelved: "Issues live with the repository", and "Each repository keeps its own records branch, close to its code; the home repository keeps project-wide records only, so it is not overwhelmed." His words on issue 393 (2026-12-08): "a default repo should be used, such as unh_marine_autonomy for project11, but more targeted research could land in other repos when that makes sense. It's a bit like how issues are opened on the appropriate repo." So a part inside a package repository anchors on that repository's issue; the home repository's issue is for project-wide levels.
+
+Owner's direction for this drive (2026-12-16): "What I really want is to update the design discussion skill with expreince from the project11 design session about the stores and other similar feedback". The trial-note lessons on issue 370 are separate work, out of this issue's scope.
