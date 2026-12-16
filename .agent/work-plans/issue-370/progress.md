@@ -1253,3 +1253,20 @@ None open.
 
 ### False positives
 None.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-16 17:16 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #769 at `2742cc8`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 1 | **Suggestions**: 4
+
+### Findings
+- [ ] (must-fix) Create step 6 says a check path relative to the project root "fails there", but `sitrep_checks.sh` resolves it under `<drafts>` and gives `false` for a missing file (or a wrong `true` if one matches), and step 5 accepts `false` on line rows of a new roadmap: tell the session to read each check's path itself to find the lines not checked, not to rely on the result — `.claude/skills/design-discussion/SKILL.md:742`
+- [ ] (suggestion) A bare `gh-issue N` in a drafted roadmap queries the drafts repository's origin; ask for `owner/repo#N` when the issue lives in another repository (the script honours it) — `.claude/skills/design-discussion/SKILL.md:740`
+- [ ] (suggestion) A resumed Create finds its setting recorded and `doc` exit 1 until the drafts merge; say that it continues from the drafts on the branch rather than writing them anew — `.claude/skills/design-discussion/SKILL.md:699`
+- [ ] (suggestion) Step 3 can replace a recorded `design`/`roadmap` value whose file is missing, and the abandon path offers only `unset`; keep the earlier value and offer to restore it — `.claude/skills/design-discussion/SKILL.md:703`
+- [ ] (suggestion) The plan has Create record the branch answer open on the state record; the text records it only on a no (the state comment already names the branch) — `.claude/skills/design-discussion/SKILL.md:690`
