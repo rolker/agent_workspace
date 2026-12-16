@@ -403,3 +403,25 @@ Codex ran and completed. It gave two suggestions and no must-fix; both were chec
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-16 11:32 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent aa5e9b06033e1fd1c, resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #766 at `f8ffea19`
+**Sources**: 2 (Local Review @ `3029ecfe`, the Codex cold read; Local Review (Pre-Push) @ `a4c4f320`; both cover `f8ffea19` via bookkeeping)
+**Cross-source confirmations**: 0
+**CI**: none
+
+Codex has now read the whole diff, including the last two fixes, and the review approved the change. Only this `progress.md` changed since `a4c4f320`. The pull request still has no GitHub reviews or comments. Its head on GitHub is `3029ecfe`; the later commits are local and hold only review records. No test suite was run in this triage.
+
+Both dropped suggestions are true observations, and neither has to be fixed before the merge:
+
+- `review-code` does not collect commit messages, so no review checks their wording. Confirmed: `review-code/SKILL.md` has no step that reads them. The missed check is advisory, and the guide still applies to the person or agent who writes the message. The owner's inbox has it as a follow-up (2026-12-16 11:31).
+- The test's sandbox path doubles when `CDPATH` is exported and `TMPDIR` is relative. Reproduced with the same `cd` and `pwd -P` line. The result is one quoted path that does not exist, so the delete on exit cannot reach another folder; the worst effect is leftover files in the temp directory of a developer who uses both settings.
+
+### Findings
+None open.
