@@ -279,3 +279,24 @@ Read the second Plan Review (ec5499ea): all eight earlier findings resolved, not
 **Decision**: address
 
 Read the Local Review (Pre-Push) at 3950a82c: approved, no must-fix, two suggestions, S1 found by both outside reviewers. Following the fork note as written leaves two skills with the same name and a skill list naming a folder that was not committed, so it is fixed before the pull request is opened. Undoing this: revert one wording commit.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-16 09:39 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-575 at `c1fcebb3`
+**Addressed**: Local Review (Pre-Push) at `133e0299` (2026-12-16 09:38 -05:00)
+**Commits**: c1fcebb3
+
+### Actions
+- [x] The note says to rename the copy and the `name:` line in its `SKILL.md`, and to commit the new folder together with `.claude-plugin/plugin.json` — `.claude/skills/unh-brand-guidelines/SKILL.md:24`
+- [x] The note says to delete the UNH folder if it is not needed, before `make generate-user-tier-skills` — `.claude/skills/unh-brand-guidelines/SKILL.md:35`
+
+Both fixes are in one commit, since they complete one set of steps. Added beyond the suggestions: "(and the deletion, if you made one)" in the commit step, because otherwise a fork that deletes the folder is not told to commit that.
+
+### Checks
+- Followed the note in a scratch clone, with `acme-brand-guidelines` as the copy. Keeping the UNH folder: 20 skills listed, both names present, each with its own `name:`. Deleting it: 19 skills listed, `acme-brand-guidelines` only, and the tree clean after the one commit. The replacement of the brand content itself was not tried.
+- `test_skill_paths.sh`: 322 passed, 0 failed
+- `test_plugin_manifest.sh`: 12 passed, 0 failed
+- Pre-commit hooks passed on the commit, with `validate-script-tests` skipped as the hook rule says. No full pre-commit pass and no other suite was run.
