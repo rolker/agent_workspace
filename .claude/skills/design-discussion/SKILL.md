@@ -696,9 +696,10 @@ before it (#370, 2026-12-04).*
    has passed, tell the user the branch the documents land on, the one the drafts' pull
    request targets, and ask whether it is the one: at a single-repository root, the
    default branch the worktree starts from; in a package worktree, the base Step 7
-   passes as `--base` (the pin's branch or the worktree's `--base`). On a no, say the
-   skill has no route for another branch yet, record it as open in the state comment,
-   and ask whether to go on or stop.
+   passes as `--base` (the pin's branch or the worktree's `--base`). Name the branch the
+   user confirms in the next state comment offered. On a no, say the skill has no route
+   for another branch yet, record it as open in the state comment, and ask whether to go
+   on or stop.
 3. **Record the place.** Then record the `design` or `roadmap` setting for each missing
    document that has none, as Step 0 "Documents" says, before drafting it. A setting
    already recorded is kept, never replaced: its missing file is drafted at the path it

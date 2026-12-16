@@ -1269,4 +1269,4 @@ None.
 - [x] (suggestion) A bare `gh-issue N` in a drafted roadmap queries the drafts repository's origin; ask for `owner/repo#N` when the issue lives in another repository (the script honours it) — `.claude/skills/design-discussion/SKILL.md:740`
 - [x] (suggestion) A resumed Create finds its setting recorded and `doc` exit 1 until the drafts merge; say that it continues from the drafts on the branch rather than writing them anew — `.claude/skills/design-discussion/SKILL.md:699`
 - [x] (suggestion) Step 3 can replace a recorded `design`/`roadmap` value whose file is missing, and the abandon path offers only `unset`; keep the earlier value and offer to restore it — `.claude/skills/design-discussion/SKILL.md:703`
-- [ ] (suggestion) The plan has Create record the branch answer open on the state record; the text records it only on a no (the state comment already names the branch) — `.claude/skills/design-discussion/SKILL.md:690`
+- [x] (suggestion) The plan has Create record the branch answer open on the state record; the text records it only on a no (the state comment already names the branch) — `.claude/skills/design-discussion/SKILL.md:690`
