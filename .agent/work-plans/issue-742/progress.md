@@ -90,3 +90,13 @@ The only skills that write text to people but carry no wording rule at all: `pla
 - [ ] The comment says an agent "opens the source before citing it" and that numbers carry "a few words saying what it is": check these against `AGENTS.md` "Verify Before Claiming" and `host_standing_rules.md:35` so the three do not drift; the guide should link rather than restate.
 - [ ] Unclear in the comment: the "Images" point (aspect ratio) is about slides and figures; say "in slides, figures and documents". And "Other people's projects" exempts nothing: keep the exact sentence the owner approved.
 - [ ] Add a test only if one is cheap: a check that each skill named in the plan contains the pointer string would fail if a pointer is dropped, but the guide says nothing enforceable, so the plan may decline it.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 11:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (every action is placement, wording or a consequence inside the scope the owner set)
+**After**: issue-actions
+**Decision**: proceed
+
+Read the Issue Review at 751755a0. All its actions go into the plan. Host decisions, open to the owner's veto: the guide is `.agent/knowledge/writing_guide.md`; reviewers apply it through the consequences map in `principles_review_guide.md`, with no automatic check; the plan names the `AGENTS.md` line the pointer replaces, and the owner is shown it before the merge. Skills whose wording rules are about their own output keep them.
