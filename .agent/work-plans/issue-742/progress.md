@@ -383,3 +383,23 @@ Only this `progress.md` changed since the last reviewed commit, `a4c4f320`. The 
 
 ### Findings
 None open.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-16 11:31 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #766 at `3029ecfe`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Codex ran and completed. It gave two suggestions and no must-fix; both were checked against the code and neither is kept:
+
+- The test's temp directory path doubles when `CDPATH` is exported and `TMPDIR` is relative (`test_session_start_layer.sh:49`). Reproduced, but it needs both unusual settings, the delete on exit then matches nothing it should not, and `SCRIPT_DIR` in the same file already has the same limit.
+- `review-code` does not collect commit messages, although the consequences map names them in the wording check (`review-code/SKILL.md:345`). True of its steps, but the effect is only that an advisory wording note can be missed; no one is led to do the wrong thing. It can be follow-up work.
+
+`test_session_start_layer.sh` passes (75 checks).
+
+### Findings
+- [ ] No issues found. LGTM.
