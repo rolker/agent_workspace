@@ -1173,3 +1173,22 @@ Cross-model: skipped (round-4 convergence check, per handoff). Scope: round 3's 
 **Decision**: publish
 
 Publish the first pull request of this part (Parts A, B and C). Four pre-push rounds: round 1 found 6 must-fix, round 2 found 4, round 3 found 1, round 4 (a narrow check) approved. Gemini, Codex and a fresh Claude adversarial reviewer ran in rounds 1 and 2 and each found things of substance. Not verified by running, in any round: Create's sequence end to end at a root that is not a git repository (the implementer's sandbox run was denied by the session's permission check and was not done another way). One suggestion is open: rewrap one over-long line of the Create section.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-16 17:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #769 at `4c03f55`
+**Sources**: 2 (Local Review (Pre-Push) @ `fccf7a4` (covers 4c03f55 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No pull-request reviews, inline comments or conversation comments on the head; no check-run on the head (the workspace's CI runs on no pull request; no Copilot review requested). The local timeline carries one open suggestion from round 4; read at the head, line 707 of the skill is still 102 characters, against the prose wrap of about 88 around it.
+
+### Findings
+- [ ] (suggestion, Local Review (Pre-Push) @ `fccf7a4` covers 4c03f55 via bookkeeping) Line 707 is 102 characters, against the file's prose wrap of about 88; rewrap the paragraph of Create step 3 ("Record the place") — `.claude/skills/design-discussion/SKILL.md:707`
+
+### False positives
+None.
