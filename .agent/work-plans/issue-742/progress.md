@@ -269,3 +269,26 @@ Suites run, each on its own with `bash`:
 - `test_user_tier_install.sh`: 358 passed, 0 failed
 
 The `validate-script-tests` hook was skipped on every commit, as the handoff says; the other hooks ran. Nothing was pushed.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-16 11:24 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent aef357393e52eca20, resume 1 of 3)
+**Verdict**: approved
+
+**Branch**: feature/issue-742 at `e749972f`
+**Base**: main
+**Depth**: Standard (reason: governance and enforcement files changed: AGENTS.md, skill definitions, a session hook)
+**Must-fix**: 0 | **Suggestions**: 2
+**Round**: 2 | **Ship**: recommended — no must-fix findings
+
+Both round 1 suggestions are fixed. The hook was rendered for a project with and without its own `.agent/` folder. Every `.agent/...` path in the rendered rules belongs to the workspace, and the limit to "the workspace rules below" leaves out no workspace path that the old sentence covered: later lines use `$WS_ROOT`. The project's own guide is now correctly excluded. The new check fails on the old hook text and on three small breakages of the new text.
+
+Outside reviewers: Gemini ran (no findings); Codex ran (3 findings: the two below, the first as a must-fix, and one dropped); the fresh Claude reader ran (no findings).
+
+Dropped: Codex noted that the new check would still pass if the hook lost the `.claude/hooks/...` half of its sentence or the Communication Standards section. No text is wrong today, so it is below the bar for this review.
+
+### Findings
+- [ ] (suggestion) The new check fails when `TMPDIR` goes through a symlink, because the hook prints the resolved path. Reproduced: 4 failures there, 3 of them already in this suite on main. Resolving the sandbox path once, `SANDBOX="$(cd "$(mktemp -d)" && pwd -P)"`, makes all 75 pass (Codex) — `.agent/scripts/tests/test_session_start_layer.sh:44`
+- [ ] (suggestion) The guide says `review-code` reads new or edited text against it, but a Light review (under 50 lines, at most 3 files, no governance file) runs static analysis only and never loads the guide. Write "In a Standard or Deep review, the `review-code` skill reads the new or edited text against it" (Codex) — `.agent/knowledge/writing_guide.md:9`
