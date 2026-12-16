@@ -1370,3 +1370,23 @@ Cross-model and specialist sub-reviews: skipped (host scope). The word diff of `
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-16 17:24 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a2db346908b576eeb, resume 3 of 3)
+**Reviews-read**: none
+
+**PR**: #769 at `f6f63e9`
+**Sources**: 2 (Local Review @ `9234806` (covers f6f63e9 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request has no reviews, no inline or conversation comments, and no check-run on the head. The suggestion from the third triage was fixed in `32f09d3`. That suggestion was the resumed Create in step 3 that finds no draft on the branch. The Local Review at `9234806` approved the fix with no findings. Read at the head, step 3 (`.claude/skills/design-discussion/SKILL.md:708-714`) now says that a draft not on the branch is taken from the worktree if it is there, or else drafted as step 4 says, and is reviewed before it is committed. This agrees with step 4, where drafts stay uncommitted until approved. The only change since `9234806` is this issue's progress.md. The sources lookup lists the older entries at `fccf7a4` and `1fba79a` as stale, and the findings they hold were all fixed and ticked.
+
+### Findings
+None open.
+
+### False positives
+None.
