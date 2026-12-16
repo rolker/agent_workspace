@@ -429,3 +429,13 @@ The open suggestion is valid. `_rc_layer_dir` (ros2_colcon adapter.sh 408-421) a
 - [ ] (suggestion, Local Review @ `0775801ee`) Strip the trailing `_ws` only on the `layers/main/` layout. On the tool route the layer folder's name is the layer — `.claude/skills/design-discussion/SKILL.md:213-216`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 14:21 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (one valid suggestion is open, small and in the text this pull request adds; fixing it is cheaper than carrying it to the merge question)
+**After**: findings
+**Decision**: address
+
+Address the one open finding of the second Integrated Review: the layer read from a checkout's path drops a trailing `_ws` on every layout, and only the `layers/main/<layer>_ws` layout adds one. The triage showed a case where the pin check does not catch the misreading (a project with both a layer `<x>_ws` and a layer `<x>` pinning the same repository), so it is fixed, not deferred.
