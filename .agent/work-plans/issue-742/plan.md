@@ -15,31 +15,31 @@ One pull request.
 1. **Create `.agent/knowledge/writing_guide.md`** with the text in the next section, verbatim.
 2. **`AGENTS.md`** (Ask-First; the owner approved one replaced line). Replace line 72 of "Communication Standards":
    - Before: `- Lead with the answer or action, not the reasoning`
-   - After: `- Write documents, comments, issues, PRs, commits and replies by .agent/knowledge/writing_guide.md (it includes leading with the answer or action)` (path in backticks; one line, so the file stays at 200 lines).
-   - No rule is lost: "Lead with the answer or action" is the guide's "Plain prose" last bullet and its "Issues, pull requests and reports" opening point. The other three bullets stay. "Communication Standards" is one of the sections `.claude/hooks/session_start_project_layer.sh` renders into a project session, so project sessions see the pointer; Codex and `agy` read `AGENTS.md` directly. In a project session the path resolves against the workspace root (`$WS_ROOT`), as the skills' pointers do.
-3. **`.agent/knowledge/script_header_convention.md`**: after the "Everything else in the header is free prose" paragraph (before the bash example), add one paragraph: "Some scripts print part of their header as help text. That part (the `# Summary:` line, and the usage and option text a script prints for `--help`) follows the user rule in [`writing_guide.md`](writing_guide.md); the rest of the header follows the developer rule."
+   - After: ``- Lead with the answer or action, not the reasoning; write documents, comments, issues, PRs, commits and replies by `.agent/knowledge/writing_guide.md` `` (one line, so the file stays at 200 lines).
+   - No rule is lost: the line keeps the instruction it had and adds the pointer. The other three bullets stay. "Communication Standards" is one of the sections `.claude/hooks/session_start_project_layer.sh` renders into a project session, so project sessions see the pointer; Codex and `agy` read `AGENTS.md` directly. In a project session the path resolves against the workspace root (`$WS_ROOT`), as the skills' pointers do.
+3. **`.agent/knowledge/script_header_convention.md`**: after the "Everything else in the header is free prose" paragraph (before the bash example), add one paragraph: "Some scripts print part of their header as help text. That part follows the user rule in [`writing_guide.md`](writing_guide.md), and the rest of the header follows the developer rule."
 4. **Skill pointers**, each one line, using the `$WS_ROOT/.agent/knowledge/writing_guide.md` idiom already used for `principles_review_guide.md`:
-   - Writers: `plan-task` (step 2 list: "`$WS_ROOT/.agent/knowledge/writing_guide.md` — wording of the plan and of commit messages"), `address-findings` (Guidelines: one bullet), `document-project` (References: one line, "user documentation and developer documentation rules"), `design-discussion` (replace the sentence at SKILL.md:282-283 "Never use an issue or PR number as a name" with "Name things in the user's words; the guide's rule on numbers (a number comes with a few words saying what it is) applies to everything else", and keep "Use the user's words ... Define a term before leaning on it", which is about discussions).
-   - Reviewers: `review-plan`, `review-issue`, `review-code`, `triage-reviews`, in their governance-context list: "`$WS_ROOT/.agent/knowledge/writing_guide.md` — check text the change adds or edits against it; report a break as a finding of the same weight as other doc issues".
+   - Writers: `plan-task` (step 2 list: "`$WS_ROOT/.agent/knowledge/writing_guide.md` — wording of the plan and of commit messages"), `address-findings` (Guidelines: one bullet), `document-project` (References: one line, "user documentation and developer documentation rules"), `design-discussion` (step 7, "Record", where the skill writes design text: "Text written into a document, an issue or a comment follows `$WS_ROOT/.agent/knowledge/writing_guide.md`."). Its sentence "Never use an issue or PR number as a name" stays: it is stricter than the guide's number rule and has its own reason.
+   - Reviewer: `review-code` only, in its governance-context list: "`$WS_ROOT/.agent/knowledge/writing_guide.md` — for text the change adds or edits. Report a break only when it would mislead a reader or leaves out the reason for something; put all of them in one suggestion, not a must-fix." `review-plan`, `review-issue` and `triage-reviews` get no pointer: it would have them judge the wording of plans, of the owner's own issues and of review comments, and add review rounds over wording.
    - `unh-brand-guidelines`: one line at the top of its Tone of Voice section: "In projects where this skill applies, its style wins over the workspace writing guide."
    - `.agent/knowledge/host_standing_rules.md` row "Every issue or pull request number carries a plain-words label": append "The general rule is in `writing_guide.md`." in the Source cell. The row stays because it holds the host's rule and its reason.
-5. **`.agent/knowledge/principles_review_guide.md`**: add a Consequences Map row: "Documents, code comments, issues, PR text or commit messages written or edited | `.agent/knowledge/writing_guide.md`: the reviewer checks the new text against it". Reviewers reach the guide through this row and through the review skills' lists above. There is no hook or test for wording (principle "A safeguard has to earn its cost"); the guide says so.
+5. **`.agent/knowledge/principles_review_guide.md`**: add a Consequences Map row: "Documents, code comments, issues, PR text or commit messages written or edited | Follow `.agent/knowledge/writing_guide.md`. A reviewer reports a break only when it would mislead a reader or leaves out the reason for something, and puts all of them in one suggestion, not a must-fix". Reviewers reach the guide through this row and through the `review-code` list above. There is no hook or test for wording (README goal "Quality of the work": "A safeguard has to earn its cost"); the guide says so.
 6. **`.agent/knowledge/README.md`**: one line under "Agent Workflows" for the guide.
 
-Left out on purpose: `brainstorm`, `research`, `inspiration-tracker` (text goes to the user or into digests; their wording rules are about shell safety or size); `sitrep`, `orchestrator`, `run-issue`, `run-issue-light`, `audit-project`, `onboard-project`, `audit-workspace` (their layout rules are about their own output to the user, where the user's preferences come first; the guide does not restate them); `docs/design.md`, `docs/fork_parity.md` and `skill_workflows.md` need no line (no section is about writing; no fork row concerns it; no skill is added). `.github/copilot-instructions.md` mentions none of the replaced bullets, so no adapter change.
+Left out on purpose: `brainstorm`, `research`, `inspiration-tracker` (text goes to the user or into digests; their wording rules are about shell safety or size); `sitrep`, `orchestrator`, `run-issue`, `run-issue-light`, `audit-project`, `onboard-project`, `audit-workspace` (their layout rules are about their own output to the user, where the user's preferences come first; the guide does not restate them); `docs/design.md`, `docs/fork_parity.md` and `skill_workflows.md` need no line (the design's "Instruction layers" section already covers `AGENTS.md` pointers and knowledge files; no fork row concerns it; no skill is added). `.github/copilot-instructions.md` mentions none of the replaced bullets, so no adapter change.
 
 ## The guide: full text of `.agent/knowledge/writing_guide.md`
 
 ````markdown
 # Writing Guide
 
-How to write documents, code comments, issues, pull requests, commit messages and replies in this workspace. The guidelines are adapted from documentation and commenting guidelines proposed by Val Schmidt (https://github.com/valschmidt).
+How to write documents, code comments, issues, pull requests, commit messages and replies, in the workspace and in the projects worked on from it. The guidelines are adapted from documentation and commenting guidelines proposed by Val Schmidt (https://github.com/valschmidt).
 
 ## Which rules apply
 
-For text written to the user (replies, questions, reports), the user's own preferences come first. They live in the user's own instruction files for each tool, outside this repository. In a project that has its own style, that style comes first. Otherwise this guide applies. A project session that has no workspace instructions does not see this guide.
+For text written to the user (replies, questions, reports), the user's own preferences come first. They live in the user's own instruction files for each tool, outside this repository. In a project that has its own style, that style comes first. Otherwise this guide applies.
 
-This guide applies to new and existing text. No hook checks it. A reviewer reads the new or edited text against it (see the consequences map in `principles_review_guide.md`).
+This guide applies to new and existing text. Updating existing text is separate work: a change does not have to rewrite text it does not otherwise touch. No hook checks it. A reviewer reads the new or edited text against it (see the consequences map in `principles_review_guide.md`).
 
 ## Plain prose
 
@@ -47,12 +47,12 @@ A slogan is easy to approve and hard to check, and text approved in that style h
 
 - Use a heading that names the topic, such as "Losing data". A slogan such as "Don't lose what can't be rebuilt" does not say what the section covers.
 - Write complete sentences. Strings of fragments joined by commas, colons and semicolons are hard to read, and one dense sentence is usually clearer as two plain sentences and an example.
-- Say which program or person does what, and when. A program or a file does not say or know anything; the program that reads it or writes it does the work.
+- Say which program or person does what, and when. Do not write that a program or a file "says" or "knows" something when that hides which program does the work.
 - Use "must" and "must not", and state the exceptions. Use "always" and "never" only for a rule that has no exception.
 - State what is true instead of a balanced contrast such as "an inconvenience, not a loss".
-- Keep bold for words that need it. A bold lead phrase on every bullet makes a list harder to scan. A list that someone answers item by item gets bold IDs (**Q1**, **Q2**), because an ID still points at the right item when new output scrolls past.
+- Keep bold for words that need it. A bold lead phrase on every bullet makes a list harder to scan.
 - Be concise. Divide a long document into sections or pages.
-- Start a reply, an issue, a pull request or a report with the answer or the action, or with what the work is, for a reader who has no context. Give the reasoning after it.
+- Start a reply with the answer or the action, and give the reasoning after it.
 
 Before and after, from a design document:
 
@@ -70,24 +70,23 @@ If a file serves both, put each in its own section, with the user section first.
 
 A script header serves both. The part a script prints as help text follows the user rule, and the rest follows the developer rule (see `script_header_convention.md`).
 
-Review records, progress entries, plans and decision records are developer documentation whose purpose is to record what happened, so they cite issues, pull requests, dates and people.
-
 ## Code and comments
 
-- A comment explains why the code does what it does, and the parts a newcomer would find hard. The aim is clearer code with useful comments, not more comments.
+- A comment explains why the code does what it does, and the parts a newcomer would find hard. The aim is not more comments overall.
 - A variable name describes what the variable holds, or a comment defines it.
 - Cite a paper or an algorithm where it is implemented and in the documentation, with equation numbers where possible. Open the source before citing it (see "Verify Before Claiming" in `AGENTS.md`). Say when a cited source is a preprint.
-- When general code was first built around one case, the documentation presents that case as an example of what the code does.
+- When general code was first built around one case, the documentation presents that case as an example, not as the purpose.
 - A bug fixed in another project's library is not documented as part of this project. A workaround that remains in this project's code gets a short comment saying why it is there, so that nobody removes it by mistake.
 - A routine configuration change gets no comment, or one line. The reason goes in the commit message.
 
 ## Issues, pull requests and reports
 
-- Every issue or pull request number comes with a few words saying what it is, each time it is mentioned.
+- An issue, a pull request or a report starts with what the work is, for a reader who has no context.
+- Each issue or pull request number comes with a few words saying what it is.
 - Pull request titles and summaries say what kind of change it is: new code, reuse of something existing, or configuration only.
 - A problem report gives the symptom, the cause and the evidence. Proposed fixes go in a separate part.
 - Describe how another project works without judging it. Report bugs plainly, with evidence.
-- In slides, figures and documents, an image's aspect ratio is never changed. Crop it, then place it at its true aspect.
+- An image's aspect ratio is never changed.
 ````
 
 ## Files to Change
@@ -100,7 +99,7 @@ Review records, progress entries, plans and decision records are developer docum
 | `.agent/knowledge/principles_review_guide.md` | One Consequences Map row |
 | `.agent/knowledge/README.md` | One index line |
 | `.agent/knowledge/host_standing_rules.md` | Source cell of the number-label row |
-| `.claude/skills/{plan-task,address-findings,document-project,design-discussion,review-plan,review-issue,review-code,triage-reviews,unh-brand-guidelines}/SKILL.md` | One line each (above) |
+| `.claude/skills/{plan-task,address-findings,document-project,design-discussion,review-code,unh-brand-guidelines}/SKILL.md` | One line each (above) |
 
 ## Prior Art
 
@@ -108,7 +107,7 @@ The owner's decision comment and Val Schmidt's proposed guidelines are the sourc
 
 ## Serves
 
-Goal "Trust, control and information" (and "Easy to use") under `README.md#workspace-goals`; no `docs/design.md` section is about writing, so the nearest is `docs/design.md#the-design`.
+Goal "Quality of the work" under `README.md#workspace-goals` ("Documentation, code and designs are concise and distilled, so a newcomer can grasp them without much effort"); `docs/design.md#instruction-layers`, which covers `AGENTS.md` pointers and knowledge files.
 
 ## Design Picture
 
@@ -120,9 +119,8 @@ No change to the design picture. The guide is reference material read by skills 
 |---|---|
 | Only what's needed | The guide is about 60 lines and fits a two-minute read; pointers go only where they change what an agent writes or reviews |
 | Put each thing at the level it applies to | Workspace-wide default; user preferences stay in his files; a project's style wins in that project |
-| Enforce what matters, as simply as possible | Advice with no hook; reviewers apply it through the consequences map |
-| A safeguard has to earn its cost | No test for wording and no test that pointers exist |
-| A change includes its consequences | Index line, consequences row, number-label row and design-discussion sentence updated in the same pull request |
+| Enforce what matters, as simply as possible | Advice with no hook; reviewers apply it through the consequences map. No test for wording and no test that pointers exist (README goal "Quality of the work": a safeguard has to earn its cost) |
+| A change includes its consequences | Index line, consequences row, number-label row and design-discussion pointer updated in the same pull request |
 
 ## ADR Compliance
 
@@ -150,4 +148,4 @@ Suites to run (from grepping the tests for the text edited): `test_agents_md_bud
 
 ## Estimated Scope
 
-Single PR; 14 files, mostly one line each.
+Single PR; 12 files (6 plus 6 skills), mostly one line each.
