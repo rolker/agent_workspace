@@ -130,3 +130,19 @@ The scope is right and the owner's decisions are followed, but the plan rests on
 - [ ] Align the Overview, opening line, description and logo bullet (finding 6)
 - [ ] Replace the two checks in step 7 (finding 7)
 - [ ] Reword the fork note's last paragraph for the choice made (finding 8)
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 09:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: plan
+**Decision**: revise
+
+The owner was asked finding 1 of the Plan Review (ship the skill to project sessions, or keep it in the workspace). His answer: "Q2 A, but consider how to make its use in projects more explicit. Maybe onboarding ask if a brand guideline should be used, and if so, where it is, or help make one. In the case of UNH projects, we would point to this one in the workspace."
+
+A is: ship it (`session_scope: both`, `make generate-user-tier-skills`, commit `plugin.json`).
+
+Host decisions, open to his veto:
+- The onboarding question and a per-project brand setting are a separate piece of work, proposed to him as its own issue, not part of this pull request. They change the onboarding skill and the project settings. Undoing this: widen this plan.
+- Findings 2 to 8 are accepted as the review words them, with the A text for finding 8. Undoing this: wording edits.
