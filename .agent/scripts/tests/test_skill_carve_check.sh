@@ -19,6 +19,11 @@
 # Run: bash .agent/scripts/tests/test_skill_carve_check.sh
 
 set -uo pipefail
+# Run from a git hook, an inherited GIT_DIR, GIT_INDEX_FILE or GIT_WORK_TREE
+# would send the fixture repositories' `git -C` calls to the real checkout;
+# the same list run_script_tests.sh unsets.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR \
+      GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_PREFIX
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CHECK="$SCRIPT_DIR/../skill_carve_check.sh"
