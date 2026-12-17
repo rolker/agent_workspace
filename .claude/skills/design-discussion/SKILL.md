@@ -90,11 +90,11 @@ session.
   number is how a resumed discussion's record is found (Step 1). If it has none, offer to
   open one before the first tracked write (Issue-First Policy); open it only on a yes.
   Every session writes its drafts and its record on that issue's branch and resumes from
-  there; the issue holds a pointer to the record (Step 7, "The record"). The branch is
-  checked out in a worktree made by the root's own route for issues. At a root that is
-  not a repository of its own, the issue is the anchor repository's and so is the
-  worktree, and the offer waits until every check under the anchor repository (below)
-  has passed.
+  there; for a record kept in files, a pointer comment on the issue is offered (Step 7,
+  "The record"). The branch is checked out in a worktree made by the root's own route
+  for issues. At a root that is not a repository of its own, the issue is the anchor
+  repository's and so is the worktree, and the offer waits until every check under the
+  anchor repository (below) has passed.
 - **No anchor issue, no record.** If the user declines the anchor issue, say plainly
   that nothing from this session can be saved for later sessions: the drafts and the
   record files go on its branch, and the pointer on the issue (Step 7). The
@@ -319,30 +319,31 @@ session.
 - **On resuming** (the user comes back to a discussion, or its branch `feature/issue-<N>`
   exists), read the record from git, with no `gh` call while it is found, then the
   level's design, the roadmap's Direction lines, the draft PR and open issues that cite
-  them. The merge target is the branch the drafts' pull request targets: the
-  repository's default branch, or for an anchor in a package repository the base Step 0
-  gives. With no record folder yet (Step 7, "No document"), go to `none` below. Else run
+  them. With no record folder yet (Step 7, "No document"), go to `none` below. Else run
   `"$WS_ROOT/.agent/scripts/design_record.sh" --issue <N> --dir <record folder> --doc
-  <design> --doc <roadmap>` (its header lists the options and answers) and act on each:
+  <design> --doc <roadmap>` (paths absolute or from the repository's top; its header
+  lists the options and answers) and act on each:
   - Exit 1 or 2: show its message and stop; for a missing base, pass `--base`.
   - `fetch=failed`: say origin could not be checked. `shallow=yes`: say an ended
     discussion may read as `none` in this clone.
   - `worktree=`: every write goes there (`none`: the worktree route makes it first).
-    `local=behind`: first run `git merge --ff-only origin/feature/issue-<N>` there; when
-    it refuses, say so and ask. `uncommitted=`: say each; an uncommitted state file is
-    the newest state, never written over.
+    `local=behind`: first run `git merge --ff-only origin/feature/issue-<N>` in that
+    worktree; when it refuses, say so and ask. `uncommitted=`: say each; an uncommitted
+    state file is the newest state, read first and never written over.
   - `in-flight`: read the state file and `reasons.md` at `ref=`, and the `## Design
     draft:` comments the state file lists. A `behind=` line is a commit after the state
-    file: say the state may be behind, which is expected after a session that was cut
-    off, and offer to write a current one.
-  - `diverged` (exit 3): say the two copies differ, name both, ask which to read.
+    file: say the state may be behind (expected after a session cut off), offer a new one.
+  - `diverged` (exit 3): say the two copies differ, name both, ask which to read; read
+    it, and reconcile the two before any write.
   - `ended`: tell the user the discussion on that issue ended, and read `reasons.md` at
     that ref. Start a new state file only on a yes. `moved`: run again with `--dir` the
-    `moved_to=` folder.
-  - `none`: when the issue's latest `## Design record:` comment (the pointer, Step 7)
-    names another folder, or a branch the record merged into, run again with that
-    `--dir` or `--base`. Else read the `## Design draft:` comments, then look for a
-    discussion kept the old way (Step 7).
+    `moved_to=` folder, asking which when there are several.
+  - `none`: an uncommitted state file is the state. Else, with `reasons_exists=yes` or
+    `ref=` the branch, read `reasons.md` and the drafts at `ref=`, say no state file was
+    written, and offer one. Else, when the issue's latest `## Design record:` comment
+    (the pointer, Step 7) names another folder, or a branch the record merged into, run
+    again with that `--dir` or `--base`. Else read the `## Design draft:` comments, then
+    look for a discussion kept the old way (Step 7).
 
   For an anchor in a package repository, pass `-C <checkout>` and `--base` the merge
   target: what `dispatch_phase.sh base` prints (Step 7), else the pin's branch
@@ -689,7 +690,6 @@ yes (#370, 2026-11-23).*
   entry linking the old reason comments (the one exception to one entry per decision).
   On a no, it records as it did to its end: each reason and the state as signed comments
   on the anchor issue, each on its own yes, never half in comments and half in files.
-  Committing a draft with its `reasons.md` entry applies to file records only.
   *(untested)*
 - **Second pass.** On a prune or shelve landing, offer a second pass by a fresh session
   (or a different model) that reads only the tracked record (the documents and the
