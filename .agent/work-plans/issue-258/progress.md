@@ -644,3 +644,23 @@ Weight on the fix `29248a162..HEAD -- test_skill_paths.sh` (work commit `e83aef2
 - [ ] (suggestion) The repeated case greps only the shared suffix `... is on 2 lines`; a writes.md count error satisfies it too; add `references/record.md` to the pattern — `.agent/scripts/tests/test_skill_paths.sh:1193`
 - [ ] (suggestion) The filler case does not assert the not-found and one-line messages are absent, as the removed case does for move-text — `.agent/scripts/tests/test_skill_paths.sh:1175`
 - [ ] (suggestion) The comment says the filler is DD_CUT_BYTES bytes; with its newline it is one more ("at least DD_CUT_BYTES") — `.agent/scripts/tests/test_skill_paths.sh:1168`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-17 13:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #772 at `a78acc351`
+**Sources**: 2 (Local Review @ `3fb433754` (covers `a78acc351` via bookkeeping), the pull request description; the Integrated Review @ `cca3092ea` and the Implementation @ `3fb433754` read for their closed boxes)
+**Cross-source confirmations**: 0
+**CI**: none
+
+GitHub side at the head: 0 reviews, 0 conversation comments, 0 check-runs. The previous Integrated Review's three boxes are closed at the head: the filler is `printf '%0*d\n' "$DD_CUT_BYTES" 0` (`test_skill_paths.sh:1171`); the not-found case has its own message naming the phrase and `dd_pointer_end` (line 1150), and its fail case checks the move-text message is absent; the awk counts matching lines and more than one fails with the one-line message (lines 1139-1141, 1152). Run here: `test_skill_paths.sh` 416 passed, 0 failed; `test_skill_size.sh` 11 passed, 0 failed; `test_skill_carve_check.sh` 24 passed, 0 failed; entry 318 lines, 22,523 bytes; pointers end at 17,146 and 17,432, each phrase on one line; references 8 files, 45,377 bytes. The pull request description matches the head (sizes, offsets, test counts, the round-two sentence on the pin's three fixes); `a78acc351` changes only `progress.md` after `e83aef204`.
+
+### Findings
+- [ ] (suggestion, Local Review @ `3fb433754`, confirmed here) The comment says "The filler is DD_CUT_BYTES bytes"; `printf '%0*d\n' 17500 0 | wc -c` is 17,501. A false byte count in a test whose point is byte offsets misleads its reader, though the conclusion it supports holds either way. Fix: "The filler is DD_CUT_BYTES zeros and a newline" — `.agent/scripts/tests/test_skill_paths.sh:1168`
+
+### False positives
+- (Local Review @ `3fb433754`) The repeated case's grep (`in this skill's folder" is on 2 lines`) does not name `references/record.md`, so a writes.md count error would satisfy it — the fixture copies only the record.md pointer line, so the writes.md phrase can be on 2 lines in it only if it is already on 2 lines in the entry file or the record.md line carries it too; either makes the entry-file check above it fail with the same message. Both counts come from one function in one loop, so no fault in counting can make the writes.md count 2 while the record.md count is not.
+- (Local Review @ `3fb433754`) The filler case does not assert the not-found and one-line messages are absent — the filler is one line of zeros ahead of an unchanged copy, so either message can appear in it only when the entry file itself lacks a pointer or carries it twice, and then the entry-file check fails. The removed case needs its absence check because it tests which remedy a missing pointer gets; the filler case tests only that a pointer past the cut fails with the move-text message, and it checks both.
