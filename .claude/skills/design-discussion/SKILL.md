@@ -324,8 +324,8 @@ session.
   <design> --doc <roadmap>` (paths absolute or from the repository's top; its header
   lists the options and answers) and act on each:
   - Exit 1 or 2: show its message and stop; for a missing base, pass `--base`.
-  - `fetch=failed`: say origin could not be checked. `shallow=yes`: say the `behind=`
-    list may be short in this clone.
+  - `fetch=failed`: say origin could not be checked. `shallow=yes`: say `behind=` and
+    `branch_commits=` may be short in this clone.
   - `worktree=`: every write goes there (`none`: the worktree route makes it first).
     `local=behind`: first run `git merge --ff-only origin/feature/issue-<N>` in that
     worktree; when it refuses, say so and ask. `uncommitted=`: say each; an uncommitted
@@ -338,11 +338,11 @@ session.
   - `none`: an uncommitted state file is the state. Else look for the record, in order:
     the pointer (the issue's latest `## Design record:` comment, Step 7) naming another
     folder or a branch it merged into (run again with that `--dir` or `--base`), the old
-    way (Step 7), `## Design draft:` comments. With none, `reasons.md` entries for issue
-    <N> at `ref=`, or `branch_commits=` above 0 (name the branch and its count of commits
-    to the level's documents or record), say the discussion ended or was cut off before
-    a state file: read the entries, say which when they or the user make it plain, else
-    ask. Start a state file only on a yes; on a no, go on without one. Else it is new.
+    way (Step 7), `## Design draft:` comments. With none of those but `reasons.md` entries
+    for issue <N> at `ref=` or `branch_commits=` above 0 (name the branch and that count),
+    say no state file was found: ended, cut off, folder moved (ask where), or other work
+    on the issue. Read the entries; say which when they or the user make it plain, else
+    ask. Then offer a state file, started only on a yes. With neither, it is new.
 
   For an anchor in a package repository, pass `-C <checkout>` and `--base` the merge
   target: what `dispatch_phase.sh base` prints (Step 7), else the pin's branch
