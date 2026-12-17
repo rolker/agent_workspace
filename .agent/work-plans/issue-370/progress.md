@@ -1554,3 +1554,39 @@ Reviewers: lead (whole skill read, owner's quotes checked against the 2026-11-23
 - [x] (suggestion) `docs/design.md` Decisions row: "history, never rewritten" and "revised in place" sit in one cell; say "never rewritten" is the ADRs' and `progress.md`'s, and that the state file is offered for removal, not removed. Not a contradiction with the glossary's "reference versus record" (it names only the ADRs and the progress timeline as records), so the glossary need not change; one clause there saying `reasons.md` is revised in place is optional. The row's "#370" carries no plain label — `docs/design.md:106`
 - [x] (suggestion) Size: say once that push state comes from git (`:327-328` and `:652-653`), and once that resume needs no pointer (`:334` and `:668-669`, both pinned; drop one pin with it); with the `state-<owner>-<repo>` cut that is about 4 lines — `.claude/skills/design-discussion/SKILL.md`
 - [x] (suggestion) The new pins fix the local-first lookup word for word; update them with the resume fix, and pin the fetch-first order and the ended-with-pointer rule (Codex) — `.agent/scripts/tests/test_skill_paths.sh:930-972`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 08:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-370 at `3ed057273`
+**Addressed**: Local Review (Pre-Push) at `611445300` (2026-12-17 08:41 -05:00)
+**Commits**: `8dbc9f00d` `df360584b` `a2e158a26` `170c025fc` `ec907558d` (boxes: `3ed057273`)
+
+### Actions
+- [x] (must-fix 1) Resume fetches first (`git fetch origin`; with no network, the local copies, saying origin could not be checked), reads the branch from whichever of the local and origin copies is ahead (`git rev-list --left-right --count`), asks when they diverged, and reads the merge target as origin's copy; no `gh` call while the files are found — `.claude/skills/design-discussion/SKILL.md:319-330` (`df360584b`)
+- [x] (must-fix 2) Behind-check only for a state file read from the branch: `s="$(git -C <top> log -1 --format=%H <ref> -- <state file>)"`, then `git -C <top> log --oneline --no-merges "${s:?the state file is not committed}..<ref>" "^<merge target>" -- <documents> <record folder> ':!<state file>'`, paths from the repository's top; still marked *untested* — `SKILL.md:331-337` (`df360584b`)
+- [x] (must-fix 3) A pointer, or a `reasons.md` entry on the merge target carrying issue N, with no state file means the discussion ended: `reasons.md` and the design read from the merge target (the pointer's branch while it exists), the user told, a new state file only on a yes; a pointer to a deleted branch is no error — `SKILL.md:338-343` (`df360584b`)
+- [x] (must-fix 4) `state-<owner>-<repo>-<N>.md` dropped; no pin quoted it, a negative pin added — `SKILL.md` "The record", `test_skill_paths.sh` (`8dbc9f00d`)
+- [x] (must-fix 5) Step 0 Documents and Create step 2 now keep such items as "No document" says; "No document" keeps them in a signed comment until a design file or roadmap exists, and the state file takes them in when first written; no folder is created early — `SKILL.md:303-304`, `:769-772`, `:686-693` (`a2e158a26`)
+- [x] (suggestion) `reasons.md` entries carry the anchor issue's number, are added at the end, and a merge conflict keeps both — "The record" (`170c025fc`)
+- [x] (suggestion) "No document" comments open with `## Design draft: <document or level>`; the state file lists their links; Step 1 does not take them for old-way reasons and reads them when no state file exists — (`a2e158a26`, `df360584b`)
+- [x] (suggestion) Package anchor on a new machine: read with `git -C <checkout>`; merge target is origin's copy of the state file's base, else the pin's branch (`repo_pin`) — `SKILL.md:355-358` (`df360584b`)
+- [x] (suggestion) "beside the design's path under `<drafts>`" — "The record" (`170c025fc`)
+- [x] (suggestion) State file found from the issue number alone: `git ls-tree -r --name-only <ref> | grep -E '(^|/)design_record/state-<N>\.md$'` (anchored with `(^|/)` so a folder ending in `design_record` does not match; checked in the scratch repository) (`df360584b`)
+- [x] (suggestion) A new discussion reads the level's `design_record/reasons.md` (Earlier preparation) (`170c025fc`)
+- [x] (suggestion) Old-way move names its one index entry as the exception to one entry per decision and offers the pointer at the move when the branch is already pushed (`df360584b`); the needs register's log before the draft is named as the one exception to "committed together" (`170c025fc`)
+- [x] (suggestion) `docs/design.md` Decisions row: "never rewritten" names the ADRs and `progress.md`; `reasons.md` revised in place; the state file's removal offered; #370 labelled (the design-discussion skill's issue, open). The optional glossary clause not taken: the review says the glossary need not change, and the row now says it (`ec907558d`)
+- [x] (suggestion) Size: push state is said once (Step 7's state file; Step 1's `git status -sb` sentence gone), "needs no pointer" once (Step 1's sentence and its pin dropped, Step 7's kept), the `state-<owner>-<repo>` form cut (`8dbc9f00d`, `df360584b`)
+- [x] (suggestion) Pins: the step 1 local-first pins replaced by pins for fetch-first, the ahead copy, divergence, the `ls-tree` lookup, the merge target, the behind-check and the ended-discussion rule; the "No document" pin follows its new text (`df360584b`, `a2e158a26`)
+
+### Behind-check tested (direction 2)
+A scratch repository under the session scratchpad (plain `git init`, a `origin-main` branch standing in for origin's merge target, removed with `rm -r` afterwards). New command results: state file newest: no output, exit 0; main (touching `docs/design.md` and another discussion's file) merged into the branch: no output (the old command listed the merge and main's commit); a draft commit and a code-only commit after the state: only the draft commit listed; the same run from `sub/`: same one commit (the old command printed nothing there); run from a non-git parent folder with `-C`, as at a package anchor: same one commit; an untracked state file: `s: the state file is not committed on feature/issue-6`, exit 1, not a silent pass; state rewritten last: no output. The `ls-tree` lookup found `docs/design_record/state-5.md` and nothing on a branch with only an untracked one. A state file read from the merge target is not checked (the text says so).
+
+### Size
+`SKILL.md`: 872 lines before, 890 after.
+
+### Suites
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 366 passed, 0 failed`
+- `bash .agent/scripts/check_design_anchors.sh`: exit 0, no output
