@@ -262,7 +262,7 @@ yes (#370, 2026-11-23).*
 
 ### 0. Level, use, anchor and documents
 
-- For a level of a project or a part of one, before the anchor issue is asked about or offered, read `references/anchor-checks.md` in this skill's folder (beside this `SKILL.md`); it holds the checks for a project that uses no issues and for the anchor repository at a root that is not the top of a git repository.
+- For a level of a project or a part of one, before the anchor issue is asked about or offered and before the drafts' worktree is made, read `references/anchor-checks.md` in this skill's folder (beside this `SKILL.md`); it holds the checks for a project that uses no issues and for the anchor repository at a root that is not the top of a git repository.
 - To find the level's documents, read `references/documents.md` in this skill's folder (beside this `SKILL.md`); it holds the lookup of a project's goals, design and roadmap, and where the workspace's and a part's documents are.
 - **Level.** Ask which level the discussion is about: the workspace, a project, or a part
   of either (ADR-0022). For a part, read its parent's goals first. *Why: the same failures
@@ -305,9 +305,9 @@ yes (#370, 2026-11-23).*
   conversation may still run, but stop before any tracked write (no worktree, commit,
   comment or file), as for a project that uses no issues (`references/anchor-checks.md`). Offer the anchor issue
   again before the session ends.
-- On entering Carve, read `references/carve.md` in this skill's folder (beside this `SKILL.md`); it holds the part's place and files, the parent's edits and the landing check.
-- On entering Create, read `references/create.md` in this skill's folder (beside this `SKILL.md`), and `references/carve.md` for its landing check; it holds the inventory, the branch, the recorded place, the review of drafts, the landing check, and the limits at a root that is not a git repository.
-- When a design has outgrown one reading (Step 5), read `references/needs-register.md` in this skill's folder (beside this `SKILL.md`); it holds the register of needs, their origin and level, the walk through each group, and the log and the rewrite.
+- On entering Carve, and at each of its steps through the landing check, read `references/carve.md` in this skill's folder (beside this `SKILL.md`); it holds the part's place and files, the parent's edits and the landing check.
+- On entering Create, at each of its steps through the landing check, when a Create is resumed, and when Create is abandoned, read `references/create.md` in this skill's folder (beside this `SKILL.md`), and `references/carve.md` for its landing check; it holds the inventory, the branch, the recorded place, the review of drafts, the landing check, what is undone when Create is abandoned, and the limits at a root that is not a git repository.
+- When a design has outgrown one reading (Step 5), and at each of its steps through the rewrite, read `references/needs-register.md` in this skill's folder (beside this `SKILL.md`); it holds the register of needs, their origin and level, the walk through each group, and the log and the rewrite.
 
 ## What this is not
 
