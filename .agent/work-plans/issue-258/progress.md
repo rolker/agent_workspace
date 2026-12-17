@@ -978,3 +978,26 @@ Run here: test_skill_paths 419 passed, 0 failed; test_skill_size 12 passed, 0 fa
 - [x] (suggestion) On a resumed Create, the documents lookup's exit 1 for a recorded but undrafted setting says "ask where they are". It does not cite create.md step 3, which says to go on from the branch's drafts — `.claude/skills/design-discussion/references/documents.md:97` (deferred: the old file had no citation of create.md step 3 at this place; adding one is new text, which a text move does not do; the Create pointer now fires at each of Create's steps and on resume, which is the route; noted for the skill's trial review (issue 370))
 - [x] (suggestion) writes.md says a draft and its reasons.md entry are committed together. It does not cite the needs register's one exception (the entry comes first), which is reached only through the needs-register trigger — `.claude/skills/design-discussion/references/writes.md:77` (deferred: the old file had no citation of the needs register's entry-before-draft exception here; adding one is new text, which a text move does not do; the needs-register pointer fires at each of its steps, which is the route; noted for the skill's trial review (issue 370))
 - [x] (suggestion) The description says "the triage of that review found a fifth". That review raised it as a suggestion (its finding 5), and the triage raised it to a must-fix. Saying so would be exact — PR #772 body (deferred: handled by the host, who corrects PR #772's description; the PR was not edited in this pass)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 13:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #772 at `7ea6c1866`
+**Addressed**: Local Review at `30d27ceb5` (2026-12-17 13:56 -05:00)
+**Commits**: 7ea6c1866
+
+### Actions
+- [x] (must-fix) The Create pointer's topic list now reads "the draft and the settings of an abandoned Create" in place of "what is undone when Create is abandoned"; the same change in the pointer's row of `additions.txt` (row 15); nothing else in the line changed. The wording is the host's own, given in the handoff. Entry file 22,949 bytes (budget 23,000); the pinned pointer ends are still 16,978 and 17,497 — `.claude/skills/design-discussion/SKILL.md:309`
+- [x] (suggestion) reasons.md merge conflict reached through "the branch merges" — `.claude/skills/design-discussion/references/record.md:18` (deferred: the merge is the moment the rule applies, and the record pointer names that moment)
+- [x] (suggestion) resumed Create, lookup exit 1 does not cite create.md step 3 — `.claude/skills/design-discussion/references/documents.md:97` (deferred: the old file had no such citation; adding one is new text, which a text move does not do; the Create pointer fires at each of its steps, which is the route; noted for the skill's trial review, issue 370)
+- [x] (suggestion) writes.md does not cite the needs register's entry-before-draft exception — `.claude/skills/design-discussion/references/writes.md:77` (deferred: the old file had no such citation; adding one is new text; the needs-register pointer fires at each of its steps, which is the route; noted for issue 370)
+- [x] (suggestion) description's "found" for the fifth fault — PR #772 body (deferred: handled by the host, who corrects the description; the PR was not edited in this pass)
+
+### Checks
+- `bash .agent/scripts/tests/test_skill_paths.sh`: test_skill_paths: 419 passed, 0 failed (pin line: "the writes.md and record.md pointers end by byte 17500 (16978, 17497)")
+- `bash .agent/scripts/tests/test_skill_size.sh`: test_skill_size: 12 passed, 0 failed
+- `bash .agent/scripts/tests/test_skill_carve_check.sh`: test_skill_carve_check: 24 passed, 0 failed
+- `skill_carve_check.sh --old origin/main --skill design-discussion --rewrites rewrites.tsv --additions additions.txt`: skill_carve_check: every line accounted for (50 rewrites, 24 additions, 8 pointers)
+- Not run: the fresh-agent checks (the host decides); no push.
