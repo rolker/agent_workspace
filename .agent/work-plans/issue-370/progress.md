@@ -1908,3 +1908,13 @@ Round 5's must-fix 1 (the `none` order) is fixed. Walked through the rule: issue
 - [ ] (suggestion) Hardening from no case the flow produces: newline in committed filenames, a tag named like the branch, `fetch.pruneTags`, non-English git warnings in `has_ref`, SSH prompts on fetch, non-blob state entries, refs read by name after capture (Codex, Gemini) — `.agent/scripts/design_record.sh:197,222,302,343-352,389`
 - [ ] (suggestion) A worktree left on an older commit when both copies are merged: declined in rounds 4 and 5 (the worktree route removes it at merge); agree (Codex) — `.claude/skills/design-discussion/SKILL.md:329-332`
 - [ ] (suggestion) Step 1 passes `--doc <design> --doc <roadmap>` though a level may lack one; say to pass only existing documents (Gemini) — `.claude/skills/design-discussion/SKILL.md:323-324`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 10:30 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: rounds
+**Decision**: publish
+
+Round 6 (`5683f6581`) left 1 must-fix (`ended_by=` still names an unrelated merge when a forked branch merges the base into itself after the ending; after a move then an ending the old folder reads `ended` instead of `moved`; `design_record.sh:366-382`) and 7 suggestions. The owner had chosen, at the round 5 checkpoint, to be asked again if round 6 was not clean. Asked in a dialog "Publish now and fix F1 on the pull request, fix and run a seventh full round first, or stop?", he chose "Publish, fix on the PR (Recommended)": the pull request opens with the must-fix listed as open; triage picks it up, then the fix, a review of the fix and the cold read, then the merge question. Nothing merges with it open.
