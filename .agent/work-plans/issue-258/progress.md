@@ -201,3 +201,76 @@ The Plan Review (`5b23ce7c5`) of the plan at `a43142d04`: needs-work, eleven mus
 **Plan**: `.agent/work-plans/issue-258/plan.md` at `ef39a0209`
 
 Revision of the plan after the Plan Review (`5b23ce7c5`): all eleven must-change points are in the plan's steps, lists and numbers. The entry file puts Step 1, Steps 2 to 6 and Step 7's opening with its Wording bullet ahead of Step 0, so every rule needed mid-discussion ends by byte 16,967 of about 21,100; an order-of-work list opens the Steps. The carve check compares line counts with a committed rewrite list; the size test covers carved skills only, with `# scans:` selection; pins and generic guards read the reference files; `docs/design.md#instruction-layers` gets the budget.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-17 11:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #258 — Carve large skill bodies into thin SKILL.md + references/, with a size ratchet test
+**Plan**: `.agent/work-plans/issue-258/plan.md` at `ef39a0209`
+**Branch**: `feature/issue-258`
+
+Second review. The eleven must-change points of the first review (`5b23ce7c5`) are met, except part of point 8 (the budget file's selection). The revision brings in four new must-change points, all in the cross-reference and pin lists and the hook selection. Each one is an exact correction that leaves the plan's shape as it is, so the plan can pass with the list below in place of a second revision.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR, `Part of #258`, design-discussion plus the size test and the carve check. |
+| Issue alignment | Good | Serves: "The long view" and "Quality of the work" (`README.md#workspace-goals`); `docs/design.md#instruction-layers` (exists, line 1285; "gives the first a budget" at 1291, as the plan quotes). |
+| File targeting | Good | All files named; `script_reference.md` is generated (suggestion 2). |
+| Consequences | Needs work | Pins that hold re-pointed text are not listed (finding 3). |
+| Principle alignment | Needs work | "Enforce what matters": the budget file's selection and the pointer check do not work as specified (findings 1, 4). |
+| ADR compliance | Good | 0013, 0017, 0018/0020 addressed; 0022 not triggered. |
+| ROS conventions | N/A | Workspace plan. |
+
+### The eleven points of the first review
+
+1 met (cut claim stated as it is; "What this is not" last; `writes.md` pointer per write; Wording in the entry; 8d asks each one). 2 met (order-of-work list, on the additions list, with a question in 8c). 3 met for the entry's own lines (74, 78, 80, 85/94, 87, 97 with its pin, 102, 433, 516). 4 met (counts). 5 met (rewrite list, no re-wrapping). 6 met (carved only, no environment override). 7 met (only listed skills are read). 8 partly met: right for `SKILL.md` and `references/`, wrong for the budget file (finding 1). 9 met. 10 met for removed-text reads and split `has` calls, but pins holding re-pointed text are missing (finding 3). 11 met.
+
+### Measured
+
+- Old file: 886 lines, 63,225 bytes. Headings at 3,436 (Step 0), 22,764 (Step 1), 28,265 (Step 2), 37,125 (Step 7), 50,053 (Carve). All match.
+- Block and reference sizes match: 3,426 / 3,282 / 11,706 / 4,350 / 3,169 (319-358) / 2,308 / 8,860 / 844 / 282 / 1,778 + 3,978 / 6,046 / 3,662 / 5,884 / 3,223 / 403.
+- The mock's offsets assume an order-of-work block of 360 bytes (3,665 to 4,025). The six items as the plan words them are 617 bytes before any heading. A mock rebuilt from the old ranges, with the plan's list and re-read sentence and short pointers of about 110 bytes each, puts the end of the `record.md` pointer at 17,139, the end of Level at 17,504 and the start of "No anchor issue, no record" at 19,958, with the entry at 21,127 in all. With pointers as long as the plan's draft, add about 120 bytes. So the `record.md` pointer stays inside 17,500, but only by about 250 bytes. Level is no longer inside 17,500, and the no-anchor-issue bullet crosses 20,000 (suggestion 1).
+- Repeated trimmed lines: `---` ×3, `` ``` `` ×9, `` ```bash `` ×6, the `WS_ROOT=` line ×3, `2026-12-16).*` ×3, `(#370, 2026-12-16).*` ×2. Every line the plan re-points is unique, so its rewrite pairs are unambiguous.
+- Six bash blocks, in the entry (usage), `anchor-checks.md` (2), `documents.md`, `carve.md` and `create.md`, as item 6 says.
+- Hook: `suites_for_files.sh -- .agent/scripts/tests/skill_size_budget.txt` prints `ALL` ("is under .agent/scripts/tests/ but is not a test_*.sh suite or a declared '# covers:' file"). A `references/x.md` selects `test_plugin_manifest.sh` and `test_skill_paths.sh` by `scans`. A `SKILL.md` selects nine suites.
+
+### Findings
+
+Must-change, each worded as a correction:
+
+1. **[Size test: budget-file selection]** Item 7 says the budget file "is selected because the suite names it (a path token, the closure rule)". That is wrong. Every file under `.agent/scripts/tests/` that is not a suite and not an exact `# covers:` path is a full-run trigger (`suites_for_files.sh` line 710), so the answer is `ALL`, and the self-check "asserting `test_skill_size.sh` is in each answer" fails on it. Correction: the suite's header carries `# covers: .agent/scripts/tests/skill_size_budget.txt` beside `# scans: .claude/skills/`, as `test_review_viewer.sh` and others do. The self-check asserts that each of the three answers names `test_skill_size.sh` and is not `ALL`.
+2. **[Cross-references in moved text, item 5]** The list has one wrong row and misses five lines. Corrections:
+   - Line 133's "(above)" means the Anchor issue bullet (line 89), which stays in the entry. Move it out of "not re-pointed" and re-point it to ``(Step 0, "Anchor issue", in `SKILL.md`)``.
+   - Add 657 (`as "Where each kind goes" says`, in `record.md`) to the `writes.md` re-pointings.
+   - Add 766 (`(Step 7, in the design itself)`, in `create.md`) to the `writes.md` re-pointings.
+   - Add 676-677 (`another repository (Step` / `0)`, in `record.md`; the target is `anchor-checks.md`, lines 255-256) as two rewrite rows.
+   - Lines 650 ("the one-liner of Step 1"), 671 ("(Step 1, `none`)") and 683 ("Step 1 finds `none`") point at text that moves to `resume.md`. The plan says their targets stay in the entry, which is wrong. Re-point all three to name `references/resume.md`. Keep a bare "(Step N)" (90, 100, 375, 483, 497, 654) as it is, and state that rule: a bare step number resolves through the step's pointer in the entry, and a named place inside a moved block gets the file.
+   - The one-time script searches the text with line breaks flattened, so it also finds a hit split across two lines, as 676-677 is.
+3. **[Pins that hold re-pointed text, item 6]** Item 6 names only the pin on line 97's sentence, but six more `has` calls quote a line the plan re-points. After the carve their text is in no file, so "find for each pin text the one file containing it" finds none. The calls are at test lines 832 (548), 902 (588), 950 (339, 341), 982 (304, 774), 986 (677) and 942 and 967 (671, 683, after finding 2). Correction: apply `rewrites.tsv` to every pin text, flattened as `has()` reads it, before the script looks up each text's file, and list the changed pins in the PR.
+4. **[Pointer rule check, items 3 and 8a]** The check reads the additions list line by line and applies the rule to "a row marked as a pointer". A pointer wrapped over two lines has its topic nouns on an unmarked row, so a summary there passes. Correction: write each pointer on one line, which the no-re-wrap rule already allows for new lines. The check fails a pointer row that does not contain "it holds".
+
+Suggestions:
+
+1. **[Numbers, items 1 and 9]** Replace the mock offsets with ones that use the order-of-work list as worded (see Measured). Drop "then the first bullet of Step 0 (Level, ending at 17,341)" from the claim, and say the no-anchor-issue bullet crosses 20,000. Add one rule to the build: if the `record.md` pointer ends past 17,500, shorten the order-of-work list (an addition), not a rule.
+5. **[Carve check is order-blind]** A count check passes a line moved to another step or another file, so "no rule moved out of its step" and the Wording move are not checked by it. Either add a check that each old range of the section table appears as one contiguous run, in order, in the file the table names (the Wording bullet as its own range), or say in the PR that order is checked by review and by 8c.
+6. **[script_reference.md]** It is generated. Commit 3 gives `skill_carve_check.sh` a `# Summary:` header and runs `generate_script_reference.sh --write`; no line is edited by hand.
+7. **[8c blocking]** "Without naming the right file in two of three runs" reads two ways. Say "in two or more of the three runs". Also say that a key item the control run also misses is reported and does not block.
+8. **[Pointer word list]** Match the banned words as whole words, so "rounds" or "running" does not trip "run".
+9. **[Line 768]** "every Step 0 check that can refuse" covers the own-session stop, the no-issues checks and the anchor-repository checks. Keep "Step 0" and drop 768 from the `anchor-checks.md` list, so the implementer does not have to judge it.
+
+### Summary
+
+The revision meets the first review's points, and the reordered entry reads correctly: Step 7's opening defines "tracked write" before Step 0 uses it, the order-of-work list sets the doing order, and no moved block assumes Step 0 was read except through references the corrections above re-point. What remains is a short list of exact corrections (findings 1-4) that leaves the plan's shape as it is. The host may pass the plan with them instead of a second revision.
+
+### Recommended Actions
+
+- [ ] Add `# covers: .agent/scripts/tests/skill_size_budget.txt` to `test_skill_size.sh`; the self-check rejects `ALL` (finding 1)
+- [ ] Fix the cross-reference list: 133 to the entry's Anchor issue; add 657, 766, 676-677; re-point 650, 671, 683 to `resume.md`; flatten the search (finding 2)
+- [ ] Apply `rewrites.tsv` to pin texts; pins 832, 902, 950, 982, 986, 942, 967 and 895 change in the carve commit (finding 3)
+- [ ] One line per pointer; the check fails a pointer row without "it holds" (finding 4)
+- [ ] Correct the cut offsets and the Level and no-anchor claims (suggestion 1)
