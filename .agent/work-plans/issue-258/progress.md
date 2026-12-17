@@ -438,3 +438,41 @@ Round 1's three must-fix findings are fixed at the code head: the resume pointer
 - [x] (suggestion) A failed `mktemp -d` leaves `R` empty, so `git -C ""` acts on the current checkout and the fixture's commit could take staged changes; stop when it fails — `.agent/scripts/tests/test_skill_carve_check.sh:72`
 - [x] (suggestion) `--old` reaches `git show` with no option terminator, and a Python open or decode error exits 1 where the header says 2 — `.agent/scripts/skill_carve_check.sh:79` (deferred: partly: a Python open or decode error now exits 2 with a message, with three tests; --old without --end-of-options left: the script is run by an agent or a suite with a ref it chose, and nothing produces a ref that starts with a dash)
 - [x] (suggestion) "Codex's 8,000-byte cut ... is not met by any carved skill" can be read either way; say no carved entry file is under it — `.agent/knowledge/agent_cli_compatibility.md:72`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 12:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-258 at `c67064cab`
+**Addressed**: Local Review (Pre-Push) at `d66e2d7fb` (2026-12-17 12:37 -05:00)
+**Commits**: `e1c34d16a`, `3d9a1b048`, `8f44323aa`, `41c6638e9`, `04a93b999`, `c67064cab`
+
+### Actions
+- [x] (must-fix) The anchor-checks pointer says "not the top of a git repository" again, and the resume pointer "the record script and what each of its answers calls for", in SKILL.md and their `additions.txt` rows. Both had been shortened to fit a number on the host's instruction; wording is not bent to fit the budget. Budget set by the plan checkpoint's rule (built size rounded up to the next 500 bytes): 23,000. The budget is not on main yet, so this is the rule applied to the built file, not a raise — `.claude/skills/design-discussion/SKILL.md:74,264`, `.agent/scripts/tests/skill_size_budget.txt` (`e1c34d16a`)
+- [x] (must-fix) The roadmap gives no exact byte count: "an entry file of about 22 KB, from 63 KB, its budget in `.agent/scripts/tests/skill_size_budget.txt`". No other exact size of the entry or reference files is in the branch's changes to `docs/design.md`, `skill_workflows.md`, `agent_cli_compatibility.md` or `AGENT_ONBOARDING.md` (the sizes in roadmap line 644 and design.md 1294 are main's and about other files) — `docs/roadmap.md:607` (`3d9a1b048`)
+- [x] (suggestion) Fresh-agent rerun of set A (three runs) and the two cuts on the entry file at `e1c34d16a`, each a fresh agent given only the prompt file; answers in `runs/second-e1c34d16a-*.md`, comparison appended to `runs/verdicts.md`, the first run's verdicts kept. Every answer meets the key in 3 of 3 runs and at both cuts; no blocking condition met; the skill was not edited for any answer — `runs/verdicts.md` (`c67064cab`)
+- [x] (suggestion) The `$WS_ROOT` source check requires `agent-workspace-root` in the skill's SKILL.md itself — `.agent/scripts/tests/test_skill_paths.sh:147` (`8f44323aa`)
+- [x] (suggestion) A failed `wc -c` read as size 0 — `.agent/scripts/tests/test_skill_size.sh:71` (deferred: the test reads a tracked file it has just found to exist; no step produces a failing wc there)
+- [x] (suggestion) A failed or empty `mktemp -d` stops the suite with exit 2, in all three temporary folders the branch's suites make (carve-check fixture repository, size-test trees, reference-guard fixture); checked with TMPDIR set to a missing folder: each suite exits 2 with its message — `test_skill_carve_check.sh:72`, `test_skill_size.sh:117`, `test_skill_paths.sh:222` (`8f44323aa`)
+- [x] (suggestion) A Python open or decode error exits 2 with a message naming the file, through one helper; three tests (a reference file, the additions list and the old SKILL.md with a non-UTF-8 byte) — `.agent/scripts/skill_carve_check.sh:92` (`41c6638e9`) (partly deferred: `--old` without `--end-of-options` left; the script is run by an agent or a suite with a ref it chose, and nothing produces a ref that starts with a dash)
+- [x] (suggestion) Codex's cut in one reading: every carved skill's entry file is larger than 8,000 bytes, so a Codex session that applies the cut gets only the first 8,000 bytes; not tested — `.agent/knowledge/agent_cli_compatibility.md:71` (`04a93b999`)
+
+### Measured
+
+- Entry `SKILL.md`: 22,523 bytes, 318 lines; budget 23,000.
+- `writes.md` pointer ends at byte 17,146; `record.md` pointer ends at 17,432 (68 bytes inside 17,500). Step 0's heading starts at 17,434.
+- Between 17,500 and 20,000: the anchor-checks pointer (17,475 to 17,789, straddling the 17,500 cut), the documents pointer (to 18,018), Level (from 18,019), the level's own session (from 18,342), Use with Revise, Carve and the start of Create; the 20,000 cut falls inside the Create sub-bullet. Anchor issue starts at 20,128, "What this is not" at 22,120.
+
+### Suites run (result lines)
+
+- `test_skill_paths.sh`: 412 passed, 0 failed
+- `test_skill_size.sh`: 11 passed, 0 failed
+- `test_skill_carve_check.sh`: 24 passed, 0 failed
+- `test_sitrep_checks.sh`: 312 passed, 0 failed
+- `test_project_documents.sh`: 204 passed, 0 failed
+- `check_design_anchors.sh`: exit 0
+- `generate_script_reference.sh --check`: exit 0
+- `skill_carve_check.sh --old origin/main --skill design-discussion` with the two lists: "every line accounted for" (50 rewrites, 24 additions, 8 pointers)
+
+Nothing pushed; no comment posted.
