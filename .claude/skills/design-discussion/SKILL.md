@@ -318,34 +318,49 @@ session.
 ### 1. Prepare quietly
 
 - **On resuming** (the user comes back to a discussion, or its anchor issue's branch
-  `feature/issue-<N>` already exists), read the record from the files, with no `gh` call:
-  the level's `design_record/state-<N>.md`, then its `reasons.md` (Step 7, "The record"),
-  from the first of these that holds the state file: the local branch or its worktree,
-  origin's copy of the branch after `git fetch origin`, the branch the drafts merge into
-  (a branch not checked out is read with `git show <branch>:<path>`). Then the level's
-  design; the roadmap's Direction lines; the branch or draft PR holding the drafts; open
-  issues that cite them. Whether the branch is pushed, or behind origin's copy, comes
-  from git (`git status -sb`), never from the file. If that branch has commits after the
-  state file's last one, `git log --oneline "$(git log -1 --format=%H <branch> --
-  <state file>)"..<branch> -- . ':!<state file>'` lists them and the state is behind: say
-  so, offer to write a current one from the branch and the draft PR, and ask before
-  going on *(untested)*. Only when no branch holds the state file, read the anchor
-  issue's latest comment that opens with `## Design record:` (the pointer) and follow it;
-  the skill needs no pointer when the files are found. With no state file and no pointer,
-  the discussion is new, ended (its state file removed, its reasons kept), or kept the
-  old way, in comments on the anchor issue: its state is the latest signed comment that
-  lists the open questions and where the drafts are, and the other signed comments that
-  are not brainstorm results are its reasons. Old comments are never edited, deleted or
-  copied whole. Offer, on a yes, to move such a discussion to the files: `state-<N>.md`
-  written fresh from that state comment, and a `reasons.md` entry listing the old reason
-  comments by link. On a no, keep it the old way to its end and say so in the hand-back:
-  a session does not mix the two, half in comments and half in files. *(untested)*
-  An anchor in a package repository (Step 0, the anchor repository) has its files and
-  drafts read from that repository's branch, in `<drafts>`, and its comments with
-  `-R github.com/<owner/repo>`. Re-enter
-  its existing package worktree with `/start-task --issue <owner/repo#N> --type project
-  --project <project>`, never with `--layer` or `--package-repos` again: those flags
-  are for creating the worktree only, and `worktree_enter.sh` does not take them.
+  `feature/issue-<N>` already exists), read the record from the files, with no `gh` call
+  while they are found. Fetch first, `git fetch origin`; with no network, read the local
+  copies and say origin could not be checked. Read the branch from whichever of the
+  local branch and `origin/feature/issue-<N>` is ahead (`git rev-list --left-right
+  --count <local>...<origin's>`); when they have diverged, say so and ask which to read.
+  The issue's number alone finds the state file at any level, `git ls-tree -r
+  --name-only <ref> | grep -E '(^|/)design_record/state-<N>\.md$'`; read it and the
+  `reasons.md` beside it (Step 7, "The record") with `git show <ref>:<path>`, and say
+  any uncommitted change to them (`git status`). With none on the branch, or no branch,
+  look the same way in origin's copy of the branch the drafts merge into (the merge
+  target). Then the level's design; the roadmap's Direction lines; the draft PR; open
+  issues that cite them. When the state file came from the branch, the state is behind
+  if commits on the branch after the state file's last one change the level's documents
+  or its record: `s="$(git -C <top> log -1 --format=%H <ref> -- <state file>)"`, then
+  `git -C <top> log --oneline --no-merges "${s:?the state file is not committed}..<ref>"
+  "^<merge target>" -- <documents> <record folder> ':!<state file>'` lists them, every
+  path from the repository's top `<top>`. Say so, offer to write a current one from the
+  branch and the draft PR, and ask before going on *(untested)*.
+  With no state file on either, read the anchor issue's latest comment that opens with
+  `## Design record:` (the pointer). A pointer, or an entry carrying issue N in the merge
+  target's `reasons.md`, means the discussion ended: read `reasons.md` and the design
+  from the merge target (from the pointer's branch while it exists), tell the user the
+  discussion on that issue ended, and start a new state file only on a yes. A pointer to
+  a branch that no longer exists is no error. With neither, the discussion is new, held
+  so far in comments that open with `## Design draft:` (Step 7, "No document"; read
+  them), or kept the old way, in comments on the anchor issue: its state is the latest
+  signed comment that lists the open questions and where the drafts are, and the other
+  signed comments not headed `## Brainstorm:` or `## Design draft:` are its reasons. Old
+  comments are never edited, deleted or copied whole. Offer, on a yes, to move such a
+  discussion to the files: `state-<N>.md` written fresh from that state comment, and one
+  `reasons.md` entry listing the old reason comments by link (an index entry, the one
+  exception to one entry per decision), with the pointer offered at the move when the
+  branch is already pushed. On a no, keep it the old way to its end and say so in the
+  hand-back: a session does not mix the two, half in comments and half in files.
+  *(untested)*
+  An anchor in a package repository (Step 0, the anchor repository) has its files read
+  from that repository, `<top>` being its checkout: `<drafts>`, or `git -C <checkout>`
+  on a new machine before its worktree is re-created. Its merge target is origin's copy
+  of the base the state file names, else of the pin's branch (`repo_pin`, Step 0), and
+  its comments are read with `-R github.com/<owner/repo>`. Re-enter its existing package
+  worktree with `/start-task --issue <owner/repo#N> --type project --project <project>`,
+  never with `--layer` or `--package-repos` again: those flags are for creating the
+  worktree only, and `worktree_enter.sh` does not take them.
   The first output is the one-liner of the overall task, then progress against the
   roadmap's lines (which are true, which is next), then only the context needed for the
   detail being resumed. *Why: a resumed session went straight into the detail, and the
@@ -663,8 +678,9 @@ yes (#370, 2026-11-23).*
     repository, the branch, the folder's path and the draft PR if there is one, then
     "The record is kept in these files; this comment only says where." When that changes
     (a draft PR opens, the branch merges, the folder moves), offer a new pointer, never
-    an edit; the latest wins. It is for a reader without the repository: Step 1 resumes
-    from the files and needs none. *(untested)*
+    an edit; the latest wins. It is for a reader without the repository, and with no
+    state file it marks an ended discussion; Step 1 resumes from the files and needs
+    none. *(untested)*
 - **No document.** If the level has no goals, design or roadmap, or a Revise target is
   missing (say, no Direction section), the conversation still runs: drafts and open
   questions go in the state file (above), not in a new document at a location no reader

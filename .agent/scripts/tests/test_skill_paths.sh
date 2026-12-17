@@ -944,13 +944,20 @@ if [[ -f "$DD" ]]; then
         '"The record is kept in these files; this comment only says where."' \
         'offer a new pointer, never an edit; the latest wins' \
         'Step 1 resumes from the files and needs none'
-    has "$DD" "design-discussion step 1: a resume reads the files first, local branch, origin's copy, the merge target, with no gh call; the pointer only after" \
-        'read the record from the files, with no `gh` call: the level'"'"'s `design_record/state-<N>.md`, then its `reasons.md`' \
-        'the local branch or its worktree, origin'"'"'s copy of the branch after `git fetch origin`, the branch the drafts merge into' \
-        'Only when no branch holds the state file, read the anchor issue'"'"'s latest comment that opens with `## Design record:`' \
-        'the skill needs no pointer when the files are found'
-    has "$DD" "design-discussion step 1: a state file behind the branch is said and offered for rewrite" \
-        '"$(git log -1 --format=%H <branch> -- <state file>)"..<branch> -- . '"':!<state file>'"'` lists them and the state is behind'
+    has "$DD" "design-discussion step 1: a resume fetches first, reads the branch from the copy that is ahead, finds the state file by the number, with no gh call" \
+        'Fetch first, `git fetch origin`; with no network, read the local copies and say origin could not be checked' \
+        'whichever of the local branch and `origin/feature/issue-<N>` is ahead' \
+        'when they have diverged, say so and ask which to read' \
+        "grep -E '(^|/)design_record/state-<N>\\.md\$'" \
+        'look the same way in origin'"'"'s copy of the branch the drafts merge into (the merge target)'
+    has "$DD" "design-discussion step 1: a state file behind the branch is checked from the top, the branch's own commits only, and only for a state file read from the branch" \
+        'When the state file came from the branch, the state is behind' \
+        '`git -C <top> log --oneline --no-merges "${s:?the state file is not committed}..<ref>" "^<merge target>" -- <documents> <record folder> '"':!<state file>'"'` lists them'
+    has "$DD" "design-discussion step 1: a pointer with no state file is an ended discussion, read from the merge target, a new state file only on a yes" \
+        'With no state file on either, read the anchor issue'"'"'s latest comment that opens with `## Design record:`' \
+        'means the discussion ended: read `reasons.md` and the design from the merge target' \
+        'start a new state file only on a yes' \
+        'A pointer to a branch that no longer exists is no error'
     has "$DD" "design-discussion step 1: a discussion kept the old way keeps its comments untouched and is never half in files" \
         'Old comments are never edited, deleted or copied whole' \
         'a session does not mix the two, half in comments and half in files'
