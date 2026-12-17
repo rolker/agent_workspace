@@ -843,3 +843,22 @@ D7 added to `questions-2.md` and its key (old line 698) to `answer-key-2.md`, co
 - `skill_carve_check.sh --old origin/main --skill design-discussion --rewrites rewrites.tsv --additions additions.txt`: skill_carve_check: every line accounted for
 
 Left behind: `/tmp/tmp.LrvNGxL79x`, a decoy repository made by `mktemp -d` for the GIT_DIR check; it holds a `.git` folder, and a recursive delete is denied in this session, so it was not removed.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-17 13:44 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #772 at `36ae415c7`
+**Depth**: Deep (reason: whole diff 50 files +3500/-723, skill and test-enforcement files; weight on the fix `72995bdcf..HEAD`)
+**Must-fix**: 0 | **Suggestions**: 5
+
+The moved line is `SKILL.md:261`, Step 7's last bullet, unchanged, bytes 17,499-17,565, gone from record.md; the carve check accounts for it and the pointers still end at 16978 and 17497. Third audit repeated: every rule of that class is reached by its pointer, by a pointer of a file that cites it, or by the re-read sentence (`SKILL.md:59`). `create.md:32-33` is Create's own procedure (agreed); `documents.md:193` (offer to record a place the user names) is the same kind of case for the lookup. Reverse direction: no entry-file sentence is left without the qualifier it needs at the moment it applies. D7: the key is true to main:698, the verdicts follow from the saved answers, and the key was committed (`c3163c9e6`) before the runs (`eef33bb89`); main has the same Create (line 86) and limit (line 698) texts, so the unclear boundary is a question about the skill, not this change. The figures in the description check out at this head. Cross-model: codex completed (2 must-fix claimed, symlinked and hidden reference files: nothing in the repository makes either, so they count as suggestions; 2 more suggestions kept; the single control run was closed earlier and is not re-opened); gemini failed (headless tool denial, empty response). Claude adversarial: no must-fix found in the fix diff. It raised record.md's file rules at a mid-session decision write as a must-fix; the lead does not uphold it, because writes.md:110 cites record.md at that write and the record pointer fires before the first one; kept as suggestion 5. Run here: test_skill_paths 419/0 (390 on main), test_skill_size 12/0, test_skill_carve_check 24/0, check_design_anchors.sh exit 0, carve check "every line accounted for" (50 rewrites, 24 additions, 8 pointers), shellcheck clean.
+
+### Findings
+- [ ] (suggestion) A folder named references/<x>.md is also reported by the first loop as "SKILL.md names ..., which does not exist" (the -f test), a second and wrong message; nothing tests the unreadable-file half — `.agent/scripts/tests/test_skill_paths.sh:193`
+- [ ] (suggestion) The per-file guards skip hidden files and follow symlinks, but the carve check reads every *.md that os.listdir returns; nothing makes either today — `.agent/scripts/tests/test_skill_paths.sh:195`
+- [ ] (suggestion) os.listdir on an unreadable references/ folder gives a traceback and exit 1, not the documented exit 2 — `.agent/scripts/skill_carve_check.sh:165`
+- [ ] (suggestion) wc -l undercounts a file with no final newline, so a 101-line reference escapes the Contents rule — `.agent/scripts/tests/test_skill_paths.sh:213`
+- [ ] (suggestion) The Create pointer names no Create ending (create.md:32-33, unset the settings), and the record pointer names no mid-session decision write (record.md:15-41); both are reached through their procedure today, and the trigger wording could say so — `.claude/skills/design-discussion/SKILL.md:260`
