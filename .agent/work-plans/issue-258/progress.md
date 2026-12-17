@@ -664,3 +664,23 @@ GitHub side at the head: 0 reviews, 0 conversation comments, 0 check-runs. The p
 ### False positives
 - (Local Review @ `3fb433754`) The repeated case's grep (`in this skill's folder" is on 2 lines`) does not name `references/record.md`, so a writes.md count error would satisfy it — the fixture copies only the record.md pointer line, so the writes.md phrase can be on 2 lines in it only if it is already on 2 lines in the entry file or the record.md line carries it too; either makes the entry-file check above it fail with the same message. Both counts come from one function in one loop, so no fault in counting can make the writes.md count 2 while the record.md count is not.
 - (Local Review @ `3fb433754`) The filler case does not assert the not-found and one-line messages are absent — the filler is one line of zeros ahead of an unchanged copy, so either message can appear in it only when the entry file itself lacks a pointer or carries it twice, and then the entry-file check fails. The removed case needs its absence check because it tests which remedy a missing pointer gets; the filler case tests only that a pointer past the cut fails with the move-text message, and it checks both.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-17 13:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #772 at `5d4f986c3`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 2 | **Suggestions**: 4
+
+Codex (via `cross_model_review.sh --pr 772 --issue 258 --agents codex`, EXIT=0) read the title, URL and diff only. Each finding below is Codex's, with its severity; the lead checked each location against the file at `5d4f986c3` and each matches what Codex says.
+
+### Findings
+- [ ] (must-fix) The `writes.md` pointer fires only before a tracked write or a first decision, so an ending with neither (unpushed drafts, no new decision, a declined state update) never reaches the "at every ending, offer to push or open a draft PR" rule in `writes.md:41-42`; add every ending to the trigger and a behaviour question for it — `.claude/skills/design-discussion/SKILL.md:259`
+- [ ] (must-fix) The `record.md` pointer fires "before the record is first mentioned", but the rule to offer a state file before a long research step that risks interruption lives only in `record.md:32-33`; a fresh discussion can reach research without the record coming up; add an explicit trigger and a behaviour question — `.claude/skills/design-discussion/SKILL.md:260`
+- [ ] (suggestion) The pointer check bans backticks, digits and listed words after "it holds", but accepts an unquoted command or flag such as `it holds gh issue create --draft`, which the plan's pointer rule forbids; add negative fixtures or narrow the documented guarantee — `.agent/scripts/skill_carve_check.sh:152-159`
+- [ ] (suggestion) The frontmatter strip runs on reference files too: a reference that opens with a `---` rule and has no second `---` has its whole body dropped, silently skipping the path guard; strip frontmatter in `SKILL.md` only or require the closing delimiter — `.agent/scripts/tests/test_skill_paths.sh:125-126`
+- [ ] (suggestion) A failed `wc -c` leaves `size` empty, which `$((size + 0))` turns into 0, so an unreadable entry file passes its budget; check the exit status and report a measurement failure — `.agent/scripts/tests/test_skill_size.sh:71-72`
+- [ ] (suggestion) The evidence records one control run on the old file where plan step 8c names three; run the other two or record the reduced comparison as a plan deviation — `.agent/work-plans/issue-258/carve-design-discussion/runs/verdicts.md:3`
