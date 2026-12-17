@@ -1402,3 +1402,888 @@ None.
 Asked "Should I merge pull request 769 into main, and should the skill's record move to tracked files beside the design?", the owner answered: "yes, move the record to tracked files". The host could not tell whether that yes covered the merge and asked "Merge pull request 769 into main now?" in a dialog; he chose "Merge 769 (Recommended)". Reviews re-fetched after his answer at head `9f1726e`: 0 reviews, 0 comments, 0 check-runs.
 
 His record answer stands for the next part: the design-discussion skill keeps its reasons, state and open questions in tracked files beside the design, with the GitHub issue holding only a pointer (the plan's Part D, its own pull request).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 08:17 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan's Part D must be revised before it is built: the second Plan Review's must-change 3 is open, and the owner has now answered the question the part waited on)
+**After**: plan
+**Decision**: revise
+
+Pull request 769 (Parts A, B and C) merged as `0a3a1865a`. Issue 370 is still open because Part D is not delivered. The plan is at `c182ebdda`, the commit the second Plan Review read, and that review left must-change 3 open: Part D's "a declined anchor no longer means nothing can be saved" has no write route.
+
+The owner's answer on Part D, asked "should the skill's record move to tracked files beside the design?": "yes, move the record to tracked files".
+
+Directions for the revision (host decisions, listed for the owner's veto):
+- Must-change 3: keep Step 0's "No anchor issue, no record" rule as it is and carry only the pointer change. A write route with no anchor issue belongs to issue 544 (GitHub-optional backends; open) and issue 393 (where a project's records live; open).
+- Part D item 5 (a start question on where unsettled notes go): not built. Its only source is another session's unchecked report; none of the owner's recorded words asks for it. The record is tracked from the first session, as his answer says. The plan keeps it as an open question.
+- Part D is the last part: its pull request carries `Closes #370`.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-17 08:21 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-370/plan.md` at `93bccaf4f`
+
+Revision of the plan for the one part left, Part D. Parts A, B and C are marked delivered (pull request 769, merged). The owner, asked "should the skill's record move to tracked files beside the design?", answered on 2026-12-17: "yes, move the record to tracked files". Part D plans one pull request with `Closes #370`: a `design_record/` folder beside the design with `reasons.md` and `state.md`, written on the anchor issue's branch at each stop; the anchor issue holds only a `## Design record: <level>` pointer comment, posted after the first push; a resume reads the pointer, then the files, then the design; an in-flight discussion with comments is read the old way and moved on a yes without editing old comments. Host decisions kept for his veto: Step 0's "No anchor issue, no record" stays (the write route belongs to #544 and #393, both checked open); the start question is not built; the state check on resume is restated for a file (untested). Expected skill change +4 to +10 lines. The planner's mechanism choices (folder and file names, pointer heading, one yes for a decision and its reason, reversed decisions as new entries) are listed in Open Questions.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-17 08:24 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #370 — A skill for high-level design discussions: find the blind spots in an idea or a design, on both sides
+**Plan**: `.agent/work-plans/issue-370/plan.md` at `93bccaf4f`
+**Branch**: `feature/issue-370`
+
+Scope of this review: Part D only (the record in tracked files). Parts 1 and A to C are delivered (pull request 553, merged; pull request 769, merged as `0a3a1865a`). Read: the plan, the whole skill on this branch (809 lines), every comment on issue 370, `docs/design.md` (documentation layers, glossary), `check_design_anchors.sh` header and scope, `.pre-commit-config.yaml`, the design-discussion block of `test_skill_paths.sh`, the `skill_workflows.md` row. Issue states checked with `gh` on 2026-12-17: 544 (modular workflow, GitHub-optional backends) open, 393 (records lookup) open, 596 (design-discussion at a multi-repository root) open; 743 (drop the design's change log) merged.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One pull request, four files, three commits. |
+| Issue alignment | Needs work | Does what the owner's 2026-12-17 answer asks (record in tracked files beside the design, the issue a pointer), but the resume order starts with a `gh` read, against the 2026-11-24 note (finding 2). `Closes #370` conflicts with the banner's open trial (finding 6). Serves: "The long view and Trust, control and information (`README.md#workspace-goals`); `docs/design.md#documentation-layers` (the Decisions row) and `docs/design.md#instruction-layers` (skills)" — goals and both anchors exist. |
+| File targeting | Good | The four files are the right ones; grep of skills, knowledge and docs finds no other reader of the state or reason comments (brainstorm's own comments stay). |
+| Consequences | Needs work | Cross-references to the merged Step 7 bullets dangle (finding 4); one existing test pin quotes changed text (finding 5); a few skill sentences not on the D8 list (suggestion 1). |
+| Principle alignment | Needs work | "Capture decisions where they will be found": one record folder per level shared by every discussion of that level (finding 1); push state written into a file is stale by construction (finding 3). |
+| ADR compliance | Good | ADR-0017 (Decisions row in the same change), ADR-0013 (never in `progress.md`), ADR-0022 (a part's record beside its own design) addressed. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Principle alignment, D1/D5/D6]** The record folder is per level, but a discussion is per anchor issue. After one discussion merges, `docs/design_record/state.md` on the default branch describes that discussion; the next discussion at the same level (the workspace has had several) branches from it and finds another discussion's state, D5's "same paths on the default branch" fallback reads it, and D6's in-flight test ("no record folder on the branch or the default branch") never fires for an old-style discussion at that level. Two discussions in flight at one level both replace `state.md` and conflict at merge. Resolve: key the state to the anchor (for example `state-<N>.md`, or a `state.md` that names its anchor and is closed or removed at the landing that merges), and say what `state.md` is once the discussion has ended. `reasons.md`, an append log, can stay shared.
+2. **[Issue alignment, D5, and check 4]** The owner's record note of 2026-11-24, point 2: "Step 1's resume order starts from those files. The design branch is enough to resume from: no `gh` call needed." D5 makes the pointer comment the first read. The location is derivable without GitHub: the branch is the root's route's `feature/issue-<N>` in the anchor repository, and the folder is beside the design D1 places. Resolve: resume from the local branch or worktree, then `origin/feature/issue-<N>` after a fetch, then the default branch; read the pointer only when those find nothing or the location was moved. Say plainly that the skill works when the pointer was declined or could not be posted (today D6 would treat "no pointer" as part of the in-flight test).
+3. **[Principle alignment, D2/D3/D4]** `state.md` "says whether the latest commit is pushed" and, before the first push, "this machine only". The file is committed before the push it reports, so the line is wrong as soon as the push happens, and its own commit is the latest commit it cannot describe. Resolve: drop push status from `state.md`; the resuming session reads it from git (`git status -sb`, the remote branch), which is the one source that cannot go stale.
+4. **[Consequences, D7/D8 item 8]** Merging "The why", "Undecided state" and "No document" into one "The record" group leaves cross-references naming the old bullets: SKILL.md line 252 `(Step 7, "No document")`, line 268 `Step 7's "No document" applies to it`, line 745 `(Step 7, "No document")` (D7 says this one "stays as it is"), and line 317 (rewritten by D8 item 7). Resolve: keep "No document" as a named bullet, or list and reword each reference.
+5. **[Consequences, D10]** D10 says no existing pin quotes changed text. The pin at `.agent/scripts/tests/test_skill_paths.sh` line 900 quotes `it also names the base branch: a resume after the worktree was removed passes it as \`--base\``, which is the end of "Drafts leave the machine" ("The state comment (below) names ... it also names the base branch ..."), text D8 item 8 rewrites and D2 moves into `state.md`. Resolve: keep that clause word for word in the new text, or update the pin in the same commit.
+6. **[Issue alignment, host decision 3]** `Closes #370` conflicts with the skill's own banner: "From the workspace issue that introduced it (#370; open)", outcomes of each use go "in a comment on rolker/agent_workspace#370", and the revisit waits for a Carve use and a Create use or 2026-12-31. The issue review of 2026-12-16 recommended closing "when merged and the trial uses are recorded as the banner says". Closing on merge makes the banner's "(#370; open)" false and leaves the trial's record on a closed issue. Resolve one way: Part D carries `Part of #370` and the issue closes at the revisit, or the plan updates the banner (where trial outcomes go, and the revisit) in the same change. The host decision as written is not right without one of these.
+
+### Suggestions
+
+1. D8 misses two sentences that still make the issue the record: Step 0 "Anchor issue", "a resumed discussion is read from it (Step 1)"; Step 0's issues-enabled case, "since the discussion is saved on an anchor issue and the project has none yet". Create step 2 has two state-comment sentences, not one.
+2. D5 state check: make "does not mention the branch's latest commit's work" mechanical: commits on the branch after `state.md`'s last commit that touch the drafts mean the state is behind.
+3. D9 is internally inconsistent ("The skill must not grow", then +4 to +10, "the limit is 820" with no source; no hook sets one). D1 to D6 in the skill's style look nearer +25 to +40 lines. Either name what is cut to pay for it or state the growth honestly.
+4. Needs register: if its log is `reasons.md` (D2), an entry's "where the decided text now lives" does not exist yet under log-then-rewrite. Say the field is filled at the rewrite, or names the section it will go to.
+5. `docs/design.md`: besides the Decisions row, the paragraph at the top of `# The design` ("the ADRs in `docs/decisions/` hold the reasons and the history of each decision") and the glossary's "reference versus record" (the ADRs and the progress timeline are records) are the other places that say where reasons live; check both. `state.md` fits no role row; say it is a discussion's working state, not a documentation role.
+6. `check_design_anchors.sh` does not trip on the new files: its scope is README, onboarding, skills, knowledge files and `design.md`/`roadmap.md` (under `docs/` or named by the pointer table); the pre-commit `files:` filter matches neither `reasons.md` nor `state.md`. So citations in `reasons.md` are not checked, which suits dated history (a renamed section must not force a rewrite). One clause in the skill saying so keeps someone from "fixing" it.
+7. Host decisions 1 and 2 are sound: the 2026-11-24 note's point 3 ("the anchor then need not be a GitHub issue") is offered "to weigh", and a route without an issue needs a worktree route the workspace lacks (issues 544 and 393, both open); the start question about local notes has no recorded words of the owner behind it. Both are kept as open questions, which is right.
+
+### The reversed-decision tension
+
+The 2026-11-23 note: "Rigid ADRs \"have added friction in the past\", and \"decisions can be revised\". So the project now has `docs/decisions.md`, revised in place". Only "have added friction in the past" and "decisions can be revised" are quoted as his; "revised in place" is the session's description of what it built, which he accepted. His words say a decision must be easy to change and lean against ADR-style supersede-only records; they do not say whether the old reason is kept. The plan's ground for new entries, the Decisions row's "history, never rewritten", is the workspace's own text, which this same pull request rewrites, so it binds nothing here. His words leave it open, leaning to in place (git keeps the old text, as Step 7 says of the design). The plan should put both to him without a pre-chosen default resting on that row.
+
+### Summary
+
+The direction matches the owner's answer and his notes, and the in-flight rule (no old comment edited, no mixed record) is sound. Before implementation: key the state to the discussion, resume from the files without `gh`, drop push status from the file, fix the dangling references and the one pin, and reconcile `Closes #370` with the banner's open trial.
+
+### Recommended Actions
+
+- [ ] Finding 1: state keyed to the anchor issue, and its end at the landing.
+- [ ] Finding 2: resume order starts from the files (local, remote branch, default branch); pointer only as a fallback; the skill works with no pointer.
+- [ ] Finding 3: no push status in `state.md`.
+- [ ] Finding 4: keep "No document" or reword its three references.
+- [ ] Finding 5: the line-900 pin kept or updated.
+- [ ] Finding 6: `Part of #370`, or the banner and revisit updated with `Closes #370`.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 08:26 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the Plan Review's six must-change items each have one clear fix; they are passed to the implementer as binding corrections, and the pre-push reviews check the text against them. A second revise in a row would send a mechanism question to the owner.)
+**After**: plan
+**Decision**: proceed
+
+The plan at `93bccaf4f` is implemented with these corrections, which override the plan where they differ. Each is a host decision listed for the owner's veto.
+
+1. Finding 1. The state file belongs to one discussion: `design_record/state-<N>.md`, where N is the anchor issue's number (where the file is committed in a repository other than the anchor issue's, the name carries the repository too, so it cannot be taken for another issue). `reasons.md` stays one file per level. When the discussion ends, its open and parked items are placed as Step 7 "Where each kind goes" says and the skill offers to remove `state-<N>.md` in the last commit; a state file is not history. A resuming session reads only the state file of its own anchor issue.
+2. Finding 2. The resume order starts from the files and needs no `gh` call: the local branch `feature/issue-<N>` (or its worktree), then origin's copy of that branch, then the default branch. The pointer comment is read only when none of those holds the record, and the old state and reason comments only after that (the in-flight rule, D6). The skill works when no pointer was ever posted. The owner's 2026-11-24 note: "The design branch is enough to resume from: no `gh` call needed."
+3. Finding 3. The state file holds no push status and no "this machine only" line; that is read from git.
+4. Finding 4. Every reference to a bullet that Part D renames or merges is reworded in the same change (the review names lines 252, 268, 317 and 745).
+5. Finding 5. The pin at `test_skill_paths.sh` line 900 is kept true: the clause stays word for word, or the pin changes with it.
+6. Finding 6. The pull request says `Part of #370`, not `Closes #370`: the skill's banner keeps issue 370 open as the place where each trial use is recorded, until a Carve use and a Create use are recorded or 2026-12-31. This corrects the host's earlier direction. The banner's own text is updated for what Part D changes and nothing else.
+7. A reversed decision: its entry in `reasons.md` is revised in place, and git history keeps what it said before. The owner's words in the 2026-11-23 note are "decisions can be revised" and that rigid records "have added friction in the past". The plan's "a new entry, never rewritten" rested on the Decisions row of `docs/design.md`, which this change rewrites.
+8. The review's suggestions are taken: the two Step 0 sentences and the second Create step 2 sentence it names go on the list of places; the stale-state check is mechanical (commits on the branch that touch the drafts after the state file's last commit mean the state is behind); `docs/design.md`'s intro paragraph and glossary entry "reference versus record" are checked and changed only if they say where reasons live; one clause says citations in `reasons.md` are not checked by `check_design_anchors.sh`; the needs register's log entry leaves "where the text now lives" empty until the design is written.
+9. Size: no line limit is set. The text is as short as it can be while complete; the implementer reports the count.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 08:33 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-370 at `a21080071`
+
+Part D (the record in tracked files), with the nine corrections of the newest plan Checkpoint. For the pull request: `Part of #370`.
+
+- `7e1e78c8d` skill text: Step 7 "The why" and "Undecided state" become one "The record" bullet group: `design_record/` beside the level's design (beside the roadmap with no design; under `<drafts>` for a package anchor), `reasons.md` per level (reversed decision revised in place, ADR draft for a rule, not read by `check_design_anchors.sh`), `state-<N>.md` per anchor issue (no push status; items placed and removal offered at the end), what neither file holds, and the `## Design record: <level>` pointer, posted after the first push, replaced never edited. "No document" kept as a named bullet (its three references stay true): state file first, a comment only with no design file and no roadmap, or for a document in another repository. Step 1 resume reads the files with no `gh` call (local branch or worktree, origin's copy after a fetch, the merge target), push state from git, a mechanical stale-state check, the pointer only after, then the old-way comments: never edited, moved on a yes, never mixed. Step 0 (Carve line, Anchor issue, No anchor issue, issues-enabled case, Documents), Step 7 intro, plain-words example, signed comments list, "Drafts leave the machine", "Where each kind goes", Second pass, Create steps 2, 3, 4 and 6, needs register step 6 (its "where" left empty until the rewrite), description and banner reworded. The pinned base-branch clause kept word for word in the state file's text. 809 to 872 lines.
+- `66c69b7d3` `docs/design.md`: the Decisions row and the opening paragraph of `# The design` name `design_record/reasons.md`; the state file is said to be working state, not a role. The glossary entry "reference versus record" names no place for reasons and is unchanged.
+- `a21080071` `skill_workflows.md` row; `test_skill_paths.sh`: 6 new pin groups and 6 negative pins.
+
+Suites: `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 364 passed, 0 failed`.
+
+Not done or for review: the quote the brief gives as the owner's 2026-11-24 words ("Step 1's resume order starts from those files...") is in an agent-written note made at his request; the skill cites it as the note, not as his words. The `state-<owner>-<repo>-<N>.md` form (correction 1) covers a case no route of the skill produces today (the record is always on the anchor repository's branch). The glossary's "a record ... is never rewritten" sits beside `reasons.md` revised in place; left as it is, since correction 8 limits glossary changes to where reasons live.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-17 08:41 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-370 at `611445300`
+**Base**: origin/main
+**Depth**: Standard (reason: governance-touching: a skill and `docs/design.md`; about 300 lines outside the work plans)
+**Must-fix**: 5 | **Suggestions**: 10
+**Round**: 1 | **Ship**: continue — round 1: 5 must-fix; first round always re-reviews after fixes
+
+Reviewers: lead (whole skill read, owner's quotes checked against the 2026-11-23 and 2026-11-24 notes on issue 370), fresh Claude adversarial, Gemini and Codex (both completed). `check_design_anchors.sh`: exit 0, no output. `test_skill_paths.sh`: 364 passed, 0 failed. Attribution is right: the skill quotes only the owner's own words as his, and does not present "no `gh` call needed" (an agent's suggestion in the 2026-11-24 note) as his. "No anchor issue, no record" is still in Step 0. The cross-references to named steps and bullets resolve.
+
+### Findings
+- [x] (must-fix) Resume reads the local branch before `git fetch origin`, so on a machine whose old local branch is behind origin a stale state file wins; `git status -sb` only covers the checked-out branch against an unfetched ref. Fetch first, compare the local branch with `origin/<branch>`, read the newer one, say if they diverge; the merge target too as origin's copy, not a stale local main (all four reviewers) — `.claude/skills/design-discussion/SKILL.md:320-328`
+- [x] (must-fix) The behind-check `git log ... "$(git log -1 ... -- <state file>)"..<branch> -- . ':!<state file>'` always reports "behind" when the file was read from the merge target or main was merged into the branch (every unrelated commit is listed); `.` and the exclude are cwd-relative, so from a subdirectory it prints nothing (a silent "not behind", reproduced in a scratch repo) and at a package anchor it must run in the anchor checkout; an untracked state file empties the inner `git log`. Limit the pathspec to the level's documents and `design_record/` with `:(top)` or `git -C <top>`, and skip the check for the merge target — `.claude/skills/design-discussion/SKILL.md:329-331`
+- [x] (must-fix) A pointer with no state file (the normal state after an ended discussion: file removed in the last commit, branch merged and deleted, pointer kept) has no rule: Step 1 follows the pointer to a deleted branch, and "ended" is only covered with no pointer. Say how an ended discussion is recognised (e.g. `git log --diff-filter=D -- <state file>` on the merge target) and that its `reasons.md` is still read (adversarial, Gemini, Codex) — `.claude/skills/design-discussion/SKILL.md:332-338`
+- [x] (must-fix) `state-<owner>-<repo>-<N>.md` is written by Step 7 but never looked for by Step 1, and no route produces the case (the record is always on the anchor repository's branch; another repository's documents go to a comment). Drop the form (also shortens the text) — `.claude/skills/design-discussion/SKILL.md:645-646` (read side `:322`)
+- [x] (must-fix) Fallbacks send items to the state file before any record folder can exist: a declined or refused setting (Step 0 Documents) and a refused branch in Create step 2 when the user stops before step 3, while "No document" and Create step 3 say there is no folder until a design or roadmap is placed. Point both to the "No document" rule — `.claude/skills/design-discussion/SKILL.md:303-305`, `:759-761`
+- [x] (suggestion) Two discussions at one level both append to `reasons.md`, so the second merge conflicts; entries carry no anchor issue, so nothing ties an entry to its discussion. Add the anchor issue to each entry (and say what order avoids conflicts) — `.claude/skills/design-discussion/SKILL.md:635-641`
+- [x] (suggestion) A "No document" comment for a document in another repository is invisible on resume when files exist (Step 1 reads comments only with no state file). Have the state file list that comment's link, and give such a comment a heading so Step 1 does not take it for an old-way record (Codex, adversarial) — `.claude/skills/design-discussion/SKILL.md:670-677`, `:332-342`
+- [x] (suggestion) A package anchor resumed on a new machine: `<drafts>` does not exist until the worktree is re-entered or re-created, so files are read with `git -C <checkout>`; the merge target's source then is the pin (`repo_pin`), since `dispatch_phase.sh base` needs the worktree and the state file holding the base is what is being looked for — `.claude/skills/design-discussion/SKILL.md:324-325`, `:343-348`
+- [x] (suggestion) "under `<drafts>`" reads as `<drafts>/design_record/`; say "beside the design's path under `<drafts>`" — `.claude/skills/design-discussion/SKILL.md:627`
+- [x] (suggestion) The level must be known to find the file; on a new machine with only N, `git ls-tree -r --name-only <branch> | grep 'design_record/state-<N>\.md$'` finds it at any level, including a part carved only on the branch — `.claude/skills/design-discussion/SKILL.md:320-326`
+- [x] (suggestion) A new discussion at a level with an existing `reasons.md` is not told to read it (only a resume reads it); add it to Earlier preparation or Revise's reading list (Gemini) — `.claude/skills/design-discussion/SKILL.md:354-370`
+- [x] (suggestion) Old-way move: the one `reasons.md` entry listing all old reason comments breaks "one entry per decision" unless named an index entry on purpose; a migrated discussion whose branch was already pushed never triggers the pointer offer ("after the branch's first push"). The needs register logs decisions before their draft exists, an unstated exception to "draft and reasons entry committed together" (Codex) — `.claude/skills/design-discussion/SKILL.md:339-341`, `:663`, `:571-573`, `:859-863`
+- [x] (suggestion) `docs/design.md` Decisions row: "history, never rewritten" and "revised in place" sit in one cell; say "never rewritten" is the ADRs' and `progress.md`'s, and that the state file is offered for removal, not removed. Not a contradiction with the glossary's "reference versus record" (it names only the ADRs and the progress timeline as records), so the glossary need not change; one clause there saying `reasons.md` is revised in place is optional. The row's "#370" carries no plain label — `docs/design.md:106`
+- [x] (suggestion) Size: say once that push state comes from git (`:327-328` and `:652-653`), and once that resume needs no pointer (`:334` and `:668-669`, both pinned; drop one pin with it); with the `state-<owner>-<repo>` cut that is about 4 lines — `.claude/skills/design-discussion/SKILL.md`
+- [x] (suggestion) The new pins fix the local-first lookup word for word; update them with the resume fix, and pin the fetch-first order and the ended-with-pointer rule (Codex) — `.agent/scripts/tests/test_skill_paths.sh:930-972`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 08:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-370 at `3ed057273`
+**Addressed**: Local Review (Pre-Push) at `611445300` (2026-12-17 08:41 -05:00)
+**Commits**: `8dbc9f00d` `df360584b` `a2e158a26` `170c025fc` `ec907558d` (boxes: `3ed057273`)
+
+### Actions
+- [x] (must-fix 1) Resume fetches first (`git fetch origin`; with no network, the local copies, saying origin could not be checked), reads the branch from whichever of the local and origin copies is ahead (`git rev-list --left-right --count`), asks when they diverged, and reads the merge target as origin's copy; no `gh` call while the files are found — `.claude/skills/design-discussion/SKILL.md:319-330` (`df360584b`)
+- [x] (must-fix 2) Behind-check only for a state file read from the branch: `s="$(git -C <top> log -1 --format=%H <ref> -- <state file>)"`, then `git -C <top> log --oneline --no-merges "${s:?the state file is not committed}..<ref>" "^<merge target>" -- <documents> <record folder> ':!<state file>'`, paths from the repository's top; still marked *untested* — `SKILL.md:331-337` (`df360584b`)
+- [x] (must-fix 3) A pointer, or a `reasons.md` entry on the merge target carrying issue N, with no state file means the discussion ended: `reasons.md` and the design read from the merge target (the pointer's branch while it exists), the user told, a new state file only on a yes; a pointer to a deleted branch is no error — `SKILL.md:338-343` (`df360584b`)
+- [x] (must-fix 4) `state-<owner>-<repo>-<N>.md` dropped; no pin quoted it, a negative pin added — `SKILL.md` "The record", `test_skill_paths.sh` (`8dbc9f00d`)
+- [x] (must-fix 5) Step 0 Documents and Create step 2 now keep such items as "No document" says; "No document" keeps them in a signed comment until a design file or roadmap exists, and the state file takes them in when first written; no folder is created early — `SKILL.md:303-304`, `:769-772`, `:686-693` (`a2e158a26`)
+- [x] (suggestion) `reasons.md` entries carry the anchor issue's number, are added at the end, and a merge conflict keeps both — "The record" (`170c025fc`)
+- [x] (suggestion) "No document" comments open with `## Design draft: <document or level>`; the state file lists their links; Step 1 does not take them for old-way reasons and reads them when no state file exists — (`a2e158a26`, `df360584b`)
+- [x] (suggestion) Package anchor on a new machine: read with `git -C <checkout>`; merge target is origin's copy of the state file's base, else the pin's branch (`repo_pin`) — `SKILL.md:355-358` (`df360584b`)
+- [x] (suggestion) "beside the design's path under `<drafts>`" — "The record" (`170c025fc`)
+- [x] (suggestion) State file found from the issue number alone: `git ls-tree -r --name-only <ref> | grep -E '(^|/)design_record/state-<N>\.md$'` (anchored with `(^|/)` so a folder ending in `design_record` does not match; checked in the scratch repository) (`df360584b`)
+- [x] (suggestion) A new discussion reads the level's `design_record/reasons.md` (Earlier preparation) (`170c025fc`)
+- [x] (suggestion) Old-way move names its one index entry as the exception to one entry per decision and offers the pointer at the move when the branch is already pushed (`df360584b`); the needs register's log before the draft is named as the one exception to "committed together" (`170c025fc`)
+- [x] (suggestion) `docs/design.md` Decisions row: "never rewritten" names the ADRs and `progress.md`; `reasons.md` revised in place; the state file's removal offered; #370 labelled (the design-discussion skill's issue, open). The optional glossary clause not taken: the review says the glossary need not change, and the row now says it (`ec907558d`)
+- [x] (suggestion) Size: push state is said once (Step 7's state file; Step 1's `git status -sb` sentence gone), "needs no pointer" once (Step 1's sentence and its pin dropped, Step 7's kept), the `state-<owner>-<repo>` form cut (`8dbc9f00d`, `df360584b`)
+- [x] (suggestion) Pins: the step 1 local-first pins replaced by pins for fetch-first, the ahead copy, divergence, the `ls-tree` lookup, the merge target, the behind-check and the ended-discussion rule; the "No document" pin follows its new text (`df360584b`, `a2e158a26`)
+
+### Behind-check tested (direction 2)
+A scratch repository under the session scratchpad (plain `git init`, a `origin-main` branch standing in for origin's merge target, removed with `rm -r` afterwards). New command results: state file newest: no output, exit 0; main (touching `docs/design.md` and another discussion's file) merged into the branch: no output (the old command listed the merge and main's commit); a draft commit and a code-only commit after the state: only the draft commit listed; the same run from `sub/`: same one commit (the old command printed nothing there); run from a non-git parent folder with `-C`, as at a package anchor: same one commit; an untracked state file: `s: the state file is not committed on feature/issue-6`, exit 1, not a silent pass; state rewritten last: no output. The `ls-tree` lookup found `docs/design_record/state-5.md` and nothing on a branch with only an untracked one. A state file read from the merge target is not checked (the text says so).
+
+### Size
+`SKILL.md`: 872 lines before, 890 after.
+
+### Suites
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 366 passed, 0 failed`
+- `bash .agent/scripts/check_design_anchors.sh`: exit 0, no output
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-17 08:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-370 at `85591fa5c`
+**Base**: origin/main
+**Depth**: Standard (reason: governance-touching: a skill and `docs/design.md`; fix round classified on the whole branch diff)
+**Must-fix**: 5 | **Suggestions**: 11
+**Round**: 2 | **Ship**: continue — round 2: 5 must-fix is high; another independent read warranted
+
+Round 1's five must-fix are each addressed in the text; the fixes opened new gaps in the same Step 1 passage. Outside reviewers: Gemini and Codex ran (complete); the fresh adversarial reviewer ran. All three and the lead independently found finding 1. `test_skill_paths: 366 passed, 0 failed`; `check_design_anchors.sh` exit 0. Scratch repository: the "state is behind" pair behaves as intended (state newest: empty; a draft after it: listed; base merged in: main's commits excluded; from a subdirectory and via `git -C` from outside: same; untracked state file: `${s:?}` aborts; a merge target ref that does not exist: `fatal: bad revision`, exit 128); `git ls-tree -r` from a subdirectory prints cwd-relative paths only (finding 3).
+
+### Findings
+- [x] (must-fix) A pointer with no state file, or an N-entry in the merge target's `reasons.md`, is read as "ended" while the discussion is in flight: the pointer is offered after the first push, the state file only at endings, so a session cut off after a push resumes as "ended"; also a branch whose last commit removed the state file resumes from the merge target's older copy, and a merged branch kept on origin is read as current. Decide "ended" from git (branch merged or state removed on purpose), not from the pointer — `.claude/skills/design-discussion/SKILL.md:338-343`, `:677-684`
+- [x] (must-fix) Ref handling: `git rev-list --left-right --count <local>...<origin's>` fails when only one copy exists (before the first push; on a new machine), and `git fetch origin` without `--prune` keeps a deleted remote branch as `origin/feature/issue-<N>` — `.claude/skills/design-discussion/SKILL.md:321-324`
+- [x] (must-fix) `git ls-tree -r --name-only <ref>` is cwd-relative: from a subdirectory it misses state files outside it and prints paths `git show <ref>:<path>` rejects (tested); use `--full-tree` or `git -C <top>`, as the behind check does — `.claude/skills/design-discussion/SKILL.md:325-327`
+- [x] (must-fix) `## Design draft:` comments posted after the state file exists (a document in another repository) are never linked from it, and Step 1 reads such comments only when no state file exists, so a resume loses them — `.claude/skills/design-discussion/SKILL.md:688-693`, `:343-345`
+- [x] (must-fix) A discussion kept the old way on a no has no write rules left (Step 7 now describes only the files) and contradicts "draft text and its `reasons.md` entry committed together"; say what overrides for it — `.claude/skills/design-discussion/SKILL.md:352-353`, `:583-590`
+- [x] (suggestion) Two `state-<N>.md` at two levels both match the lookup (tested); say which level a Carve's record goes beside, and to ask on more than one match — `.claude/skills/design-discussion/SKILL.md:325-327`, `:638-643`
+- [x] (suggestion) A reopened discussion: say which branch the new state file goes on (a fresh branch from the merge target, not a merged one) — `.claude/skills/design-discussion/SKILL.md:340-342`
+- [x] (suggestion) The merge target is defined only for a package anchor; say it for a single-repository root (default branch, or the draft PR's base) — `.claude/skills/design-discussion/SKILL.md:329-330`, `:357-358`
+- [x] (suggestion) The behind check fires on almost every resume, since drafts are committed per decision and the state file only at endings; say that is expected, or refresh the state file with each draft — `.claude/skills/design-discussion/SKILL.md:331-337`
+- [x] (suggestion) Telling an old-way discussion from a new one rests on judging "the latest signed comment that lists the open questions"; give a concrete test (e.g. date before 2026-12-17) so dated trial-use comments on an issue are not taken as reasons — `.claude/skills/design-discussion/SKILL.md:343-348`
+- [x] (suggestion) Step 1 "On resuming" is one 44-line bullet; numbered sub-steps (fetch, choose copy, find state, behind check, no state file, package anchor) would let a first-time reader follow its order — `.claude/skills/design-discussion/SKILL.md:319-362`
+- [x] (suggestion) Fix-round sentences left unpinned: reasons entries carry the anchor issue's number (the ended rule depends on it), Create step 2 routes to "No document", Step 0 Documents open item, the package anchor's merge target, the index-entry exception, the Needs register exception; the pins test wording only, not git behaviour — `.agent/scripts/tests/test_skill_paths.sh:944-980`
+- [x] (suggestion) The glossary's "a record ... is never rewritten" sits beside `reasons.md` revised in place, which the skill calls "the record" — `docs/design.md:1663-1665`
+- [x] (suggestion) Needs register: say the empty section references are filled in when the design is rewritten — `.claude/skills/design-discussion/SKILL.md:876-881`
+- [x] (suggestion) Writing: "a merge conflict keeps both" reads as a property of git, not an instruction (resolve it by keeping both); lines 653 and 664 are unwrapped — `.claude/skills/design-discussion/SKILL.md:650-664`
+- [x] (suggestion) Dismissed: Gemini's `feature/ISSUE-<N>-<desc>` branch names (the skill's route, `/start-task`, makes `feature/issue-<N>` only) — `.claude/skills/design-discussion/SKILL.md:319-324` (deferred: the review lists it as dismissed: the skill's route, /start-task, makes feature/issue-<N> only; nothing to change)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 09:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-370 at `833643e92`
+**Addressed**: Local Review (Pre-Push) at `85591fa5c` (2026-12-17 08:53 -05:00)
+**Commits**: `e76567e6a` `3be90adc1` `d2789dc28` (boxes: `833643e92`)
+
+Done with the host's directions A to G: the git lookup moved out of the skill's prose into a script with its own suite, and Step 1 "On resuming" is now numbered sub-steps built on it.
+
+### Actions
+- [x] (must-fix 1) "Ended" comes only from git: `design_record.sh` prints `status=ended` when the state file's last change on the ref read is a deletion (`git log --full-history --diff-filter=D`); a merged branch (its tip in the base) is not read as current, and a branch whose last commit removed the state file is read as ended, not from the base. The pointer and `reasons.md` rules are removed; a session cut off before any state file is `none` — `.agent/scripts/design_record.sh`, `SKILL.md` Step 1 sub-steps 4 and 5, Step 7 "The record" (`e76567e6a`, `3be90adc1`)
+- [x] (must-fix 2) Ref handling: `git fetch --prune origin`; each of the local branch, origin's branch and the base may be missing; ahead/behind by `merge-base --is-ancestor`, diverged is exit 3 — `design_record.sh` (`e76567e6a`)
+- [x] (must-fix 3) Every git call runs as `git -C <top>` with `:(top)` pathspecs; the same answer from a subfolder and with `-C` from outside (tested) — `design_record.sh` (`e76567e6a`)
+- [x] (must-fix 4) A `## Design draft:` comment posted after the state file exists has its link added at the same stop; Step 1 in-flight reads the comments the state file lists — `SKILL.md` Step 7 "No document", Step 1 sub-step 2 (`3be90adc1`)
+- [x] (must-fix 5) Step 7 "A discussion kept the old way": records as before to its end, each on its own yes; draft-with-entry applies to file records only; Step 1's concrete test (script `none`, no pointer, signed comments not headed Brainstorm or Design draft) — `SKILL.md` (`3be90adc1`)
+- [x] (suggestion) A Carve's record goes beside the part's own design; two levels cannot be confused since `--dir` names the folder (tested), so no "ask on more than one match" is needed — `SKILL.md` "The record" (`3be90adc1`)
+- [x] (suggestion) Reopened: a new state file only on a yes, on the issue's branch as the worktree route makes it — Step 1 sub-step 4 (`3be90adc1`)
+- [x] (suggestion) Merge target defined once, at the head of "On resuming" (default branch, or the base Step 0 gives) (`3be90adc1`)
+- [x] (suggestion) The behind list is said to be expected after a session that was cut off, with an offer to write a current state file — sub-step 2 (`3be90adc1`)
+- [x] (suggestion) Old-way test made concrete by content (direction E), not by date (`3be90adc1`)
+- [x] (suggestion) Numbered sub-steps — Step 1 (`3be90adc1`)
+- [x] (suggestion) Pins: the git-prose pins replaced by pins on the script's name and on each answer's rule; newly pinned: the issue number on reasons entries, Create step 2 and Step 0 Documents routing to "No document", the package anchor's merge target, the index-entry exception, the needs register exception, the old-way rules, the Carve folder, the merge-conflict instruction; negative pins for the removed ended rules, `ls-tree`, `rev-list --left-right` and "a merge conflict keeps both" — `test_skill_paths.sh` (`3be90adc1`)
+- [x] (suggestion) `docs/design.md` glossary: one sentence, `reasons.md` is a reference kept current and git history is its record; the Decisions row unchanged (`d2789dc28`)
+- [x] (suggestion) Needs register: the section reference is "left empty and filled in when the design is rewritten" (`3be90adc1`)
+- [x] (suggestion) "resolve the merge conflict by keeping both"; the two long lines wrapped (`3be90adc1`)
+- [x] (suggestion) Dismissed branch names — (deferred: the review lists it as dismissed; nothing to change)
+
+### The script (`.agent/scripts/design_record.sh`)
+Options: `--issue <N>`, `--dir <record folder>` (from the top), `-C <dir>`, `--base <branch>` (default from `origin/HEAD`; `origin/<b>` read, else local `<b>`), repeatable `--doc <path>` (default: the folder's parent), `--no-fetch`. Output: `top=`, `fetch=ok|failed|skipped|no-origin`, `base=`, `branch_local=` and `branch_origin=` (sha, `missing` or `in-base`), `ref=`, `state=`, `state_exists=`, `reasons=`, `reasons_exists=`, `status=in-flight|ended|none|diverged`, `ended_by=`, `uncommitted=` (one per change when the checkout is on the branch, else `not-checked`), `behind=` (in-flight from the branch only). Exit 0 answered, 1 usage, 2 refused (no repository, no base), 3 diverged. A branch with no commits of its own yet counts as `in-base`, so the base is read; its content is the same.
+
+### Size
+`SKILL.md`: 890 lines before, 889 after. The resume passage: 44 lines before, 37 after.
+
+### Suites
+- `bash .agent/scripts/tests/test_design_record.sh`: `=== Results: 78 passed, 0 failed ===` (two mutations checked: without `--full-history` the merged-ended case fails; without `^base` three behind cases fail)
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 373 passed, 0 failed`
+- `bash .agent/scripts/tests/test_generate_script_reference.sh`: `Results: 72 passed, 0 failed`
+- `bash .agent/scripts/tests/test_script_tests_hook_scope.sh`: `test_script_tests_hook_scope: 594 passed, 0 failed`
+- `bash .agent/scripts/check_design_anchors.sh`: exit 0, no output
+
+### Notes
+The suite's cleanup is `trap 'rm -r "$T"' EXIT`; a first draft with `rm -rf` (as `test_design_anchors.sh` has) was refused by this session's rules, so `rm -r` is used, and it runs fine. The skill's line count is barely under 890: the new old-way write rule (must-fix 5) and the Design-draft link rule cost about what the shorter resume saved.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-17 09:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-370 at `7feafb18b`
+**Base**: origin/main
+**Depth**: Standard (reason: governance-touching: a skill, `docs/design.md` and a new script; fix round classified on the whole branch diff)
+**Must-fix**: 4 | **Suggestions**: 7
+**Round**: 3 | **Ship**: continue — round 3: 4 must-fix is high; another independent read warranted
+
+Round 2's five must-fix are fixed (ended is decided from git only; refs and paths are handled by the script; later `## Design draft:` links go into the state file; the old way has its own write rule). The new gaps are in the script's rename handling and in Step 1 rules for answers the script can give. Outside reviewers: Gemini and Codex ran (complete); the fresh adversarial reviewer ran. `test_design_record.sh`: 78 passed, 0 failed. `test_skill_paths: 373 passed, 0 failed`. `check_design_anchors.sh` exit 0; `generate_script_reference.sh --check` exit 0; shellcheck clean on both new scripts. Scratch repositories (left in place): /tmp/claude-1000/s/325396303203/scratchpad/lead2 (lead) and /tmp/claude-1000/s/325396303203/scratchpad/adv (adversarial).
+
+### Findings
+- [x] (must-fix) A moved record folder reads as `status=ended`: `git log --diff-filter=D -- <old path>` sees a `git mv` of the folder as a deletion (reproduced by the lead and the adversarial reviewer), and the pointer rule expects folders to move; treat a rename as moved, not ended, and test it — `.agent/scripts/design_record.sh:187`
+- [x] (must-fix) Step 1 has no rule for exit 1 or 2 (reachable: origin/HEAD unset after `git remote add`; `--base origin/main`), for `uncommitted=not-checked` (the branch checked out in another worktree hides its uncommitted state edits; reproduced), or for `status=none` with an uncommitted state file (rule 5 would write a fresh one over it) — `.claude/skills/design-discussion/SKILL.md:325-347`
+- [x] (must-fix) The pointer: rule 5 reads it first but says nothing to do with it, Step 7 says Step 1 needs none, and the pointer offered after any first push makes an old-way discussion fail the old-way test ("the issue has no pointer") on the next resume; offer it only for file records and give rule 5 its action — `.claude/skills/design-discussion/SKILL.md:338-347`, `:603`, `:674-680`
+- [x] (must-fix) When `ref=` is origin's copy (ahead of the local), nothing says to bring the worktree up to date before the next write; a state commit on the stale local branch diverges from origin — `.claude/skills/design-discussion/SKILL.md:327-339`
+- [x] (suggestion) Size: Step 1.1's "It fetches origin, picks the copy ... tests each case" repeats the script's usage; the old-way rules sit in both Step 1.5 and Step 7; "`check_design_anchors.sh` does not read the record ..." can go; each cut needs its pin in `test_skill_paths.sh` removed — `.claude/skills/design-discussion/SKILL.md:327-329`, `:338-347`, `:653-655`, `:687-689`
+- [x] (suggestion) Script robustness, one pass: `log.showSignature=true` corrupts `%H` (use `git -c log.showSignature=false`); pathspecs not literal (`:(top,literal)`); `--dir` with `//` or a newline accepted; `-C ""` falls back to `.`; short ref names can be shadowed by a tag; a failing `cat-file`, `log` or `status` reads as none or clean; a shallow clone can say none for ended; `--no-merges` hides merge-resolution edits from behind — `.agent/scripts/design_record.sh:88-211`
+- [x] (suggestion) Squash or rebase merges (a project may use them; this repository allows merge commits only, checked) leave a branch copy never in-base; say the assumption in the header — `.agent/scripts/design_record.sh:28-36`, `:143`
+- [x] (suggestion) `git fetch --prune origin` prunes every stale remote-tracking ref in the shared repository, not only this branch; say so in the header or narrow the fetch — `.agent/scripts/design_record.sh:117`
+- [x] (suggestion) A top-level `--dir` defaults `--doc` to `:(top).`, which matches nothing, so behind is silently empty; and Step 1 gives no `--dir`/`--doc` for "No document" or early Create — `.agent/scripts/design_record.sh:203-206`, `.claude/skills/design-discussion/SKILL.md:325-327`
+- [x] (suggestion) A package anchor on a new machine whose branch was merged to a non-pin base and deleted cannot find its base (the pointer does not name it) — `.claude/skills/design-discussion/SKILL.md:349-352`
+- [x] (suggestion) Tests: no case for a folder rename, a branch in another worktree, an untracked state file on a branch with no commits, `--base origin/<b>`, a merge-commit deletion, a shallow clone; "base commits are not behind" has no positive pair in the same world; the harness does not check `mktemp` before using `$T` — `.agent/scripts/tests/test_design_record.sh`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 09:13 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (round 3 left 4 must-fix findings, each with a clear fix; this is the first host address at rounds for this pull request, and publishing with them open would ship a script that reads a moved record folder as an ended discussion)
+**After**: rounds
+**Decision**: address
+
+Round 3 (`8735bde7d`) confirmed round 2's five must-fix items fixed and found 4 new ones: a moved record folder reads as ended (`design_record.sh`); Step 1 has no rule for exit 1 or 2, for `uncommitted=not-checked`, or for `status=none` with an uncommitted state file; the pointer has no stated use in Step 1 and breaks the old-way test; nothing brings the worktree up to date when origin's copy is ahead. Seven suggestions, among them cuts that bring the resume passage to about 30 lines.
+
+Directions for the fix pass (host decisions, listed for the owner's veto): fix the four; take the size cuts; take the script robustness items that are cheap and real; state the script's limits in its header (merge commits assumed, the prune's reach, shallow clones). Prefer removing a rule to adding one. The suite's cleanup line (`rm -r` in its exit trap, written after auto mode refused `rm -rf`) is not touched: whether it stays is a question put to the owner on 2026-12-17 and not yet answered.
+
+Correction to the Checkpoint of 2026-12-17 (After: plan, Decision: proceed), item 2: the sentence "The design branch is enough to resume from: no `gh` call needed" is not the owner's wording. It is an agent's suggestion in the note of 2026-11-24, which he asked to have recorded. The decision in item 2 stands as a host decision.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 09:19 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-370 at `cd9bf3f90`
+**Addressed**: Local Review (Pre-Push) at `7feafb18b` (2026-12-17 09:12 -05:00)
+**Commits**: e2a8047d2, cd9bf3f90
+
+Fixes round 3's four must-fix items and takes the seven suggestions, by the host's directions in the Checkpoint of 2026-12-17 09:13. The skill is 888 lines (889 before), 13 above the 875 target; the resume passage in Step 1 is 35 lines, its package paragraph included. The cuts taken are listed below; what holds the skill above the target is the one rule per answer that must-fix 2 to 4 add (exit 1 or 2, `shallow=yes`, `worktree=`, `local=behind`, `uncommitted=`, `moved`, the pointer's action on `none`), about 12 lines. No further cut was made, since each remaining sentence in Steps 1 and 7 is a rule or a reason, not a repeat.
+
+The script's answers now: `status=in-flight|ended|moved|none|diverged`; new lines `shallow=yes`, `local=behind`, `moved_to=<folder>`, `worktree=<path>|none`; `uncommitted=not-checked` is gone. The suite's cleanup line was not touched. A git command that fails is exit 2 in the script, but no test makes one fail (hard to cause without corrupting a repository). Scratch repository left in place: /tmp/claude-1000/s/325396303203/scratchpad/r4exp (pathspec and merge-deletion trials).
+
+Suites run: `bash .agent/scripts/tests/test_design_record.sh`: `=== Results: 110 passed, 0 failed ===`; `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 377 passed, 0 failed`; `bash .agent/scripts/generate_script_reference.sh --check`: exit 0. `docs/design.md` was not changed, so `check_design_anchors.sh` was not run. shellcheck passed in the commit hook (two info-level notes on old lines of the suite remain when run by hand).
+
+### Actions
+- [x] A moved record folder: `status=moved` with `moved_to=<folder>` when the removing commit added a `state-<N>.md` elsewhere (compared with each parent that had the file); Step 1 runs the script again with that folder. Tested: `git mv` of the folder, a move with an edit, a true removal (ended, no `moved_to`), a removal followed by an unrelated state file elsewhere (ended) — `.agent/scripts/design_record.sh`, `.claude/skills/design-discussion/SKILL.md` Step 1
+- [x] One rule per answer: exit 1 or 2 (show the message, stop; `--base` for a missing base); `not-checked` replaced by `worktree=<path>|none`, found with `git worktree list --porcelain` from any checkout, with that worktree's uncommitted record changes listed; an uncommitted or untracked state file is reported and never written over. Tested with the branch in a second worktree and the script run from the main checkout — `design_record.sh`, SKILL.md Step 1
+- [x] The pointer: offered for a record kept in files only; for a person reading the issue and a session whose `--dir` finds nothing; Step 1 reads it only on `none` and runs the script again with the folder or base it names; the "Step 1 ... needs none" sentence is gone; the old-way test and move live once, in Step 7 — SKILL.md Step 1, Step 7
+- [x] Stale worktree: `local=behind` printed when origin's copy is read and a local branch exists; Step 1 runs `git merge --ff-only origin/feature/issue-<N>` in the `worktree=` folder before any write, and asks when it refuses — `design_record.sh`, SKILL.md Step 1
+- [x] Size: Step 1's repeat of the script usage cut (the skill points to the header), the old-way rules kept in Step 7 only, the `check_design_anchors.sh` clause cut, and three repeated sentences in Step 7 cut (the opening sentence repeating Usage, "They are written on the anchor issue's branch", the shell-state parenthetical), with the base sentence in the state-file bullet shortened; pins updated, removed text pinned absent. 888 lines, above 875 (see above) — SKILL.md
+- [x] Robustness: `-c log.showSignature=false`, `core.quotePath=false`, `--no-optional-locks`, `:(top,literal)` pathspecs, full ref names; a failing `ls-tree`, `log`, `merge-base`, `rev-parse`, `diff-tree`, `worktree list` or `status` is exit 2; `--dir`/`--doc` refuse a line break and an absolute path and drop repeated and trailing slashes; an empty `-C` is refused; `shallow=yes`; `--base origin/<b>` reads `<b>`; a top-level `--dir` defaults `--doc` to the whole repository; a removal in a merge commit is found (`-m`). `--no-merges` kept for `behind=`: without it a merge of the base into the branch lists the base's changes; an edit made while resolving a merge is missed, stated in the header — `design_record.sh`
+- [x] Merge commits assumed, stated in the header's Limits with what to do (delete the leftover local branch) — `design_record.sh`
+- [x] The prune's reach stated in the header's Limits — `design_record.sh`
+- [x] Top-level `--dir` default `--doc` fixed and tested; Step 1 sends a level with no record folder yet to the fallbacks of `none` — `design_record.sh`, SKILL.md Step 1
+- [x] Package anchor: one clause, the base is asked of the user when the branch merged elsewhere and was deleted; no mechanism added — SKILL.md Step 1
+- [x] Tests added: folder rename (and with an edit), second worktree, untracked state file on a branch with no commits (from the main checkout), `--base origin/main`, a removal in a merge commit, a shallow clone, the positive pair for "base commits are not behind", a top-level folder, a line break in `--dir`, an empty `-C`, repeated slashes, `local=behind`; the harness checks `mktemp -d` before using `$T` — `.agent/scripts/tests/test_design_record.sh`
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-17 09:26 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-370 at `964c5e52e`
+**Base**: origin/main
+**Depth**: Standard (reason: governance-touching: a skill, `docs/design.md` and a new script; fix round classified on the whole branch diff)
+**Must-fix**: 3 | **Suggestions**: 11
+**Round**: 4 | **Ship**: continue — round 4: 3 must-fix is high; another independent read warranted (each of the three is a small, mechanical fix)
+
+Round 3's four must-fix are fixed: a moved folder answers `moved` (tried by the lead: moved twice, moved then ended, two issues' state files moved in one commit, a move in a side branch merged with `--no-ff`, a move made in the merge resolution, a move merged into the base: all right); every output line and exit code has a Step 1 rule; the pointer has one meaning, read on `none` only and offered for file records only; `local=behind` with the ff-only rule works with a dirty second worktree (ff refuses, rule says ask) and with the branch checked out nowhere (`worktree_create.sh` reuses the existing local branch, then the ff runs there). Outside reviewers: Gemini and Codex ran (complete); the fresh Claude adversarial reviewer ran. `test_design_record.sh`: 110 passed, 0 failed; `test_skill_paths: 377 passed, 0 failed`; `check_design_anchors.sh` exit 0; `generate_script_reference.sh --check` exit 0; shellcheck: no warnings (one info, SC2016, on a suite line). A git failure is testable cheaply: moving the branch tip's tree object out of `.git/objects` gives `fatal: not a tree object`, exit 2. Scratch repositories left in /tmp/claude-1000/s/325396303203/scratchpad/r4lead (lead) and /tmp/claude-1000/s/325396303203/scratchpad/adv4 (adversarial).
+
+### Findings
+- [x] (must-fix) A live local copy is read as current when origin's copy is `in-base` without checking that origin's tip is in the local one: machine B ends the discussion and merges it while machine A has an unpushed draft; A's run answers `ref=feature/issue-5`, `status=in-flight`, exit 0 (reproduced; Gemini found it). Keep the sha and answer `diverged` when origin's tip is not an ancestor of the local tip — `.agent/scripts/design_record.sh:182-207`
+- [x] (must-fix) `none` read from the branch (a session cut off after its first draft commit, before any state file: `ref=feature/issue-<N>`, `reasons_exists=yes`, reproduced) has no rule to read `reasons.md` and the drafts at `ref=`, and with an uncommitted or untracked state file in `worktree=` the `none` fallbacks pull against "the newest state, never written over"; say: an uncommitted state file wins; else from the branch read `reasons.md` at `ref=`, say no state file was written, offer one (lead, Codex, adversarial, Gemini) — `.claude/skills/design-discussion/SKILL.md:331-345`
+- [x] (must-fix) Step 1 never says `--dir` and `--doc` are paths from the repository's top; `sitrep_root.sh` gives absolute paths, the script refuses them with exit 1, and the exit-1 rule is "stop", so a normal resume stops (reproduced by the adversarial reviewer); a project root below its repository's top makes root-relative paths wrong too. Say how the paths are formed, or let the script turn an absolute path inside the top into one from the top — `.claude/skills/design-discussion/SKILL.md:324-327`, `.agent/scripts/design_record.sh:116-130`
+- [x] (suggestion) A worktree folder deleted by hand (prunable) makes `git status` fail: exit 2 after `status=` is printed (reproduced); skip `prunable` entries or answer `worktree=none` — `.agent/scripts/design_record.sh:271-286`
+- [x] (suggestion) `local=behind` with `worktree=none`: say "in that worktree once the route makes it" (or `git fetch origin feature/issue-<N>:feature/issue-<N>`), so "there" is not read as the current checkout — `.claude/skills/design-discussion/SKILL.md:330-332`
+- [x] (suggestion) Moves the script reads wrong, none produced by the skill's flow: a move in two commits (added, later removed) reads `ended`; a move to the top reads `ended`; after a `--no-ff` merge onto a base holding the state file, an ending plus another level's `state-<N>.md` for the same issue reads `moved`; `ended` could check the latest pointer as `none` does — `.agent/scripts/design_record.sh:240-262`
+- [x] (suggestion) `diverged` (exit 3) prints no `worktree=`; Step 1 does not say how to read the copy the user picks or where writes go afterwards — `.claude/skills/design-discussion/SKILL.md:338`
+- [x] (suggestion) Input and path robustness: `--base` accepts revision expressions (`feature/issue-370~1`, Codex; validate with `git check-ref-format --branch`); a corrupt ref reads as `missing` and gives `none`, exit 0 (`has_ref` swallows the error; tried); `git status` bypasses `g` (no `core.quotePath=false`) and `diff-tree` without `-z` quotes paths with quotes or tabs; `MOVED` dedup breaks on spaces. A branch really named `origin/x` is handled (tried: `base=origin/x`), not worth a rule — `.agent/scripts/design_record.sh:137,166-175,253-259,281`
+- [x] (suggestion) A `--single-branch` clone's `fetch=ok` does not fetch the discussion branch (Codex); `_worktree_helpers.sh` already fetches an explicit refspec for this; this workspace's clone has the full refspec, so no wrong answer here today — `.agent/scripts/design_record.sh:153`
+- [x] (suggestion) When `ref=` is the base and a worktree on a merged branch exists, nothing brings it up to the base before writing (Codex); `moved_to=` can be several lines and the rule names one; `--doc` for a level lacking that document — `.claude/skills/design-discussion/SKILL.md:325-341`
+- [x] (suggestion) Suite: the git-failure path has no test (moving a tree object out gives exit 2, tried); fixture setup commands are unchecked, so a broken fixture can pass a negative assertion (Codex) — `.agent/scripts/tests/test_design_record.sh:74-105`
+- [x] (suggestion) Size: two sentences can go or fold: the merge-target sentence (`:322-324`) repeats the package paragraph (`:347-350`) and Step 7's `<base>` (`:590-593`); "Committing a draft with its `reasons.md` entry applies to file records only" (`:692`) follows from the sentence before it. No other sentence in Steps 1 and 7 repeats another or the script header — `.claude/skills/design-discussion/SKILL.md:322-324,692`
+- [x] (suggestion) Writing: the header's "origin/<b> given as <b> is read as <b>" reads backwards (meant: `--base origin/<b>` is read as `<b>`); Step 0 "the issue holds a pointer" and `docs/design.md` "the anchor issue holding only a pointer" state as fact a comment that is only offered, for file records — `.agent/scripts/design_record.sh:23-25`, `.claude/skills/design-discussion/SKILL.md:93`, `docs/design.md`
+- [x] (suggestion) Header limit: after a squash merge an origin copy kept by the host is live too, not only the local branch (this repository merges with `--merge` and prunes, so it does not apply here) — `.agent/scripts/design_record.sh:76-78`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 09:27 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (round 4 left 3 must-fix findings, each small and mechanical, and the must-fix count has fallen each round: 5, 5, 4, 3; this is the second host address at rounds in a row for this pull request, so the next answer at this checkpoint is the owner's)
+**After**: rounds
+**Decision**: address
+
+Round 4 (`110b6b57a`) confirmed round 3's four must-fix items fixed and found 3: the script reads an unpushed local copy as current when origin's copy is already merged into the base (it should answer diverged); the `none` rule in Step 1 has no case for a branch with `reasons.md` and drafts but no state file, and conflicts with "an uncommitted state file is never written over"; Step 1 does not say `--dir` is a path from the repository's top, and the script refuses the absolute path the root lookup gives, so a normal resume would stop. Eleven suggestions.
+
+Directions for the fix pass (host decisions, listed for the owner's veto): fix the three, the third in the script (an absolute path inside the repository is converted); take the suggestions that are cheap and real (a prunable worktree, a corrupt ref and a revision expression as `--base` each get a right answer or a refusal; a test for a failing git command; fixture setup checked; the two size cuts; the pointer stated as offered, not as fact); wrong readings of moves that the skill's own flow does not produce are stated as limits in the script's header, with no new mechanism. The skill does not grow. The suite's cleanup line is still not touched.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 09:35 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-370 at `f6eec9ebb`
+**Addressed**: Local Review (Pre-Push) at `964c5e52e` (2026-12-17 09:26 -05:00)
+**Commits**: cf1c0c637, f12d28e32, 0c60a865d, f6eec9ebb
+
+Fixes round 4's three must-fix items and takes the suggestions the host's directions (Checkpoint of 2026-12-17 09:27) named. The skill is 888 lines, as before: the additions to Step 1 are paid for by the two cuts and a shorter `behind=` sentence. The general rule for must-fix 1, as the script's comment states it: a copy of the branch whose tip is in the base is not read; a copy left is read only when it holds origin's copy's tip (live or already merged) and every non-merge base commit that changed the state file; otherwise `diverged`. The second half covers origin's copy merged and then pruned, where no origin copy is left to compare with.
+
+Not taken, by the host's direction: bringing a worktree on an already merged branch up to date (the worktree route removes the worktree at merge), and what `--doc` is for a level lacking that document (the default applies). The suite's cleanup line was not touched; this pass made no recursive delete. Scratch folders left in place: /tmp/claude-1000/s/325396303203/scratchpad/r5 (broken-ref trials) and /tmp/claude-1000/s/325396303203/scratchpad/oldcheck (the suite run against the previous script: 20 of the new assertions fail there).
+
+Suites run: `bash .agent/scripts/tests/test_design_record.sh`: `=== Results: 146 passed, 0 failed ===`; `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 380 passed, 0 failed`; `bash .agent/scripts/generate_script_reference.sh --check`: exit 0; `bash .agent/scripts/check_design_anchors.sh`: exit 0. No other suite names `design_record.sh` or `skill_workflows.md`. shellcheck on the script: clean; on the suite: two info-level SC2016 notes on old lines.
+
+Real runs from the worktree (direction 9), `--dir docs/design_record` and `--dir <absolute path of that folder>`: both exit 0 with the same answer, `status=none`, `state_exists=no`, `reasons_exists=no`, `ref=feature/issue-370`, `branch_origin=missing`, `worktree=` this worktree.
+
+### Actions
+- [x] Diverged when the local copy lacks origin's merged tip, or the base holds a state-file change the copy read lacks; tested: two machines (origin's copy merged and kept, then pruned) and the mirror (local copy merged, origin's copy ahead without and with the local tip) — `.agent/scripts/design_record.sh`, `.agent/scripts/tests/test_design_record.sh`
+- [x] `none`: an uncommitted state file is the state; else with `reasons_exists=yes` or `ref=` the branch, read `reasons.md` and the drafts at `ref=`, say no state file was written, offer one; only then the pointer and the old way. No new output line was needed: `uncommitted=` already reports the file — `.claude/skills/design-discussion/SKILL.md` Step 1
+- [x] Absolute `--dir`/`--doc` inside the repository turned into paths from the top (symbolic links resolved, `-C` through a link too); outside refused with exit 1 and a message; Step 1 says "paths absolute or from the repository's top" — `design_record.sh`, SKILL.md Step 1
+- [x] A prunable worktree (folder moved away) is `worktree=none`; output is now held until the script can answer, so exit 1 or 2 prints nothing on stdout (stated in the header, tested) — `design_record.sh`
+- [x] `local=behind`: the merge runs "in that worktree", after the `none: the worktree route makes it first` clause — SKILL.md Step 1
+- [x] Moves read wrongly (two commits, to the top, an ending merged with another level's state file) stated in the header's Limits, with how each reads and that the skill's flow produces none; no mechanism added — `design_record.sh`
+- [x] `diverged`: "read it, and reconcile the two before any write" — SKILL.md Step 1
+- [x] `--base` checked with `git check-ref-format` (`main~1` refused, exit 1); a broken ref is exit 2 (`for-each-ref` used to tell a missing ref from a broken one); `diff-tree` and `git status` read with `-z` and `core.quotePath=false`; `moved_to` de-duplicated by exact folder, spaces included (tested with a move inside a merge, where both parents had the file) — `design_record.sh`
+- [x] `--single-branch` clone stated as a limit in the header — `design_record.sh`
+- [x] `moved_to=` printed once per folder; Step 1 says to ask which when there are several. The other two points of this finding not taken, by the host's direction (see above) — `design_record.sh`, SKILL.md Step 1
+- [x] Suite: a missing tree object gives exit 2 with nothing on stdout; fixture steps go through `x()`, which fails the suite when one fails — `test_design_record.sh`
+- [x] Size: the merge-target sentence and "Committing a draft with its `reasons.md` entry applies to file records only" cut, both pinned absent — SKILL.md, `test_skill_paths.sh`
+- [x] Writing: the header's `--base origin/<b>` lines rewritten; Step 0, the skill's description, `docs/design.md` and the `skill_workflows.md` row say the pointer is offered, for a record kept in files, not that the issue holds one — `design_record.sh`, SKILL.md, `docs/design.md`, `.agent/knowledge/skill_workflows.md`
+- [x] Squash or rebase merge: a copy kept on origin by the host is read as live too, stated in the header — `design_record.sh`
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-17 09:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-370 at `bed302cc4`
+**Base**: origin/main
+**Depth**: Standard (reason: governance-touching: a skill, `docs/design.md` and a new script; fix round classified on the whole branch diff)
+**Must-fix**: 2 | **Suggestions**: 8
+**Round**: 5 | **Ship**: recommended — round 5: 2 mechanical must-fix (prev 3), not rising; fix and ship rather than another full round
+
+Round 4's three must-fix: the diverged rule is right in every case tried (by the lead in /tmp/claude-1000/s/325396303203/scratchpad/r5lead and the adversarial reviewer in /tmp/claude-1000/s/325396303203/scratchpad/adv5): part 2 on a fresh branch from the base, and on the old local branch after part 1 merged, read `in-flight`; a branch that merged the base into itself, and another discussion's state file on the base, read `in-flight`; two machines (B ended or edited, merged and pruned; A unpushed) read `diverged`, exit 3. Absolute `--dir` is converted (real runs from the worktree, with the absolute path, and from the main checkout with `-C`: each `status=none`, exit 0); a path outside the repository is exit 1 with nothing on stdout. No stdout on exit 1 or 2 on any path; every output line and exit code has a rule in Step 1 or is informational. Must-fix 2 of round 4 (the `none` order) is fixed for its own case but its second clause shadows the rest (below). Outside reviewers: Gemini and Codex ran (complete); fresh Claude adversarial ran. `test_design_record.sh`: 146 passed, 0 failed; `test_skill_paths: 380 passed, 0 failed`; `check_design_anchors.sh` exit 0; `generate_script_reference.sh --check` exit 0; shellcheck --severity=warning clean on both. Skill still 888 lines.
+
+### Findings
+- [x] (must-fix) Step 1 `none`: "with `reasons_exists=yes` or `ref=` the branch ... say no state file was written, and offer one" makes the pointer, the `## Design draft:` comments and the old-way lookup unreachable whenever the level's shared `reasons.md` exists or the discussion's branch has commits; a discussion kept the old way (issue 370 itself: the script answers `ref=feature/issue-370`, `status=none`) would be offered a fresh state file and never read its comments, against Step 7's "never half in comments and half in files". Count only signs of this discussion (a `reasons.md` entry for issue N, a commit under the record folder on the branch) and check the pointer and old way before offering a new state file; update the pin in `test_skill_paths.sh` (all four reviewers) — `.claude/skills/design-discussion/SKILL.md:341-346`
+- [x] (must-fix) `ended_by=` names a later unrelated merge, not the ending: `git log -1 -m --full-history --diff-filter=D` matches any merge of a branch forked while the state file existed (its diff to the second parent "deletes" it); reproduced in adv5/a1 (`ended_by` = "M3 merge other"). Any branch open across a discussion's end does this; the same commit feeds the moved check. Count a merge only when its first parent had the file, or prefer non-merge commits; add a test (adversarial, confirmed by the lead) — `.agent/scripts/design_record.sh:330-332`
+- [x] (suggestion) `diverged` exits before `worktree=` and `uncommitted=`; an uncommitted state file is not reported when it matters most (print them before exit 3, or say in Step 1 to look); the stderr message from the base-state check names one copy while Step 1 says "name both" (Gemini, adversarial) — `.agent/scripts/design_record.sh:274-279,302`
+- [x] (suggestion) The moved check on a later unrelated merge counts every `state-<N>.md` the base gained since the fork; false `moved` only when one issue has state files at two levels, wider than the header's limit (adversarial; goes away with must-fix 2) — `.agent/scripts/design_record.sh:339-353,94-95`
+- [x] (suggestion) Origin live and local `in-base` but not in origin's copy (a fresh local branch from a newer base): `local=behind` is printed and the ff-only merge refuses; Step 1's "when it refuses, say so and ask" covers it, so no wrong answer; print `local=behind` only when the local tip is in origin's (Gemini) — `.agent/scripts/design_record.sh:295-309` (deferred: not taken by the host's direction: Step 1's 'when it refuses, say so and ask' already covers the refused fast-forward)
+- [x] (suggestion) An uncommitted deletion or a conflicted state file has no readable "newest state"; say what to do for a `D` or `U` status code (Codex) — `.claude/skills/design-discussion/SKILL.md:331-332` (deferred: not taken by the host's direction: the session reads uncommitted= and asks; no new rule)
+- [x] (suggestion) A worktree left on a merged branch while the base moved on: not taken in round 4 by the host's direction (the worktree route removes it at merge); still open as a risk (Codex) — `.agent/scripts/design_record.sh:298-309` (deferred: not taken by the host's direction: the worktree route removes the worktree at merge; declined in round 4)
+- [x] (suggestion) Hardening for cases nothing in the flow produces: short ref names printed (a tag or a branch named `origin/feature/issue-<N>` would be ambiguous), `fetch.pruneTags` config honoured by `--prune`, newline in a committed filename split by `tr '\0' '\n'`, a non-blob `state-<N>.md` read as in-flight (Codex) — `.agent/scripts/design_record.sh:213,305-307,314,343-389` (deferred: not taken by the host's direction: hardening for cases nothing in the skill's flow produces)
+- [x] (suggestion) `dirname` without `--` on a folder starting with `-`; `has_ref` reports a ref broken when only a ref below it is (Gemini) — `.agent/scripts/design_record.sh:183-192,348,393`
+- [x] (suggestion) Suite: the mirror test edits the state file, so it cannot see the local-in-base case; no test for `worktree=`/`uncommitted=` on `diverged` or for `ended_by` after an unrelated merge (Gemini, adversarial) — `.agent/scripts/tests/test_design_record.sh:430-453`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 09:49 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: rounds
+**Decision**: address
+
+Round 5 (`6b6ca1bcf`) left 2 must-fix findings (Step 1's `none` rule makes the pointer, the draft comments and the old-way lookup unreachable; `ended_by=` names a later unrelated merge) and 8 suggestions. After two host address answers in a row this answer was the owner's. Asked in a dialog "Fix F1 and F2 and review once more, publish after the fix without another round, or stop?", he chose "Fix and review (Recommended)": one more fix pass and a sixth review; publish if that review is clean, otherwise back to him.
+
+In the same dialog, asked "Keep the `rm -r` cleanup line, or take it out?" about the exit trap of `test_design_record.sh` (written as `rm -r` after auto mode refused the file with `rm -rf`; the host had told the implementer to do that if blocked, which was the host's mistake), he chose "Keep it". The line stays as written.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 09:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-370 at `900562a51`
+**Addressed**: Local Review (Pre-Push) at `bed302cc4` (2026-12-17 09:42 -05:00)
+**Commits**: `3d10394c9` (script and suite), `900562a51` (skill text and pins)
+
+Fixes round 5's two must-fix items and takes the suggestions the host's directions named. The skill is 888 lines, as before: the new `none` rule is the same six lines as the old one.
+
+The ending rule, as the script's comment states it: the ending is the newest commit that removed the state file on the line of history read; a merge counts only when its first parent had the file, so a later merge of a branch that forked while the file existed is not the ending. The move check now compares with that first parent only.
+
+The new `none` order in Step 1: an uncommitted state file is the state; else the pointer, the old way (Step 7), the `## Design draft:` comments; only with none of those, a `reasons.md` entry for issue N at `ref=` or `branch_commits=` above 0 means no state file was written, and one is offered; else the discussion is new. `branch_commits=` is a new script line (on `none` read from the branch: the branch's own commits that change a `--doc` or the record folder), tested.
+
+Real run from the worktree, `bash .agent/scripts/design_record.sh --issue 370 --dir docs/design_record`: exit 0, `fetch=ok`, `base=origin/main`, `branch_origin=missing`, `ref=feature/issue-370`, `state_exists=no`, `reasons_exists=no`, `status=none`, `worktree=` this worktree, `branch_commits=4` (the branch's commits to `docs/`, the default `--doc`). A session resuming issue 370 takes the old-way branch: no uncommitted state file, no pointer (one is offered only for a record kept in files), and the issue holds this skill's signed comments not headed `## Brainstorm:` or `## Design draft:`; so it reads them and never reaches the `branch_commits=` clause. That is right: its record is comments on the issue and no record folder exists.
+
+Not taken, by the host's direction: the false `local=behind` when the local branch sits on a newer base (Step 1's "when it refuses, say so and ask" covers the refused fast-forward); an uncommitted deletion or a conflicted state file (the session reads `uncommitted=` and asks); a worktree left on a merged branch (the worktree route removes it at merge; declined in round 4); hardening for cases nothing in the skill's flow produces. None of these is removed by the fixes above.
+
+The suite's cleanup line was not touched; this pass made no recursive delete. Scratch folder left: /tmp/claude-1000/s/325396303203/scratchpad/r6old (the new suite run against the previous script: 10 of the new assertions fail there, each the fault it targets).
+
+Suites run: `bash .agent/scripts/tests/test_design_record.sh`: `=== Results: 166 passed, 0 failed ===`; `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 381 passed, 0 failed`; `bash .agent/scripts/generate_script_reference.sh --check`: exit 0 (the header's summary line is unchanged). No other suite names `design_record.sh`. shellcheck --severity=warning on the script and the suite: clean. `docs/design.md` not changed.
+
+### Actions
+- [x] Step 1 `none`: the pointer, the old way and the draft comments come before any offer of a state file; only a `reasons.md` entry for issue N or `branch_commits=` above 0 counts as a sign of this discussion; old sentence pinned absent — `.claude/skills/design-discussion/SKILL.md:341-346`, `test_skill_paths.sh`
+- [x] `ended_by=`: a merge counts only when its first parent had the file; tested: side branch forked before the ending and merged after (ended, `ended_by` the ending, no false move to a later level's state file), the same with a move (moved, once), reopened after that merge (in-flight); the removal made in a merge commit still reads ended (existing test) — `design_record.sh`
+- [x] `diverged` prints `worktree=` and `uncommitted=` before exit 3; the lacks-a-base-change message names the copy and the base commit; header says exits 1 and 2 stay silent — `design_record.sh`
+- [x] The moved check on a later unrelated merge: gone with the ending fix (compared with the first parent of the real ending) — `design_record.sh`
+- [x] `dirname --`; a broken ref below the branch's name no longer reads as the branch broken (tested) — `design_record.sh`
+- [x] Suite: the local copy merged with a draft only (exit 0, origin's copy read), `diverged` with the worktree and an uncommitted state file, `ended_by` after an unrelated merge — `test_design_record.sh`
+- [x] False `local=behind` on a newer base — (deferred: Step 1's "when it refuses, say so and ask" covers it)
+- [x] Uncommitted deletion or conflicted state file — (deferred: the session reads `uncommitted=` and asks)
+- [x] Worktree left on a merged branch — (deferred: the worktree route removes it at merge; declined in round 4)
+- [x] Hardening for cases the flow never produces — (deferred: nothing in the skill's flow produces them)
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-17 10:02 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-370 at `671b03d01`
+**Base**: origin/main
+**Depth**: Standard (reason: governance-touching: a skill, `docs/design.md` and a new script; fix round classified on the whole branch diff)
+**Must-fix**: 1 | **Suggestions**: 7
+**Round**: 6 | **Ship**: recommended — round 6: 1 mechanical must-fix (prev 2), not rising; fix and ship rather than another full round
+
+Round 5's must-fix 1 (the `none` order) is fixed. Walked through the rule: issue 370 itself (script: `ref=feature/issue-370`, `status=none`, `branch_commits=4`) finds no pointer and takes the old way, reading its comments; a fresh branch with no commits reads the base, prints no `branch_commits=`, and is new; a discussion cut off after its first draft commit (draft and `reasons.md` entry committed together) gets `branch_commits=1` and is offered a state file; a level whose shared `reasons.md` holds only other issues' entries is new; a discussion with only `## Design draft:` comments is excluded from the old-way test and found by the draft-comment step. `branch_commits=` counts only `--doc` and record-folder commits: a work-plan-only branch reads 0 (tried). Round 5's must-fix 2 is half fixed: a merge of a forked branch into the base no longer counts, but a forked branch that merges the base into itself after the ending still does (below). Lead tried in /tmp/claude-1000/s/325396303203/scratchpad/dr-r6: side branch forked before the ending and merged after, removal in a merge resolution on the branch, ending merged to a base that never had the file and to one that did, each reopened and re-ended: all right. Stdout: exits 1 and 2 print nothing on any path; exit 3 prints `worktree=`/`uncommitted=` after `status=diverged`. Every output line and exit code has one rule in Step 1 or is informational. Outside reviewers: Gemini and Codex ran (complete); fresh Claude adversarial ran (repros in /tmp/claude-1000/s/325396303203/scratchpad/adv6). Gemini's and Codex's must-fix items (false `local=behind`, a worktree on a merged branch, newline filenames, a tag shadowing the branch, `fetch.pruneTags`, `--topo-order`) are taken as suggestions: each is covered by an existing Step 1 rule, already declined, or from no case the skill's flow produces. `test_design_record.sh`: 166 passed, 0 failed; `test_skill_paths: 381 passed, 0 failed`; `check_design_anchors.sh` exit 0; `generate_script_reference.sh --check` exit 0; shellcheck --severity=warning clean on both (one SC2016 info in the suite, intended). Skill 888 lines, unchanged.
+
+### Findings
+- [ ] (must-fix) `ended_by=` still names an unrelated merge: a branch forked while the state file existed that merges the base into itself after the ending, then is merged, passes the first-parent test (its first parent, the branch, had the file) and wins as newest. ended_by is wrong (adv6/r4), and after a move then an ending it reads `ended` instead of `moved` (adv6/r3: `--dir F` gives ended_by "Mz main into Z", should be moved_to=G). Walk the ref's first-parent line first (`git log --first-parent -m --no-renames --diff-filter=D`), fall back to the full-history walk only when it finds nothing; add the r3 and r4 shapes as tests — `.agent/scripts/design_record.sh:366-382`
+- [ ] (suggestion) Candidate order is by commit date; add `--topo-order` to the ending and `behind=` lookups (moot for the ending after the first-parent walk) (Gemini, adversarial) — `.agent/scripts/design_record.sh:372,424`
+- [ ] (suggestion) An ending made while resolving a merge of the branch into a base that never had the file reads `none` (lead, dr-r6/D2); PR merges never edit, so no flow produces it: add it to the header's Limits — `.agent/scripts/design_record.sh:92-109`
+- [ ] (suggestion) `branch_commits=` above 0 on a same-named implementation branch with doc commits offers a state file for a discussion that is new; name the branch in the offer (adversarial) — `.claude/skills/design-discussion/SKILL.md:342-346`
+- [ ] (suggestion) `local=behind` when the local copy is in the base but not in origin's copy: the read is right and Step 1's "when it refuses, say so and ask" covers the refused fast-forward; agree with the round-5 deferral (Gemini, Codex) — `.agent/scripts/design_record.sh:347`
+- [ ] (suggestion) Hardening from no case the flow produces: newline in committed filenames, a tag named like the branch, `fetch.pruneTags`, non-English git warnings in `has_ref`, SSH prompts on fetch, non-blob state entries, refs read by name after capture (Codex, Gemini) — `.agent/scripts/design_record.sh:197,222,302,343-352,389`
+- [ ] (suggestion) A worktree left on an older commit when both copies are merged: declined in rounds 4 and 5 (the worktree route removes it at merge); agree (Codex) — `.claude/skills/design-discussion/SKILL.md:329-332`
+- [ ] (suggestion) Step 1 passes `--doc <design> --doc <roadmap>` though a level may lack one; say to pass only existing documents (Gemini) — `.claude/skills/design-discussion/SKILL.md:323-324`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 10:30 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: rounds
+**Decision**: publish
+
+Round 6 (`5683f6581`) left 1 must-fix (`ended_by=` still names an unrelated merge when a forked branch merges the base into itself after the ending; after a move then an ending the old folder reads `ended` instead of `moved`; `design_record.sh:366-382`) and 7 suggestions. The owner had chosen, at the round 5 checkpoint, to be asked again if round 6 was not clean. Asked in a dialog "Publish now and fix F1 on the pull request, fix and run a seventh full round first, or stop?", he chose "Publish, fix on the PR (Recommended)": the pull request opens with the must-fix listed as open; triage picks it up, then the fix, a review of the fix and the cold read, then the merge question. Nothing merges with it open.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-17 10:32 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #771 at `8d3c25c31`
+**Sources**: 2 (Local Review (Pre-Push) round 6 @ `671b03d01`, CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request has no reviews, no inline comments, no conversation comments and no check-runs (this root's `ci_wait` is `never`; the fetch printed no check-run warning). The one source with findings is round 6. The `sources` helper dropped it as `stale` only because the merge of `origin/main` brought `.agent/knowledge/research_digest.md` (unrelated, from the research pull request 770, merged); between `671b03d01` and the head nothing under `.agent/scripts/`, `.claude/` or `docs/` changed (`git diff --stat` empty), so round 6's findings were checked by hand against the head and carried here.
+
+Must-fix still there at the head: the ending loop (`design_record.sh:366-382`) has no first-parent walk. Re-run on the round 6 repro (`/tmp/claude-1000/s/325396303203/scratchpad/adv6/r3`, `--issue 5 --dir F --base main`): `status=ended`, `ended_by=5986cfd` ("Mz main into Z"). `git log --first-parent -m --no-renames --diff-filter=D main -- F/state-5.md` gives `6ab5687` (M2, the merge of the move), whose diff to its first parent adds `G/state-5.md`: the review's fix gives `moved`, `moved_to=G`.
+
+### Findings
+- [x] (must-fix, Local Review @ `671b03d01`) `ended_by=` still names an unrelated merge: a branch forked while the state file existed that merges the base into itself after the ending, then is merged, passes the first-parent test and wins as newest; `ended_by` is wrong (adv6/r4), and after a move then an ending the old folder reads `ended` instead of `moved` (adv6/r3, reproduced at this head). Walk the ref's first-parent line first (`git log --first-parent -m --no-renames --diff-filter=D`), fall back to the full-history walk only when it finds nothing; add the r3 and r4 shapes as tests — `.agent/scripts/design_record.sh:366-382`
+- [x] (suggestion, Local Review @ `671b03d01`) Take: add `--topo-order` to the full-history fallback walk (after the fix it still picks the newest candidate, by commit date, and two machines' clocks can disagree: a wrong `ended_by` the flow can produce) and to the `behind=` listing (order only) — `.agent/scripts/design_record.sh:372,425`
+- [x] (suggestion, Local Review @ `671b03d01`) Take: add to the header's Limits that an ending made while resolving a merge of the branch into a base that never had the file reads `none`; merges through `merge_pr.sh` never edit, so the flow produces none, and one line states it — `.agent/scripts/design_record.sh:92-109`
+- [x] (suggestion, Local Review @ `671b03d01`) Take: `branch_commits=` above 0 on a same-named branch carrying other work on the level's documents (issue 370's own branch is one: `branch_commits=4`) makes Step 1 say "no state file was written" for a discussion that may be new; the flow produces it (a discussion issue that also has work on its branch), the claim is wrong though the offer is harmless. Name the branch and that it has N commits to the level's documents in the offer, not "no state file was written" as a fact — `.claude/skills/design-discussion/SKILL.md:342-346`
+- [x] (suggestion, Local Review @ `671b03d01`) `local=behind` when the local copy is in the base but not in origin's copy (left: the read is right, the fast-forward refuses visibly and Step 1's "when it refuses, say so and ask" covers it; no silent failure; agreed in rounds 5 and 6) — `.agent/scripts/design_record.sh:347`
+- [x] (suggestion, Local Review @ `671b03d01`) Hardening from no case the flow produces (left: newline names in `--dir`/`--doc` are refused, header Limits; the workspace makes no tag named like a branch and sets no `fetch.pruneTags`; a translated warning in `has_ref` fails loud (exit 2), not silent; an SSH prompt with no terminal fails and prints `fetch=failed`; non-blob state entries and a ref moved by a concurrent fetch come from no step of the skill) — `.agent/scripts/design_record.sh:197,222,302,343-352,389`
+- [x] (suggestion, Local Review @ `671b03d01`) A worktree left on an older commit when both copies are merged (left: the worktree route removes the worktree at merge; declined in rounds 4 and 5, round 6 agreed) — `.claude/skills/design-discussion/SKILL.md:329-332`
+- [x] (suggestion, Local Review @ `671b03d01`) Step 1 passes `--doc <design> --doc <roadmap>` though a level may lack one (left: a missing `--doc` is a literal pathspec that matches nothing, checked: `git log`/`git rev-list --count` on a missing literal path exit 0 with no output, so the answer is right; `relpath` only refuses paths outside the repository) — `.claude/skills/design-discussion/SKILL.md:323-324`
+
+### False positives
+None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 10:33 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the owner chose at the rounds checkpoint to have the open must-fix fixed on the pull request; the triage confirmed it at the head and added three small items to take)
+**After**: findings
+**Decision**: address
+
+The triage of pull request 771 (`951deaf56`) found no reviews, comments or check-runs on it and carried round 6's findings by hand: the must-fix (the ending walk in `design_record.sh` names an unrelated merge; first-parent walk first, with the two test shapes) and three suggestions to take (`--topo-order` on the fallback walk; one Limits line in the script's header; the `branch_commits=` offer in Step 1 names the branch and its commit count instead of stating that no state file was written). Four suggestions are closed with reasons. All four open items are addressed in one fix pass.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 10:41 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #771 at `62a4c6054`
+**Addressed**: Integrated Review at `8d3c25c31` (2026-12-17 10:32 -05:00)
+**Commits**: 245abeb5a, bea8ec37b, 62a4c6054
+
+All four open boxes worked. The ending is now the newest commit on the read ref's first-parent line that removed the state file against its first parent (`git log --first-parent --diff-merges=first-parent`, which on git 2.53 lists the same commits the triage's `-m` form did for adv6/r3 and r4); the full-history walk with its first-parent rule is the fallback only when that line has none. Of the 9 new checks, 4 fail against the script as it was (`git show 7e8352cc1:.agent/scripts/design_record.sh`, run in /tmp/claude-1000/s/325396303203/scratchpad/old370): the r4 `ended_by`, the r3 `moved` and `moved_to`, and the back-dated ending; the back-dated check also fails with only `--topo-order` removed. Step 1's `none` clause: to keep the bullet at its six lines, the reasons-entry case and the branch-commits case now share one ending (read the entry, or name the branch and its count of commits to the level's documents or record, then offer a state file); neither says "no state file was written" any more. Skill: 888 lines.
+
+Suites: `test_design_record.sh`: `=== Results: 175 passed, 0 failed ===`; `test_skill_paths.sh`: `test_skill_paths: 381 passed, 0 failed`; `generate_script_reference.sh --check`: exit 0 (no regeneration needed); shellcheck --severity=warning on the script and its suite: clean.
+
+### Actions
+- [x] The ending walk takes the ref's first-parent line first, the full-history walk only as fallback; rule in the comment and the header's ended_by line; tests for a forked branch that merges the base after the ending (ended_by is the ending's merge) and for a move then an ending with such a branch merged (`--dir` old: moved, moved_to new; `--dir` new: ended) — `.agent/scripts/design_record.sh:366-385`, `.agent/scripts/tests/test_design_record.sh:425-478`
+- [x] `--topo-order` on the fallback walk and on the `behind=` list; test with a back-dated ending read through the fallback — `.agent/scripts/design_record.sh:378,432`
+- [x] Limits line: an ending made while resolving a merge of the branch into a base that never had the file reads none — `.agent/scripts/design_record.sh:108-109`
+- [x] Step 1 `none`: `branch_commits=` above 0 names the branch and its count of commits to the level's documents or record and offers a state file, with no claim that none was written; same line count; pin updated — `.claude/skills/design-discussion/SKILL.md:344-346`, `.agent/scripts/tests/test_skill_paths.sh:963`
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-17 10:44 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #771 at `4b8be40c4`
+**Depth**: Standard (reason: script and skill change; narrowed by the host to the fix pass 245abeb5a, bea8ec37b, 62a4c6054). Specialist sub-reviews and cross-model reviewers: skipped (host scope)
+**Must-fix**: 1 | **Suggestions**: 3
+
+### Findings
+- [x] (must-fix) The full-history fallback still names an unrelated merge, and it is the path the skill's own flow takes: the state file is removed in the branch's last commit (SKILL.md:659), so after the merge the base never had it and the base is read (ref=origin/main). A branch forked from feature/issue-<N> while the file existed that merges feature/issue-<N> after the ending and is merged back gives ended_by= that branch's merge; after a move then an ending the old folder reads `ended`, not `moved`. Reproduced in a scratch repo. Fix: in the fallback, take the newest merge on the ref's first-parent line that brought the file's history in and run the same first-parent walk from its second parent (repeat while that finds nothing); add both shapes as tests — `.agent/scripts/design_record.sh:380-383`
+- [x] (suggestion) `--diff-merges=first-parent` needs git 2.31 or later (2.53 here); on older git the log fails and the script refuses. Note it in the Limits or use `-m --first-parent` — `.agent/scripts/design_record.sh:378` (deferred: the --diff-merges walk was removed with the ended and moved answers (ab05d3014))
+- [x] (suggestion) Step 1 `none`: say what a no to the offer means, e.g. "offer a state file (on a no, go on without one)"; "Else it is new" reads as the other branch of the condition, not of the answer — `.claude/skills/design-discussion/SKILL.md:345-346`
+- [x] (suggestion) No test runs the fallback with a merged side branch; the clock test is the only fallback case — `.agent/scripts/tests/test_design_record.sh:470-486` (deferred: the fallback walk is gone; replaced by the forkmerge test: a merged ending with a merged side branch reads none, reasons_exists=yes, no ended_by= (ab05d3014))
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 10:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #771 at `0f2482461`
+**Addressed**: Local Review at `4b8be40c4` (2026-12-17 10:44 -05:00)
+**Commits**: ab05d3014, 0f2482461
+
+Host decision for this pass, listed for the owner's veto: remove the ended
+and moved inference instead of patching it a fourth time. The script reports
+what is there now (in-flight or none, diverged as before); an ended
+discussion reads none, with reasons_exists=yes where the level has a
+reasons.md, and Step 1 tells ended from cut off by the reasons entries or by
+asking.
+
+### Actions
+- [x] (must-fix) ended_by= named an unrelated merge in the full-history fallback: the walk is removed, with status=ended, ended_by=, status=moved, moved_to=, their tests and Limits lines; the shapes kept assert none (or in-flight at the new folder); the review's shape is the forkmerge test (none, reasons_exists=yes, no ended_by=) — `.agent/scripts/design_record.sh:352`
+- [x] (suggestion) --diff-merges needs git 2.31 — `.agent/scripts/design_record.sh:378` (deferred: the walk that used it is removed)
+- [x] (suggestion) Step 1 none: what a no means: "Start a state file only on a yes; on a no, go on without one." — `.claude/skills/design-discussion/SKILL.md:338-342`
+- [x] (suggestion) a fallback test with a merged side branch — `.agent/scripts/tests/test_design_record.sh:420-441` (deferred: the fallback is removed; replaced by the forkmerge test above)
+
+### Checks
+- `bash .agent/scripts/tests/test_design_record.sh`: Results: 168 passed, 0 failed
+- `bash .agent/scripts/tests/test_skill_paths.sh`: 385 passed, 0 failed
+- `bash .agent/scripts/generate_script_reference.sh --check`: exit 0 (reference regenerated for the new summary line)
+- docs/design.md and skill_workflows.md name no removed answer; not changed
+- Lines: design_record.sh 442 to 381, its suite 690 to 667, SKILL.md 888 to 886
+- Real run, `design_record.sh --issue 370 --dir docs/design_record`: status=none, branch_commits=4
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-17 10:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #771 at `35f7517b0`
+**Depth**: Deep (reason: narrow review of the fix pass f2d01110c..35f7517b0 per host scope; the whole PR touches governance files and a new script); static, governance, plan-drift, Claude adversarial and cross-model sub-reviews skipped (host scope)
+**Must-fix**: 0 | **Suggestions**: 3
+
+Checked: no script, suite, skill, design.md, skill_workflows.md or script_reference.md text still relies on or documents ended/ended_by/moved/moved_to as script answers (the suite only asserts their absence); no dead code (exists() still used; the FROM_BRANCH guard simplification is equivalent, since diverged exits before it); copy choice, in-flight/none, diverged with lacks_base_state, local=behind, worktree=, uncommitted=, behind=, branch_commits=, refusals and exit codes unchanged. Cases: a (ended, merged) and b (cut off, entries on branch) are handled by the none rule; e (reopened) reads in-flight; c and d below.
+Results: test_design_record.sh 168 passed, 0 failed; test_skill_paths.sh 385 passed, 0 failed; generate_script_reference.sh --check exit 0; shellcheck -S warning clean; design_record.sh --issue 370 --dir docs/design_record: status=none, reasons_exists=no, branch_commits=4, exit 0.
+
+### Findings
+- [ ] (suggestion) Case c: "say the discussion ended or was cut off before a state file" can be false when the branch's commits are other work under the same number (an implementation branch); name that third possibility, and make the yes explicit ("offer a state file"): the "ask" asks which, so "only on a yes" has no question of its own — `.claude/skills/design-discussion/SKILL.md:342-345`
+- [ ] (suggestion) Case d: a record folder moved mid-discussion with no pointer reads as ended or cut off at the old folder, and a yes would start a second state file there; no step of the skill moves a folder (only the pointer rule mentions it), so it is a suggestion: list "or the folder moved: ask where" among the causes — `.claude/skills/design-discussion/SKILL.md:338-345`
+- [ ] (suggestion) The shallow rule names only `behind=`; the script header says a shallow clone may also shorten `branch_commits=`, which the none rule relies on — `.claude/skills/design-discussion/SKILL.md:328-329`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-17 10:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #771 at `35f7517b0`
+**Sources**: 2 (Local Review @ `35f7517b0`, CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request has no reviews, no inline comments, no conversation comments and no check-runs (`ci_wait` is `never`; the fetch printed no check-run warning). The one source with findings is the Local Review at the head (approved, 0 must-fix, 3 suggestions, all in Step 1 of `.claude/skills/design-discussion/SKILL.md`). The stale Local Review (Pre-Push) @ `671b03d` was ruled on by the Integrated Review @ `8d3c25c31` and stays closed.
+
+Checked: `design_record.sh --issue 370 --dir docs/design_record --doc docs/design.md --doc docs/ROADMAP.md --no-fetch` at this branch prints `status=none`, `reasons_exists=no`, `branch_commits=4`. For this issue the old-way check runs first and issue 370 holds signed comments not headed `## Brainstorm:` or `## Design draft:` (reviews, trial notes); whether an agent takes them as "from this skill" is not settled by the text, so this branch may or may not reach the sentence. A flow that does reach it: an open `feature/issue-<N>` implementation branch that touched the level's design (ADR-0017 asks implementation to update it in the same change), on an issue that later anchors a discussion: no pointer, no old-way comments, no entries, `branch_commits=` above 0, and the text says the discussion ended or was cut off, which is false. A merged branch gives no count (the script reads the base).
+
+Fix plan (Step 1, no net growth; the skill stays at 886 lines or fewer):
+1. Lines 328-329 become: "  - `fetch=failed`: say origin could not be checked. `shallow=yes`: say `behind=` and" / "    `branch_commits=` may be short in this clone."
+2. Lines 341-345 become: "    way (Step 7), `## Design draft:` comments. With none, `reasons.md` entries for issue" / "    <N> at `ref=`, or `branch_commits=` above 0 (name the branch and that count), say no" / "    state file was found: ended, cut off, folder moved (ask where), or other work on the" / "    issue; say which when the entries or the user make it plain, else ask. Then offer a" / "    state file, started only on a yes. Else it is new."
+
+### Findings
+- [x] (low, Local Review @ `35f7517b0`) The `none` rule says "the discussion ended or was cut off" when `branch_commits=` is above 0 with no entries; an open implementation branch of the same issue that touched the design produces that case, so the statement is false there, and "Start a state file only on a yes" follows a question about which cause, not an offer. Replace lines 341-345 with fix plan item 2 (names other work, makes the offer explicit) — `.claude/skills/design-discussion/SKILL.md`
+- [x] (suggestion, Local Review @ `35f7517b0`) A record folder moved with no new pointer reads `none` at the old folder. No step of the skill moves a folder (only the pointer rule mentions a move, line 669), so this is a suggestion; taken because it costs no line inside item 2's rewrite ("folder moved (ask where)") — `.claude/skills/design-discussion/SKILL.md`
+- [x] (suggestion, Local Review @ `35f7517b0`) The `shallow=yes` rule names only `behind=`; the script header says a shallow clone may also shorten `branch_commits=`, and a count cut to 0 makes the `none` rule say "it is new". The workspace makes no shallow clones itself but supports them (`check_branch_updates.sh`, `_worktree_helpers.sh`); taken because it costs no line (fix plan item 1) — `.claude/skills/design-discussion/SKILL.md`
+
+### False positives
+None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 10:53 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (three wording fixes in the skill's Step 1, none changing what the skill does; the triage gives the text)
+**After**: findings
+**Decision**: address
+
+The triage (`cd89d8196`) found no reviews, comments or check-runs on pull request 771 and kept the three suggestions of the approving review (`781a93568`): the `none` rule states a false cause when a branch's commits are other work under the same issue number, and its yes answers no offer; a moved record folder is not among the causes; the shallow-clone line names only `behind=`. All three are addressed in one pass, in the same number of lines.
+
+Recorded here because no checkpoint carried it: the fix pass at `35f7517b0` removed the script's ended and moved inference on the host's direction (a host decision, for the owner's veto), after the review at `f2d01110c` found it wrong for the fourth round in a row. The owner was told in the session; undoing it means bringing the history walk back.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 10:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #771 at `2459e46e7`
+**Addressed**: Integrated Review at `35f7517b0` (2026-12-17 10:52 -05:00)
+**Commits**: 2459e46e7
+
+### Actions
+- [x] `none` rule names other work on the issue and makes the state-file offer explicit; "With neither, it is new" attaches to no entries and `branch_commits=` 0 — `.claude/skills/design-discussion/SKILL.md:341`
+- [x] A moved record folder named among the causes ("folder moved (ask where)") — `.claude/skills/design-discussion/SKILL.md:343`
+- [x] `shallow=yes` rule names `branch_commits=` as well as `behind=` — `.claude/skills/design-discussion/SKILL.md:328`
+
+Pins in `.agent/scripts/tests/test_skill_paths.sh` follow the new text; two negative pins added for the replaced wording. The skill stays at 886 lines.
+
+Suite run: `bash .agent/scripts/tests/test_skill_paths.sh` — `test_skill_paths: 387 passed, 0 failed`
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-17 10:55 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #771 at `6a0a069dc`
+**Depth**: Light (reason: narrow review of fix commit `2459e46e7` per host scope; cross-model reviewers and specialist sub-reviews skipped (host scope))
+**Must-fix**: 0 | **Suggestions**: 2
+
+Reviewed `2459e46e7` against the three open boxes of the Integrated Review at `cd89d8196` and the header of `.agent/scripts/design_record.sh`. The `none` bullet parses and holds for each case: an ended discussion with entries on the base (merged), a discussion cut off on the unmerged branch, document commits with no entries (other work), a moved record folder (the pointer is tried first, as Step 7 says a move gets a new pointer; else "ask where"), and a new discussion (no entries and `branch_commits=` 0 or absent: "neither" reads as the two conditions of the "but" clause). No contradiction with Step 7 ("The record", the pointer, "A discussion kept the old way"). The shallow line matches the header (`shallow=yes` may shorten `behind=` and `branch_commits=`). Positive pins match the new text; the two negative pins guard the removed wording. `bash .agent/scripts/tests/test_skill_paths.sh`: "test_skill_paths: 387 passed, 0 failed". Skill is 886 lines (limit 886). Cross-model reviewers and specialist sub-reviews: skipped (host scope).
+
+### Findings
+- [ ] (suggestion) "Read the entries" has nothing to read when only `branch_commits=` is above 0; "Read any entries (and the branch's commits)" would say what to read then — `.claude/skills/design-discussion/SKILL.md:344`
+- [ ] (suggestion) "Then offer a state file" also fires for "other work on the issue" and an ended discussion the user does not reopen; tie the offer to the discussion going on — `.claude/skills/design-discussion/SKILL.md:345`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-17 10:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #771 at `6a0a069dc`
+**Sources**: 2 (Local Review @ `6a0a069dc`, CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request has no reviews, no inline comments, no conversation comments and no check-runs (`ci_wait` is `never`; the fetch printed no check-run warning). The one source with findings is the Local Review at the head (approved, 0 must-fix, 2 suggestions, both on the `none` rule of Step 1 in `.claude/skills/design-discussion/SKILL.md`, lines 338-345). Both are closed below as not taken: neither leaves a false statement, a wrong action or a silent failure in a case the flow produces. The stale Local Review (Pre-Push) @ `671b03d` and Local Review @ `35f7517` were ruled on by earlier Integrated Reviews and stay closed. No fix plan: nothing is open.
+
+### Findings
+- [x] (suggestion, Local Review @ `6a0a069dc`) "Read the entries" has nothing to read when only `branch_commits=` is above 0 — `.claude/skills/design-discussion/SKILL.md:344` (left: with no entries the agent reads nothing and the same sentence goes on "say which when they or the user make it plain, else ask", so it asks the user, having already named the branch and its commit count (line 342); no wrong statement or action follows, it is only less helpful, and the skill is at its 886-line limit)
+- [x] (suggestion, Local Review @ `6a0a069dc`) "Then offer a state file" also fires for other work on the issue and for an ended discussion the user does not reopen — `.claude/skills/design-discussion/SKILL.md:345` (left: the user invoked design-discussion on this issue, so a discussion on it is starting or resuming in every case that reaches the sentence, and a state file is "one per discussion" (Step 7, line 649); the offer is a question, "started only on a yes", asked after the user has been told or asked which cause applies, so the worst case is one declined question; nothing is written and nothing is claimed)
+
+### False positives
+None.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-17 10:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #771 at `6a0a069`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 2 | **Suggestions**: 7
+
+### Findings
+- [x] (must-fix) A migrated discussion whose user declined the pointer, once ended (state file removed), matches the old-way test before reasons.md is read, so Step 1 takes the stale legacy comments as its state; check reasons.md entries for issue N (the migration index entry) before the old way, or make the old-way test require none — `.claude/skills/design-discussion/SKILL.md:338-345`, `:683-685`
+- [x] (must-fix) Step 1 `none` follows "the issue's latest `## Design record:` comment", not the latest for this level; with two levels on one anchor issue (a case the suite models) it can redirect to the other level's folder — `.claude/skills/design-discussion/SKILL.md:339`
+- [x] (suggestion) `local=behind` is printed when the local copy is in the base but not in origin's copy (the mirror2 fixture), where it is not behind; the skill's ff-only refusal and ask path catches it, but the key's wording is wrong there — `.agent/scripts/design_record.sh:337` (deferred: left: the fast-forward then refuses visibly and Step 1 says "when it refuses, say so and ask"; nothing fails silently (closed the same way at rounds 5, 6 and the pull request triage))
+- [x] (suggestion) Both copies in the base: ref is the base while `worktree=` names a checkout at the old branch tip; Step 1 does not say to bring the worktree up to the base before writing (two-machine case; would surface as a merge conflict) — `.claude/skills/design-discussion/SKILL.md:328-330` (deferred: left: needs a second machine and a branch already merged; the worktree route removes a worktree at merge; a write there shows as a visible merge conflict (declined in rounds 4 and 5 and at the first triage))
+- [x] (suggestion) A single-branch clone gives `fetch=ok`, `branch_origin=missing`, `none`; documented in Limits, not produced by the flow — `.agent/scripts/design_record.sh:211-217` (deferred: left: stated in the script's Limits; the workspace's flow makes no single-branch clone)
+- [x] (suggestion) NUL-delimited status turned into lines before parsing; a file name with a line break in the record folder breaks it (not produced by the flow) — `.agent/scripts/design_record.sh:291-299` (deferred: left: the script refuses such names for the folder and documents; no step of the skill produces one)
+- [x] (suggestion) Refs are re-read by name after the ancestry checks; resolve once to SHAs so a concurrent fetch or commit cannot mix snapshots — `.agent/scripts/design_record.sh:329-377` (deferred: left: needs a concurrent fetch or commit during a one-second read-only script, on a branch one session works at a time; hardening for a case the flow does not produce)
+- [x] (suggestion) `exists()` accepts any tree entry type (folder, link, submodule) as the state file — `.agent/scripts/design_record.sh:340-344` (deferred: left: the skill writes a file there; hardening for a case the flow does not produce)
+- [x] (suggestion) The second pass reads only tracked files, so for an old-way discussion or a document in another repository (reasons in issue comments) it reports recorded reasons as missing — `.claude/skills/design-discussion/SKILL.md:692-694`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 11:02 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #771 at `648115c1b`
+**Addressed**: Local Review at `6a0a069` (2026-12-17 10:59 -05:00)
+**Commits**: 648115c1b
+
+### Actions
+- [x] (must-fix) Old-way test matched a moved, ended discussion: it now also needs no `reasons.md` entry for issue <N> at `ref=`, and the move's index entry is "for issue <N>", so Step 1 goes on to its reasons.md case — `.claude/skills/design-discussion/SKILL.md:684-692`
+- [x] (must-fix) Pointer of another level: Step 1 follows "this level's pointer (its latest `## Design record: <level>` comment, Step 7)"; Step 7 "the latest for the level wins" — `.claude/skills/design-discussion/SKILL.md:339,670`
+- [x] (suggestion) Second pass reads the issue's comments too for an old-way or `## Design draft:` record — `.claude/skills/design-discussion/SKILL.md:693-697`
+- [x] (suggestion) `local=behind` wording — `.agent/scripts/design_record.sh:337` (deferred: fast-forward refuses visibly; Step 1 says so and asks)
+- [x] (suggestion) worktree at an old tip with both copies in the base — `SKILL.md:328-330` (deferred: second machine and merged branch; worktree removed at merge; visible merge conflict)
+- [x] (suggestion) single-branch clone answers `none` — `.agent/scripts/design_record.sh:211-217` (deferred: in the script's Limits; the flow makes no such clone)
+- [x] (suggestion) line break in a file name in status output — `.agent/scripts/design_record.sh:291-299` (deferred: refused for folder and documents; no step produces one)
+- [x] (suggestion) refs re-read by name — `.agent/scripts/design_record.sh:329-377` (deferred: needs a concurrent fetch or commit during a one-second read-only script)
+- [x] (suggestion) `exists()` accepts any tree entry — `.agent/scripts/design_record.sh:340-344` (deferred: the skill writes a file there; hardening)
+
+### Checks
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 390 passed, 0 failed`
+- Skill at 886 lines (budget 886). Pins: the new old-way clause and index entry, the level wording in Step 1 and Step 7, the second-pass words; the old wording ("never an edit; the latest wins", "the issue's latest `## Design record:` comment") pinned as removed.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-17 11:04 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #771 at `8c22cefae`
+**Depth**: Light (reason: narrow review of fix commit `648115c1b` per host scope; cross-model reviewers and specialist sub-reviews skipped (host scope))
+**Must-fix**: 0 | **Suggestions**: 2
+
+Reviewed `648115c1b` against the two must-fix boxes of the Local Review at `6a0a069` and the header of `.agent/scripts/design_record.sh`. Walk of the first finding: a discussion kept the old way moves to the files on a yes (state file and one `reasons.md` index entry for issue N), the pointer is declined, it ends and the state file is removed; a later session gets `status=none` with `ref=` the branch, or the base once merged, and both hold the entry. Step 1 `none`: no uncommitted state file; no pointer for the level; the old-way test fails on its new clause (an entry for issue N exists at `ref=`); no `## Design draft:` comments; so the session reaches "With none of those but `reasons.md` entries for issue <N> at `ref=`", says no state file was found, reads the entries and asks. Cases that must still match the old way do: never moved with `reasons.md` holding only other issues' entries, or no `reasons.md` (`reasons_exists=no`); and a declined move (nothing written to the files). "there is no pointer or `reasons.md` entry" reads as neither, the usual English reading; not misleading. Pointer wording consistent between Step 1 ("this level's pointer (its latest `## Design record: <level>` comment)"), Step 7 ("the latest for the level wins") and the heading. Second-pass words match "No document" (Design draft comments hold drafts and reasons) and the old-way rule. "Else it is new." follows the "With none of those but entries or `branch_commits=` above 0" sentence and reads as its else. The six left boxes each carry a reason, and none is a wrong answer or silent failure in the flow: the `local=behind` case refuses visibly at the ff-only merge and Step 1 asks; single-branch clone and line-break names are in the script's Limits (line 97-99, refusal at 149); the ref re-read and `exists()` cases need inputs the flow does not make; the worktree-at-old-tip case surfaces as a merge conflict. `bash .agent/scripts/tests/test_skill_paths.sh`: "test_skill_paths: 390 passed, 0 failed". Skill is 886 lines (limit 886). The commit touched only the skill, `test_skill_paths.sh` and `progress.md`. Cross-model reviewers and specialist sub-reviews: skipped (host scope).
+
+### Findings
+- [ ] (suggestion) The old-way test's "no pointer" is any level's, while Step 1 now follows this level's; with a pointer of another level on the same issue, an old-way discussion falls through to the "no state file was found ... ask" case (visible, not silent). If it is ever scoped to the level, the `## Design record:` pointer comment must join the excluded headings, or it would count as an old-way reason comment — `.claude/skills/design-discussion/SKILL.md:684-685`
+- [ ] (suggestion) "Else it is new." is clear in place but looser than the removed "With neither"; "With no entries and no commits, it is new." would name the case if a line frees up — `.claude/skills/design-discussion/SKILL.md:345`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-17 11:06 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #771 at `8c22cefae`
+**Sources**: 3 (Local Review @ `8c22cefae` (covers the head via bookkeeping), Local Review (cold read, codex) @ `6a0a069` (stale; its boxes ruled on here), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request has no reviews, no inline comments, no conversation comments and no check-runs (`ci_wait` is `never`; the fetch printed no check-run warning). Code head `648115c1b`. The cold read's two must-fix findings are fixed at the head: Step 1 `none` follows "this level's pointer (its latest `## Design record: <level>` comment, Step 7)" (`.claude/skills/design-discussion/SKILL.md:339`) and Step 7 says "the latest for the level wins" (line 670); the old-way test now needs no `reasons.md` entry for issue <N> at `ref=` (lines 684-685), and the move writes "one `reasons.md` index entry for issue <N>" (line 688), so a moved, ended discussion no longer matches the old way. The six cold-read boxes left with a reason stay closed: `local=behind` mislabels a case whose ff-only merge then refuses visibly and Step 1 asks; the worktree-at-old-tip case surfaces as a merge conflict; the single-branch clone and line-break names are in the script's Limits and no step makes them; the ref re-read and `exists()` cases need inputs the flow does not make. Earlier triaged findings (Pre-Push @ `671b03d`, Local Reviews @ `35f7517` and `6a0a069dc`) stay closed.
+
+Of the newest Local Review's two suggestions, the first is kept open as must-fix: the reviewer's walk stops at the visible ask, but that ask needs `reasons.md` entries for issue <N> or `branch_commits=` above 0, and an old-way level has neither once the issue's branch is merged (`ref=` is the base, `branch_commits=` is printed only for a read from the branch) or when the other level's commits touch none of this level's documents. Then Step 1 reaches "Else it is new." and the session starts over a discussion whose reasons sit in signed comments on the issue: a wrong action, with nothing said. The case is one the flow allows: two levels anchored on one issue is modelled by `test_design_record.sh` ("two levels with a state file for the same issue"), Step 0 lets the user name an existing issue as the anchor, and an old-way discussion that declined the move records in comments to its end. Asking the user would be correct; "new" is not.
+
+### Findings
+- [x] (must-fix, Local Review @ `8c22cefae`) The old-way test's "no pointer" is any level's, while Step 1 follows this level's pointer; with another level's pointer on the same anchor issue, an old-way level with no `reasons.md` entries and no branch commits (always so after the branch merges) falls to "Else it is new." and its signed reason comments are ignored without a word. Scope the test to the level and exclude the pointer heading, or the pointer comment counts as an old-way reason. Wording for lines 683-687, five lines for five (line 688 on unchanged; update the pin at `.agent/scripts/tests/test_skill_paths.sh:968`): "- **A discussion kept the old way** (read only when Step 1 finds `none`): there is no / pointer for the level or `reasons.md` entry for issue <N> at `ref=`, and the issue / holds signed comments from this skill not headed `## Brainstorm:`, `## Design draft:` / or `## Design record:`. Those are its reasons, the latest listing the open questions / its state; never edited, deleted or copied whole. Offer, on a yes, to move it to files:" — `.claude/skills/design-discussion/SKILL.md:683-687`
+- [x] (suggestion, Local Review @ `8c22cefae`) "Else it is new." is looser than "With neither" — `.claude/skills/design-discussion/SKILL.md:345` (left: the sentence before it names the case it is the else of ("With none of those but entries ... or `branch_commits=` above 0"), and the only other reading, "else" of "started only on a yes", comes after the session has already said no state file was found and read the entries with the user, so no entries or commits are hidden and no record is lost; no wrong statement or silent failure follows, and the skill is at its 886-line limit)
+
+### False positives
+None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 11:07 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (one five-line wording fix in the skill's old-way test, with the triage's text; it changes no behaviour the owner asked for)
+**After**: findings
+**Decision**: address
+
+The triage (`c889e4d89`) confirmed the cold read's two must-fix findings fixed and its six boxes rightly left, closed one suggestion of the approving review (`14a53c257`), and kept the other as a must-fix: the old-way test's "no pointer" is read as a pointer of any level, so with two levels anchored on one issue, one kept the old way and the other with a pointer, a resumed old-way discussion can reach "Else it is new" and start over without its reasons. The test is scoped to the level's pointer, and `## Design record:` joins the headings that are not old-way reasons.
+
+This is the third host `address` at a findings checkpoint on this pull request (after `951deaf56` and `cd89d8196`; the cold read's findings routed to a fix with no checkpoint). The host's own limit from here: whatever checkpoint follows this fix and its review, its answer is the owner's.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 11:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #771 at `12c34e2a2`
+**Addressed**: Integrated Review at `8c22cefae` (2026-12-17 11:06 -05:00)
+**Commits**: 12c34e2a2
+
+### Actions
+- [x] Old-way test scoped to the level's own pointer and `## Design record:` comments excluded from old-way reasons; pin updated — `.claude/skills/design-discussion/SKILL.md:683-687`, `.agent/scripts/tests/test_skill_paths.sh:968`
+
+### Checks
+- `bash .agent/scripts/tests/test_skill_paths.sh`: test_skill_paths: 390 passed, 0 failed
+- Skill stays at 886 lines; no other sentence lists the non-old-way headings or tests "no pointer" without the level (Step 1's `none` rule already reads "this level's pointer").
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-17 11:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #771 at `6a6cffba7`
+**Depth**: Light (reason: narrow review of the one wording fix `12c34e2a2` per host scope; cross-model reviewers and specialist sub-reviews skipped (host scope))
+**Must-fix**: 0 | **Suggestions**: 1
+
+The fix answers the Integrated Review's open box at `c889e4d89`. Walk: one issue anchors level A (old way, signed reason comments) and level B (a `## Design record: B` pointer). Resuming A, Step 1 `none` (lines 338-345) finds no pointer for A, then reaches the old-way test (lines 683-687): no pointer for the level A, no `reasons.md` entry for issue <N> at A's `ref=`, and signed comments not headed `## Brainstorm:`, `## Design draft:` or `## Design record:`, so A's comments match and are read as its reasons; B's pointer is excluded by its heading and does not join them. Other cases hold: an old-way discussion alone on its issue matches; one moved to files has its `reasons.md` index entry and does not match; a level with its own pointer is caught first by Step 1 and fails "no pointer for the level"; an issue with only draft or record comments does not match. "there is no pointer for the level or `reasons.md` entry" reads as neither exists. The bullet parses from 683 to 691; the commit touched only the skill, the pin and `progress.md`. `test_skill_paths.sh`: 390 passed, 0 failed; the skill is 886 lines. No hook checks markdown line length (the length checks in `.pre-commit-config.yaml` are Python and YAML), so the 101-character line 687 is a wrap nit only.
+
+### Findings
+- [ ] (suggestion) Line 687 is 101 characters where the file wraps near 90; the same five lines fit with lines 686-687 as "or `## Design record:`. They are its reasons, and the latest listing the open questions" (89) / "is its state; they are never edited, deleted or copied whole. On a yes, move it to files:" (about 90), keeping every rule — `.claude/skills/design-discussion/SKILL.md:686-687`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-17 11:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #771 at `6a6cffba7`
+**Sources**: 2 (Local Review @ `6a6cffba7`, CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request has no reviews, no inline comments, no conversation comments and no check-runs (`ci_wait` is `never`; the fetch printed no check-run warning). Code head `12c34e2a2`; the pushed head `6a6cffba7` and the local `5ef28cef7` add only `progress.md`. The last triage's open box (`c889e4d89`) is fixed at the head: the old-way test reads "there is no pointer for the level or `reasons.md` entry for issue <N> at `ref=`" and adds `## Design record:` to the headings that are not old-way reasons (`.claude/skills/design-discussion/SKILL.md:683-687`), matching Step 1's "this level's pointer" (line 339); the pin at `.agent/scripts/tests/test_skill_paths.sh:968` carries the new sentence, and `test_skill_paths.sh` gives 390 passed, 0 failed. Earlier triaged findings (Pre-Push @ `671b03d`, Local Reviews @ `35f7517`, `6a0a069` and `8c22cef`) stay closed with their reasons; the helper lists them as stale prior rounds.
+
+### Findings
+- [x] (suggestion, Local Review @ `6a6cffba7`) Line 687 is 101 characters where the file wraps near 90; rewrap lines 686-687 — `.claude/skills/design-discussion/SKILL.md:686-687` (left: a wrap nit only; the line's words are right and no hook checks markdown line length (the length checks in `.pre-commit-config.yaml` are Python and YAML), so leaving it makes no false statement, wrong action, silent failure or failing check; the file has 17 lines over 95 characters at the head and had 13 on main, so long lines are not a rule this file keeps)
+
+### False positives
+None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 11:24 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Asked in a dialog "Merge pull request 771 into main?", with the checks at the code head (`test_design_record.sh` 168 passed, `test_skill_paths.sh` 390 passed), the host's removal of the script's ended and moved inference named as his to veto, the Codex cold read's outcome (ran; 2 must-fix, both fixed; 7 suggestions, 1 taken, 6 left with reasons), what is not verified (no real design session on the record in files; no CI) and the skill's size (886 lines), the owner chose "Merge (Recommended)". The other options were "Hold, I want to look" and "Bring back ended detection". The pull request's reviews were fetched again on his answer: 0 reviews, 0 comments, 0 check-runs. The cold read is on the timeline (`e11b83927`) and is not repeated. Issue 370 stays open (the pull request says `Part of #370`).

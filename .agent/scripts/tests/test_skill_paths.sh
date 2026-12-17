@@ -897,7 +897,8 @@ if [[ -f "$DD" ]]; then
     has "$DD" "design-discussion: the qualified ref is spelled as scope_for_pr printed it, and the base is recorded and its refusal stops" \
         '`<owner/repo>` spelled exactly as `scope_for_pr` printed it, case included' \
         'When it refuses or prints no `base=` line, show that and open no pull request' \
-        'it also names the base branch: a resume after the worktree was removed passes it as `--base`'
+        'for an anchor in a package repository, the base branch too (Step 1)' \
+        'run again with the base the state file names if it differs'
     has "$DD" "design-discussion: a package anchor's writes run in the owning checkout dispatch_phase.sh where prints, never the worktree's top folder" \
         '"$WS_ROOT/.agent/scripts/dispatch_phase.sh" where --issue <owner/repo#N> --type project --project <project>` prints' \
         'Call it `<drafts>`' \
@@ -927,6 +928,90 @@ if [[ -f "$DD" ]]; then
     has "$DD" "design-discussion create: at a root that is not a repository, check_design_anchors reads only docs/design.md, never the setting" \
         '`check_design_anchors.sh <drafts>` reads `<drafts>/docs/design.md` and the fixed roadmap names there, not the settings' \
         'say those were not checked, never that the check passed'
+    # Issue 370, Part D: the record (reasons and state) is kept in tracked
+    # files beside the design, a state file per anchor issue, read on resume
+    # from the files with no gh call; the issue's pointer is only a fallback,
+    # and a discussion kept the old way is never mixed with files.
+    has "$DD" "design-discussion step 7: the record is a design_record/ folder beside the design, reasons.md per level and state-<N>.md per discussion" \
+        'a folder `design_record/` beside the level'"'"'s design file: `docs/design_record/` for the workspace' \
+        '`reasons.md`, one per level: one entry per decision' \
+        '`state-<N>.md`, one per discussion, N the anchor issue'"'"'s number' \
+        'A decision that is reversed has its entry revised in place; git keeps what it said before' \
+        'It holds nothing git says better, such as whether a commit is pushed' \
+        'offer to remove the file in the last commit: a state file is not history'
+    has "$DD" "design-discussion step 7: the pointer comment says only where the record is, is offered for file records only, and is replaced by a new one, never edited" \
+        'For a record kept in files, after the branch'"'"'s first push, offer one comment on the anchor issue whose body opens with the line `## Design record: <level>`' \
+        '"The record is kept in these files; this comment only says where."' \
+        'offer a new pointer, never an edit; the latest for the level wins' \
+        'It is for a person reading the issue, and for a session whose `--dir` finds nothing (Step 1, `none`)'
+    has "$DD" "design-discussion step 1: a resume runs design_record.sh, whose header holds its usage; its paths are absolute or from the repository's top" \
+        'Else run `"$WS_ROOT/.agent/scripts/design_record.sh" --issue <N> --dir <record folder> --doc <design> --doc <roadmap>`' \
+        '(paths absolute or from the repository'"'"'s top; its header lists the options and answers) and act on each'
+    has "$DD" "design-discussion step 1: one rule per answer of the script (exits, fetch, shallow, worktree, local, uncommitted, in flight, diverged, none)" \
+        '- Exit 1 or 2: show its message and stop; for a missing base, pass `--base`.' \
+        '`fetch=failed`: say origin could not be checked. `shallow=yes`: say `behind=` and `branch_commits=` may be short in this clone.' \
+        '`worktree=`: every write goes there (`none`: the worktree route makes it first).' \
+        '`local=behind`: first run `git merge --ff-only origin/feature/issue-<N>` in that worktree; when it refuses, say so and ask.' \
+        '`uncommitted=`: say each; an uncommitted state file is the newest state, read first and never written over.' \
+        '`in-flight`: read the state file and `reasons.md` at `ref=`, and the `## Design draft:` comments the state file lists' \
+        'A `behind=` line is a commit after the state file: say the state may be behind (expected after a session cut off), offer a new one.' \
+        '`diverged` (exit 3): say the two copies differ, name both, ask which to read; read it, and reconcile the two before any write.' \
+        '`none`: an uncommitted state file is the state. Else look for the record, in order: this level'"'"'s pointer (its latest `## Design record: <level>` comment, Step 7) naming another folder or a branch it merged into (run again with that `--dir` or `--base`), the old way (Step 7), `## Design draft:` comments.' \
+        'With none of those but `reasons.md` entries for issue <N> at `ref=` or `branch_commits=` above 0 (name the branch and that count), say no state file was found:' \
+        'ended, cut off, folder moved (ask where), or other work on the issue.' \
+        'Read the entries; say which when they or the user make it plain, else ask.' \
+        'Then offer a state file, started only on a yes. Else it is new.'
+    has "$DD" "design-discussion step 1: a package anchor passes its checkout and its merge target to the script" \
+        'pass `-C <checkout>` and `--base` the merge target: what `dispatch_phase.sh base` prints' \
+        'or asked of the user when the branch merged elsewhere and was deleted'
+    has "$DD" "design-discussion: a discussion kept the old way has a concrete test, keeps its comments untouched, keeps its write rules and is never half in files" \
+        'there is no pointer for the level or `reasons.md` entry for issue <N> at `ref=`, and the issue holds signed comments from this skill not headed `## Brainstorm:`, `## Design draft:` or `## Design record:`.' \
+        'one `reasons.md` index entry for issue <N> linking the old reasons' \
+        'they are never edited, deleted or copied whole' \
+        'the one exception to one entry per decision' \
+        'never half in comments and half in files' \
+        'records as it did to its end: each reason and the state as signed comments on the anchor issue, each on its own yes' \
+        '**A discussion kept the old way** (read only when Step 1 finds `none`)'
+    has "$DD" "design-discussion step 7: the second pass reads the issue's comments too for a record kept the old way or in Design draft comments" \
+        'reads only the tracked record (the documents and the record'"'"'s files, above; for an old-way or `## Design draft:` record, its comments too)'
+    has "$DD" "design-discussion step 7: the state file is removed in the last commit; reasons entries carry the issue to tell discussions apart; a Carve's record is beside the part" \
+        'offer to remove the file in the last commit: a state file is not history' \
+        'with the anchor issue'"'"'s number (it tells two discussions'"'"' entries apart)' \
+        'resolve the merge conflict by keeping both' \
+        'a Carve'"'"'s record goes beside the part'"'"'s own design, not the parent'"'"'s'
+    has "$DD" "design-discussion: items with no record folder yet follow No document (Step 0 Documents, Create step 2); the needs register's log is the one early entry" \
+        'keep the answer as an open item as Step 7 "No document" says' \
+        'is kept as Step 7 "No document" says' \
+        'left empty and filled in when the design is rewritten: the one case where an entry is committed before its draft text'
+    has "$DD" "design-discussion: the record needs the anchor issue, and a level with no place for the folder yet falls back to a headed comment the state file takes in" \
+        '**No anchor issue, no record.**' \
+        'the drafts and the record files go on its branch, and the pointer on the issue (Step 7)' \
+        'Until there is a design file or a roadmap to put the record beside, and for a document that belongs in another repository (Step 0), they go in a signed comment on the anchor issue instead' \
+        'opening with `## Design draft: <document or level>`. When the state file is first written it takes in their open items, and it lists each such comment'"'"'s link' \
+        'a later comment'"'"'s link goes into the state file at the same stop'
+    # Removed text (the old record in comments, the git prose the script
+    # replaced, ended read from the pointer), flattened like has().
+    dd_flat="$(tr '\n' ' ' < "$DD" | tr -s ' ')"
+    for dd_old in 'as a signed comment on the anchor issue (the decision, its reason' \
+            'offer a state comment on the anchor issue' 'the next state comment offered' \
+            'Undecided state' '"The why"' 'the drafts are on this machine only' \
+            'state-<owner>-<repo>-<N>.md' 'marks an ended discussion' 'means the discussion ended' \
+            'git ls-tree -r --name-only' 'git rev-list --left-right' 'a merge conflict keeps both' \
+            'Step 1 resumes from the files and needs none' 'uncommitted=not-checked' \
+            'the pointer offered at the move if the branch is pushed' '`test_design_record.sh` tests each case' \
+            'The merge target is the branch the drafts'"'"' pull request targets' \
+            'Committing a draft with its `reasons.md` entry applies to file records only' \
+            'the issue holds a pointer to the record' \
+            'with `reasons_exists=yes` or `ref=` the branch' \
+            'status=ended' 'moved_to=' 'ended_by=' 'what Step 1 reads as ended' \
+            'say the discussion ended or was cut off' 'the `behind=` list may be short' \
+            'never an edit; the latest wins' 'the issue'"'"'s latest `## Design record:` comment'; do
+        if grep -qF -- "$dd_old" <<< "$dd_flat"; then
+            fail "design-discussion still says the removed text: '$dd_old'"
+        else
+            pass "design-discussion no longer says '$dd_old'"
+        fi
+    done
     if tr '\n' ' ' < "$DD" | tr -s ' ' | grep -qE 'Create is not available yet|Create comes in Part 2|comes in Part 2'; then
         fail "design-discussion still says Create is not available"
     else
