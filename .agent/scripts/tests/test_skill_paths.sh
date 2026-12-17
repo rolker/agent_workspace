@@ -897,7 +897,8 @@ if [[ -f "$DD" ]]; then
     has "$DD" "design-discussion: the qualified ref is spelled as scope_for_pr printed it, and the base is recorded and its refusal stops" \
         '`<owner/repo>` spelled exactly as `scope_for_pr` printed it, case included' \
         'When it refuses or prints no `base=` line, show that and open no pull request' \
-        'it also names the base branch: a resume after the worktree was removed passes it as `--base`'
+        'for an anchor in a package repository, the base branch too (Step 1)' \
+        'run again with the base the state file names if it differs'
     has "$DD" "design-discussion: a package anchor's writes run in the owning checkout dispatch_phase.sh where prints, never the worktree's top folder" \
         '"$WS_ROOT/.agent/scripts/dispatch_phase.sh" where --issue <owner/repo#N> --type project --project <project>` prints' \
         'Call it `<drafts>`' \
@@ -937,34 +938,42 @@ if [[ -f "$DD" ]]; then
         '`state-<N>.md`, one per discussion, N the anchor issue'"'"'s number' \
         'A decision that is reversed has its entry revised in place; git keeps what it said before' \
         'It holds nothing git says better, such as whether a commit is pushed' \
-        'offer to remove the file in the last commit: a state file is not history' \
-        '`check_design_anchors.sh` does not read the record'
-    has "$DD" "design-discussion step 7: the pointer comment says only where the record is, and is replaced by a new one, never edited" \
-        'whose body opens with the line `## Design record: <level>`' \
+        'offer to remove the file in the last commit: a state file is not history'
+    has "$DD" "design-discussion step 7: the pointer comment says only where the record is, is offered for file records only, and is replaced by a new one, never edited" \
+        'For a record kept in files, after the branch'"'"'s first push, offer one comment on the anchor issue whose body opens with the line `## Design record: <level>`' \
         '"The record is kept in these files; this comment only says where."' \
         'offer a new pointer, never an edit; the latest wins' \
-        'Step 1 resumes from the files and needs none'
-    has "$DD" "design-discussion step 1: a resume runs design_record.sh, which its own suite tests, and says what it reports; the merge target is defined once" \
+        'It is for a person reading the issue, and for a session whose `--dir` finds nothing (Step 1, `none`)'
+    has "$DD" "design-discussion step 1: a resume runs design_record.sh, whose header holds its usage; the merge target is defined once" \
         'The merge target is the branch the drafts'"'"' pull request targets: the repository'"'"'s default branch, or for an anchor in a package repository the base Step 0 gives' \
-        'Run `"$WS_ROOT/.agent/scripts/design_record.sh" --issue <N> --dir <record folder> --doc <design> --doc <roadmap>`' \
-        '`test_design_record.sh` tests each case' \
-        'Say each `uncommitted=` change, and `fetch=failed` as "origin could not be checked"'
-    has "$DD" "design-discussion step 1: one rule per answer of the script (in flight, diverged, ended, none)" \
-        '`in-flight`: read the state file and `reasons.md` at that ref, and the `## Design draft:` comments the state file lists' \
+        'Else run `"$WS_ROOT/.agent/scripts/design_record.sh" --issue <N> --dir <record folder> --doc <design> --doc <roadmap>`' \
+        '(its header lists the options and answers) and act on each'
+    has "$DD" "design-discussion step 1: one rule per answer of the script (exits, fetch, shallow, worktree, local, uncommitted, in flight, diverged, ended, moved, none)" \
+        '- Exit 1 or 2: show its message and stop; for a missing base, pass `--base`.' \
+        '`fetch=failed`: say origin could not be checked. `shallow=yes`: say an ended discussion may read as `none` in this clone.' \
+        '`worktree=`: every write goes there (`none`: the worktree route makes it first).' \
+        '`local=behind`: first run `git merge --ff-only origin/feature/issue-<N>` there; when it refuses, say so and ask.' \
+        '`uncommitted=`: say each; an uncommitted state file is the newest state, never written over.' \
+        '`moved`: run again with `--dir` the `moved_to=` folder.' \
+        'names another folder, or a branch the record merged into, run again with that `--dir` or `--base`' \
+        '`in-flight`: read the state file and `reasons.md` at `ref=`, and the `## Design draft:` comments the state file lists' \
         'A `behind=` line is a commit after the state file: say the state may be behind, which is expected after a session that was cut off, and offer to write a current one' \
         '`diverged` (exit 3): say the two copies differ, name both, ask which to read' \
         '`ended`: tell the user the discussion on that issue ended' \
-        'Start a new state file only on a yes, on the issue'"'"'s branch as the worktree route makes it' \
-        '`none`: fall back, in this order, to the latest comment opening with `## Design record:` (the pointer), the comments opening with `## Design draft:`'
+        'Start a new state file only on a yes.' \
+        '`none`: when the issue'"'"'s latest `## Design record:` comment (the pointer, Step 7)' \
+        'Else read the `## Design draft:` comments, then look for a discussion kept the old way (Step 7).'
     has "$DD" "design-discussion step 1: a package anchor passes its checkout and its merge target to the script" \
-        'pass `-C <drafts>` (`-C <checkout>` on a new machine) and `--base` the merge target: what `dispatch_phase.sh base` prints'
+        'pass `-C <checkout>` and `--base` the merge target: what `dispatch_phase.sh base` prints' \
+        'or asked of the user when the branch merged elsewhere and was deleted'
     has "$DD" "design-discussion: a discussion kept the old way has a concrete test, keeps its comments untouched, keeps its write rules and is never half in files" \
         'the issue has no pointer and holds signed comments from this skill not headed `## Brainstorm:` or `## Design draft:`' \
         'they are never edited, deleted or copied whole' \
         'the one exception to one entry per decision' \
         'never half in comments and half in files' \
         'records as it did to its end: each reason and the state as signed comments on the anchor issue, each on its own yes' \
-        'Committing a draft with its `reasons.md` entry applies to file records only'
+        'Committing a draft with its `reasons.md` entry applies to file records only' \
+        '**A discussion kept the old way** (read only when Step 1 finds `none`)'
     has "$DD" "design-discussion step 7: the state file's removal is what ends a discussion; reasons entries carry the issue to tell discussions apart; a Carve's record is beside the part" \
         'that removal is what Step 1 reads as ended' \
         'with the anchor issue'"'"'s number (it tells two discussions'"'"' entries apart)' \
@@ -987,7 +996,9 @@ if [[ -f "$DD" ]]; then
             'offer a state comment on the anchor issue' 'the next state comment offered' \
             'Undecided state' '"The why"' 'the drafts are on this machine only' \
             'state-<owner>-<repo>-<N>.md' 'marks an ended discussion' 'means the discussion ended' \
-            'git ls-tree -r --name-only' 'git rev-list --left-right' 'a merge conflict keeps both'; do
+            'git ls-tree -r --name-only' 'git rev-list --left-right' 'a merge conflict keeps both' \
+            'Step 1 resumes from the files and needs none' 'uncommitted=not-checked' \
+            'the pointer offered at the move if the branch is pushed' '`test_design_record.sh` tests each case'; do
         if grep -qF -- "$dd_old" <<< "$dd_flat"; then
             fail "design-discussion still says the removed text: '$dd_old'"
         else

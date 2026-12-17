@@ -317,42 +317,40 @@ session.
 ### 1. Prepare quietly
 
 - **On resuming** (the user comes back to a discussion, or its branch `feature/issue-<N>`
-  exists), read the record from git, with no `gh` call while it is found. The merge
-  target is the branch the drafts' pull request targets: the repository's default
-  branch, or for an anchor in a package repository the base Step 0 gives. After the
-  record, read the level's design, the roadmap's Direction lines, the draft PR, and
-  open issues that cite them.
-  1. Run `"$WS_ROOT/.agent/scripts/design_record.sh" --issue <N> --dir <record folder>
-     --doc <design> --doc <roadmap>` (paths from the repository's top; `-C` the issue's
-     worktree when it exists). It fetches origin, picks the copy of the branch to read
-     (`ref=`) and prints `status=`; `test_design_record.sh` tests each case. Say each
-     `uncommitted=` change, and `fetch=failed` as "origin could not be checked".
-  2. `in-flight`: read the state file and `reasons.md` at that ref, and the `## Design
-     draft:` comments the state file lists. A `behind=` line is a commit after the state
-     file: say the state may be behind, which is expected after a session that was cut
-     off, and offer to write a current one.
-  3. `diverged` (exit 3): say the two copies differ, name both, ask which to read.
-  4. `ended`: tell the user the discussion on that issue ended, and read `reasons.md` at
-     that ref. Start a new state file only on a yes, on the issue's branch as the
-     worktree route makes it.
-  5. `none`: fall back, in this order, to the latest comment opening with `## Design
-     record:` (the pointer), the comments opening with `## Design draft:` (Step 7, "No
-     document"), then the old way: the issue has no pointer and holds signed comments
-     from this skill not headed `## Brainstorm:` or `## Design draft:`. Those are its
-     reasons, and the latest listing the open questions is its state; they are never
-     edited, deleted or copied whole. Offer, on a yes, to move it to the files:
-     `state-<N>.md` written fresh from that state, and one `reasons.md` index entry
-     linking the old reason comments (the one exception to one entry per decision), the
-     pointer offered at the move if the branch is pushed. On a no, it is kept the old
-     way to its end (Step 7), never half in comments and half in files. *(untested)*
+  exists), read the record from git, with no `gh` call while it is found, then the
+  level's design, the roadmap's Direction lines, the draft PR and open issues that cite
+  them. The merge target is the branch the drafts' pull request targets: the
+  repository's default branch, or for an anchor in a package repository the base Step 0
+  gives. With no record folder yet (Step 7, "No document"), go to `none` below. Else run
+  `"$WS_ROOT/.agent/scripts/design_record.sh" --issue <N> --dir <record folder> --doc
+  <design> --doc <roadmap>` (its header lists the options and answers) and act on each:
+  - Exit 1 or 2: show its message and stop; for a missing base, pass `--base`.
+  - `fetch=failed`: say origin could not be checked. `shallow=yes`: say an ended
+    discussion may read as `none` in this clone.
+  - `worktree=`: every write goes there (`none`: the worktree route makes it first).
+    `local=behind`: first run `git merge --ff-only origin/feature/issue-<N>` there; when
+    it refuses, say so and ask. `uncommitted=`: say each; an uncommitted state file is
+    the newest state, never written over.
+  - `in-flight`: read the state file and `reasons.md` at `ref=`, and the `## Design
+    draft:` comments the state file lists. A `behind=` line is a commit after the state
+    file: say the state may be behind, which is expected after a session that was cut
+    off, and offer to write a current one.
+  - `diverged` (exit 3): say the two copies differ, name both, ask which to read.
+  - `ended`: tell the user the discussion on that issue ended, and read `reasons.md` at
+    that ref. Start a new state file only on a yes. `moved`: run again with `--dir` the
+    `moved_to=` folder.
+  - `none`: when the issue's latest `## Design record:` comment (the pointer, Step 7)
+    names another folder, or a branch the record merged into, run again with that
+    `--dir` or `--base`. Else read the `## Design draft:` comments, then look for a
+    discussion kept the old way (Step 7).
 
-  For an anchor in a package repository (Step 0), pass `-C <drafts>` (`-C <checkout>` on
-  a new machine) and `--base` the merge target: what `dispatch_phase.sh base` prints
-  (Step 7), else the pin's branch (`repo_pin`), run again with the base the state file
-  names if it differs; read its comments with `-R github.com/<owner/repo>`. Re-enter its
-  worktree with `/start-task --issue <owner/repo#N> --type project --project <project>`,
-  never with `--layer` or `--package-repos` again: those flags are for creating the
-  worktree only, and `worktree_enter.sh` does not take them.
+  For an anchor in a package repository, pass `-C <checkout>` and `--base` the merge
+  target: what `dispatch_phase.sh base` prints (Step 7), else the pin's branch
+  (`repo_pin`), run again with the base the state file names if it differs, or asked of
+  the user when the branch merged elsewhere and was deleted. Pass `-R
+  github.com/<owner/repo>` to `gh`. Re-enter its worktree with `/start-task --issue
+  <owner/repo#N> --type project --project <project>`, never with `--layer` or
+  `--package-repos` again (creation only; `worktree_enter.sh` does not take them).
   The first output is the one-liner of the overall task, then progress against the
   roadmap's lines (which are true, which is next), then only the context needed for the
   detail being resumed. *Why: a resumed session went straight into the detail, and the
@@ -525,11 +523,10 @@ why the work had been started; the real reason came out four rounds in.*
 
 ### 7. Record
 
-Everything decided, everything open and every reason is offered for a tracked place
-before the session ends. One rule covers every tracked write (a commit, a push, a draft
-PR, an issue, a comment): it is shown first and made only on the user's yes to that
-item. A no makes no write: the item stays open, and the next state file offered lists
-it among the open questions. Never start building.
+One rule covers every tracked write (a commit, a push, a draft PR, an issue, a
+comment): it is shown first and made only on the user's yes to that item. A no makes
+no write: the item stays open, and the next state file offered lists it among the open
+questions. Never start building.
 
 When first offering a record, say in plain words what it is for and where it goes ("a
 note for later sessions, kept in the repository, in a file next to the design"), not the
@@ -540,8 +537,7 @@ unanswered three times, and a standing yes to commit left every comment needing 
 yes (#370, 2026-11-23).*
 
 - **Identity first.** Before the first commit or comment, set the agent identity in the
-  same command chain as the write (shell state does not persist between tool calls), in
-  the worktree the drafts go in:
+  same command chain as the write, in the worktree the drafts go in:
   `cd <worktree> && source "$WS_ROOT/.agent/scripts/set_git_identity_env.sh" --agent <framework> "<model id>" && …`.
   For an anchor in a package repository (Step 0), `<worktree>` is `<drafts>`, the
   owning repository's checkout inside the package worktree, never the worktree's top
@@ -600,7 +596,6 @@ yes (#370, 2026-11-23).*
   nor the project's home repository. With `-R` it skips that check, so pass the
   `<owner/repo>` shown to the user in Step 0. Without `--base` the pull request
   targets the repository's default branch, not the branch the drafts started from.
-  After the branch's first push, offer the pointer (below).
 - **Where each kind goes:**
   - a design decision into the level's design: one current picture, edited in place, no
     revision layers (ADR-0017); follow the design's own change rule, or say it is set
@@ -634,13 +629,12 @@ yes (#370, 2026-11-23).*
   the one just recorded), beside a part's `design.md` (a Carve's record goes beside the
   part's own design, not the parent's); beside the roadmap for a level with no design
   file; beside the design's path under `<drafts>` for an anchor in a package repository
-  (Step 0). They are written on the anchor issue's branch, with the drafts, each on a
-  yes. *Why: "I'm trying to steer the workspace towards not depending on github issues"
-  (the user, #370, 2026-11-23). In an earlier design, files written at each stop let a
-  session on another machine rebuild the design's state weeks later, when the issue and
-  the pull request had stopped (#370, 2026-11-24). Asked whether the record should move
-  to tracked files beside the design: "yes, move the record to tracked files" (the
-  user, 2026-12-17).*
+  (Step 0). *Why: "I'm trying to steer the workspace towards not depending on github
+  issues" (the user, #370, 2026-11-23). In an earlier design, files written at each stop
+  let a session on another machine rebuild the design's state weeks later, when the
+  issue and the pull request had stopped (#370, 2026-11-24). Asked whether the record
+  should move to tracked files beside the design: "yes, move the record to tracked
+  files" (the user, 2026-12-17).*
   - `reasons.md`, one per level: one entry per decision, added at the end, with the
     anchor issue's number (it tells two discussions' entries apart), the decision, its
     reason, the date, whose words it is (Step 5) and the document and section where the
@@ -651,18 +645,16 @@ yes (#370, 2026-11-23).*
     decision that is reversed has its entry revised in place; git keeps what it said
     before. *Why: "decisions can be revised", and rigid ADRs "have added friction in the
     past" (the user, #370, 2026-11-23).* When the decision is a rule, offer an ADR draft
-    as well. `check_design_anchors.sh` does not read the record, so a section an entry
-    cites that is renamed later breaks no check.
+    as well.
   - `state-<N>.md`, one per discussion, N the anchor issue's number, replaced in place
     at each write: where the discussion stands (the one-liner of Step 1 first), the open
     questions and the options still in play, what was parked and why (with the lists of
     things to remember below each level, Step 5), and where the drafts are: the branch
-    and the draft PR if there is one. For an anchor in a package repository it also
-    names the base branch: a resume after the worktree was removed passes it as `--base`
-    (Step 0). It holds nothing git says better, such as whether a commit is pushed.
-    Offer it at every ending, mid-session whenever the user asks, and before the next
-    long research step when a session may be cut off mid-round *(untested)*. When the
-    discussion ends, place each item still in it as "Where each kind goes" says, and
+    and the draft PR if there is one; for an anchor in a package repository, the base
+    branch too (Step 1). It holds nothing git says better, such as whether a commit is
+    pushed. Offer it at every ending, mid-session whenever the user asks, and before the
+    next long research step when a session may be cut off mid-round *(untested)*. When
+    the discussion ends, place each item still in it as "Where each kind goes" says, and
     offer to remove the file in the last commit: a state file is not history, and that
     removal is what Step 1 reads as ended *(untested)*. An item with no place yet keeps
     the file.
@@ -671,13 +663,13 @@ yes (#370, 2026-11-23).*
     in the issue's `progress.md`: a `## Checkpoint` or any other entry on the anchor
     issue's timeline derails a later `/run-issue` on that issue, whose next phase is
     read from those entries.
-  - The pointer. After the branch's first push, offer one comment on the anchor issue
-    whose body opens with the line `## Design record: <level>` and says only the
-    repository, the branch, the folder's path and the draft PR if there is one, then
-    "The record is kept in these files; this comment only says where." When that changes
-    (a draft PR opens, the branch merges, the folder moves), offer a new pointer, never
-    an edit; the latest wins. It is for a reader without the repository; Step 1 resumes
-    from the files and needs none. *(untested)*
+  - The pointer. For a record kept in files, after the branch's first push, offer one
+    comment on the anchor issue whose body opens with the line `## Design record:
+    <level>` and says only the repository, the branch, the folder's path and the draft
+    PR if there is one, then "The record is kept in these files; this comment only says
+    where." When that changes (a draft PR opens, the branch merges, the folder moves),
+    offer a new pointer, never an edit; the latest wins. It is for a person reading the
+    issue, and for a session whose `--dir` finds nothing (Step 1, `none`). *(untested)*
 - **No document.** If the level has no goals, design or roadmap, or a Revise target is
   missing (say, no Direction section), the conversation still runs: drafts and open
   questions go in the state file (above), not in a new document at a location no reader
@@ -689,9 +681,16 @@ yes (#370, 2026-11-23).*
   comment's link goes into the state file at the same stop. Create is the one exception:
   once the setting naming the new file's place is recorded, the draft goes in that
   file (the Create section).
-- **A discussion kept the old way** (Step 1) records as it did to its end: each reason
-  and the state as signed comments on the anchor issue, each on its own yes. Committing
-  a draft with its `reasons.md` entry applies to file records only.
+- **A discussion kept the old way** (read only when Step 1 finds `none`): the issue has no
+  pointer and holds signed comments from this skill not headed `## Brainstorm:` or `##
+  Design draft:`. Those are its reasons, and the latest listing the open questions is
+  its state; they are never edited, deleted or copied whole. Offer, on a yes, to move it
+  to the files: `state-<N>.md` written fresh from that state, and one `reasons.md` index
+  entry linking the old reason comments (the one exception to one entry per decision).
+  On a no, it records as it did to its end: each reason and the state as signed comments
+  on the anchor issue, each on its own yes, never half in comments and half in files.
+  Committing a draft with its `reasons.md` entry applies to file records only.
+  *(untested)*
 - **Second pass.** On a prune or shelve landing, offer a second pass by a fresh session
   (or a different model) that reads only the tracked record (the documents and the
   record's files, above) and the design's decision record, and reports what the record
