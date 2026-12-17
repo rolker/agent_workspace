@@ -2215,3 +2215,15 @@ Of the newest Local Review's two suggestions, the first is kept open as must-fix
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 11:07 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (one five-line wording fix in the skill's old-way test, with the triage's text; it changes no behaviour the owner asked for)
+**After**: findings
+**Decision**: address
+
+The triage (`c889e4d89`) confirmed the cold read's two must-fix findings fixed and its six boxes rightly left, closed one suggestion of the approving review (`14a53c257`), and kept the other as a must-fix: the old-way test's "no pointer" is read as a pointer of any level, so with two levels anchored on one issue, one kept the old way and the other with a pointer, a resumed old-way discussion can reach "Else it is new" and start over without its reasons. The test is scoped to the level's pointer, and `## Design record:` joins the headings that are not old-way reasons.
+
+This is the third host `address` at a findings checkpoint on this pull request (after `951deaf56` and `cd89d8196`; the cold read's findings routed to a fix with no checkpoint). The host's own limit from here: whatever checkpoint follows this fix and its review, its answer is the owner's.
