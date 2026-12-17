@@ -1987,7 +1987,37 @@ Suites: `test_design_record.sh`: `=== Results: 175 passed, 0 failed ===`; `test_
 **Must-fix**: 1 | **Suggestions**: 3
 
 ### Findings
-- [ ] (must-fix) The full-history fallback still names an unrelated merge, and it is the path the skill's own flow takes: the state file is removed in the branch's last commit (SKILL.md:659), so after the merge the base never had it and the base is read (ref=origin/main). A branch forked from feature/issue-<N> while the file existed that merges feature/issue-<N> after the ending and is merged back gives ended_by= that branch's merge; after a move then an ending the old folder reads `ended`, not `moved`. Reproduced in a scratch repo. Fix: in the fallback, take the newest merge on the ref's first-parent line that brought the file's history in and run the same first-parent walk from its second parent (repeat while that finds nothing); add both shapes as tests — `.agent/scripts/design_record.sh:380-383`
-- [ ] (suggestion) `--diff-merges=first-parent` needs git 2.31 or later (2.53 here); on older git the log fails and the script refuses. Note it in the Limits or use `-m --first-parent` — `.agent/scripts/design_record.sh:378`
-- [ ] (suggestion) Step 1 `none`: say what a no to the offer means, e.g. "offer a state file (on a no, go on without one)"; "Else it is new" reads as the other branch of the condition, not of the answer — `.claude/skills/design-discussion/SKILL.md:345-346`
-- [ ] (suggestion) No test runs the fallback with a merged side branch; the clock test is the only fallback case — `.agent/scripts/tests/test_design_record.sh:470-486`
+- [x] (must-fix) The full-history fallback still names an unrelated merge, and it is the path the skill's own flow takes: the state file is removed in the branch's last commit (SKILL.md:659), so after the merge the base never had it and the base is read (ref=origin/main). A branch forked from feature/issue-<N> while the file existed that merges feature/issue-<N> after the ending and is merged back gives ended_by= that branch's merge; after a move then an ending the old folder reads `ended`, not `moved`. Reproduced in a scratch repo. Fix: in the fallback, take the newest merge on the ref's first-parent line that brought the file's history in and run the same first-parent walk from its second parent (repeat while that finds nothing); add both shapes as tests — `.agent/scripts/design_record.sh:380-383`
+- [x] (suggestion) `--diff-merges=first-parent` needs git 2.31 or later (2.53 here); on older git the log fails and the script refuses. Note it in the Limits or use `-m --first-parent` — `.agent/scripts/design_record.sh:378` (deferred: the --diff-merges walk was removed with the ended and moved answers (ab05d3014))
+- [x] (suggestion) Step 1 `none`: say what a no to the offer means, e.g. "offer a state file (on a no, go on without one)"; "Else it is new" reads as the other branch of the condition, not of the answer — `.claude/skills/design-discussion/SKILL.md:345-346`
+- [x] (suggestion) No test runs the fallback with a merged side branch; the clock test is the only fallback case — `.agent/scripts/tests/test_design_record.sh:470-486` (deferred: the fallback walk is gone; replaced by the forkmerge test: a merged ending with a merged side branch reads none, reasons_exists=yes, no ended_by= (ab05d3014))
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 10:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #771 at `0f2482461`
+**Addressed**: Local Review at `4b8be40c4` (2026-12-17 10:44 -05:00)
+**Commits**: ab05d3014, 0f2482461
+
+Host decision for this pass, listed for the owner's veto: remove the ended
+and moved inference instead of patching it a fourth time. The script reports
+what is there now (in-flight or none, diverged as before); an ended
+discussion reads none, with reasons_exists=yes where the level has a
+reasons.md, and Step 1 tells ended from cut off by the reasons entries or by
+asking.
+
+### Actions
+- [x] (must-fix) ended_by= named an unrelated merge in the full-history fallback: the walk is removed, with status=ended, ended_by=, status=moved, moved_to=, their tests and Limits lines; the shapes kept assert none (or in-flight at the new folder); the review's shape is the forkmerge test (none, reasons_exists=yes, no ended_by=) — `.agent/scripts/design_record.sh:352`
+- [x] (suggestion) --diff-merges needs git 2.31 — `.agent/scripts/design_record.sh:378` (deferred: the walk that used it is removed)
+- [x] (suggestion) Step 1 none: what a no means: "Start a state file only on a yes; on a no, go on without one." — `.claude/skills/design-discussion/SKILL.md:338-342`
+- [x] (suggestion) a fallback test with a merged side branch — `.agent/scripts/tests/test_design_record.sh:420-441` (deferred: the fallback is removed; replaced by the forkmerge test above)
+
+### Checks
+- `bash .agent/scripts/tests/test_design_record.sh`: Results: 168 passed, 0 failed
+- `bash .agent/scripts/tests/test_skill_paths.sh`: 385 passed, 0 failed
+- `bash .agent/scripts/generate_script_reference.sh --check`: exit 0 (reference regenerated for the new summary line)
+- docs/design.md and skill_workflows.md name no removed answer; not changed
+- Lines: design_record.sh 442 to 381, its suite 690 to 667, SKILL.md 888 to 886
+- Real run, `design_record.sh --issue 370 --dir docs/design_record`: status=none, branch_commits=4
