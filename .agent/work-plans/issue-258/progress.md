@@ -578,3 +578,26 @@ Weight on `ef8a96822..ad99df45c` (the pin, the skill_workflows sentence, verdict
 - [ ] (suggestion, codex and Claude adversarial) The filler fixture adds a fixed 401 bytes, so it stops failing once text ahead of record.md shrinks by 333 bytes, and the suite then fails on a sound entry; size the filler from `DD_CUT_BYTES` — `.agent/scripts/tests/test_skill_paths.sh:1166`
 - [ ] (suggestion) For a pointer "not found" the failure message still says to move text ahead of it, the wrong remedy for a reworded pointer; say the test matches "read `references/<file>` in this skill's folder" and to keep or update that phrase — `.agent/scripts/tests/test_skill_paths.sh:1159`
 - [ ] (suggestion) The first matching line wins, so a second copy of a pointer phrase earlier in the file would hide the real pointer moved past the cut; nothing produces that today; requiring exactly one match closes it — `.agent/scripts/tests/test_skill_paths.sh:1139`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-17 13:04 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #772 at `29248a162`
+**Sources**: 2 (Local Review @ `ad99df45c` (covers `29248a162` via bookkeeping), the pull request description; the Integrated Review @ `7ed03728b` and the Implementation @ `ad99df45c` read for their closed boxes)
+**Cross-source confirmations**: 0
+**CI**: none
+
+GitHub side at the head: 0 reviews, 0 conversation comments, 0 check-runs. The previous Integrated Review's three boxes are closed at the head: `verdicts.md:50` says only the resume pointer's wording changed and the other two pointers moved unchanged; the description's Codex sentence (line 21) now says round 1 kept two of its four must-fix claims and round 2 found the roadmap size, rated a suggestion; the pin is in `test_skill_paths.sh:1127-1179`. Measured here: entry 22,523 bytes; `writes.md` pointer ends at 17,146 and `record.md` at 17,432, each needle on exactly one line; `test_skill_paths.sh` 415 passed, 0 failed; `test_skill_size.sh` 11 passed, 0 failed. The pull request description matches the head (sizes, offsets, budget, test counts, Codex and Gemini sentences, the three suggestions taken). The Pre-Push entry @ `304c70a3b` that `sources` lists as stale with one open box was ruled on by the Integrated Review @ `7ed03728b` (its first box) and is closed.
+
+Severity of 1 and 2 raised from the Local Review's suggestion to must-fix, by the quality standard: a test that fails on a sound file and a failure message that sends its reader to the wrong fix are not nits, and each fix is one or two lines.
+
+### Findings
+- [ ] (must-fix, Local Review @ `ad99df45c` (codex and Claude adversarial), confirmed here) The filler fixture prepends a fixed 401 bytes (`printf '%0400d\n' 0`); `record.md` lands at 17,833, 333 bytes past the cut. Once the text ahead of `record.md` shrinks by 333 bytes or more, the move issue 258 exists to encourage, the filler copy passes the cut check and the suite fails with "cut pin: filler ... passes" on a sound entry file. Fix: size the filler from the cut, `printf '%0*d\n' "$DD_CUT_BYTES" 0`, which puts any found pointer past it — `.agent/scripts/tests/test_skill_paths.sh:1166`
+- [ ] (must-fix, Local Review @ `ad99df45c`, confirmed here) Every problem line gets the same remedy, "Move text that sits ahead of them into a reference file; do not shorten the pointers", including "is not found"; for a reworded or removed pointer that remedy fixes nothing. Fix: give the not-found case its own message naming the phrase the test matches, "read `references/<file>` in this skill's folder" (`dd_pointer_end`), and saying to keep that phrase in the pointer line or change the needle with it; keep the current remedy for the past-the-cut case — `.agent/scripts/tests/test_skill_paths.sh:1159`
+- [ ] (suggestion, Local Review @ `ad99df45c`, confirmed here) `dd_pointer_end` takes the first matching line, so a second line carrying the exact phrase ahead of the real pointer would hide the real one moving past the cut. Nothing produces that today (each needle matches one line; lines 288 and 297 name `references/record.md` without the phrase); what would produce it is an edit that quotes or repeats the full pointer sentence earlier in the file, and such a copy is itself a pointer inside the cut unless it is quoted text. Fix if taken: count matches in the awk and report "found N times" when the count is not one — `.agent/scripts/tests/test_skill_paths.sh:1139`
+
+### False positives
+None.
