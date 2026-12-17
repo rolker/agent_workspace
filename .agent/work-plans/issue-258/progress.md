@@ -947,3 +947,34 @@ The entry file is 22,939 bytes and 319 lines, inside the 23,000 budget, so the b
 
 ### Fresh-agent check (set E, `runs/verdicts.md` fifth run)
 Questions E1-E6 and their key were committed at `2c09678c2` before the runs. Three fresh agents were given only the entry file at `57ddcfd5b`. Every question meets the key in 3 of 3 runs, so none blocks. Two findings are reported and do not block: in E1 run 1 lists the drafts' worktree among what is undone; in E6 no run names the package-worktree command from the entry file alone.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-17 13:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #772 at `30d27ceb5`
+**Depth**: Deep (reason: whole diff 53 files +3711/-723, skill and test-enforcement files; weight on the fix `302f4f265..HEAD`)
+**Must-fix**: 1 | **Suggestions**: 4
+
+Four triggers. Each moment is taken from a rule in its file and names a moment only. Carve "at each of its steps through the landing check": carve.md steps 1-4, step 4 is the landing check. Create "at each of its steps through the landing check": create.md steps 1-5. Step 6 is a set of limits, reached through steps 4-5 and the read of the whole file. "When a Create is resumed" is create.md:28-31. "When Create is abandoned" is create.md:6-7 and :31-33. Needs register "at each of its steps through the rewrite": steps 1-6, and step 6 is "Log, then rewrite". Anchor checks "before the drafts' worktree is made": anchor-checks.md:136-145, also hit on resume.md:13's `worktree=none`. No pointer is too long for its trigger to be acted on. Each additions.txt row matches its line (the carve check passes). One topic noun is inaccurate (the must-fix below).
+
+Class: tested rule by rule on create.md, carve.md and needs-register.md, and sampled on the other five. No rule is left at must-fix level whose only route at a nameable later moment is the re-read sentence. Three reaches are weaker; see the suggestions.
+
+Set E: the key is true to main (lines 232-241, 721-724, 761, 782-787, 808-815, 861-877 checked). The verdicts follow from the saved answers. 2c09678c2 (13:51:05) comes before 1ef70f72a (13:52:19). E6 is not a pointer acting in place of its file: a pointer must not hold the command. E1 does not act in place of its file either, since every run read create.md first and gated each change on a yes. But its topic noun "what is undone" states that the settings are undone, and runs 1 and 2 echoed "undo". Run 1 added the worktree.
+
+Nothing ahead of the pins changed. The hunks are at SKILL.md:265 and :308-310. The pin prints (16978, 17497). Line 261 starts at byte 17,499 and Step 0 at 17,568. "What this is not" starts at 22,537.
+
+Description: every figure checks out at this head (319 lines and 22,939 bytes; 61 under budget; 45,309 bytes in 8 files; 50 rewrites, 24 additions, 8 pointers; 419/24/12; 3 bytes before 17,500; 2 of 3 runs said "undo"). It will need updating once the must-fix lands.
+
+Cross-model: codex completed. It raised 1 must-fix: the roadmap limit at byte 17,499 is past the 17,500 cut. The description states this, it was accepted in earlier rounds, and the rule sat at line 698 on main, so it is not re-opened. Its 4 suggestions were all closed earlier with reasons. Gemini failed (headless tool denial, empty response). Claude adversarial ran: no must-fix, the same topic-noun point as a suggestion, plus the reaches below.
+
+Run here: test_skill_paths 419 passed, 0 failed; test_skill_size 12 passed, 0 failed; test_skill_carve_check 24 passed, 0 failed; check_design_anchors.sh exit 0. The carve check (`--old origin/main`, rewrites.tsv, additions.txt) prints "every line accounted for", exit 0.
+
+### Findings
+- [ ] (must-fix) The Create pointer's topic "what is undone when Create is abandoned" is inaccurate. create.md removes only an uncommitted draft (:6-7) and offers to unset each recorded setting, each on its own yes (:31-33); nothing else is undone. Set E runs 1 and 2 echoed "undo", and run 1 added the drafts' worktree. Fix: replace it with topic nouns that carry no claim, e.g. "the draft and the settings of an abandoned Create". Make the same change in additions.txt:15, re-run the carve check and the three suites, and update the description's "undo" bullet — `.claude/skills/design-discussion/SKILL.md:309`
+- [ ] (suggestion) A reasons.md merge conflict ("resolve the merge conflict by keeping both") is reached only through the record pointer's "the branch merges". resume.md's `--ff-only` step does not cite record.md for a conflict — `.claude/skills/design-discussion/references/record.md:18`
+- [ ] (suggestion) On a resumed Create, the documents lookup's exit 1 for a recorded but undrafted setting says "ask where they are". It does not cite create.md step 3, which says to go on from the branch's drafts — `.claude/skills/design-discussion/references/documents.md:97`
+- [ ] (suggestion) writes.md says a draft and its reasons.md entry are committed together. It does not cite the needs register's one exception (the entry comes first), which is reached only through the needs-register trigger — `.claude/skills/design-discussion/references/writes.md:77`
+- [ ] (suggestion) The description says "the triage of that review found a fifth". That review raised it as a suggestion (its finding 5), and the triage raised it to a must-fix. Saying so would be exact — PR #772 body
