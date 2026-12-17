@@ -431,7 +431,7 @@ Round 1's three must-fix findings are fixed at the code head: the resume pointer
 
 ### Findings
 - [x] (must-fix) The anchor-checks pointer says "a root that is not a git repository"; the old words, and the file's own Contents (anchor-checks.md:6,13), say "not the top of a git repository", which also covers a root nested inside another repository, the case the file warns `gh` about. Restore "the top of" in the pointer and its additions row; set the budget from the built file by its rule — `.claude/skills/design-discussion/SKILL.md:264`
-- [ ] (must-fix) Roadmap says the entry is 22,405 bytes; it is 22,489 at the head (and changes again with the fix). Give the final size — `docs/roadmap.md:607`
+- [x] (must-fix) Roadmap says the entry is 22,405 bytes; it is 22,489 at the head (and changes again with the fix). Give the final size — `docs/roadmap.md:607`
 - [ ] (suggestion) The fresh-agent runs judged `cb4a2e10d`; the resume trigger, two pointers' wording and the Step 0 pointer order changed since, and the 17,500/20,000 cut runs no longer match the file. Rerun set A and the cuts, or say in the pull request they predate the fix — `.agent/work-plans/issue-258/carve-design-discussion/runs/verdicts.md:3`
 - [ ] (suggestion) The `$WS_ROOT` source check now passes when the `agent-workspace-root` line is only in a reference file, though SKILL.md's own commands use `$WS_ROOT`; require it in SKILL.md when any of the skill's files uses `$WS_ROOT` — `.agent/scripts/tests/test_skill_paths.sh:148`
 - [ ] (suggestion) A failed `wc -c` gives an empty size that reads as 0 and passes the budget; fail when the measurement fails — `.agent/scripts/tests/test_skill_size.sh:71`
