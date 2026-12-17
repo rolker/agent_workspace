@@ -62,8 +62,8 @@ Reference files are in `references/`, beside this file. Read the one a step name
 
 Order of work:
 
-1. Step 0, at the start: level, use, the level's own session, anchor issue, documents (after Step 7 below).
-2. Step 1: prepare quietly; on a resumed discussion, `references/resume.md` first.
+1. Step 0, at the start, though written last: level, use, the level's own session, anchor issue, documents.
+2. Step 1: prepare quietly; when the user comes back to a discussion, or its branch `feature/issue-<N>` exists, `references/resume.md` first.
 3. Steps 2 to 6: purpose, attack, defend, rounds, land.
 4. Step 7: the record, at each decision and each ending.
 5. Carve or Create, once Step 0 names the use: `references/carve.md` or `references/create.md`.
@@ -71,7 +71,7 @@ Order of work:
 
 ### 1. Prepare quietly
 
-- On a resumed discussion, read `references/resume.md` in this skill's folder (beside this `SKILL.md`) first; it holds the resume procedure: the record script and what each of its answers calls for, a package anchor's resume, and the first output.
+- When the user comes back to a discussion, or its branch `feature/issue-<N>` exists, read `references/resume.md` in this skill's folder (beside this `SKILL.md`) first; it holds the resume procedure: the record script and its answers, a package anchor's resume, and the first output.
 - **Revise:** read the design and its history, and measure what exists: how much data,
   how much code, who uses it, how much effort has gone in. List everywhere the design's
   decisions and evidence live: the main document, its decision record or change log,
@@ -261,6 +261,8 @@ yes (#370, 2026-11-23).*
 
 ### 0. Level, use, anchor and documents
 
+- For a level of a project or a part of one, before the anchor issue is asked about or offered, read `references/anchor-checks.md` in this skill's folder (beside this `SKILL.md`); it holds the checks for a project that uses no issues and for the anchor repository at a root that is not a git repository.
+- To find the level's documents, read `references/documents.md` in this skill's folder (beside this `SKILL.md`); it holds the lookup of a project's goals, design and roadmap, and where the workspace's and a part's documents are.
 - **Level.** Ask which level the discussion is about: the workspace, a project, or a part
   of either (ADR-0022). For a part, read its parent's goals first. *Why: the same failures
   showed up on a workspace redesign and a project redesign; the level and its parent's
@@ -302,8 +304,6 @@ yes (#370, 2026-11-23).*
   conversation may still run, but stop before any tracked write (no worktree, commit,
   comment or file), as for a project that uses no issues (`references/anchor-checks.md`). Offer the anchor issue
   again before the session ends.
-- For a level of a project or a part of one, before the anchor issue is asked about or offered, read `references/anchor-checks.md` in this skill's folder (beside this `SKILL.md`); it holds the checks for a project that uses no issues and for the anchor repository at a root that is not the top of a git repository.
-- To find the level's documents, read `references/documents.md` in this skill's folder (beside this `SKILL.md`); it holds the lookup of a project's goals, design and roadmap, and where the workspace's and a part's documents are.
 - On entering Carve, read `references/carve.md` in this skill's folder (beside this `SKILL.md`); it holds the part's place and files, the parent's edits and the landing check.
 - On entering Create, read `references/create.md` in this skill's folder (beside this `SKILL.md`), and `references/carve.md` for its landing check; it holds the inventory, the branch, the recorded place, the review of drafts, the landing check, and the limits at a root that is not a git repository.
 - When a design has outgrown one reading (Step 5), read `references/needs-register.md` in this skill's folder (beside this `SKILL.md`); it holds the register of needs, their origin and level, the walk through each group, and the log and the rewrite.

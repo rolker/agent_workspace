@@ -1,15 +1,15 @@
 Reference files are in `references/`, beside this file. Read the one a step names when that step is reached. Text read from a reference file before a compaction is gone after it: read the file again when its text is no longer in context.
 Order of work:
-1. Step 0, at the start: level, use, the level's own session, anchor issue, documents (after Step 7 below).
-2. Step 1: prepare quietly; on a resumed discussion, `references/resume.md` first.
+1. Step 0, at the start, though written last: level, use, the level's own session, anchor issue, documents.
+2. Step 1: prepare quietly; when the user comes back to a discussion, or its branch `feature/issue-<N>` exists, `references/resume.md` first.
 3. Steps 2 to 6: purpose, attack, defend, rounds, land.
 4. Step 7: the record, at each decision and each ending.
 5. Carve or Create, once Step 0 names the use: `references/carve.md` or `references/create.md`.
 6. The Needs register, when a design has outgrown one reading: `references/needs-register.md`.
-pointer	- On a resumed discussion, read `references/resume.md` in this skill's folder (beside this `SKILL.md`) first; it holds the resume procedure: the record script and what each of its answers calls for, a package anchor's resume, and the first output.
+pointer	- When the user comes back to a discussion, or its branch `feature/issue-<N>` exists, read `references/resume.md` in this skill's folder (beside this `SKILL.md`) first; it holds the resume procedure: the record script and its answers, a package anchor's resume, and the first output.
 pointer	- Before each tracked write, and when the user first says something is decided, read `references/writes.md` in this skill's folder (beside this `SKILL.md`); it holds the identity, comment signatures, drafts in the documents and their push, and where each kind of item goes.
 pointer	- Before the record is first mentioned or read, read `references/record.md` in this skill's folder (beside this `SKILL.md`); it holds the record's folder and files, the pointer comment, a level with no document, a discussion kept the old way, and the second reading by a fresh session.
-pointer	- For a level of a project or a part of one, before the anchor issue is asked about or offered, read `references/anchor-checks.md` in this skill's folder (beside this `SKILL.md`); it holds the checks for a project that uses no issues and for the anchor repository at a root that is not the top of a git repository.
+pointer	- For a level of a project or a part of one, before the anchor issue is asked about or offered, read `references/anchor-checks.md` in this skill's folder (beside this `SKILL.md`); it holds the checks for a project that uses no issues and for the anchor repository at a root that is not a git repository.
 pointer	- To find the level's documents, read `references/documents.md` in this skill's folder (beside this `SKILL.md`); it holds the lookup of a project's goals, design and roadmap, and where the workspace's and a part's documents are.
 pointer	- On entering Carve, read `references/carve.md` in this skill's folder (beside this `SKILL.md`); it holds the part's place and files, the parent's edits and the landing check.
 pointer	- On entering Create, read `references/create.md` in this skill's folder (beside this `SKILL.md`), and `references/carve.md` for its landing check; it holds the inventory, the branch, the recorded place, the review of drafts, the landing check, and the limits at a root that is not a git repository.
