@@ -29,7 +29,15 @@
 #   reported), on a branch with no commits; local=behind; --base
 #   origin/<b>; a shallow clone; a branch commit to the same document is
 #   behind where the base's is not; a record folder at the top; --dir with
-#   a line break, repeated slashes, and an empty -C.
+#   a line break, repeated slashes, and an empty -C. Since round 4: two
+#   machines, one merging origin's copy while the other has an unpushed
+#   draft (origin's copy kept, and pruned), and the mirror (the local copy
+#   merged, origin's copy ahead, with and without the local tip); absolute
+#   and symbolically linked --dir and --doc, and one outside the
+#   repository; a worktree whose folder was moved away; --base main~1; a
+#   broken ref; a missing tree object (a failing git command); folder names
+#   with spaces and a move seen from both parents of a merge. Fixture steps
+#   go through x(), so a broken fixture fails the suite.
 #
 # Run: bash .agent/scripts/tests/test_design_record.sh
 
@@ -65,6 +73,9 @@ is() {  # <label> <key> <expected>
     if [[ "$got" == "$3" ]]; then pass "$1"; else fail "$1 ($2: got '$got', want '$3')"; fi
 }
 ok() { if "${@:2}"; then pass "$1"; else fail "$1"; fi; }
+# x <command...>: a fixture step; a failure is a test failure, so a broken
+# fixture cannot pass a negative assertion.
+x() { "$@" || fail "fixture step failed: $*"; }
 
 RD=docs/design_record
 S=$RD/state-5.md
@@ -73,16 +84,17 @@ S=$RD/state-5.md
 # src/code.txt; sets W to the world's folder.
 world() {
     W="$T/$1"
-    mkdir -p "$W"
-    git init -q --bare -b main "$W/origin.git"
-    git init -q -b main "$W/a"
-    mkdir -p "$W/a/docs" "$W/a/src"
+    x mkdir -p "$W"
+    x git init -q --bare -b main "$W/origin.git"
+    x git init -q -b main "$W/a"
+    x mkdir -p "$W/a/docs" "$W/a/src"
     echo design > "$W/a/docs/design.md"
     echo code > "$W/a/src/code.txt"
-    git -C "$W/a" add -A && git -C "$W/a" commit -q -m init
-    git -C "$W/a" remote add origin "$W/origin.git"
-    git -C "$W/a" push -q -u origin main 2>/dev/null
-    git -C "$W/a" remote set-head origin main
+    x git -C "$W/a" add -A
+    x git -C "$W/a" commit -q -m init
+    x git -C "$W/a" remote add origin "$W/origin.git"
+    x git -C "$W/a" push -q -u origin main 2>/dev/null
+    x git -C "$W/a" remote set-head origin main
 }
 # commit <repo> <message> <path=text>... ; an empty text removes the path
 commit() {
@@ -90,13 +102,13 @@ commit() {
     local kv p t
     for kv in "$@"; do
         p="${kv%%=*}"; t="${kv#*=}"
-        if [[ -z "$t" ]]; then git -C "$repo" rm -q "$p"
-        else mkdir -p "$repo/$(dirname "$p")"; echo "$t" > "$repo/$p"; git -C "$repo" add "$p"; fi
+        if [[ -z "$t" ]]; then x git -C "$repo" rm -q "$p"
+        else x mkdir -p "$repo/$(dirname "$p")"; echo "$t" > "$repo/$p"; x git -C "$repo" add "$p"; fi
     done
-    git -C "$repo" commit -q -m "$msg"
+    x git -C "$repo" commit -q -m "$msg"
 }
-start() { git -C "$1" checkout -q -b feature/issue-5 "${2:-main}"; }
-push() { git -C "$1" push -q "${@:2}" 2>/dev/null; }
+start() { x git -C "$1" checkout -q -b feature/issue-5 "${2:-main}"; }
+push() { x git -C "$1" push -q "${@:2}" 2>/dev/null; }
 
 echo "=== design_record.sh (issue 370) ==="
 
@@ -118,7 +130,7 @@ ok "no behind lines when the state file is newest" [ "$(lines behind)" = 0 ]
 
 echo "TEST: only origin's branch (a new machine)"
 push "$W/a" -u origin feature/issue-5
-git clone -q "$W/origin.git" "$W/b"
+x git clone -q "$W/origin.git" "$W/b"
 run --issue 5 --dir "$RD" -C "$W/b"
 is "local copy missing" branch_local missing
 is "reads origin's copy" ref origin/feature/issue-5
@@ -128,7 +140,7 @@ ok "no uncommitted line" [ "$(lines uncommitted)" = 0 ]
 ok "no local copy: no local=behind" [ "$(lines local)" = 0 ]
 
 echo "TEST: local behind origin"
-git -C "$W/b" checkout -q feature/issue-5
+x git -C "$W/b" checkout -q feature/issue-5
 commit "$W/a" "draft 2" "docs/design.md=d2"
 push "$W/a"
 run --issue 5 --dir "$RD" -C "$W/b" --no-fetch
@@ -148,7 +160,7 @@ is "local is ahead and read" ref feature/issue-5
 ok "two behind lines (draft 2 and draft 3)" [ "$(lines behind)" = 2 ]
 
 echo "TEST: diverged"
-git -C "$W/b" merge -q --ff-only origin/feature/issue-5
+x git -C "$W/b" merge -q --ff-only origin/feature/issue-5
 commit "$W/b" "other machine" "docs/design.md=b"
 push "$W/a"
 run --issue 5 --dir "$RD" -C "$W/b"
@@ -158,8 +170,8 @@ is "no ref chosen" ref ""
 ok "both copies named" bash -c '[[ "$1" =~ ^[0-9a-f]{40}$ && "$2" =~ ^[0-9a-f]{40}$ ]]' _ "$(val branch_local)" "$(val branch_origin)"
 
 echo "TEST: no network"
-git clone -q "$W/origin.git" "$W/c"
-git -C "$W/c" remote set-url origin "$T/no-such-origin.git"
+x git clone -q "$W/origin.git" "$W/c"
+x git -C "$W/c" remote set-url origin "$T/no-such-origin.git"
 run --issue 5 --dir "$RD" -C "$W/c"
 ok "a failed fetch still answers (exit 0)" [ "$RC" = 0 ]
 is "fetch failed reported" fetch failed
@@ -183,12 +195,12 @@ run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
 is "a state file added elsewhere later: still ended" status ended
 
 echo "TEST: merged and deleted on origin, stale remote-tracking ref"
-git clone -q "$W/origin.git" "$W/b"   # b sees origin/feature/issue-5
-git -C "$W/a" checkout -q main
-git -C "$W/a" merge -q --no-ff -m "merge 5" feature/issue-5
+x git clone -q "$W/origin.git" "$W/b"   # b sees origin/feature/issue-5
+x git -C "$W/a" checkout -q main
+x git -C "$W/a" merge -q --no-ff -m "merge 5" feature/issue-5
 push "$W/a" origin main
 push "$W/a" origin --delete feature/issue-5
-git -C "$W/a" branch -q -D feature/issue-5
+x git -C "$W/a" branch -q -D feature/issue-5
 run --issue 5 --dir "$RD" -C "$W/b" --no-fetch
 is "--no-fetch: the stale copy is not in b's stale main, so read" ref origin/feature/issue-5
 run --issue 5 --dir "$RD" -C "$W/b"
@@ -203,10 +215,10 @@ start "$W/a"
 commit "$W/a" "reopen" "$S=again"
 run --issue 5 --dir "$RD" -C "$W/a"
 is "a new state file: in flight" status in-flight
-git -C "$W/a" checkout -q main
-git -C "$W/a" merge -q --no-ff -m "merge reopen" feature/issue-5
+x git -C "$W/a" checkout -q main
+x git -C "$W/a" merge -q --no-ff -m "merge reopen" feature/issue-5
 push "$W/a" origin main
-git -C "$W/a" branch -q -D feature/issue-5
+x git -C "$W/a" branch -q -D feature/issue-5
 run --issue 5 --dir "$RD" -C "$W/a"
 is "merged, on the base: in flight" status in-flight
 is "read from the base" ref origin/main
@@ -216,10 +228,10 @@ world multi
 start "$W/a"
 commit "$W/a" "state" "$S=s1" "$RD/reasons.md=r1"
 push "$W/a" -u origin feature/issue-5
-git -C "$W/a" checkout -q main
-git -C "$W/a" merge -q --no-ff -m "merge part 1" feature/issue-5
+x git -C "$W/a" checkout -q main
+x git -C "$W/a" merge -q --no-ff -m "merge part 1" feature/issue-5
 push "$W/a" origin main
-git -C "$W/a" checkout -q feature/issue-5
+x git -C "$W/a" checkout -q feature/issue-5
 run --issue 5 --dir "$RD" -C "$W/a"
 is "merged branch kept on origin is in the base" branch_origin in-base
 is "local copy too" branch_local in-base
@@ -233,12 +245,12 @@ is "in flight" status in-flight
 is "behind: the part 2 draft only" behind "$(git -C "$W/a" log -1 --format='%h %s')"
 
 echo "TEST: base merged into the branch; --doc"
-git clone -q "$W/origin.git" "$W/m"
+x git clone -q "$W/origin.git" "$W/m"
 commit "$W/m" "main design change" "docs/other.md=main" "src/code.txt=main"
 push "$W/m" origin main
 commit "$W/a" "state again" "$S=s2"
-git -C "$W/a" fetch -q origin
-git -C "$W/a" merge -q --no-edit origin/main
+x git -C "$W/a" fetch -q origin
+x git -C "$W/a" merge -q --no-edit origin/main
 run --issue 5 --dir "$RD" -C "$W/a"
 ok "base commits are not behind" [ "$(lines behind)" = 0 ]
 commit "$W/a" "branch other" "docs/other.md=branch"
@@ -286,7 +298,8 @@ run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
 is "a modified state file is reported" uncommitted " M $S"
 world untracked
 start "$W/a"
-mkdir -p "$W/a/$RD" && echo new > "$W/a/$S"
+x mkdir -p "$W/a/$RD"
+echo new > "$W/a/$S"
 run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
 is "an untracked state file is not committed: none" status none
 is "and is reported" uncommitted "?? $S"
@@ -294,10 +307,10 @@ is "and is reported" uncommitted "?? $S"
 echo "TEST: base refusals; a repository with no origin"
 run --issue 5 --dir "$RD" -C "$W/a" --no-fetch --base nope
 ok "a base that does not exist: refused (2)" [ "$RC" = 2 ]
-git -C "$W/a" remote set-head origin -d
+x git -C "$W/a" remote set-head origin -d
 run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
 ok "no --base and no origin/HEAD: refused (2)" [ "$RC" = 2 ]
-git init -q -b main "$T/noorigin"
+x git init -q -b main "$T/noorigin"
 commit "$T/noorigin" init "docs/design.md=x"
 start "$T/noorigin"
 commit "$T/noorigin" state "$S=s"
@@ -323,18 +336,19 @@ echo "TEST: a moved record folder"
 world moved
 start "$W/a"
 commit "$W/a" "state" "$S=s1" "$RD/reasons.md=r1"
-git -C "$W/a" mv docs/design_record docs/new_record
-git -C "$W/a" commit -q -m "move the folder"
+x git -C "$W/a" mv docs/design_record docs/new_record
+x git -C "$W/a" commit -q -m "move the folder"
 run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
 is "git mv of the folder: moved, not ended" status moved
 is "moved_to names the new folder" moved_to docs/new_record
 ok "no ended_by on a move" [ "$(lines ended_by)" = 0 ]
 run --issue 5 --dir docs/new_record -C "$W/a" --no-fetch
 is "run again with that folder: in flight" status in-flight
-mkdir -p "$W/a/parts/p"
-git -C "$W/a" mv docs/new_record parts/p/design_record
+x mkdir -p "$W/a/parts/p"
+x git -C "$W/a" mv docs/new_record parts/p/design_record
 echo "edited in the move" > "$W/a/parts/p/design_record/state-5.md"
-git -C "$W/a" add -A && git -C "$W/a" commit -q -m "move and edit"
+x git -C "$W/a" add -A
+x git -C "$W/a" commit -q -m "move and edit"
 run --issue 5 --dir docs/new_record -C "$W/a" --no-fetch
 is "a move with an edit: moved" status moved
 is "to the new folder" moved_to parts/p/design_record
@@ -343,22 +357,24 @@ echo "TEST: a removal made in a merge commit"
 world evil
 start "$W/a"
 commit "$W/a" "state" "$S=s1"
-git -C "$W/a" checkout -q -b side main
+x git -C "$W/a" checkout -q -b side main
 commit "$W/a" "side" "src/side.txt=x"
-git -C "$W/a" checkout -q feature/issue-5
-git -C "$W/a" merge -q --no-commit side 2>/dev/null
-git -C "$W/a" rm -q "$S" && git -C "$W/a" commit -q -m "merge with the removal"
+x git -C "$W/a" checkout -q feature/issue-5
+x git -C "$W/a" merge -q --no-commit side 2>/dev/null
+x git -C "$W/a" rm -q "$S"
+x git -C "$W/a" commit -q -m "merge with the removal"
 run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
 is "ended" status ended
 is "ended_by is the merge" ended_by "$(git -C "$W/a" rev-parse HEAD)"
 
 echo "TEST: the branch checked out in a second worktree"
 world wt
-git -C "$W/a" worktree add -q -b feature/issue-5 "$W/wt5" main
+x git -C "$W/a" worktree add -q -b feature/issue-5 "$W/wt5" main
 run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
 is "no commits on the branch: the base is read" ref origin/main
 is "the branch's worktree is found from the main checkout" worktree "$W/wt5"
-mkdir -p "$W/wt5/$RD" && echo new > "$W/wt5/$S"
+x mkdir -p "$W/wt5/$RD"
+echo new > "$W/wt5/$S"
 run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
 is "an untracked state file there: none" status none
 is "and reported from the main checkout" uncommitted "?? $S"
@@ -373,8 +389,8 @@ run --issue 5 --dir "$RD" -C "$W/a" --no-fetch --base origin/main
 ok "--base origin/main answers" [ "$RC" = 0 ]
 is "and reads origin's main" base origin/main
 ok "not shallow: no shallow line" [ "$(lines shallow)" = 0 ]
-git -C "$W/wt5" push -q origin feature/issue-5 2>/dev/null
-git clone -q --depth 1 "file://$W/origin.git" "$W/shallow"
+x git -C "$W/wt5" push -q origin feature/issue-5 2>/dev/null
+x git clone -q --depth 1 "file://$W/origin.git" "$W/shallow"
 run --issue 5 --dir "$RD" -C "$W/shallow" --no-fetch --base main
 is "a shallow clone is reported" shallow yes
 
@@ -386,6 +402,127 @@ commit "$W/a" "code" "src/code.txt=c2"
 run --issue 5 --dir design_record -C "$W/a" --no-fetch
 is "in flight" status in-flight
 is "default --doc is the whole repository: the code commit is behind" behind "$(git -C "$W/a" log -1 --format='%h %s')"
+
+echo "TEST: two machines: origin's copy merged by one while the other has an unpushed draft"
+world twomach
+start "$W/a"
+commit "$W/a" "state" "$S=s1" "$RD/reasons.md=r1"
+push "$W/a" -u origin feature/issue-5
+x git clone -q "$W/origin.git" "$W/b"
+x git -C "$W/b" checkout -q feature/issue-5
+commit "$W/b" "end" "$S="
+push "$W/b" origin feature/issue-5
+x git -C "$W/b" checkout -q main
+x git -C "$W/b" merge -q --no-ff -m "merge 5" feature/issue-5
+push "$W/b" origin main
+commit "$W/a" "unpushed draft" "docs/design.md=a2"
+run --issue 5 --dir "$RD" -C "$W/a"
+ok "origin's copy kept and merged, not in the local one: exit 3" [ "$RC" = 3 ]
+is "diverged" status diverged
+is "origin's copy is in the base" branch_origin in-base
+is "no ref chosen" ref ""
+push "$W/b" origin --delete feature/issue-5
+run --issue 5 --dir "$RD" -C "$W/a"
+is "origin's copy deleted and pruned" branch_origin missing
+ok "the base holds an ending the local copy lacks: exit 3" [ "$RC" = 3 ]
+is "diverged" status diverged
+
+echo "TEST: the mirror: the local copy merged, origin's copy ahead"
+world mirror
+start "$W/a"
+commit "$W/a" "state" "$S=s1" "$RD/reasons.md=r1"
+push "$W/a" -u origin feature/issue-5
+x git clone -q "$W/origin.git" "$W/b"
+x git -C "$W/b" checkout -q feature/issue-5
+commit "$W/a" "state 2" "$S=s2"
+x git -C "$W/a" checkout -q main
+x git -C "$W/a" merge -q --no-ff -m "merge 5" feature/issue-5
+push "$W/a" origin main
+commit "$W/b" "draft on the old copy" "docs/design.md=b2"
+push "$W/b" origin feature/issue-5
+run --issue 5 --dir "$RD" -C "$W/a"
+is "the local copy is in the base" branch_local in-base
+ok "origin's copy lacks the merged state: exit 3" [ "$RC" = 3 ]
+is "diverged" status diverged
+x git -C "$W/b" pull -q --no-rebase --no-edit origin main
+push "$W/b" origin feature/issue-5
+run --issue 5 --dir "$RD" -C "$W/a"
+ok "origin's copy now holds the local tip: exit 0" [ "$RC" = 0 ]
+is "origin's copy is read" ref origin/feature/issue-5
+is "in flight" status in-flight
+is "the local branch is behind" local behind
+
+echo "TEST: absolute --dir and --doc"
+world abs
+start "$W/a"
+commit "$W/a" "state" "$S=s1"
+commit "$W/a" "draft" "docs/design.md=d"
+run --issue 5 --dir "$W/a/$RD" --doc "$W/a/docs/design.md" -C "$W/a" --no-fetch
+ok "an absolute path inside: exit 0" [ "$RC" = 0 ]
+is "turned into a path from the top" state "$S"
+is "in flight" status in-flight
+is "an absolute --doc works too" behind "$(git -C "$W/a" log -1 --format='%h %s')"
+x ln -s "$W/a" "$T/link"
+run --issue 5 --dir "$T/link/$RD/" -C "$W/a" --no-fetch
+is "through a symbolic link, trailing slash" state "$S"
+run --issue 5 --dir "$T/link/$RD" -C "$T/link" --no-fetch
+is "-C through the link too" state "$S"
+run --issue 5 --dir "$T/elsewhere/design_record" -C "$W/a" --no-fetch
+ok "an absolute path outside the repository: usage (1)" [ "$RC" = 1 ]
+ok "and nothing on stdout" [ -z "$OUT" ]
+run --issue 5 --dir "$W/a" -C "$W/a" --no-fetch
+ok "the top itself as --dir: usage (1)" [ "$RC" = 1 ]
+
+echo "TEST: a worktree whose folder was removed by hand"
+world prune
+x git -C "$W/a" worktree add -q -b feature/issue-5 "$W/wt5" main
+commit "$W/wt5" "state" "$S=s1"
+x mv "$W/wt5" "$T/prune-moved-away"
+run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
+ok "exit 0" [ "$RC" = 0 ]
+is "no worktree" worktree none
+is "in flight" status in-flight
+
+echo "TEST: a bad --base, a broken ref, a failing git command"
+run --issue 5 --dir "$RD" -C "$W/a" --no-fetch --base 'main~1'
+ok "--base main~1: usage (1)" [ "$RC" = 1 ]
+world broken
+start "$W/a"
+commit "$W/a" "state" "$S=s1"
+x git -C "$W/a" checkout -q main
+echo garbage > "$W/a/.git/refs/heads/feature/issue-5"
+run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
+ok "a broken ref: refused (2)" [ "$RC" = 2 ]
+ok "and nothing on stdout" [ -z "$OUT" ]
+world gitfail
+start "$W/a"
+commit "$W/a" "state" "$S=s1"
+tree="$(git -C "$W/a" rev-parse 'HEAD^{tree}')"
+x mv "$W/a/.git/objects/${tree:0:2}/${tree:2}" "$T/gitfail-tree"
+run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
+ok "a missing tree object: refused (2)" [ "$RC" = 2 ]
+ok "and nothing on stdout" [ -z "$OUT" ]
+
+echo "TEST: folder names with spaces; a move seen from both parents of a merge"
+world spaces
+start "$W/a"
+commit "$W/a" "state" "my record/state-5.md=s1"
+x git -C "$W/a" checkout -q -b side2 feature/issue-5
+commit "$W/a" "side" "src/side.txt=x"
+x git -C "$W/a" checkout -q feature/issue-5
+commit "$W/a" "draft" "docs/design.md=d"
+x git -C "$W/a" merge -q --no-commit side2 >/dev/null
+x git -C "$W/a" mv "my record" "new record"
+x git -C "$W/a" commit -q -m "merge and move"
+run --issue 5 --dir "my record" -C "$W/a" --no-fetch
+is "the state path keeps its space" state "my record/state-5.md"
+is "moved" status moved
+is "to the folder with a space" moved_to "new record"
+ok "named once, though both parents had the file" [ "$(lines moved_to)" = 1 ]
+echo changed > "$W/a/new record/state-5.md"
+run --issue 5 --dir "new record" -C "$W/a" --no-fetch
+is "in flight there" status in-flight
+is "the uncommitted edit, its path unquoted" uncommitted " M new record/state-5.md"
 
 echo "TEST: usage"
 run --issue 5 --dir "$RD"$'\n'"x" -C "$W/a"
@@ -402,8 +539,6 @@ run --issue 5 -C "$W/a"
 ok "no --dir: usage (1)" [ "$RC" = 1 ]
 run --issue 5 --dir ../x -C "$W/a"
 ok "a --dir with '..': usage (1)" [ "$RC" = 1 ]
-run --issue 5 --dir /abs -C "$W/a"
-ok "an absolute --dir: usage (1)" [ "$RC" = 1 ]
 
 echo ""
 echo "=== Results: ${PASS} passed, ${FAIL} failed ==="
