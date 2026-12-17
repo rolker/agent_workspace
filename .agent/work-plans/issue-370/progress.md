@@ -1837,3 +1837,15 @@ Round 4's three must-fix: the diverged rule is right in every case tried (by the
 - [ ] (suggestion) Hardening for cases nothing in the flow produces: short ref names printed (a tag or a branch named `origin/feature/issue-<N>` would be ambiguous), `fetch.pruneTags` config honoured by `--prune`, newline in a committed filename split by `tr '\0' '\n'`, a non-blob `state-<N>.md` read as in-flight (Codex) — `.agent/scripts/design_record.sh:213,305-307,314,343-389`
 - [ ] (suggestion) `dirname` without `--` on a folder starting with `-`; `has_ref` reports a ref broken when only a ref below it is (Gemini) — `.agent/scripts/design_record.sh:183-192,348,393`
 - [ ] (suggestion) Suite: the mirror test edits the state file, so it cannot see the local-in-base case; no test for `worktree=`/`uncommitted=` on `diverged` or for `ended_by` after an unrelated merge (Gemini, adversarial) — `.agent/scripts/tests/test_design_record.sh:430-453`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 09:49 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: rounds
+**Decision**: address
+
+Round 5 (`6b6ca1bcf`) left 2 must-fix findings (Step 1's `none` rule makes the pointer, the draft comments and the old-way lookup unreachable; `ended_by=` names a later unrelated merge) and 8 suggestions. After two host address answers in a row this answer was the owner's. Asked in a dialog "Fix F1 and F2 and review once more, publish after the fix without another round, or stop?", he chose "Fix and review (Recommended)": one more fix pass and a sixth review; publish if that review is clean, otherwise back to him.
+
+In the same dialog, asked "Keep the `rm -r` cleanup line, or take it out?" about the exit trap of `test_design_record.sh` (written as `rm -r` after auto mode refused the file with `rm -rf`; the host had told the implementer to do that if blocked, which was the host's mistake), he chose "Keep it". The line stays as written.
