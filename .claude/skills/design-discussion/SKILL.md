@@ -342,8 +342,8 @@ session.
     the pointer (the issue's latest `## Design record:` comment, Step 7) naming another
     folder or a branch it merged into (run again with that `--dir` or `--base`), the old
     way (Step 7), `## Design draft:` comments. With none, a `reasons.md` entry for issue
-    <N> at `ref=` or `branch_commits=` above 0: read them, say no state file was
-    written, offer one. Else the discussion is new.
+    <N> at `ref=` (read it) or `branch_commits=` above 0 (name the branch and its count
+    of commits to the level's documents or record): offer a state file. Else it is new.
 
   For an anchor in a package repository, pass `-C <checkout>` and `--base` the merge
   target: what `dispatch_phase.sh base` prints (Step 7), else the pin's branch
