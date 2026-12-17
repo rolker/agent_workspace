@@ -1001,3 +1001,26 @@ Run here: test_skill_paths 419 passed, 0 failed; test_skill_size 12 passed, 0 fa
 - `bash .agent/scripts/tests/test_skill_carve_check.sh`: test_skill_carve_check: 24 passed, 0 failed
 - `skill_carve_check.sh --old origin/main --skill design-discussion --rewrites rewrites.tsv --additions additions.txt`: skill_carve_check: every line accounted for (50 rewrites, 24 additions, 8 pointers)
 - Not run: the fresh-agent checks (the host decides); no push.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-17 14:01 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #772 at `108fe5cdc`
+**Depth**: Deep (reason: whole diff 53 files, skill and test-enforcement files; a narrow check of the fix `d192dd1e6..HEAD` per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+
+The fix diff `d192dd1e6..HEAD` (outside progress.md) is the one pointer line, `SKILL.md:309`, and its `additions.txt` row 15; the row matches the line byte for byte. "the draft and the settings of an abandoned Create" names the two things create.md says of an abandoned Create (an uncommitted draft removed, :6-7; an offer to unset each recorded setting, on its own yes, :31-33), makes no claim, and gives nothing to act on in place of the file. The line still reads as one sentence: trigger, the read, "it holds" and a noun list.
+
+The four suggestions left carry reasons that hold: record.md:18 is reached at "the branch merges", which the record pointer (SKILL.md:260) names; the documents.md and writes.md citations would be new text in a text move, and the Create and needs-register pointers now fire at each step (the line numbers 97 and 77 in those boxes are stale: the files are 61 lines and the rule is writes.md:36, documents.md:38; the reasons are unaffected); the description now says the review raised the fifth as a suggestion and its triage made it a must-fix.
+
+Description at this head: 319 lines and 22,949 bytes, 51 under the 23,000 budget, checked; it says the abandoned-Create runs were on the earlier words and not repeated; the pin ends (16,978, 17,497) and 419/24/12 match. No false or stale statement found.
+
+Cross-model: codex completed with 2 must-fix and 3 suggestions, all closed earlier with reasons (symlinks and wc -l, progress.md:888-890; the `--old` option terminator, :530; unquoted commands in a pointer, :683; the cut runs on an earlier file, stated in the description), so none is re-opened. Gemini failed (headless tool denial, empty response). Claude adversarial: no must-fix, the suggestion below.
+
+Run here: test_skill_paths: 419 passed, 0 failed; test_skill_size: 12 passed, 0 failed; test_skill_carve_check: 24 passed, 0 failed; `skill_carve_check.sh --old origin/main --skill design-discussion --rewrites rewrites.tsv --additions additions.txt`: "every line accounted for" (50 rewrites, 24 additions, 8 pointers), exit 0.
+
+### Findings
+- [ ] (suggestion) "the draft" is singular where Create may draft a design and a roadmap; "the drafts" would match "the settings" and create.md:6's general rule — `.claude/skills/design-discussion/SKILL.md:309`
