@@ -1288,7 +1288,7 @@ Status: `decided`
 
 Status: `decided`
 
-This file describes the four layers an agent's instructions load in, and gives the first a budget.
+This file describes the four layers an agent's instructions load in, and gives the first and, for carved skills, the third a budget.
 
 1. Always loaded. For Claude Code that is `CLAUDE.md`, which imports `AGENTS.md` with `@AGENTS.md`;
    `AGENTS.md` is 10,853 bytes and 200 lines, `CLAUDE.md` 46 lines (`wc`, 2026-12-07; `AGENTS.md` was
@@ -1297,7 +1297,9 @@ This file describes the four layers an agent's instructions load in, and gives t
    `SessionStart` hook ([Sessions and roots](#sessions-and-roots)).
 2. Path-scoped. Rules that load only when the agent works on matching files. The workspace has none
    (`.claude/` holds `hooks`, `settings.json` and `skills`).
-3. Skill. A `SKILL.md` loads when its skill is invoked (25 skills in `.claude/skills/`).
+3. Skill. A `SKILL.md` loads when its skill is invoked (25 skills in `.claude/skills/`, counted again
+   2026-12-17). A skill may keep reference files in `references/` beside its `SKILL.md`; each is opened
+   at the step that names it, which is the on-demand layer (item 4) reached through the skill.
 4. On demand. Files an agent opens because a pointer sent it there: this file, the ADRs, the
    knowledge files. This file is not always loaded.
 
@@ -1313,6 +1315,16 @@ file, as recorded in the prior-art notes (`prior-art-comparison-2026-10-08/summa
 `prior-art-alignment-agent-frameworks.md`, Claude Code entry). The host set it on 2026-11-02 (#259),
 closing OQ-4, for the owner's confirmation at the merge. `CLAUDE.md` and the other adapter files have
 no budget of their own.
+
+A carved skill has a budget too (issue 258). Claude Code keeps an invoked skill loaded, but after a
+compaction it re-attaches only the first 5,000 tokens of it, so a carved skill keeps the rules a
+session needs mid-conversation in a short `SKILL.md` and moves the rest to `references/` files, named
+by a pointer at the step that needs each one. `.agent/scripts/tests/test_skill_size.sh` fails when a
+skill listed in `skill_size_budget.txt` (beside it) has a `SKILL.md` over its budget in bytes. The
+budgets are only lowered; a raise is an edit to that file, seen in the pull request's diff and judged
+in review. Only carved skills are listed, and each later part of issue 258 adds its skill when it lands:
+exact budgets for every skill would fail any change that grows one. `skill_carve_check.sh` checks a
+carve line by line against the old `SKILL.md`. `design-discussion` is the first carved skill.
 
 ## Background checks
 

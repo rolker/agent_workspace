@@ -53,6 +53,34 @@ The steps before implementation are optional: simple issues can skip straight to
 | `inspiration-tracker` | Periodically | Track external sources (git repositories on any host, forge accounts, websites) for portable enhancements and patterns; suggests new sources without adding them |
 | `orchestrator` | When the owner asks to run, drive or orchestrate issues (its dispatching needs Claude Code; a Codex or Gemini host follows it by hand) | Interim: runs issues through `/run-issue` with the owner at goal level, answers a checkpoint itself only where its table allows, under [`host_standing_rules.md`](host_standing_rules.md), and lists each decision for his veto |
 
+### Carving a large skill
+
+A skill whose `SKILL.md` has grown large is carved into a short entry
+file and files in `references/` beside it (issue 258). Claude Code
+re-attaches only the first 5,000 tokens of a skill after a compaction,
+so the entry file holds the rules a session needs mid-conversation and
+the stop conditions first. Moved text goes to a reference file read at
+the step that names it, one level deep. A reference file over 100 lines
+opens with a table of contents.
+
+- The carve is a text move: no rule is added, dropped or changed.
+  Moved text is not re-wrapped or re-indented.
+- A pointer is one line at the step that needs the file: "read
+  `references/<file>` in this skill's folder (beside this `SKILL.md`);
+  it holds <the file's topics>." After "it holds" it names topics only,
+  with no command, backtick span, number or rule word. A summary left in
+  place is followed instead of the file.
+- `.agent/scripts/skill_carve_check.sh --old <rev> --skill <name>
+  --rewrites <file> --additions <file>` compares every line of the old
+  `SKILL.md` with the new files. Each carve keeps its two lists beside
+  its plan: `rewrites.tsv` (each re-pointed cross-reference, old line
+  and new line) and `additions.txt` (each added line, pointers marked).
+- The skill gets a line in `.agent/scripts/tests/skill_size_budget.txt`,
+  its entry file's size rounded up to the next 500 bytes; the budget is
+  only lowered.
+- The pins of `test_skill_paths.sh` follow their text into the file it
+  moved to.
+
 ### Makefile skills
 
 `make_*` skills are auto-generated wrappers around Makefile targets (e.g.,

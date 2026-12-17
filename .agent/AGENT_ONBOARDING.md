@@ -59,7 +59,7 @@ Reusable workflow procedures are documented at the repo root in `.claude/skills/
 Despite the directory name, these are plain markdown and can be read by Codex,
 Copilot, Gemini, or any other agent. When asked to review an issue, plan a
 task, review a PR, brainstorm, or run research, read the corresponding
-`SKILL.md` and follow its steps.
+`SKILL.md`, and the `references/` files it points to, and follow its steps.
 
 Available workflow skills: `review-issue`, `plan-task`, `review-plan`,
 `review-code`, `brainstorm`, `design-discussion`, `research`,
