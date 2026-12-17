@@ -144,12 +144,14 @@ for d in "$SKILLS"/*/; do
     done
 
     # A skill that uses $WS_ROOT, in its SKILL.md or in a reference file,
-    # must also say where it comes from...
+    # must also say where it comes from, in its SKILL.md itself: the entry
+    # file is the one always loaded, and its own commands use $WS_ROOT, so a
+    # source line only in a reference file is not read before they run...
     if grep -q '\$WS_ROOT' "$f" ${refs[@]+"${refs[@]}"}; then
-        if grep -q 'agent-workspace-root' "$f" ${refs[@]+"${refs[@]}"}; then
-            pass "$name ($scope): \$WS_ROOT is resolved from ~/.claude/agent-workspace-root"
+        if grep -q 'agent-workspace-root' "$f"; then
+            pass "$name ($scope): \$WS_ROOT is resolved from ~/.claude/agent-workspace-root in SKILL.md"
         else
-            fail "$name ($scope): uses \$WS_ROOT but never says it comes from ~/.claude/agent-workspace-root"
+            fail "$name ($scope): uses \$WS_ROOT but its SKILL.md never says it comes from ~/.claude/agent-workspace-root"
         fi
 
         # ...and EVERY resolution must carry the `|| echo .` fallback. The
@@ -217,7 +219,9 @@ done
 # The guard on a fixture: a SKILL.md naming a reference file whose whole
 # references/ folder is gone must fail, and so must one naming a file the
 # folder lacks.
-RP_FIX="$(mktemp -d)"
+RP_FIX="$(mktemp -d)" || RP_FIX=""
+# Stop at once without a folder: the fixture would be written under /.
+[[ -n "$RP_FIX" && -d "$RP_FIX" ]] || { echo "test_skill_paths: mktemp -d failed" >&2; exit 2; }
 printf '# S\n\n- Before a write, read `references/writes.md`; it holds the writes.\n' > "$RP_FIX/SKILL.md"
 if grep -qF 'SKILL.md names references/writes.md, which does not exist' <<< "$(reference_problems "$RP_FIX")"; then
     pass "reference guard: a SKILL.md naming references/<file> with no references/ folder fails"

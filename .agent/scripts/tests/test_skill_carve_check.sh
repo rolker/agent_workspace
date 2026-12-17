@@ -69,7 +69,9 @@ Carve body.'
 # new_repo: sets R to a repository whose HEAD holds the old SKILL.md, and
 # writes the clean carve and its two lists; a case then edits one thing.
 new_repo() {
-    R="$(mktemp -d)"
+    R="$(mktemp -d)" || R=""
+    # Stop at once without a folder: git -C "" would act on this checkout.
+    [[ -n "$R" && -d "$R" ]] || { echo "test_skill_carve_check: mktemp -d failed" >&2; exit 2; }
     ROOTS+=("$R")
     git -C "$R" init -q
     mkdir -p "$R/.claude/skills/s/references"

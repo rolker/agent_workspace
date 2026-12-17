@@ -114,7 +114,9 @@ cleanup() {
 trap cleanup EXIT
 
 mk_tree() {  # mk_tree: sets T to a new root with an empty budget folder
-    T="$(mktemp -d)"
+    T="$(mktemp -d)" || T=""
+    # Stop at once without a folder: the tree would be built under /.
+    [[ -n "$T" && -d "$T" ]] || { echo "test_skill_size: mktemp -d failed" >&2; exit 2; }
     TMP_DIRS+=("$T" "$T/.agent" "$T/.agent/scripts" "$T/.agent/scripts/tests" "$T/.claude" "$T/.claude/skills")
     mkdir -p "$T/.agent/scripts/tests" "$T/.claude/skills"
 }
