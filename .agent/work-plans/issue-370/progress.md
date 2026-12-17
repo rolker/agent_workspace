@@ -2193,3 +2193,25 @@ Reviewed `648115c1b` against the two must-fix boxes of the Local Review at `6a0a
 ### Findings
 - [ ] (suggestion) The old-way test's "no pointer" is any level's, while Step 1 now follows this level's; with a pointer of another level on the same issue, an old-way discussion falls through to the "no state file was found ... ask" case (visible, not silent). If it is ever scoped to the level, the `## Design record:` pointer comment must join the excluded headings, or it would count as an old-way reason comment — `.claude/skills/design-discussion/SKILL.md:684-685`
 - [ ] (suggestion) "Else it is new." is clear in place but looser than the removed "With neither"; "With no entries and no commits, it is new." would name the case if a line frees up — `.claude/skills/design-discussion/SKILL.md:345`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-17 11:06 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #771 at `8c22cefae`
+**Sources**: 3 (Local Review @ `8c22cefae` (covers the head via bookkeeping), Local Review (cold read, codex) @ `6a0a069` (stale; its boxes ruled on here), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request has no reviews, no inline comments, no conversation comments and no check-runs (`ci_wait` is `never`; the fetch printed no check-run warning). Code head `648115c1b`. The cold read's two must-fix findings are fixed at the head: Step 1 `none` follows "this level's pointer (its latest `## Design record: <level>` comment, Step 7)" (`.claude/skills/design-discussion/SKILL.md:339`) and Step 7 says "the latest for the level wins" (line 670); the old-way test now needs no `reasons.md` entry for issue <N> at `ref=` (lines 684-685), and the move writes "one `reasons.md` index entry for issue <N>" (line 688), so a moved, ended discussion no longer matches the old way. The six cold-read boxes left with a reason stay closed: `local=behind` mislabels a case whose ff-only merge then refuses visibly and Step 1 asks; the worktree-at-old-tip case surfaces as a merge conflict; the single-branch clone and line-break names are in the script's Limits and no step makes them; the ref re-read and `exists()` cases need inputs the flow does not make. Earlier triaged findings (Pre-Push @ `671b03d`, Local Reviews @ `35f7517` and `6a0a069dc`) stay closed.
+
+Of the newest Local Review's two suggestions, the first is kept open as must-fix: the reviewer's walk stops at the visible ask, but that ask needs `reasons.md` entries for issue <N> or `branch_commits=` above 0, and an old-way level has neither once the issue's branch is merged (`ref=` is the base, `branch_commits=` is printed only for a read from the branch) or when the other level's commits touch none of this level's documents. Then Step 1 reaches "Else it is new." and the session starts over a discussion whose reasons sit in signed comments on the issue: a wrong action, with nothing said. The case is one the flow allows: two levels anchored on one issue is modelled by `test_design_record.sh` ("two levels with a state file for the same issue"), Step 0 lets the user name an existing issue as the anchor, and an old-way discussion that declined the move records in comments to its end. Asking the user would be correct; "new" is not.
+
+### Findings
+- [ ] (must-fix, Local Review @ `8c22cefae`) The old-way test's "no pointer" is any level's, while Step 1 follows this level's pointer; with another level's pointer on the same anchor issue, an old-way level with no `reasons.md` entries and no branch commits (always so after the branch merges) falls to "Else it is new." and its signed reason comments are ignored without a word. Scope the test to the level and exclude the pointer heading, or the pointer comment counts as an old-way reason. Wording for lines 683-687, five lines for five (line 688 on unchanged; update the pin at `.agent/scripts/tests/test_skill_paths.sh:968`): "- **A discussion kept the old way** (read only when Step 1 finds `none`): there is no / pointer for the level or `reasons.md` entry for issue <N> at `ref=`, and the issue / holds signed comments from this skill not headed `## Brainstorm:`, `## Design draft:` / or `## Design record:`. Those are its reasons, the latest listing the open questions / its state; never edited, deleted or copied whole. Offer, on a yes, to move it to files:" — `.claude/skills/design-discussion/SKILL.md:683-687`
+- [x] (suggestion, Local Review @ `8c22cefae`) "Else it is new." is looser than "With neither" — `.claude/skills/design-discussion/SKILL.md:345` (left: the sentence before it names the case it is the else of ("With none of those but entries ... or `branch_commits=` above 0"), and the only other reading, "else" of "started only on a yes", comes after the session has already said no state file was found and read the entries with the user, so no entries or commits are hidden and no record is lost; no wrong statement or silent failure follows, and the skill is at its 886-line limit)
+
+### False positives
+None.
