@@ -143,9 +143,10 @@ for d in "$SKILLS"/*/; do
         fi
     done
 
-    # A skill that uses $WS_ROOT must also say where it comes from...
-    if grep -q '\$WS_ROOT' "$f"; then
-        if grep -q 'agent-workspace-root' "$f"; then
+    # A skill that uses $WS_ROOT, in its SKILL.md or in a reference file,
+    # must also say where it comes from...
+    if grep -q '\$WS_ROOT' "$f" ${refs[@]+"${refs[@]}"}; then
+        if grep -q 'agent-workspace-root' "$f" ${refs[@]+"${refs[@]}"}; then
             pass "$name ($scope): \$WS_ROOT is resolved from ~/.claude/agent-workspace-root"
         else
             fail "$name ($scope): uses \$WS_ROOT but never says it comes from ~/.claude/agent-workspace-root"
@@ -173,33 +174,67 @@ done
 # (so none is reached only through another reference file), a name in a
 # reference file is also named in SKILL.md, and a reference file of more
 # than 100 lines opens with a table of contents (a `Contents` heading in its
-# first ten lines), so a partial read still sees what it holds.
-for d in "$SKILLS"/*/; do
-    [[ -d "$d/references" && -f "$d/SKILL.md" ]] || continue
-    name="$(basename "$d")"
+# first ten lines), so a partial read still sees what it holds. It runs for
+# every skill that has a references/ folder or whose SKILL.md names a
+# `references/` path, so a SKILL.md whose folder was deleted still fails.
+# reference_problems <skill dir>: prints one line per problem.
+reference_problems() {
+    local d="$1" named r rf r2
     named="$(grep -oE 'references/[A-Za-z0-9_.-]+\.md' "$d/SKILL.md" | sort -u)"
-    ok=1
     while IFS= read -r r; do
         [[ -z "$r" || -f "$d/$r" ]] && continue
-        fail "$name: SKILL.md names $r, which does not exist"; ok=0
+        echo "SKILL.md names $r, which does not exist"
     done <<< "$named"
-    for rf in "$d"references/*; do
+    for rf in "$d"/references/*; do
         [[ -e "$rf" ]] || continue
         r="references/$(basename "$rf")"
         if [[ "$rf" != *.md ]]; then
-            fail "$name: $r is not a .md file"; ok=0; continue
+            echo "$r is not a .md file"; continue
         fi
-        grep -qxF "$r" <<< "$named" || { fail "$name: $r is not named in SKILL.md"; ok=0; }
+        grep -qxF "$r" <<< "$named" || echo "$r is not named in SKILL.md"
         while IFS= read -r r2; do
             [[ -z "$r2" ]] && continue
-            grep -qxF "$r2" <<< "$named" || { fail "$name: $r names $r2, which SKILL.md does not name"; ok=0; }
+            grep -qxF "$r2" <<< "$named" || echo "$r names $r2, which SKILL.md does not name"
         done < <(grep -oE 'references/[A-Za-z0-9_.-]+\.md' "$rf" | sort -u)
         if (( $(wc -l < "$rf") > 100 )) && ! head -n 10 "$rf" | grep -qE '^#+ Contents[[:space:]]*$'; then
-            fail "$name: $r is over 100 lines and does not open with a Contents heading"; ok=0
+            echo "$r is over 100 lines and does not open with a Contents heading"
         fi
     done
-    (( ok )) && pass "$name: every reference file is named in SKILL.md and exists, and each over 100 lines opens with its contents"
+    return 0
+}
+for d in "$SKILLS"/*/; do
+    d="${d%/}"
+    [[ -f "$d/SKILL.md" ]] || continue
+    [[ -d "$d/references" ]] || grep -qE 'references/[A-Za-z0-9_.-]+\.md' "$d/SKILL.md" || continue
+    name="$(basename "$d")"
+    problems="$(reference_problems "$d")"
+    if [[ -z "$problems" ]]; then
+        pass "$name: every reference file is named in SKILL.md and exists, and each over 100 lines opens with its contents"
+    else
+        while IFS= read -r p; do fail "$name: $p"; done <<< "$problems"
+    fi
 done
+# The guard on a fixture: a SKILL.md naming a reference file whose whole
+# references/ folder is gone must fail, and so must one naming a file the
+# folder lacks.
+RP_FIX="$(mktemp -d)"
+printf '# S\n\n- Before a write, read `references/writes.md`; it holds the writes.\n' > "$RP_FIX/SKILL.md"
+if grep -qF 'SKILL.md names references/writes.md, which does not exist' <<< "$(reference_problems "$RP_FIX")"; then
+    pass "reference guard: a SKILL.md naming references/<file> with no references/ folder fails"
+else
+    fail "reference guard: a SKILL.md naming references/<file> with no references/ folder passes"
+fi
+mkdir "$RP_FIX/references"
+printf '## Other\n' > "$RP_FIX/references/other.md"
+rp_out="$(reference_problems "$RP_FIX")"
+if grep -qF 'SKILL.md names references/writes.md, which does not exist' <<< "$rp_out" \
+    && grep -qF 'references/other.md is not named in SKILL.md' <<< "$rp_out"; then
+    pass "reference guard: a missing named file and an unnamed file in references/ both fail"
+else
+    fail "reference guard: a missing named file or an unnamed file in references/ passes ($rp_out)"
+fi
+rm -f "$RP_FIX/SKILL.md" "$RP_FIX/references/other.md"
+rmdir "$RP_FIX/references" "$RP_FIX"
 
 if [[ "$scoped" -gt 0 ]]; then
     pass "scanned $scoped project-capable skill(s)"
@@ -393,7 +428,7 @@ if [[ -f "$ORCH" ]]; then
     # following a flagless command would review the workspace issue.
     has "$ORCH" "orchestrator: the restart recipe dispatches review-issue with the drive's --type, --project and --skill-prefix" \
         '$WS_ROOT/.agent/scripts/dispatch_phase.sh --issue <N> --skill review-issue [--type <type>] [--project <project>] [--skill-prefix agent-workspace:]'
-    if tr '\n' ' ' < "$ORCH" | tr -s ' ' | grep -qF -- '--skill review-issue`'; then
+    if grep -qF -- '--skill review-issue`' <<< "$(tr '\n' ' ' < "$ORCH" | tr -s ' ')"; then
         fail "orchestrator: a review-issue dispatch command ends without the drive's --type, --project and --skill-prefix"
     else
         pass "orchestrator: no review-issue dispatch command drops the drive's root flags"
@@ -425,7 +460,7 @@ if [[ -f "$ORCH" ]]; then
         'signed comments on the issue being driven except one that carries his words' \
         'run from the issue'"'"'s worktree only after the owner has seen the exact comment it posts and said yes' \
         '`restart` checkpoint (recipe (a); its comment is checked for first and, when not there, still waits for his yes)'
-    if tr '\n' ' ' < "$ORCH" | tr -s ' ' | grep -qE 'without asking \(the owner already decided it\)|signed comment on the issue being driven is inside the outward boundary'; then
+    if grep -qE 'without asking \(the owner already decided it\)|signed comment on the issue being driven is inside the outward boundary' <<< "$(tr '\n' ' ' < "$ORCH" | tr -s ' ')"; then
         fail "orchestrator: the restart comment is still posted without asking him"
     else
         pass "orchestrator: no text lets the restart comment go out without his yes"
@@ -836,6 +871,13 @@ DD_CREATE="$DD_DIR/references/create.md"
 DD_NEEDS="$DD_DIR/references/needs-register.md"
 dd_all() { cat "$DD" "$DD_DIR"/references/*.md 2>/dev/null; }
 if [[ -f "$DD" ]]; then
+    # The negative pins match on text read once into a variable, never on
+    # a pipe from dd_all: the nine files are over the 64 KiB pipe buffer,
+    # so under pipefail an early match by grep -q can kill the writer with
+    # status 141 and the pin would pass with the forbidden text present.
+    dd_raw="$(dd_all)"
+    # Flattened like has(), so a re-wrapped old text is still found.
+    dd_all_flat="$(tr '\n' ' ' <<< "$dd_raw" | tr -s ' ')"
     has "$DD_DOCS" "design-discussion: a project's goals, design and roadmap come from the lookup; a fallback is asked about" \
         '"$WS_ROOT/.agent/scripts/project_setting.sh" doc <project> roadmap' \
         'It is a suggestion: ask whether it is the project'"'"'s roadmap (or design) before relying on it' \
@@ -846,7 +888,7 @@ if [[ -f "$DD" ]]; then
     has "$DD_DOCS" "design-discussion: a broken registry or an unknown project is not a refused setting" \
         'nothing, exit 2 with the reason `the registry <file> has errors`' \
         'Nothing, exit 3: no project is registered under that name'
-    if dd_all | grep -qF 'settled for good by #551'; then
+    if grep -qF 'settled for good by #551' <<< "$dd_raw"; then
         fail "design-discussion still says where a project keeps its documents is unsettled"
     else
         pass "design-discussion no longer calls the documents' location unsettled"
@@ -864,7 +906,7 @@ if [[ -f "$DD" ]]; then
     has "$WS_ROOT/.agent/scripts/project_integration_audit.sh" "project_integration_audit.sh: the github fact's evidence for a root that is not a repository is the phrase design-discussion keys on" \
         "fact github no \"$DD_NOT_GIT\""
     # Flattened like has(), so a re-wrapped old stop is still found.
-    if dd_all | tr '\n' ' ' | tr -s ' ' | grep -qF '`github` is `no` or `unknown`'; then
+    if grep -qF '`github` is `no` or `unknown`' <<< "$dd_all_flat"; then
         fail "design-discussion still stops on github no or unknown for every root"
     else
         pass "design-discussion no longer stops on github no for a root that is not a repository"
@@ -903,7 +945,7 @@ if [[ -f "$DD" ]]; then
         "git -C <checkout> remote get-url origin | grep -Eiq '^(https://([^/@]+@)?github\\.com/" \
         '(cd <checkout> && gh repo view --json nameWithOwner --jq .nameWithOwner)'
     # The round 1 text took <owner/repo> from the origin URL itself.
-    if dd_all | tr '\n' ' ' | tr -s ' ' | grep -qF 'is its checkout'"'"'s origin, `git -C <checkout> remote get-url origin`'; then
+    if grep -qF 'is its checkout'"'"'s origin, `git -C <checkout> remote get-url origin`' <<< "$dd_all_flat"; then
         fail "design-discussion still takes <owner/repo> from the origin URL"
     else
         pass "design-discussion no longer takes <owner/repo> from the origin URL"
@@ -912,7 +954,7 @@ if [[ -f "$DD" ]]; then
         '"$WS_ROOT/.agent/scripts/adapter" --from "$PWD" --project <project> session_distro' \
         'a discussion there is held in a session started inside the distro'"'"'s folder' \
         'the fix is a session started in the distro'"'"'s folder'
-    if dd_all | tr '\n' ' ' | tr -s ' ' | grep -qF 'run the check that line prints'; then
+    if grep -qF 'run the check that line prints' <<< "$dd_all_flat"; then
         fail "design-discussion still runs project_setting.sh list's several-distros check after a not-resolved stop"
     else
         pass "design-discussion has one several-distros rule, with no exception to the home stop"
@@ -1053,7 +1095,6 @@ if [[ -f "$DD" ]]; then
     # Removed text (the old record in comments, the git prose the script
     # replaced, ended read from the pointer), flattened like has(), in the
     # entry file and every reference file.
-    dd_flat="$(dd_all | tr '\n' ' ' | tr -s ' ')"
     for dd_old in 'as a signed comment on the anchor issue (the decision, its reason' \
             'offer a state comment on the anchor issue' 'the next state comment offered' \
             'Undecided state' '"The why"' 'the drafts are on this machine only' \
@@ -1068,13 +1109,13 @@ if [[ -f "$DD" ]]; then
             'status=ended' 'moved_to=' 'ended_by=' 'what Step 1 reads as ended' \
             'say the discussion ended or was cut off' 'the `behind=` list may be short' \
             'never an edit; the latest wins' 'the issue'"'"'s latest `## Design record:` comment'; do
-        if grep -qF -- "$dd_old" <<< "$dd_flat"; then
+        if grep -qF -- "$dd_old" <<< "$dd_all_flat"; then
             fail "design-discussion still says the removed text: '$dd_old'"
         else
             pass "design-discussion no longer says '$dd_old'"
         fi
     done
-    if dd_all | tr '\n' ' ' | tr -s ' ' | grep -qE 'Create is not available yet|Create comes in Part 2|comes in Part 2'; then
+    if grep -qE 'Create is not available yet|Create comes in Part 2|comes in Part 2' <<< "$dd_all_flat"; then
         fail "design-discussion still says Create is not available"
     else
         pass "design-discussion no longer says Create is not available"
@@ -1138,7 +1179,7 @@ has "$RI" "run-issue: the restart comment is posted only on his yes to its exact
     'on a no nothing is posted and the host asks him how the restated goal should reach the issue' \
     'the host checks first whether the comment is already there; if not, shows him the comment and posts it on his yes' \
     'When the check itself fails, nothing is asked, posted or dispatched: the "not posted" line goes into the hand-back and the `restart` entry stays the newest'
-if tr '\n' ' ' < "$RI" | tr -s ' ' | grep -qF 'shows him the comment and posts it on his yes, unless it is already there'; then
+if grep -qF 'shows him the comment and posts it on his yes, unless it is already there' <<< "$(tr '\n' ' ' < "$RI" | tr -s ' ')"; then
     fail "run-issue: the resumed drive still asks before checking whether the restart comment is already there"
 else
     pass "run-issue: the resumed drive checks for the restart comment before asking"
