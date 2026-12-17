@@ -1946,3 +1946,13 @@ Must-fix still there at the head: the ending loop (`design_record.sh:366-382`) h
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 10:33 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the owner chose at the rounds checkpoint to have the open must-fix fixed on the pull request; the triage confirmed it at the head and added three small items to take)
+**After**: findings
+**Decision**: address
+
+The triage of pull request 771 (`951deaf56`) found no reviews, comments or check-runs on it and carried round 6's findings by hand: the must-fix (the ending walk in `design_record.sh` names an unrelated merge; first-parent walk first, with the two test shapes) and three suggestions to take (`--topo-order` on the fallback walk; one Limits line in the script's header; the `branch_commits=` offer in Step 1 names the branch and its commit count instead of stating that no state file was written). Four suggestions are closed with reasons. All four open items are addressed in one fix pass.
