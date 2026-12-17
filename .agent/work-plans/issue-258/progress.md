@@ -862,3 +862,32 @@ The moved line is `SKILL.md:261`, Step 7's last bullet, unchanged, bytes 17,499-
 - [ ] (suggestion) os.listdir on an unreadable references/ folder gives a traceback and exit 1, not the documented exit 2 — `.agent/scripts/skill_carve_check.sh:165`
 - [ ] (suggestion) wc -l undercounts a file with no final newline, so a 101-line reference escapes the Contents rule — `.agent/scripts/tests/test_skill_paths.sh:213`
 - [ ] (suggestion) The Create pointer names no Create ending (create.md:32-33, unset the settings), and the record pointer names no mid-session decision write (record.md:15-41); both are reached through their procedure today, and the trigger wording could say so — `.claude/skills/design-discussion/SKILL.md:260`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-17 13:46 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #772 at `4c45001e2`
+**Sources**: 2 (Local Review @ `36ae415c7` (covers `4c45001e2` via bookkeeping), the pull request description; earlier entries read for their boxes)
+**Cross-source confirmations**: 0
+**CI**: none
+
+GitHub side at the head: 0 reviews, 0 conversation comments, 0 check-runs. `36ae415c7..4c45001e2` touches only this file. Earlier open boxes: the second Plan Review's (lines 272-276) were made binding by the Checkpoint at line 278; the Pre-Push review's (495) closed by the Integrated Review @ `7ed03728b`; the Local Review's @ `ad99df45c` (578-580) by the one @ `29248a162`; the one @ `3fb433754` (644-646) by the one @ `a78acc351`. None is open. Run at the head: `test_skill_paths.sh` 419 passed, 0 failed; `test_skill_size.sh` 12 passed, 0 failed; `test_skill_carve_check.sh` 24 passed, 0 failed.
+
+Finding 5, traced from the entry file only, one moment at a time:
+- The user says, after a compaction, that something is decided (not the first time). `SKILL.md:68` sends each decision to Step 7; `SKILL.md:259` fires "before each tracked write" (the draft commit) and sends the agent to `references/writes.md`; `writes.md:36` (the review cited `writes.md:110`, which does not exist; the file has 85 lines) says the draft and its `reasons.md` entry "(`references/record.md`)" are shown and committed together; `SKILL.md:59` says to read a reference file again when its text is no longer in context. The agent reaches `record.md:15-41` (the entry's fields, the `progress.md` ban) before the write. The route holds: not a finding.
+- The user abandons Create, after a compaction. Abandoning is an ending. At an ending `SKILL.md:259` and `:260` send the agent to `writes.md` and `record.md`; neither names `create.md` or the unset. The only pointer to `create.md` (`SKILL.md:309`) fires "on entering Create", and the order-of-work line (`:69`) "once Step 0 names it". `SKILL.md:59` applies only if the agent already knows Create has a rule for this moment. So `create.md:32-33` (offer to unset each recorded setting) and `create.md:6-7` (an uncommitted review draft that is abandoned is removed) are not reached when they apply. Left undone, a recorded `design` with no file makes `doc` answer exit 1 and `check_design_anchors.sh` exit 2 at a single-repository root. Under this pull request's own standard this is a must-fix.
+
+### Findings
+- [ ] (must-fix, Local Review @ `36ae415c7` (adversarial pass), confirmed here) The Create pointer fires only on entering Create, so the rules for an abandoned Create (`create.md:6-7` remove an abandoned uncommitted draft; `create.md:32-33` offer to unset each recorded setting) are not reached at that moment. Smallest fix: widen the trigger of `SKILL.md:309` and its row in `carve-design-discussion/additions.txt:15` alike, e.g. "On entering Create, and when Create is abandoned, read ...", and add "and what is undone when Create is abandoned" to its topics after "it holds" (no backtick, digit or banned word). This pointer is not byte-pinned (it sits past 22,000), the entry file has 344 bytes of budget left, and the record pointer needs no change. Re-run the carve check and the three suites, and update the description's "found four times" paragraph to name a fifth — `.claude/skills/design-discussion/SKILL.md:309`
+
+### False positives
+- (Local Review @ `36ae415c7`, finding 1) A folder named `references/<x>.md` also gets "which does not exist" — the suite fails, as it should, and the accurate "is not a readable file" line is printed beside it (`test_skill_paths.sh:273` asserts it); nothing in the workspace makes such a folder. The untested unreadable-file half needs an unreadable tracked file, which a git checkout does not produce (the same reason closed round 2's `wc -c` finding).
+- (Local Review @ `36ae415c7`, finding 2) Hidden files and symlinks under `references/` escape the per-file guards — nothing in the workspace writes either; an editor lock file `.#x.md` is a dangling symlink, which makes `read_text` exit 2 (`skill_carve_check.sh:92-99`), a loud failure, not a pass; a committed one shows in the diff as a mode-120000 or dot-named file.
+- (Local Review @ `36ae415c7`, finding 3) `os.listdir` on an unreadable `references/` gives a traceback and exit 1 — a git checkout makes no unreadable folder; the failure is loud (a `PermissionError` traceback), never a pass.
+- (Local Review @ `36ae415c7`, finding 4) `wc -l` undercounts a file with no final newline — the `end-of-file-fixer` hook (`.pre-commit-config.yaml:19`, no exclude for `.md`) adds the newline before any commit, so no committed reference file lacks one; the largest today is 160 lines and has its Contents heading.
+- (Local Review @ `36ae415c7`, finding 5, record half) The record pointer names no mid-session decision write — reached by `SKILL.md:259`, `writes.md:36` and `SKILL.md:59`, traced above; no change to the record pointer, which has 3 bytes of room.
+
+The description matches the head (319 lines, 22,656 bytes; references 45,309 bytes in 8 files; pointers end at 16,978 and 17,497, the roadmap limit at 17,499-17,565; 50 rewrites, 24 additions; 419/24/12 passed); its "found four times" paragraph and "none was found in the other six" become out of date once the must-fix lands.
