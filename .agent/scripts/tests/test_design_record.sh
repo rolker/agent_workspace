@@ -40,8 +40,10 @@
 #   diverged with the worktree's lines and both copies named; the local copy
 #   merged with a draft only; a side branch forked before an ending (or a
 #   move) and merged after it; branch_commits= on none; a broken ref below
-#   the branch's name. Fixture steps go through x(), so a broken fixture
-#   fails the suite.
+#   the branch's name. Since round 6: a branch forked while the state file
+#   existed that merges the base after the ending (and after a move then an
+#   ending), and an ending back-dated by another machine's clock. Fixture
+#   steps go through x(), so a broken fixture fails the suite.
 #
 # Run: bash .agent/scripts/tests/test_design_record.sh
 
@@ -418,6 +420,70 @@ run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
 is "a move, then a merge of a branch forked before it: moved" status moved
 is "to the new folder" moved_to docs/new_record
 ok "named once" [ "$(lines moved_to)" = 1 ]
+
+echo "TEST: a branch forked while the state file existed merges the base after the ending"
+# at <seconds>: the next commits' dates, so the order is not left to the clock
+at() { export GIT_AUTHOR_DATE="@$((1700000000 + $1)) +0000"; export GIT_COMMITTER_DATE="$GIT_AUTHOR_DATE"; }
+mergeto() { x git -C "$1" checkout -q "$2"; x git -C "$1" merge -q --no-ff --no-edit "$3"; }
+world forkmerge
+start "$W/a"
+at 100; commit "$W/a" "state" "$S=s1"
+at 110; mergeto "$W/a" main feature/issue-5
+x git -C "$W/a" checkout -q -b X main
+at 120; commit "$W/a" "x work" "src/x.txt=x"
+x git -C "$W/a" checkout -q feature/issue-5
+at 130; commit "$W/a" "end" "$S="
+at 140; mergeto "$W/a" main feature/issue-5
+end="$(git -C "$W/a" rev-parse HEAD)"
+at 150; mergeto "$W/a" X main
+at 160; mergeto "$W/a" main X
+push "$W/a" origin main
+run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
+is "the base is read" ref origin/main
+is "ended" status ended
+is "ended_by is the ending's merge, not the side branch's merge of the base" ended_by "$end"
+world forkmove
+G=docs/new_record
+start "$W/a"
+at 100; commit "$W/a" "state" "$S=s1" "$RD/reasons.md=r1"
+at 110; mergeto "$W/a" main feature/issue-5
+x git -C "$W/a" checkout -q -b Z main
+at 120; commit "$W/a" "z work" "src/z.txt=z"
+x git -C "$W/a" checkout -q feature/issue-5
+x git -C "$W/a" mv "$RD" "$G"
+at 130; x git -C "$W/a" commit -q -m "move the folder"
+at 140; mergeto "$W/a" main feature/issue-5
+x git -C "$W/a" checkout -q feature/issue-5
+at 150; commit "$W/a" "end" "$G/state-5.md="
+at 160; mergeto "$W/a" main feature/issue-5
+end="$(git -C "$W/a" rev-parse HEAD)"
+at 170; mergeto "$W/a" Z main
+at 180; mergeto "$W/a" main Z
+push "$W/a" origin main
+run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
+is "the old folder: moved" status moved
+is "to the new folder" moved_to "$G"
+run --issue 5 --dir "$G" -C "$W/a" --no-fetch
+is "the new folder: ended" status ended
+is "by the ending's merge" ended_by "$end"
+echo "TEST: an ending back-dated by another machine's clock"
+world clock
+start "$W/a"
+at 100; commit "$W/a" "state" "$S=s1"
+at 110; commit "$W/a" "end" "$S="
+x git -C "$W/a" branch -q Y
+at 120; commit "$W/a" "reopen" "$S=again"
+at 50; commit "$W/a" "end again" "$S="
+end="$(git -C "$W/a" rev-parse HEAD)"
+x git -C "$W/a" checkout -q Y
+at 130; commit "$W/a" "y work" "src/y.txt=y"
+at 140; mergeto "$W/a" feature/issue-5 Y
+at 150; mergeto "$W/a" main feature/issue-5
+push "$W/a" origin main
+unset GIT_AUTHOR_DATE GIT_COMMITTER_DATE
+run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
+is "read from a base that never had the file: ended" status ended
+is "ended_by is the last ending, whatever its date" ended_by "$end"
 
 echo "TEST: the branch checked out in a second worktree"
 world wt

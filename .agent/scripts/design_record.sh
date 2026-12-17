@@ -59,8 +59,10 @@
 #   reasons=<path>  reasons_exists=yes|no
 #   status=in-flight   the state file is on the ref read
 #   status=ended       the state file was removed; ended_by=<sha>, the
-#                      newest commit on the ref's history that removed it (a
-#                      merge counts only when its first parent had the file)
+#                      newest commit on the ref's first-parent line that
+#                      removed it; with none there, the newest in its whole
+#                      history (a merge counts only when its first parent
+#                      had the file)
 #   status=moved       the commit that removed it added a state-<N>.md in
 #                      another folder, against its first parent; one
 #                      moved_to=<folder> per folder
@@ -363,14 +365,20 @@ MOVED=()
 if [[ "$STATE_EXISTS" == yes ]]; then
     STATUS=in-flight
 else
-    # The ending is the newest commit that removed the file on the line of
-    # history read. -m and --full-history find a removal made in a merge
-    # commit, or on a side branch whose merge's first parent never had the
-    # file. A merge counts only when its first parent had the file: a later
-    # merge of a branch that forked while the file existed removes it only
-    # against that branch (its second parent), and is not the ending.
-    cands="$(g log -m --full-history --no-renames --diff-filter=D \
+    # The ending is the newest commit on the ref's first-parent line that
+    # removed the file against its first parent (a merge included): a merge
+    # from a side branch, whatever that branch merged into itself, is not.
+    # Only when that line has none (the file came in and went in one merge,
+    # on a base that never had it) is the full history walked, children
+    # before parents: there a merge counts only when its first parent had the
+    # file, as a later merge of a branch forked while it existed removes it
+    # only against that branch (its second parent).
+    cands="$(g log --first-parent --diff-merges=first-parent --no-renames --diff-filter=D \
         --format='%H %P' "$REF_FULL" -- "$(lit "$STATE")")" || refuse "git log failed (above)"
+    if [[ -z "$cands" ]]; then
+        cands="$(g log -m --full-history --topo-order --no-renames --diff-filter=D \
+            --format='%H %P' "$REF_FULL" -- "$(lit "$STATE")")" || refuse "git log failed (above)"
+    fi
     ended_by=""
     while read -r c p1 p2; do
         [[ -n "$c" ]] || continue
@@ -422,7 +430,7 @@ if [[ ( "$STATUS" == in-flight || "$STATUS" == none ) && "$FROM_BRANCH" -eq 1 ]]
         exit 0
     fi
     s="$(g log -1 --format=%H "$REF_FULL" -- "$(lit "$STATE")")" || refuse "git log failed (above)"
-    out="$(g log --format='behind=%h %s' --no-merges "$s..$REF_FULL" "^$BASE_FULL" -- "${specs[@]}")" \
+    out="$(g log --format='behind=%h %s' --no-merges --topo-order "$s..$REF_FULL" "^$BASE_FULL" -- "${specs[@]}")" \
         || refuse "git log failed (above)"
     if [[ -n "$out" ]]; then
         while IFS= read -r line; do say "$line"; done <<< "$out"
