@@ -2112,3 +2112,23 @@ Reviewed `2459e46e7` against the three open boxes of the Integrated Review at `c
 ### Findings
 - [ ] (suggestion) "Read the entries" has nothing to read when only `branch_commits=` is above 0; "Read any entries (and the branch's commits)" would say what to read then — `.claude/skills/design-discussion/SKILL.md:344`
 - [ ] (suggestion) "Then offer a state file" also fires for "other work on the issue" and an ended discussion the user does not reopen; tie the offer to the discussion going on — `.claude/skills/design-discussion/SKILL.md:345`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-17 10:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #771 at `6a0a069dc`
+**Sources**: 2 (Local Review @ `6a0a069dc`, CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request has no reviews, no inline comments, no conversation comments and no check-runs (`ci_wait` is `never`; the fetch printed no check-run warning). The one source with findings is the Local Review at the head (approved, 0 must-fix, 2 suggestions, both on the `none` rule of Step 1 in `.claude/skills/design-discussion/SKILL.md`, lines 338-345). Both are closed below as not taken: neither leaves a false statement, a wrong action or a silent failure in a case the flow produces. The stale Local Review (Pre-Push) @ `671b03d` and Local Review @ `35f7517` were ruled on by earlier Integrated Reviews and stay closed. No fix plan: nothing is open.
+
+### Findings
+- [x] (suggestion, Local Review @ `6a0a069dc`) "Read the entries" has nothing to read when only `branch_commits=` is above 0 — `.claude/skills/design-discussion/SKILL.md:344` (left: with no entries the agent reads nothing and the same sentence goes on "say which when they or the user make it plain, else ask", so it asks the user, having already named the branch and its commit count (line 342); no wrong statement or action follows, it is only less helpful, and the skill is at its 886-line limit)
+- [x] (suggestion, Local Review @ `6a0a069dc`) "Then offer a state file" also fires for other work on the issue and for an ended discussion the user does not reopen — `.claude/skills/design-discussion/SKILL.md:345` (left: the user invoked design-discussion on this issue, so a discussion on it is starting or resuming in every case that reaches the sentence, and a state file is "one per discussion" (Step 7, line 649); the offer is a question, "started only on a yes", asked after the user has been told or asked which cause applies, so the worst case is one declined question; nothing is written and nothing is claimed)
+
+### False positives
+None.
