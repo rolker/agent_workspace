@@ -1622,3 +1622,48 @@ Round 1's five must-fix are each addressed in the text; the fixes opened new gap
 - [x] (suggestion) Needs register: say the empty section references are filled in when the design is rewritten — `.claude/skills/design-discussion/SKILL.md:876-881`
 - [x] (suggestion) Writing: "a merge conflict keeps both" reads as a property of git, not an instruction (resolve it by keeping both); lines 653 and 664 are unwrapped — `.claude/skills/design-discussion/SKILL.md:650-664`
 - [x] (suggestion) Dismissed: Gemini's `feature/ISSUE-<N>-<desc>` branch names (the skill's route, `/start-task`, makes `feature/issue-<N>` only) — `.claude/skills/design-discussion/SKILL.md:319-324` (deferred: the review lists it as dismissed: the skill's route, /start-task, makes feature/issue-<N> only; nothing to change)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 09:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-370 at `833643e92`
+**Addressed**: Local Review (Pre-Push) at `85591fa5c` (2026-12-17 08:53 -05:00)
+**Commits**: `e76567e6a` `3be90adc1` `d2789dc28` (boxes: `833643e92`)
+
+Done with the host's directions A to G: the git lookup moved out of the skill's prose into a script with its own suite, and Step 1 "On resuming" is now numbered sub-steps built on it.
+
+### Actions
+- [x] (must-fix 1) "Ended" comes only from git: `design_record.sh` prints `status=ended` when the state file's last change on the ref read is a deletion (`git log --full-history --diff-filter=D`); a merged branch (its tip in the base) is not read as current, and a branch whose last commit removed the state file is read as ended, not from the base. The pointer and `reasons.md` rules are removed; a session cut off before any state file is `none` — `.agent/scripts/design_record.sh`, `SKILL.md` Step 1 sub-steps 4 and 5, Step 7 "The record" (`e76567e6a`, `3be90adc1`)
+- [x] (must-fix 2) Ref handling: `git fetch --prune origin`; each of the local branch, origin's branch and the base may be missing; ahead/behind by `merge-base --is-ancestor`, diverged is exit 3 — `design_record.sh` (`e76567e6a`)
+- [x] (must-fix 3) Every git call runs as `git -C <top>` with `:(top)` pathspecs; the same answer from a subfolder and with `-C` from outside (tested) — `design_record.sh` (`e76567e6a`)
+- [x] (must-fix 4) A `## Design draft:` comment posted after the state file exists has its link added at the same stop; Step 1 in-flight reads the comments the state file lists — `SKILL.md` Step 7 "No document", Step 1 sub-step 2 (`3be90adc1`)
+- [x] (must-fix 5) Step 7 "A discussion kept the old way": records as before to its end, each on its own yes; draft-with-entry applies to file records only; Step 1's concrete test (script `none`, no pointer, signed comments not headed Brainstorm or Design draft) — `SKILL.md` (`3be90adc1`)
+- [x] (suggestion) A Carve's record goes beside the part's own design; two levels cannot be confused since `--dir` names the folder (tested), so no "ask on more than one match" is needed — `SKILL.md` "The record" (`3be90adc1`)
+- [x] (suggestion) Reopened: a new state file only on a yes, on the issue's branch as the worktree route makes it — Step 1 sub-step 4 (`3be90adc1`)
+- [x] (suggestion) Merge target defined once, at the head of "On resuming" (default branch, or the base Step 0 gives) (`3be90adc1`)
+- [x] (suggestion) The behind list is said to be expected after a session that was cut off, with an offer to write a current state file — sub-step 2 (`3be90adc1`)
+- [x] (suggestion) Old-way test made concrete by content (direction E), not by date (`3be90adc1`)
+- [x] (suggestion) Numbered sub-steps — Step 1 (`3be90adc1`)
+- [x] (suggestion) Pins: the git-prose pins replaced by pins on the script's name and on each answer's rule; newly pinned: the issue number on reasons entries, Create step 2 and Step 0 Documents routing to "No document", the package anchor's merge target, the index-entry exception, the needs register exception, the old-way rules, the Carve folder, the merge-conflict instruction; negative pins for the removed ended rules, `ls-tree`, `rev-list --left-right` and "a merge conflict keeps both" — `test_skill_paths.sh` (`3be90adc1`)
+- [x] (suggestion) `docs/design.md` glossary: one sentence, `reasons.md` is a reference kept current and git history is its record; the Decisions row unchanged (`d2789dc28`)
+- [x] (suggestion) Needs register: the section reference is "left empty and filled in when the design is rewritten" (`3be90adc1`)
+- [x] (suggestion) "resolve the merge conflict by keeping both"; the two long lines wrapped (`3be90adc1`)
+- [x] (suggestion) Dismissed branch names — (deferred: the review lists it as dismissed; nothing to change)
+
+### The script (`.agent/scripts/design_record.sh`)
+Options: `--issue <N>`, `--dir <record folder>` (from the top), `-C <dir>`, `--base <branch>` (default from `origin/HEAD`; `origin/<b>` read, else local `<b>`), repeatable `--doc <path>` (default: the folder's parent), `--no-fetch`. Output: `top=`, `fetch=ok|failed|skipped|no-origin`, `base=`, `branch_local=` and `branch_origin=` (sha, `missing` or `in-base`), `ref=`, `state=`, `state_exists=`, `reasons=`, `reasons_exists=`, `status=in-flight|ended|none|diverged`, `ended_by=`, `uncommitted=` (one per change when the checkout is on the branch, else `not-checked`), `behind=` (in-flight from the branch only). Exit 0 answered, 1 usage, 2 refused (no repository, no base), 3 diverged. A branch with no commits of its own yet counts as `in-base`, so the base is read; its content is the same.
+
+### Size
+`SKILL.md`: 890 lines before, 889 after. The resume passage: 44 lines before, 37 after.
+
+### Suites
+- `bash .agent/scripts/tests/test_design_record.sh`: `=== Results: 78 passed, 0 failed ===` (two mutations checked: without `--full-history` the merged-ended case fails; without `^base` three behind cases fail)
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 373 passed, 0 failed`
+- `bash .agent/scripts/tests/test_generate_script_reference.sh`: `Results: 72 passed, 0 failed`
+- `bash .agent/scripts/tests/test_script_tests_hook_scope.sh`: `test_script_tests_hook_scope: 594 passed, 0 failed`
+- `bash .agent/scripts/check_design_anchors.sh`: exit 0, no output
+
+### Notes
+The suite's cleanup is `trap 'rm -r "$T"' EXIT`; a first draft with `rm -rf` (as `test_design_anchors.sh` has) was refused by this session's rules, so `rm -r` is used, and it runs fine. The skill's line count is barely under 890: the new old-way write rule (must-fix 5) and the Design-draft link rule cost about what the shorter resume saved.
