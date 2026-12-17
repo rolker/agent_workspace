@@ -1667,3 +1667,30 @@ Options: `--issue <N>`, `--dir <record folder>` (from the top), `-C <dir>`, `--b
 
 ### Notes
 The suite's cleanup is `trap 'rm -r "$T"' EXIT`; a first draft with `rm -rf` (as `test_design_anchors.sh` has) was refused by this session's rules, so `rm -r` is used, and it runs fine. The skill's line count is barely under 890: the new old-way write rule (must-fix 5) and the Design-draft link rule cost about what the shorter resume saved.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-17 09:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-370 at `7feafb18b`
+**Base**: origin/main
+**Depth**: Standard (reason: governance-touching: a skill, `docs/design.md` and a new script; fix round classified on the whole branch diff)
+**Must-fix**: 4 | **Suggestions**: 7
+**Round**: 3 | **Ship**: continue — round 3: 4 must-fix is high; another independent read warranted
+
+Round 2's five must-fix are fixed (ended is decided from git only; refs and paths are handled by the script; later `## Design draft:` links go into the state file; the old way has its own write rule). The new gaps are in the script's rename handling and in Step 1 rules for answers the script can give. Outside reviewers: Gemini and Codex ran (complete); the fresh adversarial reviewer ran. `test_design_record.sh`: 78 passed, 0 failed. `test_skill_paths: 373 passed, 0 failed`. `check_design_anchors.sh` exit 0; `generate_script_reference.sh --check` exit 0; shellcheck clean on both new scripts. Scratch repositories (left in place): /tmp/claude-1000/s/325396303203/scratchpad/lead2 (lead) and /tmp/claude-1000/s/325396303203/scratchpad/adv (adversarial).
+
+### Findings
+- [ ] (must-fix) A moved record folder reads as `status=ended`: `git log --diff-filter=D -- <old path>` sees a `git mv` of the folder as a deletion (reproduced by the lead and the adversarial reviewer), and the pointer rule expects folders to move; treat a rename as moved, not ended, and test it — `.agent/scripts/design_record.sh:187`
+- [ ] (must-fix) Step 1 has no rule for exit 1 or 2 (reachable: origin/HEAD unset after `git remote add`; `--base origin/main`), for `uncommitted=not-checked` (the branch checked out in another worktree hides its uncommitted state edits; reproduced), or for `status=none` with an uncommitted state file (rule 5 would write a fresh one over it) — `.claude/skills/design-discussion/SKILL.md:325-347`
+- [ ] (must-fix) The pointer: rule 5 reads it first but says nothing to do with it, Step 7 says Step 1 needs none, and the pointer offered after any first push makes an old-way discussion fail the old-way test ("the issue has no pointer") on the next resume; offer it only for file records and give rule 5 its action — `.claude/skills/design-discussion/SKILL.md:338-347`, `:603`, `:674-680`
+- [ ] (must-fix) When `ref=` is origin's copy (ahead of the local), nothing says to bring the worktree up to date before the next write; a state commit on the stale local branch diverges from origin — `.claude/skills/design-discussion/SKILL.md:327-339`
+- [ ] (suggestion) Size: Step 1.1's "It fetches origin, picks the copy ... tests each case" repeats the script's usage; the old-way rules sit in both Step 1.5 and Step 7; "`check_design_anchors.sh` does not read the record ..." can go; each cut needs its pin in `test_skill_paths.sh` removed — `.claude/skills/design-discussion/SKILL.md:327-329`, `:338-347`, `:653-655`, `:687-689`
+- [ ] (suggestion) Script robustness, one pass: `log.showSignature=true` corrupts `%H` (use `git -c log.showSignature=false`); pathspecs not literal (`:(top,literal)`); `--dir` with `//` or a newline accepted; `-C ""` falls back to `.`; short ref names can be shadowed by a tag; a failing `cat-file`, `log` or `status` reads as none or clean; a shallow clone can say none for ended; `--no-merges` hides merge-resolution edits from behind — `.agent/scripts/design_record.sh:88-211`
+- [ ] (suggestion) Squash or rebase merges (a project may use them; this repository allows merge commits only, checked) leave a branch copy never in-base; say the assumption in the header — `.agent/scripts/design_record.sh:28-36`, `:143`
+- [ ] (suggestion) `git fetch --prune origin` prunes every stale remote-tracking ref in the shared repository, not only this branch; say so in the header or narrow the fetch — `.agent/scripts/design_record.sh:117`
+- [ ] (suggestion) A top-level `--dir` defaults `--doc` to `:(top).`, which matches nothing, so behind is silently empty; and Step 1 gives no `--dir`/`--doc` for "No document" or early Create — `.agent/scripts/design_record.sh:203-206`, `.claude/skills/design-discussion/SKILL.md:325-327`
+- [ ] (suggestion) A package anchor on a new machine whose branch was merged to a non-pin base and deleted cannot find its base (the pointer does not name it) — `.claude/skills/design-discussion/SKILL.md:349-352`
+- [ ] (suggestion) Tests: no case for a folder rename, a branch in another worktree, an untracked state file on a branch with no commits, `--base origin/<b>`, a merge-commit deletion, a shallow clone; "base commits are not behind" has no positive pair in the same world; the harness does not check `mktemp` before using `$T` — `.agent/scripts/tests/test_design_record.sh`
