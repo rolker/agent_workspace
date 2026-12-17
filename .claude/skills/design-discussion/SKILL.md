@@ -381,7 +381,8 @@ session.
   brainstorm results saved on the anchor issue: `/brainstorm` saves them, on the user's
   yes, as a signed comment whose body opens with the line `## Brainstorm: <topic>`, so
   find them by that heading among the issue's comments. They stay on the issue; the
-  record's files (Step 7) do not replace them. Say what you read, or that there was none.
+  record's files (Step 7) do not replace them. A new discussion also reads the level's
+  `design_record/reasons.md` when one exists. Say what you read, or that there was none.
 - Write down the decisions and assumptions you can see, including your own assumptions
   about what the user wants, as in-session notes. Step 5 checks them against the user's
   answers.
@@ -638,17 +639,18 @@ yes (#370, 2026-11-23).*
   a folder `design_record/` beside the level's design file: `docs/design_record/` for
   the workspace, beside the file the `design` setting names for a project (for Create,
   the one just recorded), beside a part's `design.md`; beside the roadmap for a level
-  with no design file; under `<drafts>` for an anchor in a package repository (Step 0).
-  They are written on the anchor issue's branch, with the drafts, each on a yes. *Why:
-  "I'm trying to steer the workspace towards not depending on github issues" (the user,
-  #370, 2026-11-23). In an earlier design, files written at each stop let a session on
-  another machine rebuild the design's state weeks later, when the issue and the pull
-  request had stopped (#370, 2026-11-24). Asked whether the record should move to
-  tracked files beside the design: "yes, move the record to tracked files" (the user,
-  2026-12-17).*
-  - `reasons.md`, one per level: one entry per decision, with the decision, its reason,
-    the date, whose words it is (Step 5) and the document and section where the decided
-    text now lives. It is the Decisions role's why (`docs/design.md#documentation-layers`):
+  with no design file; beside the design's path under `<drafts>` for an anchor in a
+  package repository (Step 0). They are written on the anchor issue's branch, with the
+  drafts, each on a yes. *Why: "I'm trying to steer the workspace towards not depending
+  on github issues" (the user, #370, 2026-11-23). In an earlier design, files written at
+  each stop let a session on another machine rebuild the design's state weeks later,
+  when the issue and the pull request had stopped (#370, 2026-11-24). Asked whether the
+  record should move to tracked files beside the design: "yes, move the record to
+  tracked files" (the user, 2026-12-17).*
+  - `reasons.md`, one per level: one entry per decision, added at the end, with the
+    anchor issue's number, the decision, its reason, the date, whose words it is (Step
+    5) and the document and section where the decided text now lives. When two
+    discussions at one level both add entries, a merge conflict keeps both. It is the Decisions role's why (`docs/design.md#documentation-layers`):
     the design keeps the current picture only, so without it the reasoning is lost and
     later sessions reopen what was settled. A decision that is reversed has its entry
     revised in place; git keeps what it said before. *Why: "decisions can be revised",
@@ -873,9 +875,10 @@ issue's branch; each decision's reason is still recorded as Step 7 says.
    (#370, 2026-12-16).*
 6. **Log, then rewrite.** Each decision is one entry in `reasons.md` (Step 7, "The
    record"), in the order made, the section where its text lives left empty until the
-   design is rewritten. The design is rewritten from that log, not edited in place:
-   drafted beside it one heading per message, and put in its place only on the user's
-   yes.
+   design is rewritten: the one case where an entry is committed before its draft text
+   (Step 7, "Drafts live in the documents from the first session"). The design is
+   rewritten from that log, not edited in place: drafted beside it one heading per
+   message, and put in its place only on the user's yes.
 
 ## What this is not
 
