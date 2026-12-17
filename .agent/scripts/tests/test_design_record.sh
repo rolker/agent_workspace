@@ -1,0 +1,314 @@
+#!/usr/bin/env bash
+# Tests for .agent/scripts/design_record.sh (issue 370): where a design
+# discussion's record is, read from git alone, and whether the discussion is
+# in flight, ended or not started.
+#
+# Every case builds scratch repositories under one private temp folder: a
+# local bare `origin` and one or more clones standing in for machines. Git's
+# global and system config are not read. Cases:
+#   only a local branch (before the first push); only origin's branch (a new
+#   machine); local behind origin (and --no-fetch reading the stale copy);
+#   local ahead; diverged (exit 3); no network (a fetch that fails, and
+#   --no-fetch); the state file removed on purpose on the branch (ended);
+#   the branch merged and deleted on origin with a stale remote-tracking ref
+#   (pruned by the fetch; ended read from the base through a --no-ff merge);
+#   the branch merged but still on origin; a discussion delivered in several
+#   pull requests (the base holds the state file while the branch goes on);
+#   a discussion reopened after it ended; a session cut off after a push and
+#   before any state file (none); run from a subfolder, with -C from outside
+#   any repository, and outside any repository without -C (refused); the base
+#   merged into the branch (its commits are not "behind"); --doc limiting the
+#   behind list; an uncommitted and an untracked state file, and a checkout
+#   on another branch; a base that does not exist and no origin/HEAD
+#   (refused); a repository with no origin; two levels each with a state
+#   file for the same issue; usage errors.
+#
+# Run: bash .agent/scripts/tests/test_design_record.sh
+
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DR="${SCRIPT_DIR}/../design_record.sh"
+
+PASS=0
+FAIL=0
+pass() { echo "  PASS: $1"; PASS=$((PASS + 1)); }
+fail() { echo "  FAIL: $1"; FAIL=$((FAIL + 1)); }
+
+T="$(mktemp -d)"
+T="$(cd "$T" && pwd -P)"
+# rm -r, not rm -rf: git's object files are read-only, which rm -r removes
+# without asking when stdin is not a terminal.
+trap 'rm -r "$T" </dev/null' EXIT
+
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export GIT_AUTHOR_NAME=Test GIT_AUTHOR_EMAIL=test@example.com
+export GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.com
+unset GIT_DIR GIT_WORK_TREE
+
+OUT=""
+RC=0
+# run <args...>: runs the script, keeps stdout in OUT and the exit code in RC
+run() { RC=0; OUT="$("$DR" "$@" 2>/dev/null)" || RC=$?; }
+val() { grep -m1 "^$1=" <<< "$OUT" | cut -d= -f2-; }
+lines() { grep -c "^$1=" <<< "$OUT"; }
+is() {  # <label> <key> <expected>
+    local got; got="$(val "$2")"
+    if [[ "$got" == "$3" ]]; then pass "$1"; else fail "$1 ($2: got '$got', want '$3')"; fi
+}
+ok() { if "${@:2}"; then pass "$1"; else fail "$1"; fi; }
+
+RD=docs/design_record
+S=$RD/state-5.md
+
+# world <name>: a bare origin and a clone `a` with main, docs/design.md and
+# src/code.txt; sets W to the world's folder.
+world() {
+    W="$T/$1"
+    mkdir -p "$W"
+    git init -q --bare -b main "$W/origin.git"
+    git init -q -b main "$W/a"
+    mkdir -p "$W/a/docs" "$W/a/src"
+    echo design > "$W/a/docs/design.md"
+    echo code > "$W/a/src/code.txt"
+    git -C "$W/a" add -A && git -C "$W/a" commit -q -m init
+    git -C "$W/a" remote add origin "$W/origin.git"
+    git -C "$W/a" push -q -u origin main 2>/dev/null
+    git -C "$W/a" remote set-head origin main
+}
+# commit <repo> <message> <path=text>... ; an empty text removes the path
+commit() {
+    local repo="$1" msg="$2"; shift 2
+    local kv p t
+    for kv in "$@"; do
+        p="${kv%%=*}"; t="${kv#*=}"
+        if [[ -z "$t" ]]; then git -C "$repo" rm -q "$p"
+        else mkdir -p "$repo/$(dirname "$p")"; echo "$t" > "$repo/$p"; git -C "$repo" add "$p"; fi
+    done
+    git -C "$repo" commit -q -m "$msg"
+}
+start() { git -C "$1" checkout -q -b feature/issue-5 "${2:-main}"; }
+push() { git -C "$1" push -q "${@:2}" 2>/dev/null; }
+
+echo "=== design_record.sh (issue 370) ==="
+
+echo "TEST: only a local branch (before the first push)"
+world local
+start "$W/a"
+commit "$W/a" "state" "$S=s1" "$RD/reasons.md=r1"
+run --issue 5 --dir "$RD" -C "$W/a"
+ok "exit 0" [ "$RC" = 0 ]
+is "fetch ran" fetch ok
+is "base is origin's main" base origin/main
+is "origin's copy missing" branch_origin missing
+is "reads the local branch" ref feature/issue-5
+is "state file found" state_exists yes
+is "reasons found" reasons_exists yes
+is "in flight" status in-flight
+ok "no uncommitted change" [ "$(lines uncommitted)" = 0 ]
+ok "no behind lines when the state file is newest" [ "$(lines behind)" = 0 ]
+
+echo "TEST: only origin's branch (a new machine)"
+push "$W/a" -u origin feature/issue-5
+git clone -q "$W/origin.git" "$W/b"
+run --issue 5 --dir "$RD" -C "$W/b"
+is "local copy missing" branch_local missing
+is "reads origin's copy" ref origin/feature/issue-5
+is "in flight" status in-flight
+is "checkout on main: uncommitted not checked" uncommitted not-checked
+
+echo "TEST: local behind origin"
+git -C "$W/b" checkout -q feature/issue-5
+commit "$W/a" "draft 2" "docs/design.md=d2"
+push "$W/a"
+run --issue 5 --dir "$RD" -C "$W/b" --no-fetch
+is "--no-fetch: the stale copies agree, local read" ref feature/issue-5
+is "--no-fetch reported" fetch skipped
+run --issue 5 --dir "$RD" -C "$W/b"
+is "after the fetch: origin's copy is ahead and read" ref origin/feature/issue-5
+is "behind lists the draft after the state file" behind "$(git -C "$W/a" log -1 --format='%h %s')"
+
+echo "TEST: local ahead"
+commit "$W/a" "draft 3" "docs/design.md=d3"
+run --issue 5 --dir "$RD" -C "$W/a"
+is "local is ahead and read" ref feature/issue-5
+ok "two behind lines (draft 2 and draft 3)" [ "$(lines behind)" = 2 ]
+
+echo "TEST: diverged"
+git -C "$W/b" merge -q --ff-only origin/feature/issue-5
+commit "$W/b" "other machine" "docs/design.md=b"
+push "$W/a"
+run --issue 5 --dir "$RD" -C "$W/b"
+ok "exit 3" [ "$RC" = 3 ]
+is "status diverged" status diverged
+is "no ref chosen" ref ""
+ok "both copies named" bash -c '[[ "$1" =~ ^[0-9a-f]{40}$ && "$2" =~ ^[0-9a-f]{40}$ ]]' _ "$(val branch_local)" "$(val branch_origin)"
+
+echo "TEST: no network"
+git clone -q "$W/origin.git" "$W/c"
+git -C "$W/c" remote set-url origin "$T/no-such-origin.git"
+run --issue 5 --dir "$RD" -C "$W/c"
+ok "a failed fetch still answers (exit 0)" [ "$RC" = 0 ]
+is "fetch failed reported" fetch failed
+is "reads the local refs" ref origin/feature/issue-5
+is "in flight" status in-flight
+
+echo "TEST: state removed on purpose on the branch (ended, not merged)"
+world endbranch
+start "$W/a"
+commit "$W/a" "state" "$S=s1" "$RD/reasons.md=r1"
+commit "$W/a" "end" "$S="
+push "$W/a" -u origin feature/issue-5
+run --issue 5 --dir "$RD" -C "$W/a"
+is "reads the branch, not the base" ref feature/issue-5
+is "ended" status ended
+is "ended_by is the removing commit" ended_by "$(git -C "$W/a" rev-parse HEAD)"
+is "reasons still there" reasons_exists yes
+
+echo "TEST: merged and deleted on origin, stale remote-tracking ref"
+git clone -q "$W/origin.git" "$W/b"   # b sees origin/feature/issue-5
+git -C "$W/a" checkout -q main
+git -C "$W/a" merge -q --no-ff -m "merge 5" feature/issue-5
+push "$W/a" origin main
+push "$W/a" origin --delete feature/issue-5
+git -C "$W/a" branch -q -D feature/issue-5
+run --issue 5 --dir "$RD" -C "$W/b" --no-fetch
+is "--no-fetch: the stale copy is not in b's stale main, so read" ref origin/feature/issue-5
+run --issue 5 --dir "$RD" -C "$W/b"
+is "fetch --prune drops the stale copy" branch_origin missing
+ok "the stale ref is gone" bash -c '! git -C "$1" rev-parse -q --verify refs/remotes/origin/feature/issue-5 >/dev/null' _ "$W/b"
+is "reads the base" ref origin/main
+is "ended, read through the --no-ff merge" status ended
+is "reasons on the base" reasons_exists yes
+
+echo "TEST: reopened after it ended"
+start "$W/a"
+commit "$W/a" "reopen" "$S=again"
+run --issue 5 --dir "$RD" -C "$W/a"
+is "a new state file: in flight" status in-flight
+git -C "$W/a" checkout -q main
+git -C "$W/a" merge -q --no-ff -m "merge reopen" feature/issue-5
+push "$W/a" origin main
+git -C "$W/a" branch -q -D feature/issue-5
+run --issue 5 --dir "$RD" -C "$W/a"
+is "merged, on the base: in flight" status in-flight
+is "read from the base" ref origin/main
+
+echo "TEST: merged but still on origin; then several pull requests"
+world multi
+start "$W/a"
+commit "$W/a" "state" "$S=s1" "$RD/reasons.md=r1"
+push "$W/a" -u origin feature/issue-5
+git -C "$W/a" checkout -q main
+git -C "$W/a" merge -q --no-ff -m "merge part 1" feature/issue-5
+push "$W/a" origin main
+git -C "$W/a" checkout -q feature/issue-5
+run --issue 5 --dir "$RD" -C "$W/a"
+is "merged branch kept on origin is in the base" branch_origin in-base
+is "local copy too" branch_local in-base
+is "the base is read" ref origin/main
+is "in flight from the base" status in-flight
+ok "no behind list for the base" [ "$(lines behind)" = 0 ]
+commit "$W/a" "part 2 draft" "docs/design.md=p2"
+run --issue 5 --dir "$RD" -C "$W/a"
+is "the branch goes on: read again" ref feature/issue-5
+is "in flight" status in-flight
+is "behind: the part 2 draft only" behind "$(git -C "$W/a" log -1 --format='%h %s')"
+
+echo "TEST: base merged into the branch; --doc"
+git clone -q "$W/origin.git" "$W/m"
+commit "$W/m" "main design change" "docs/other.md=main" "src/code.txt=main"
+push "$W/m" origin main
+commit "$W/a" "state again" "$S=s2"
+git -C "$W/a" fetch -q origin
+git -C "$W/a" merge -q --no-edit origin/main
+run --issue 5 --dir "$RD" -C "$W/a"
+ok "base commits are not behind" [ "$(lines behind)" = 0 ]
+commit "$W/a" "code only" "src/code.txt=b"
+run --issue 5 --dir "$RD" -C "$W/a"
+ok "a code-only commit is not behind (default: the folder's parent)" [ "$(lines behind)" = 0 ]
+commit "$W/a" "draft after" "docs/design.md=after"
+run --issue 5 --dir "$RD" -C "$W/a"
+is "a draft after the state file is behind" behind "$(git -C "$W/a" log -1 --format='%h %s')"
+run --issue 5 --dir "$RD" -C "$W/a" --doc docs/other.md
+ok "--doc other.md: the design draft is not listed" [ "$(lines behind)" = 0 ]
+
+echo "TEST: cut off after a push, before any state file"
+world cutoff
+start "$W/a"
+commit "$W/a" "first draft" "docs/design.md=d1"
+push "$W/a" -u origin feature/issue-5
+run --issue 5 --dir "$RD" -C "$W/a"
+is "reads the branch" ref feature/issue-5
+is "none, not ended" status none
+is "no state file" state_exists no
+
+echo "TEST: subfolder, -C from outside, outside without -C"
+world where
+start "$W/a"
+commit "$W/a" "state" "$S=s1"
+commit "$W/a" "draft" "docs/design.md=d"
+REF_OUT="$("$DR" --issue 5 --dir "$RD" -C "$W/a" --no-fetch 2>/dev/null)"
+SUB_OUT="$(cd "$W/a/src" && "$DR" --issue 5 --dir "$RD" --no-fetch 2>/dev/null)"
+OUTSIDE="$(cd "$T" && "$DR" --issue 5 --dir "$RD" -C "$W/a/docs" --no-fetch 2>/dev/null)"
+ok "from a subfolder: the same answer" [ "$SUB_OUT" = "$REF_OUT" ]
+ok "with -C from outside any repository: the same answer" [ "$OUTSIDE" = "$REF_OUT" ]
+OUT="$REF_OUT"
+ok "the answer lists the draft as behind" [ "$(lines behind)" = 1 ]
+RC=0; (cd "$T" && "$DR" --issue 5 --dir "$RD" --no-fetch >/dev/null 2>&1) || RC=$?
+ok "outside any repository without -C: refused (2)" [ "$RC" = 2 ]
+
+echo "TEST: uncommitted and untracked state files"
+echo changed > "$W/a/$S"
+run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
+is "a modified state file is reported" uncommitted " M $S"
+world untracked
+start "$W/a"
+mkdir -p "$W/a/$RD" && echo new > "$W/a/$S"
+run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
+is "an untracked state file is not committed: none" status none
+is "and is reported" uncommitted "?? $S"
+
+echo "TEST: base refusals; a repository with no origin"
+run --issue 5 --dir "$RD" -C "$W/a" --no-fetch --base nope
+ok "a base that does not exist: refused (2)" [ "$RC" = 2 ]
+git -C "$W/a" remote set-head origin -d
+run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
+ok "no --base and no origin/HEAD: refused (2)" [ "$RC" = 2 ]
+git init -q -b main "$T/noorigin"
+commit "$T/noorigin" init "docs/design.md=x"
+start "$T/noorigin"
+commit "$T/noorigin" state "$S=s"
+run --issue 5 --dir "$RD" -C "$T/noorigin" --base main
+is "no origin: fetch=no-origin" fetch no-origin
+is "the local base is read" base main
+is "the local branch is read" ref feature/issue-5
+is "in flight" status in-flight
+
+echo "TEST: two levels with a state file for the same issue"
+world levels
+start "$W/a"
+commit "$W/a" "both" "$S=top" "parts/x/design_record/state-5.md=part"
+commit "$W/a" "part ends" "parts/x/design_record/state-5.md="
+run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
+is "the top level is in flight" status in-flight
+is "its own path" state "$S"
+run --issue 5 --dir parts/x/design_record/ -C "$W/a" --no-fetch
+is "the part's level ended" status ended
+is "its own path (trailing slash dropped)" state parts/x/design_record/state-5.md
+
+echo "TEST: usage"
+run --dir "$RD" -C "$W/a"
+ok "no --issue: usage (1)" [ "$RC" = 1 ]
+run --issue x --dir "$RD" -C "$W/a"
+ok "a non-numeric issue: usage (1)" [ "$RC" = 1 ]
+run --issue 5 -C "$W/a"
+ok "no --dir: usage (1)" [ "$RC" = 1 ]
+run --issue 5 --dir ../x -C "$W/a"
+ok "a --dir with '..': usage (1)" [ "$RC" = 1 ]
+run --issue 5 --dir /abs -C "$W/a"
+ok "an absolute --dir: usage (1)" [ "$RC" = 1 ]
+
+echo ""
+echo "=== Results: ${PASS} passed, ${FAIL} failed ==="
+[[ $FAIL -eq 0 ]]
