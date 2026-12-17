@@ -1975,3 +1975,19 @@ Suites: `test_design_record.sh`: `=== Results: 175 passed, 0 failed ===`; `test_
 - [x] `--topo-order` on the fallback walk and on the `behind=` list; test with a back-dated ending read through the fallback — `.agent/scripts/design_record.sh:378,432`
 - [x] Limits line: an ending made while resolving a merge of the branch into a base that never had the file reads none — `.agent/scripts/design_record.sh:108-109`
 - [x] Step 1 `none`: `branch_commits=` above 0 names the branch and its count of commits to the level's documents or record and offers a state file, with no claim that none was written; same line count; pin updated — `.claude/skills/design-discussion/SKILL.md:344-346`, `.agent/scripts/tests/test_skill_paths.sh:963`
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-17 10:44 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #771 at `4b8be40c4`
+**Depth**: Standard (reason: script and skill change; narrowed by the host to the fix pass 245abeb5a, bea8ec37b, 62a4c6054). Specialist sub-reviews and cross-model reviewers: skipped (host scope)
+**Must-fix**: 1 | **Suggestions**: 3
+
+### Findings
+- [ ] (must-fix) The full-history fallback still names an unrelated merge, and it is the path the skill's own flow takes: the state file is removed in the branch's last commit (SKILL.md:659), so after the merge the base never had it and the base is read (ref=origin/main). A branch forked from feature/issue-<N> while the file existed that merges feature/issue-<N> after the ending and is merged back gives ended_by= that branch's merge; after a move then an ending the old folder reads `ended`, not `moved`. Reproduced in a scratch repo. Fix: in the fallback, take the newest merge on the ref's first-parent line that brought the file's history in and run the same first-parent walk from its second parent (repeat while that finds nothing); add both shapes as tests — `.agent/scripts/design_record.sh:380-383`
+- [ ] (suggestion) `--diff-merges=first-parent` needs git 2.31 or later (2.53 here); on older git the log fails and the script refuses. Note it in the Limits or use `-m --first-parent` — `.agent/scripts/design_record.sh:378`
+- [ ] (suggestion) Step 1 `none`: say what a no to the offer means, e.g. "offer a state file (on a no, go on without one)"; "Else it is new" reads as the other branch of the condition, not of the answer — `.claude/skills/design-discussion/SKILL.md:345-346`
+- [ ] (suggestion) No test runs the fallback with a merged side branch; the clock test is the only fallback case — `.agent/scripts/tests/test_design_record.sh:470-486`
