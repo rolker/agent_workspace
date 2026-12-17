@@ -1662,7 +1662,8 @@ Standard terms:
   nearest is the review-round limit, `MAX_ROUNDS`.
 - **reference versus record**: a reference says what is true now and is kept current; a record says what
   was decided when and is never rewritten. This document is the reference; the ADRs and the progress
-  timeline are records.
+  timeline are records. A design discussion's `design_record/reasons.md` states the standing reasons
+  and is kept current, so it is a reference too; git history is its record.
 
 Left out on purpose: WIP limit and appetite. The workspace has neither: a search of `docs/`,
 `.agent/knowledge/`, `AGENTS.md` and the skills finds no use of either as a workspace term.
