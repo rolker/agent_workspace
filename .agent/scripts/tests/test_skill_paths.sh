@@ -1179,7 +1179,7 @@ if [[ -f "$DD" ]]; then
     fi
     # The pin on copies: filler ahead of the pointers, a pointer line
     # removed, and a pointer line repeated near the top must each fail,
-    # each with its own message. The filler is DD_CUT_BYTES bytes, so any
+    # each with its own message. The filler is DD_CUT_BYTES zeros and a newline, so any
     # pointer after it is past the cut whatever the file holds.
     DD_CUT_FIX="$(mktemp -d)" || DD_CUT_FIX=""
     [[ -n "$DD_CUT_FIX" && -d "$DD_CUT_FIX" ]] || { echo "test_skill_paths: mktemp -d failed" >&2; exit 2; }
