@@ -300,9 +300,8 @@ session.
     the path, and a roadmap that is a whole Markdown file, not the README, an agent
     instruction file or the design): show the refusal as printed, as a limit of the
     workspace's readers, never as a fault of the project, and never suggest moving the
-    project's files to fit. When it cannot be recorded, or the user declines, record the
-    answer in the state file's open list instead (Step 7, "The record"), so later
-    sessions find it.
+    project's files to fit. When it cannot be recorded, or the user declines, keep the
+    answer as an open item as Step 7 "No document" says, so later sessions find it.
   - **The workspace:** it is not a registered project and has no settings.
     `"$WS_ROOT/.agent/scripts/sitrep_root.sh"` reports its roadmap as `roadmap=` and its
     design as `design=` (the fixed lists above); its goals are
@@ -684,9 +683,11 @@ yes (#370, 2026-11-23).*
 - **No document.** If the level has no goals, design or roadmap, or a Revise target is
   missing (say, no Direction section), the conversation still runs: drafts and open
   questions go in the state file (above), not in a new document at a location no reader
-  looks, and not only in the conversation. With neither a design file nor a roadmap to
-  put the record beside, or for a document that belongs in another repository (Step 0),
-  they go in a signed comment on the anchor issue instead, and the reasons too. Create
+  looks, and not only in the conversation. Until there is a design file or a roadmap to
+  put the record beside, and for a document that belongs in another repository (Step
+  0), they go in a signed comment on the anchor issue instead, the reasons too, its body
+  opening with `## Design draft: <document or level>`. When the state file is first
+  written it takes in their open items, and it lists each such comment's link. Create
   is the one exception: once the setting naming the new file's place is recorded, the
   draft goes in that file (the Create section).
 - **Second pass.** On a prune or shelve landing, offer a second pass by a fresh session
@@ -769,10 +770,10 @@ before it (#370, 2026-12-04).*
    has passed, tell the user the branch the documents land on, the one the drafts' pull
    request targets, and ask whether it is the one: at a single-repository root, the
    default branch the worktree starts from; in a package worktree, the base Step 7
-   passes as `--base` (the pin's branch or the worktree's `--base`). Name the branch the
-   user confirms in the next state file offered. On a no, say the skill has no route
-   for another branch yet, record it as open in the state file, and ask whether to go
-   on or stop.
+   passes as `--base` (the pin's branch or the worktree's `--base`). The branch the user
+   confirms, or on a no the fact that the skill has no route for another branch yet
+   (say so, and ask whether to go on or stop), is kept as Step 7 "No document" says:
+   the record's folder waits for step 3.
 3. **Record the place.** Then record the `design` or `roadmap` setting for each missing
    document that has none, as Step 0 "Documents" says, before drafting it. A setting
    already recorded is kept, never replaced: its missing file is drafted at the path it

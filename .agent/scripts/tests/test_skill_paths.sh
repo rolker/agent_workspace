@@ -961,10 +961,11 @@ if [[ -f "$DD" ]]; then
     has "$DD" "design-discussion step 1: a discussion kept the old way keeps its comments untouched and is never half in files" \
         'Old comments are never edited, deleted or copied whole' \
         'a session does not mix the two, half in comments and half in files'
-    has "$DD" "design-discussion: the record needs the anchor issue, and a level with no place for the folder falls back to a comment" \
+    has "$DD" "design-discussion: the record needs the anchor issue, and a level with no place for the folder yet falls back to a headed comment the state file takes in" \
         '**No anchor issue, no record.**' \
         'the drafts and the record files go on its branch, and the pointer on the issue (Step 7)' \
-        'With neither a design file nor a roadmap to put the record beside, or for a document that belongs in another repository (Step 0), they go in a signed comment on the anchor issue instead'
+        'Until there is a design file or a roadmap to put the record beside, and for a document that belongs in another repository (Step 0), they go in a signed comment on the anchor issue instead' \
+        'opening with `## Design draft: <document or level>`. When the state file is first written it takes in their open items, and it lists each such comment'"'"'s link'
     # The old record in comments, flattened like has() so a re-wrap is found.
     dd_flat="$(tr '\n' ' ' < "$DD" | tr -s ' ')"
     for dd_old in 'as a signed comment on the anchor issue (the decision, its reason' \
