@@ -1124,6 +1124,59 @@ if [[ -f "$DD" ]]; then
     else
         pass "design-discussion no longer says Create is not available"
     fi
+    # The writes.md and record.md pointers stay inside the part of the
+    # entry file that survives a compaction (issue 258). Claude Code
+    # re-attaches only the first 5,000 tokens of an invoked skill; the
+    # limit takes that as 17,500 bytes, an estimate in bytes, not a
+    # measured token count (.agent/knowledge/research_digest.md, entry
+    # "Keeping a Large Agent Skill Small").
+    DD_CUT_BYTES=17500
+    # dd_pointer_end <file> <reference file>: prints the byte offset, from
+    # the start of the file, where the line that says to read
+    # references/<reference file> ends; prints nothing when no such line.
+    dd_pointer_end() {
+        LC_ALL=C awk -v n="read \`references/$2\` in this skill's folder" \
+            'index($0, n) { print o + length($0); exit } { o += length($0) + 1 }' "$1"
+    }
+    # dd_cut_problems <file>: one line per pointer not found or past the cut.
+    dd_cut_problems() {
+        local r end
+        for r in writes.md record.md; do
+            end="$(dd_pointer_end "$1" "$r")"
+            if [[ -z "$end" ]]; then
+                echo "the line that says to read references/$r is not found"
+            elif (( end > DD_CUT_BYTES )); then
+                echo "the references/$r pointer ends at byte $end, past $DD_CUT_BYTES"
+            fi
+        done
+        return 0
+    }
+    dd_cut_out="$(dd_cut_problems "$DD")"
+    if [[ -z "$dd_cut_out" ]]; then
+        pass "design-discussion: the writes.md and record.md pointers end by byte $DD_CUT_BYTES ($(dd_pointer_end "$DD" writes.md), $(dd_pointer_end "$DD" record.md))"
+    else
+        while IFS= read -r p; do
+            fail "design-discussion: $p. Claude Code re-attaches only the first 5,000 tokens of an invoked skill after a compaction, taken here as $DD_CUT_BYTES bytes, and these two pointers are how an agent in mid-conversation finds the write and record rules. Move text that sits ahead of them into a reference file; do not shorten the pointers."
+        done <<< "$dd_cut_out"
+    fi
+    # The pin on copies: filler ahead of the pointers, and a pointer line
+    # removed, must each fail.
+    DD_CUT_FIX="$(mktemp -d)" || DD_CUT_FIX=""
+    [[ -n "$DD_CUT_FIX" && -d "$DD_CUT_FIX" ]] || { echo "test_skill_paths: mktemp -d failed" >&2; exit 2; }
+    { printf '%0400d\n' 0; cat "$DD"; } > "$DD_CUT_FIX/filler.md"
+    if grep -qF 'the references/record.md pointer ends at byte' <<< "$(dd_cut_problems "$DD_CUT_FIX/filler.md")"; then
+        pass "cut pin: filler that moves the record.md pointer past byte $DD_CUT_BYTES fails"
+    else
+        fail "cut pin: filler that moves the record.md pointer past byte $DD_CUT_BYTES passes"
+    fi
+    awk '!index($0, "read `references/writes.md` in this skill'"'"'s folder")' "$DD" > "$DD_CUT_FIX/removed.md"
+    if grep -qF 'the line that says to read references/writes.md is not found' <<< "$(dd_cut_problems "$DD_CUT_FIX/removed.md")"; then
+        pass "cut pin: a removed writes.md pointer line fails"
+    else
+        fail "cut pin: a removed writes.md pointer line passes"
+    fi
+    rm -f "$DD_CUT_FIX/filler.md" "$DD_CUT_FIX/removed.md"
+    rmdir "$DD_CUT_FIX"
     # A file with no bash block is not parsed (bash_blocks_parse fails on it).
     for dd_f in "$DD" "$DD_DIR"/references/*.md; do
         grep -q '^[[:space:]]*```bash' "$dd_f" || continue

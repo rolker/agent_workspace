@@ -80,6 +80,10 @@ opens with a table of contents.
   only lowered.
 - The pins of `test_skill_paths.sh` follow their text into the file it
   moved to.
+- `test_skill_paths.sh` also pins where each pointer that must stay
+  inside the cut ends in the entry file: design-discussion's
+  `references/writes.md` and `references/record.md` pointers end by
+  byte 17,500.
 
 ### Makefile skills
 
