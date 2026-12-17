@@ -1590,3 +1590,35 @@ A scratch repository under the session scratchpad (plain `git init`, a `origin-m
 ### Suites
 - `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 366 passed, 0 failed`
 - `bash .agent/scripts/check_design_anchors.sh`: exit 0, no output
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-17 08:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-370 at `85591fa5c`
+**Base**: origin/main
+**Depth**: Standard (reason: governance-touching: a skill and `docs/design.md`; fix round classified on the whole branch diff)
+**Must-fix**: 5 | **Suggestions**: 11
+**Round**: 2 | **Ship**: continue — round 2: 5 must-fix is high; another independent read warranted
+
+Round 1's five must-fix are each addressed in the text; the fixes opened new gaps in the same Step 1 passage. Outside reviewers: Gemini and Codex ran (complete); the fresh adversarial reviewer ran. All three and the lead independently found finding 1. `test_skill_paths: 366 passed, 0 failed`; `check_design_anchors.sh` exit 0. Scratch repository: the "state is behind" pair behaves as intended (state newest: empty; a draft after it: listed; base merged in: main's commits excluded; from a subdirectory and via `git -C` from outside: same; untracked state file: `${s:?}` aborts; a merge target ref that does not exist: `fatal: bad revision`, exit 128); `git ls-tree -r` from a subdirectory prints cwd-relative paths only (finding 3).
+
+### Findings
+- [ ] (must-fix) A pointer with no state file, or an N-entry in the merge target's `reasons.md`, is read as "ended" while the discussion is in flight: the pointer is offered after the first push, the state file only at endings, so a session cut off after a push resumes as "ended"; also a branch whose last commit removed the state file resumes from the merge target's older copy, and a merged branch kept on origin is read as current. Decide "ended" from git (branch merged or state removed on purpose), not from the pointer — `.claude/skills/design-discussion/SKILL.md:338-343`, `:677-684`
+- [ ] (must-fix) Ref handling: `git rev-list --left-right --count <local>...<origin's>` fails when only one copy exists (before the first push; on a new machine), and `git fetch origin` without `--prune` keeps a deleted remote branch as `origin/feature/issue-<N>` — `.claude/skills/design-discussion/SKILL.md:321-324`
+- [ ] (must-fix) `git ls-tree -r --name-only <ref>` is cwd-relative: from a subdirectory it misses state files outside it and prints paths `git show <ref>:<path>` rejects (tested); use `--full-tree` or `git -C <top>`, as the behind check does — `.claude/skills/design-discussion/SKILL.md:325-327`
+- [ ] (must-fix) `## Design draft:` comments posted after the state file exists (a document in another repository) are never linked from it, and Step 1 reads such comments only when no state file exists, so a resume loses them — `.claude/skills/design-discussion/SKILL.md:688-693`, `:343-345`
+- [ ] (must-fix) A discussion kept the old way on a no has no write rules left (Step 7 now describes only the files) and contradicts "draft text and its `reasons.md` entry committed together"; say what overrides for it — `.claude/skills/design-discussion/SKILL.md:352-353`, `:583-590`
+- [ ] (suggestion) Two `state-<N>.md` at two levels both match the lookup (tested); say which level a Carve's record goes beside, and to ask on more than one match — `.claude/skills/design-discussion/SKILL.md:325-327`, `:638-643`
+- [ ] (suggestion) A reopened discussion: say which branch the new state file goes on (a fresh branch from the merge target, not a merged one) — `.claude/skills/design-discussion/SKILL.md:340-342`
+- [ ] (suggestion) The merge target is defined only for a package anchor; say it for a single-repository root (default branch, or the draft PR's base) — `.claude/skills/design-discussion/SKILL.md:329-330`, `:357-358`
+- [ ] (suggestion) The behind check fires on almost every resume, since drafts are committed per decision and the state file only at endings; say that is expected, or refresh the state file with each draft — `.claude/skills/design-discussion/SKILL.md:331-337`
+- [ ] (suggestion) Telling an old-way discussion from a new one rests on judging "the latest signed comment that lists the open questions"; give a concrete test (e.g. date before 2026-12-17) so dated trial-use comments on an issue are not taken as reasons — `.claude/skills/design-discussion/SKILL.md:343-348`
+- [ ] (suggestion) Step 1 "On resuming" is one 44-line bullet; numbered sub-steps (fetch, choose copy, find state, behind check, no state file, package anchor) would let a first-time reader follow its order — `.claude/skills/design-discussion/SKILL.md:319-362`
+- [ ] (suggestion) Fix-round sentences left unpinned: reasons entries carry the anchor issue's number (the ended rule depends on it), Create step 2 routes to "No document", Step 0 Documents open item, the package anchor's merge target, the index-entry exception, the Needs register exception; the pins test wording only, not git behaviour — `.agent/scripts/tests/test_skill_paths.sh:944-980`
+- [ ] (suggestion) The glossary's "a record ... is never rewritten" sits beside `reasons.md` revised in place, which the skill calls "the record" — `docs/design.md:1663-1665`
+- [ ] (suggestion) Needs register: say the empty section references are filled in when the design is rewritten — `.claude/skills/design-discussion/SKILL.md:876-881`
+- [ ] (suggestion) Writing: "a merge conflict keeps both" reads as a property of git, not an instruction (resolve it by keeping both); lines 653 and 664 are unwrapped — `.claude/skills/design-discussion/SKILL.md:650-664`
+- [ ] (suggestion) Dismissed: Gemini's `feature/ISSUE-<N>-<desc>` branch names (the skill's route, `/start-task`, makes `feature/issue-<N>` only) — `.claude/skills/design-discussion/SKILL.md:319-324`
