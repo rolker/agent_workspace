@@ -2177,3 +2177,19 @@ None.
 ### Checks
 - `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 390 passed, 0 failed`
 - Skill at 886 lines (budget 886). Pins: the new old-way clause and index entry, the level wording in Step 1 and Step 7, the second-pass words; the old wording ("never an edit; the latest wins", "the issue's latest `## Design record:` comment") pinned as removed.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-17 11:04 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #771 at `8c22cefae`
+**Depth**: Light (reason: narrow review of fix commit `648115c1b` per host scope; cross-model reviewers and specialist sub-reviews skipped (host scope))
+**Must-fix**: 0 | **Suggestions**: 2
+
+Reviewed `648115c1b` against the two must-fix boxes of the Local Review at `6a0a069` and the header of `.agent/scripts/design_record.sh`. Walk of the first finding: a discussion kept the old way moves to the files on a yes (state file and one `reasons.md` index entry for issue N), the pointer is declined, it ends and the state file is removed; a later session gets `status=none` with `ref=` the branch, or the base once merged, and both hold the entry. Step 1 `none`: no uncommitted state file; no pointer for the level; the old-way test fails on its new clause (an entry for issue N exists at `ref=`); no `## Design draft:` comments; so the session reaches "With none of those but `reasons.md` entries for issue <N> at `ref=`", says no state file was found, reads the entries and asks. Cases that must still match the old way do: never moved with `reasons.md` holding only other issues' entries, or no `reasons.md` (`reasons_exists=no`); and a declined move (nothing written to the files). "there is no pointer or `reasons.md` entry" reads as neither, the usual English reading; not misleading. Pointer wording consistent between Step 1 ("this level's pointer (its latest `## Design record: <level>` comment)"), Step 7 ("the latest for the level wins") and the heading. Second-pass words match "No document" (Design draft comments hold drafts and reasons) and the old-way rule. "Else it is new." follows the "With none of those but entries or `branch_commits=` above 0" sentence and reads as its else. The six left boxes each carry a reason, and none is a wrong answer or silent failure in the flow: the `local=behind` case refuses visibly at the ff-only merge and Step 1 asks; single-branch clone and line-break names are in the script's Limits (line 97-99, refusal at 149); the ref re-read and `exists()` cases need inputs the flow does not make; the worktree-at-old-tip case surfaces as a merge conflict. `bash .agent/scripts/tests/test_skill_paths.sh`: "test_skill_paths: 390 passed, 0 failed". Skill is 886 lines (limit 886). The commit touched only the skill, `test_skill_paths.sh` and `progress.md`. Cross-model reviewers and specialist sub-reviews: skipped (host scope).
+
+### Findings
+- [ ] (suggestion) The old-way test's "no pointer" is any level's, while Step 1 now follows this level's; with a pointer of another level on the same issue, an old-way discussion falls through to the "no state file was found ... ask" case (visible, not silent). If it is ever scoped to the level, the `## Design record:` pointer comment must join the excluded headings, or it would count as an old-way reason comment — `.claude/skills/design-discussion/SKILL.md:684-685`
+- [ ] (suggestion) "Else it is new." is clear in place but looser than the removed "With neither"; "With no entries and no commits, it is new." would name the case if a line frees up — `.claude/skills/design-discussion/SKILL.md:345`
