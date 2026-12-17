@@ -611,3 +611,19 @@ None.
 **Decision**: address
 
 The Integrated Review at `cca3092ea` kept three findings in `test_skill_paths.sh`. All three are taken: the fail-case filler is sized from `DD_CUT_BYTES`; a pointer line that is not found gets its own message naming the phrase the test matches; and the pin fails unless each pointer phrase matches exactly one line. The host then adds one sentence to the pull request description for this round.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 13:06 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #772 at `e83aef204`
+**Addressed**: Integrated Review at `29248a162` (2026-12-17 13:04 -05:00)
+**Commits**: e83aef204
+
+### Actions
+- [x] Filler sized from the cut: `printf '%0*d\n' "$DD_CUT_BYTES" 0`, so any pointer after it is past the cut — `.agent/scripts/tests/test_skill_paths.sh:1191`
+- [x] Not-found case has its own message naming the matched phrase and saying to keep it or change the test's pattern in the same change; its fail case checks that message, the filler case the move-text one — `.agent/scripts/tests/test_skill_paths.sh:1155`
+- [x] Pointer phrase counted; more than one line fails with a one-line-only message; new fail case repeats the record.md pointer line near the top — `.agent/scripts/tests/test_skill_paths.sh:1139`
+
+Suite run: `bash .agent/scripts/tests/test_skill_paths.sh` — `test_skill_paths: 416 passed, 0 failed`.
