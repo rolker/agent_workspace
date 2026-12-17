@@ -1918,3 +1918,31 @@ Round 5's must-fix 1 (the `none` order) is fixed. Walked through the rule: issue
 **Decision**: publish
 
 Round 6 (`5683f6581`) left 1 must-fix (`ended_by=` still names an unrelated merge when a forked branch merges the base into itself after the ending; after a move then an ending the old folder reads `ended` instead of `moved`; `design_record.sh:366-382`) and 7 suggestions. The owner had chosen, at the round 5 checkpoint, to be asked again if round 6 was not clean. Asked in a dialog "Publish now and fix F1 on the pull request, fix and run a seventh full round first, or stop?", he chose "Publish, fix on the PR (Recommended)": the pull request opens with the must-fix listed as open; triage picks it up, then the fix, a review of the fix and the cold read, then the merge question. Nothing merges with it open.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-17 10:32 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #771 at `8d3c25c31`
+**Sources**: 2 (Local Review (Pre-Push) round 6 @ `671b03d01`, CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request has no reviews, no inline comments, no conversation comments and no check-runs (this root's `ci_wait` is `never`; the fetch printed no check-run warning). The one source with findings is round 6. The `sources` helper dropped it as `stale` only because the merge of `origin/main` brought `.agent/knowledge/research_digest.md` (unrelated, from the research pull request 770, merged); between `671b03d01` and the head nothing under `.agent/scripts/`, `.claude/` or `docs/` changed (`git diff --stat` empty), so round 6's findings were checked by hand against the head and carried here.
+
+Must-fix still there at the head: the ending loop (`design_record.sh:366-382`) has no first-parent walk. Re-run on the round 6 repro (`/tmp/claude-1000/s/325396303203/scratchpad/adv6/r3`, `--issue 5 --dir F --base main`): `status=ended`, `ended_by=5986cfd` ("Mz main into Z"). `git log --first-parent -m --no-renames --diff-filter=D main -- F/state-5.md` gives `6ab5687` (M2, the merge of the move), whose diff to its first parent adds `G/state-5.md`: the review's fix gives `moved`, `moved_to=G`.
+
+### Findings
+- [ ] (must-fix, Local Review @ `671b03d01`) `ended_by=` still names an unrelated merge: a branch forked while the state file existed that merges the base into itself after the ending, then is merged, passes the first-parent test and wins as newest; `ended_by` is wrong (adv6/r4), and after a move then an ending the old folder reads `ended` instead of `moved` (adv6/r3, reproduced at this head). Walk the ref's first-parent line first (`git log --first-parent -m --no-renames --diff-filter=D`), fall back to the full-history walk only when it finds nothing; add the r3 and r4 shapes as tests — `.agent/scripts/design_record.sh:366-382`
+- [ ] (suggestion, Local Review @ `671b03d01`) Take: add `--topo-order` to the full-history fallback walk (after the fix it still picks the newest candidate, by commit date, and two machines' clocks can disagree: a wrong `ended_by` the flow can produce) and to the `behind=` listing (order only) — `.agent/scripts/design_record.sh:372,425`
+- [ ] (suggestion, Local Review @ `671b03d01`) Take: add to the header's Limits that an ending made while resolving a merge of the branch into a base that never had the file reads `none`; merges through `merge_pr.sh` never edit, so the flow produces none, and one line states it — `.agent/scripts/design_record.sh:92-109`
+- [ ] (suggestion, Local Review @ `671b03d01`) Take: `branch_commits=` above 0 on a same-named branch carrying other work on the level's documents (issue 370's own branch is one: `branch_commits=4`) makes Step 1 say "no state file was written" for a discussion that may be new; the flow produces it (a discussion issue that also has work on its branch), the claim is wrong though the offer is harmless. Name the branch and that it has N commits to the level's documents in the offer, not "no state file was written" as a fact — `.claude/skills/design-discussion/SKILL.md:342-346`
+- [x] (suggestion, Local Review @ `671b03d01`) `local=behind` when the local copy is in the base but not in origin's copy (left: the read is right, the fast-forward refuses visibly and Step 1's "when it refuses, say so and ask" covers it; no silent failure; agreed in rounds 5 and 6) — `.agent/scripts/design_record.sh:347`
+- [x] (suggestion, Local Review @ `671b03d01`) Hardening from no case the flow produces (left: newline names in `--dir`/`--doc` are refused, header Limits; the workspace makes no tag named like a branch and sets no `fetch.pruneTags`; a translated warning in `has_ref` fails loud (exit 2), not silent; an SSH prompt with no terminal fails and prints `fetch=failed`; non-blob state entries and a ref moved by a concurrent fetch come from no step of the skill) — `.agent/scripts/design_record.sh:197,222,302,343-352,389`
+- [x] (suggestion, Local Review @ `671b03d01`) A worktree left on an older commit when both copies are merged (left: the worktree route removes the worktree at merge; declined in rounds 4 and 5, round 6 agreed) — `.claude/skills/design-discussion/SKILL.md:329-332`
+- [x] (suggestion, Local Review @ `671b03d01`) Step 1 passes `--doc <design> --doc <roadmap>` though a level may lack one (left: a missing `--doc` is a literal pathspec that matches nothing, checked: `git log`/`git rev-list --count` on a missing literal path exit 0 with no output, so the answer is right; `relpath` only refuses paths outside the repository) — `.claude/skills/design-discussion/SKILL.md:323-324`
+
+### False positives
+None.
