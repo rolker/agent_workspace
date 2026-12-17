@@ -349,3 +349,30 @@ Each run was a fresh agent given one prompt file (skill text and questions) to r
 - The control and set B ran once each, as the dispatch asked (the plan said three control runs). `make generate-skills` was not run, since the plan does not call for it.
 
 Changed with no suite of its own: none. Scratch files: `/tmp/claude-1000/s/325396303203/scratchpad/carve/` (build script, prompt files, old file copy). Nothing was pushed.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-17 12:24 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-258 at `3202b5ae6`
+**Base**: origin/main
+**Depth**: Deep (reason: 2,420 lines over 37 files, a skill's governance text and test guards)
+**Must-fix**: 3 | **Suggestions**: 8
+**Round**: 1 | **Ship**: continue — round 1: 3 must-fix; first round always re-reviews after fixes
+
+Text move verified: all 50 rewrite rows read, each only re-points a cross-reference and each named file holds its target; all 24 additions are allowed kinds; an independent order check finds each reference file one unbroken run of old lines in old order (`writes.md` two) and the entry six runs, as the map says. A4 (entry line "as for a project that uses no issues") is not a must-fix: the line is unchanged, all three runs named `anchor-checks.md` and said they would follow it, and the error goes the safe way; suggestion 6 relieves it. Cross-model: codex completed (4 must-fix claimed, 2 kept after checking); gemini failed (headless tool denial, empty response). Claude adversarial ran.
+
+### Findings
+- [ ] (must-fix) The resume pointer lost the definition of resuming that moved to `resume.md:3` ("the user comes back to a discussion, or its branch `feature/issue-<N>` exists"); an agent with an existing branch and no "resume" from the user treats the discussion as new and skips the resume stops. Carry the condition into the pointer's trigger (and order-of-work item 2), with the additions rows updated — `.claude/skills/design-discussion/SKILL.md:74`
+- [ ] (must-fix) The pointer-target guard skips a skill with no `references/` folder, so a SKILL.md naming a missing `references/<file>` passes when the whole folder is gone; check names from every SKILL.md before testing for the folder — `.agent/scripts/tests/test_skill_paths.sh:177`
+- [ ] (must-fix) Negative pins pipe `dd_all` (67,782 bytes, over the 64 KiB pipe buffer) into `grep -q` under `pipefail`: an early match can SIGPIPE `cat` (status 141, reproduced on a larger stream; 0 of 100 at today's size), making the forbidden-text check pass; line 849 is new (main grepped the file directly); read from a captured variable — `.agent/scripts/tests/test_skill_paths.sh:849` (also 867, 906, 915, 1077)
+- [ ] (suggestion) `$WS_ROOT` source and `|| echo .` checks run only when the entry uses `$WS_ROOT`; a reference-only use escapes both — `.agent/scripts/tests/test_skill_paths.sh:147`
+- [ ] (suggestion) Control and set B ran once against the plan's three; no verdict changes (every control answer met the key, entry runs agreed 3 of 3), but the PR should say so as a deviation — `.agent/work-plans/issue-258/progress.md:349`
+- [ ] (suggestion) Carve check accepts a rewrite with an empty new side (deletes a rule), does not check that a rewrite only adds a cross-reference, and does not check non-pointer additions or the text before "it holds" — `.agent/scripts/skill_carve_check.sh:96`
+- [ ] (suggestion) The old file is passed in an environment variable, capped near 128 KiB on Linux; read it from a file — `.agent/scripts/skill_carve_check.sh:72`
+- [ ] (suggestion) "documents (after Step 7 below)" reads as "do documents after Step 7"; say where Step 0 sits — `.claude/skills/design-discussion/SKILL.md:65`
+- [ ] (suggestion) The anchor-checks and documents pointers come after the "at the start, ask" anchor bullet; put them at the head of Step 0 (pointers are additions, so placement is free) — `.claude/skills/design-discussion/SKILL.md:290`
+- [ ] (suggestion) The budget (95 bytes headroom) is the only guard keeping the `writes.md`/`record.md` pointers inside 17,500 bytes, and nothing enforces "only lowered"; pin the pointer offsets — `.agent/scripts/tests/test_skill_size.sh:56`
+- [ ] (suggestion) The plan says no rule is reordered within its step (line 11) but moves the Wording bullet (line 49); the PR should state the one move — `.agent/work-plans/issue-258/plan.md:11`
