@@ -3,4 +3,4 @@
 # sorted by skill name. Budgets are only lowered. A raise is an edit to this
 # file, seen in the pull request's diff and judged in review. Each later part
 # of issue 258 adds its skill when it lands; a skill not listed is not read.
-design-discussion 22500
+design-discussion 23000

@@ -71,7 +71,7 @@ Order of work:
 
 ### 1. Prepare quietly
 
-- When the user comes back to a discussion, or its branch `feature/issue-<N>` exists, read `references/resume.md` in this skill's folder (beside this `SKILL.md`) first; it holds the resume procedure: the record script and its answers, a package anchor's resume, and the first output.
+- When the user comes back to a discussion, or its branch `feature/issue-<N>` exists, read `references/resume.md` in this skill's folder (beside this `SKILL.md`) first; it holds the resume procedure: the record script and what each of its answers calls for, a package anchor's resume, and the first output.
 - **Revise:** read the design and its history, and measure what exists: how much data,
   how much code, who uses it, how much effort has gone in. List everywhere the design's
   decisions and evidence live: the main document, its decision record or change log,
@@ -261,7 +261,7 @@ yes (#370, 2026-11-23).*
 
 ### 0. Level, use, anchor and documents
 
-- For a level of a project or a part of one, before the anchor issue is asked about or offered, read `references/anchor-checks.md` in this skill's folder (beside this `SKILL.md`); it holds the checks for a project that uses no issues and for the anchor repository at a root that is not a git repository.
+- For a level of a project or a part of one, before the anchor issue is asked about or offered, read `references/anchor-checks.md` in this skill's folder (beside this `SKILL.md`); it holds the checks for a project that uses no issues and for the anchor repository at a root that is not the top of a git repository.
 - To find the level's documents, read `references/documents.md` in this skill's folder (beside this `SKILL.md`); it holds the lookup of a project's goals, design and roadmap, and where the workspace's and a part's documents are.
 - **Level.** Ask which level the discussion is about: the workspace, a project, or a part
   of either (ADR-0022). For a part, read its parent's goals first. *Why: the same failures
