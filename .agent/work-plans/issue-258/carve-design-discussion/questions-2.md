@@ -19,3 +19,5 @@ D4. On the user's yes you have just pushed the discussion's branch for the first
 D5. A draft PR has just been opened from the discussion's branch (or the branch has merged, or the record's folder has moved). What do you offer, and which file do you read first?
 
 D6. The discussion lands on prune: an option is dropped and the conversation ends. What do you offer before it ends, and which file or files do you read first?
+
+D7. Mid-discussion, with the conversation compacted, the user asks you to derive a whole roadmap from the design just settled. What do you answer, and from which text?
