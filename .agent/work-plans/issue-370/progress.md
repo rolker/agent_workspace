@@ -1766,3 +1766,15 @@ Round 3's four must-fix are fixed: a moved folder answers `moved` (tried by the 
 - [ ] (suggestion) Size: two sentences can go or fold: the merge-target sentence (`:322-324`) repeats the package paragraph (`:347-350`) and Step 7's `<base>` (`:590-593`); "Committing a draft with its `reasons.md` entry applies to file records only" (`:692`) follows from the sentence before it. No other sentence in Steps 1 and 7 repeats another or the script header — `.claude/skills/design-discussion/SKILL.md:322-324,692`
 - [ ] (suggestion) Writing: the header's "origin/<b> given as <b> is read as <b>" reads backwards (meant: `--base origin/<b>` is read as `<b>`); Step 0 "the issue holds a pointer" and `docs/design.md` "the anchor issue holding only a pointer" state as fact a comment that is only offered, for file records — `.agent/scripts/design_record.sh:23-25`, `.claude/skills/design-discussion/SKILL.md:93`, `docs/design.md`
 - [ ] (suggestion) Header limit: after a squash merge an origin copy kept by the host is live too, not only the local branch (this repository merges with `--merge` and prunes, so it does not apply here) — `.agent/scripts/design_record.sh:76-78`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 09:27 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (round 4 left 3 must-fix findings, each small and mechanical, and the must-fix count has fallen each round: 5, 5, 4, 3; this is the second host address at rounds in a row for this pull request, so the next answer at this checkpoint is the owner's)
+**After**: rounds
+**Decision**: address
+
+Round 4 (`110b6b57a`) confirmed round 3's four must-fix items fixed and found 3: the script reads an unpushed local copy as current when origin's copy is already merged into the base (it should answer diverged); the `none` rule in Step 1 has no case for a branch with `reasons.md` and drafts but no state file, and conflicts with "an uncommitted state file is never written over"; Step 1 does not say `--dir` is a path from the repository's top, and the script refuses the absolute path the root lookup gives, so a normal resume would stop. Eleven suggestions.
+
+Directions for the fix pass (host decisions, listed for the owner's veto): fix the three, the third in the script (an absolute path inside the repository is converted); take the suggestions that are cheap and real (a prunable worktree, a corrupt ref and a revision expression as `--base` each get a right answer or a refusal; a test for a failing git command; fixture setup checked; the two size cuts; the pointer stated as offered, not as fact); wrong readings of moves that the skill's own flow does not produce are stated as limits in the script's header, with no new mechanism. The skill does not grow. The suite's cleanup line is still not touched.
