@@ -2277,3 +2277,13 @@ The pull request has no reviews, no inline comments, no conversation comments an
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 11:24 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Asked in a dialog "Merge pull request 771 into main?", with the checks at the code head (`test_design_record.sh` 168 passed, `test_skill_paths.sh` 390 passed), the host's removal of the script's ended and moved inference named as his to veto, the Codex cold read's outcome (ran; 2 must-fix, both fixed; 7 suggestions, 1 taken, 6 left with reasons), what is not verified (no real design session on the record in files; no CI) and the skill's size (886 lines), the owner chose "Merge (Recommended)". The other options were "Hold, I want to look" and "Bring back ended detection". The pull request's reviews were fetched again on his answer: 0 reviews, 0 comments, 0 check-runs. The cold read is on the timeline (`e11b83927`) and is not repeated. Issue 370 stays open (the pull request says `Part of #370`).
