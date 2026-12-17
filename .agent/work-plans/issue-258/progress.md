@@ -528,3 +528,17 @@ GitHub side at the head: 0 reviews, 0 conversation comments, 0 check-runs. Measu
 - (round 1) The plan's two internal disagreements (control runs three vs once; the Wording bullet moved against plan line 11) — the reason holds: the plan is a record, and the description states both (control ran once; "One bullet changed position inside its step"). The plan gives set B no run count.
 - (round 2) A failed `wc -c` reads as size 0 in `test_skill_size.sh:71` — the reason holds: the file was just checked with `-f`, and the only way `wc` fails on it is an unreadable tracked file, which a git checkout does not produce.
 - (round 2) `--old` reaches `git show` without `--end-of-options` in `skill_carve_check.sh:79` — the reason holds: the argument is `<rev>:<path>` and starts with a dash only for a rev that starts with one; git refuses ref names that start with a dash, and the script's callers (an agent or a suite) pass a ref they chose; a bad rev fails `git show` and exits 2, not silently.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 12:55 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (three suggestions, no must-fix; each is small and one closes a gap the two fix passes left between them; first host `address` at findings in this drive)
+**After**: findings
+**Decision**: address
+
+The Integrated Review at `8d7dc098b` kept three suggestions. The host's direction:
+
+1. `runs/verdicts.md:50`: correct the sentence. Net, only the resume pointer's wording changed since the first run; two pointers moved to the head of Step 0 with their words unchanged.
+2. The pull request description's sentence on Codex is not supported by the record. The host corrects the description itself after this pass (it is the host's text): Codex ran in rounds 1 and 2; round 1 kept two of its four must-fix claims; in round 2 it found the stale roadmap size and rated it a suggestion.
+3. Nothing keeps the `writes.md` and `record.md` pointers inside the cut. Taken as a pin: a test fails when the last conversation pointer of the design-discussion entry file ends past byte 17,500, with a message saying why the number matters. The host's mistake behind it: its plan checkpoint decided how a budget raise is reviewed, and the round 1 fix pass was told that also covered the offsets, which it did not.
