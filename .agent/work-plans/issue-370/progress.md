@@ -2066,3 +2066,15 @@ Fix plan (Step 1, no net growth; the skill stays at 886 lines or fewer):
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 10:53 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (three wording fixes in the skill's Step 1, none changing what the skill does; the triage gives the text)
+**After**: findings
+**Decision**: address
+
+The triage (`cd89d8196`) found no reviews, comments or check-runs on pull request 771 and kept the three suggestions of the approving review (`781a93568`): the `none` rule states a false cause when a branch's commits are other work under the same issue number, and its yes answers no offer; a moved record folder is not among the causes; the shallow-clone line names only `behind=`. All three are addressed in one pass, in the same number of lines.
+
+Recorded here because no checkpoint carried it: the fix pass at `35f7517b0` removed the script's ended and moved inference on the host's direction (a host decision, for the owner's veto), after the review at `f2d01110c` found it wrong for the fourth round in a row. The owner was told in the session; undoing it means bringing the history walk back.
