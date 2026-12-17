@@ -21,7 +21,15 @@
 #   behind list; an uncommitted and an untracked state file, and a checkout
 #   on another branch; a base that does not exist and no origin/HEAD
 #   (refused); a repository with no origin; two levels each with a state
-#   file for the same issue; usage errors.
+#   file for the same issue; usage errors. Since round 3: a record folder
+#   moved (git mv, and a move with an edit), a removal followed later by an
+#   unrelated state file elsewhere (ended), a removal made in a merge
+#   commit; the branch checked out in a second worktree while the script
+#   runs from the main checkout (its uncommitted and untracked state file
+#   reported), on a branch with no commits; local=behind; --base
+#   origin/<b>; a shallow clone; a branch commit to the same document is
+#   behind where the base's is not; a record folder at the top; --dir with
+#   a line break, repeated slashes, and an empty -C.
 #
 # Run: bash .agent/scripts/tests/test_design_record.sh
 
@@ -35,8 +43,8 @@ FAIL=0
 pass() { echo "  PASS: $1"; PASS=$((PASS + 1)); }
 fail() { echo "  FAIL: $1"; FAIL=$((FAIL + 1)); }
 
-T="$(mktemp -d)"
-T="$(cd "$T" && pwd -P)"
+T="$(mktemp -d)" && [[ -d "$T" ]] || { echo "mktemp -d failed"; exit 1; }
+T="$(cd "$T" && pwd -P)" || exit 1
 # rm -r, not rm -rf: git's object files are read-only, which rm -r removes
 # without asking when stdin is not a terminal.
 trap 'rm -r "$T" </dev/null' EXIT
@@ -115,7 +123,9 @@ run --issue 5 --dir "$RD" -C "$W/b"
 is "local copy missing" branch_local missing
 is "reads origin's copy" ref origin/feature/issue-5
 is "in flight" status in-flight
-is "checkout on main: uncommitted not checked" uncommitted not-checked
+is "the branch is checked out nowhere" worktree none
+ok "no uncommitted line" [ "$(lines uncommitted)" = 0 ]
+ok "no local copy: no local=behind" [ "$(lines local)" = 0 ]
 
 echo "TEST: local behind origin"
 git -C "$W/b" checkout -q feature/issue-5
@@ -124,8 +134,11 @@ push "$W/a"
 run --issue 5 --dir "$RD" -C "$W/b" --no-fetch
 is "--no-fetch: the stale copies agree, local read" ref feature/issue-5
 is "--no-fetch reported" fetch skipped
+ok "the copies agree: no local=behind" [ "$(lines local)" = 0 ]
 run --issue 5 --dir "$RD" -C "$W/b"
 is "after the fetch: origin's copy is ahead and read" ref origin/feature/issue-5
+is "the local branch is behind" local behind
+is "b's own checkout is the branch's worktree" worktree "$W/b"
 is "behind lists the draft after the state file" behind "$(git -C "$W/a" log -1 --format='%h %s')"
 
 echo "TEST: local ahead"
@@ -164,6 +177,10 @@ is "reads the branch, not the base" ref feature/issue-5
 is "ended" status ended
 is "ended_by is the removing commit" ended_by "$(git -C "$W/a" rev-parse HEAD)"
 is "reasons still there" reasons_exists yes
+ok "a removal is not a move" [ "$(lines moved_to)" = 0 ]
+commit "$W/a" "unrelated later" "other/design_record/state-5.md=x"
+run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
+is "a state file added elsewhere later: still ended" status ended
 
 echo "TEST: merged and deleted on origin, stale remote-tracking ref"
 git clone -q "$W/origin.git" "$W/b"   # b sees origin/feature/issue-5
@@ -224,6 +241,11 @@ git -C "$W/a" fetch -q origin
 git -C "$W/a" merge -q --no-edit origin/main
 run --issue 5 --dir "$RD" -C "$W/a"
 ok "base commits are not behind" [ "$(lines behind)" = 0 ]
+commit "$W/a" "branch other" "docs/other.md=branch"
+run --issue 5 --dir "$RD" -C "$W/a"
+is "the same document changed on the branch is behind" behind "$(git -C "$W/a" log -1 --format='%h %s')"
+ok "and only that commit" [ "$(lines behind)" = 1 ]
+commit "$W/a" "state again 2" "$S=s3"
 commit "$W/a" "code only" "src/code.txt=b"
 run --issue 5 --dir "$RD" -C "$W/a"
 ok "a code-only commit is not behind (default: the folder's parent)" [ "$(lines behind)" = 0 ]
@@ -297,7 +319,81 @@ run --issue 5 --dir parts/x/design_record/ -C "$W/a" --no-fetch
 is "the part's level ended" status ended
 is "its own path (trailing slash dropped)" state parts/x/design_record/state-5.md
 
+echo "TEST: a moved record folder"
+world moved
+start "$W/a"
+commit "$W/a" "state" "$S=s1" "$RD/reasons.md=r1"
+git -C "$W/a" mv docs/design_record docs/new_record
+git -C "$W/a" commit -q -m "move the folder"
+run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
+is "git mv of the folder: moved, not ended" status moved
+is "moved_to names the new folder" moved_to docs/new_record
+ok "no ended_by on a move" [ "$(lines ended_by)" = 0 ]
+run --issue 5 --dir docs/new_record -C "$W/a" --no-fetch
+is "run again with that folder: in flight" status in-flight
+mkdir -p "$W/a/parts/p"
+git -C "$W/a" mv docs/new_record parts/p/design_record
+echo "edited in the move" > "$W/a/parts/p/design_record/state-5.md"
+git -C "$W/a" add -A && git -C "$W/a" commit -q -m "move and edit"
+run --issue 5 --dir docs/new_record -C "$W/a" --no-fetch
+is "a move with an edit: moved" status moved
+is "to the new folder" moved_to parts/p/design_record
+
+echo "TEST: a removal made in a merge commit"
+world evil
+start "$W/a"
+commit "$W/a" "state" "$S=s1"
+git -C "$W/a" checkout -q -b side main
+commit "$W/a" "side" "src/side.txt=x"
+git -C "$W/a" checkout -q feature/issue-5
+git -C "$W/a" merge -q --no-commit side 2>/dev/null
+git -C "$W/a" rm -q "$S" && git -C "$W/a" commit -q -m "merge with the removal"
+run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
+is "ended" status ended
+is "ended_by is the merge" ended_by "$(git -C "$W/a" rev-parse HEAD)"
+
+echo "TEST: the branch checked out in a second worktree"
+world wt
+git -C "$W/a" worktree add -q -b feature/issue-5 "$W/wt5" main
+run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
+is "no commits on the branch: the base is read" ref origin/main
+is "the branch's worktree is found from the main checkout" worktree "$W/wt5"
+mkdir -p "$W/wt5/$RD" && echo new > "$W/wt5/$S"
+run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
+is "an untracked state file there: none" status none
+is "and reported from the main checkout" uncommitted "?? $S"
+commit "$W/wt5" "state" "$S=s1"
+echo changed > "$W/wt5/$S"
+run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
+is "in flight" status in-flight
+is "the uncommitted edit there is reported" uncommitted " M $S"
+
+echo "TEST: --base origin/<b>; a shallow clone"
+run --issue 5 --dir "$RD" -C "$W/a" --no-fetch --base origin/main
+ok "--base origin/main answers" [ "$RC" = 0 ]
+is "and reads origin's main" base origin/main
+ok "not shallow: no shallow line" [ "$(lines shallow)" = 0 ]
+git -C "$W/wt5" push -q origin feature/issue-5 2>/dev/null
+git clone -q --depth 1 "file://$W/origin.git" "$W/shallow"
+run --issue 5 --dir "$RD" -C "$W/shallow" --no-fetch --base main
+is "a shallow clone is reported" shallow yes
+
+echo "TEST: a record folder at the top"
+world top
+start "$W/a"
+commit "$W/a" "state" "design_record/state-5.md=s1"
+commit "$W/a" "code" "src/code.txt=c2"
+run --issue 5 --dir design_record -C "$W/a" --no-fetch
+is "in flight" status in-flight
+is "default --doc is the whole repository: the code commit is behind" behind "$(git -C "$W/a" log -1 --format='%h %s')"
+
 echo "TEST: usage"
+run --issue 5 --dir "$RD"$'\n'"x" -C "$W/a"
+ok "a --dir with a line break: usage (1)" [ "$RC" = 1 ]
+run --issue 5 --dir "$RD" -C ""
+ok "an empty -C: usage (1)" [ "$RC" = 1 ]
+run --issue 5 --dir "design_record//" -C "$W/a" --no-fetch
+is "repeated and trailing slashes dropped" state design_record/state-5.md
 run --dir "$RD" -C "$W/a"
 ok "no --issue: usage (1)" [ "$RC" = 1 ]
 run --issue x --dir "$RD" -C "$W/a"
