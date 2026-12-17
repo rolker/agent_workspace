@@ -681,10 +681,10 @@ yes (#370, 2026-11-23).*
   once the setting naming the new file's place is recorded, the draft goes in that
   file (the Create section).
 - **A discussion kept the old way** (read only when Step 1 finds `none`): there is no
-  pointer or `reasons.md` entry for issue <N> at `ref=`, and the issue holds signed
-  comments from this skill not headed `## Brainstorm:` or `## Design draft:`. Those are
-  its reasons, and the latest listing the open questions is its state; they are never
-  edited, deleted or copied whole. Offer, on a yes, to move it to the files:
+  pointer for the level or `reasons.md` entry for issue <N> at `ref=`, and the issue
+  holds signed comments from this skill not headed `## Brainstorm:`, `## Design draft:`
+  or `## Design record:`. Those are its reasons, and the latest listing the open questions
+  is its state; they are never edited, deleted or copied whole. Offer, on a yes, to move it to files:
   `state-<N>.md` written fresh from that state, and one `reasons.md` index entry for issue
   <N> linking the old reasons (the one exception to one entry per decision). On a no, it
   records as it did to its end: each reason and the state as signed comments on the anchor

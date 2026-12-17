@@ -965,7 +965,7 @@ if [[ -f "$DD" ]]; then
         'pass `-C <checkout>` and `--base` the merge target: what `dispatch_phase.sh base` prints' \
         'or asked of the user when the branch merged elsewhere and was deleted'
     has "$DD" "design-discussion: a discussion kept the old way has a concrete test, keeps its comments untouched, keeps its write rules and is never half in files" \
-        'there is no pointer or `reasons.md` entry for issue <N> at `ref=`, and the issue holds signed comments from this skill not headed `## Brainstorm:` or `## Design draft:`' \
+        'there is no pointer for the level or `reasons.md` entry for issue <N> at `ref=`, and the issue holds signed comments from this skill not headed `## Brainstorm:`, `## Design draft:` or `## Design record:`.' \
         'one `reasons.md` index entry for issue <N> linking the old reasons' \
         'they are never edited, deleted or copied whole' \
         'the one exception to one entry per decision' \
