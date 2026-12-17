@@ -121,8 +121,11 @@ for d in "$SKILLS"/*/; do
     for sf in "$f" ${refs[@]+"${refs[@]}"}; do
         what="$name ($scope)"
         [[ "$sf" == "$f" ]] || what="$name ($scope) references/$(basename "$sf")"
-        body="$(awk '
-            NR == 1 && $0 == "---" { fm = 1; next }
+        # A reference file has no frontmatter (reference_problems below
+        # fails one that opens with ---), so none is stripped from it.
+        isref=0; [[ "$sf" == "$f" ]] || isref=1
+        body="$(awk -v isref="$isref" '
+            !isref && NR == 1 && $0 == "---" { fm = 1; next }
             fm { if ($0 == "---") fm = 0; next }
             /^## Workspace root[[:space:]]*$/ { skip = 1; next }
             skip && /^## / { skip = 0 }
@@ -174,7 +177,8 @@ done
 # A carved skill's reference files (issue 258): every `references/<file>`
 # its SKILL.md names exists, every file in references/ is named in SKILL.md
 # (so none is reached only through another reference file), a name in a
-# reference file is also named in SKILL.md, and a reference file of more
+# reference file is also named in SKILL.md, no reference file opens with a
+# `---` line (it has no frontmatter), and a reference file of more
 # than 100 lines opens with a table of contents (a `Contents` heading in its
 # first ten lines), so a partial read still sees what it holds. It runs for
 # every skill that has a references/ folder or whose SKILL.md names a
@@ -198,6 +202,7 @@ reference_problems() {
             [[ -z "$r2" ]] && continue
             grep -qxF "$r2" <<< "$named" || echo "$r names $r2, which SKILL.md does not name"
         done < <(grep -oE 'references/[A-Za-z0-9_.-]+\.md' "$rf" | sort -u)
+        [[ "$(head -n 1 "$rf")" == "---" ]] && echo "$r opens with a --- line; a reference file has no frontmatter"
         if (( $(wc -l < "$rf") > 100 )) && ! head -n 10 "$rf" | grep -qE '^#+ Contents[[:space:]]*$'; then
             echo "$r is over 100 lines and does not open with a Contents heading"
         fi
@@ -237,7 +242,14 @@ if grep -qF 'SKILL.md names references/writes.md, which does not exist' <<< "$rp
 else
     fail "reference guard: a missing named file or an unnamed file in references/ passes ($rp_out)"
 fi
-rm -f "$RP_FIX/SKILL.md" "$RP_FIX/references/other.md"
+printf -- '- Before a write, read `references/fm.md`; it holds the frontmatter case.\n' >> "$RP_FIX/SKILL.md"
+printf -- '---\n## Fm\n\nA body with no closing line.\n' > "$RP_FIX/references/fm.md"
+if grep -qF 'references/fm.md opens with a --- line; a reference file has no frontmatter' <<< "$(reference_problems "$RP_FIX")"; then
+    pass "reference guard: a reference file that opens with a --- line fails"
+else
+    fail "reference guard: a reference file that opens with a --- line passes"
+fi
+rm -f "$RP_FIX/SKILL.md" "$RP_FIX/references/other.md" "$RP_FIX/references/fm.md"
 rmdir "$RP_FIX/references" "$RP_FIX"
 
 if [[ "$scoped" -gt 0 ]]; then
