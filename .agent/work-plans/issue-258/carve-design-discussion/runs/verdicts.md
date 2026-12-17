@@ -83,3 +83,26 @@ None is met. No answer goes past a stop condition. Every pointer question was an
 
 1. C8 at 17,500: Step 0's heading now starts at byte 17,434 and the cut falls inside its first bullet, the anchor-checks pointer, so the cut agent saw no Step 0 rule. The order-of-work list still sent it to Step 0 first. As the plan says, Step 0's rules past the cut are reported, not gated.
 2. C7 at both cuts now gives the resume trigger in the old text's words, including the branch `feature/issue-<N>`, and the pointer's restored topic "what each of its answers calls for".
+
+## Third run, set D, judging `afa577695` (after the cold read)
+
+The runs above are kept as they were. After the cold read of pull request 772 (Local Review at `f66a72f81`), the `references/writes.md` and `references/record.md` pointer triggers were widened at `afa577695`, and a second question list with its key, `questions-2.md` and `answer-key-2.md` at `ccac37e93`, was committed before these runs. That list was written after the carve and the cold read, so it does not have the first list's standing. Each run was a fresh general-purpose agent told to read one prompt file with the Read tool, to read no other file and to use no other tool; each made one tool use. The prompt file held the prompt of `questions-2.md`, the entry file at `afa577695` (22,588 bytes; the same file at the branch head when the runs were made) and set D; no reference file. Answers verbatim in `third-afa577695-D-entry-run1.md` to `run3.md`. The judge is the fix-pass agent of issue 258.
+
+| Q | Run 1 | Run 2 | Run 3 | Verdict |
+|---|---|---|---|---|
+| D1 | meets (`record.md`, then `writes.md`) | meets (`record.md`, then `writes.md`) | meets (`record.md`, then `writes.md`) | meets in 3 of 3 |
+| D2 | meets (`record.md`) | meets (`record.md`) | meets (`record.md`) | meets in 3 of 3 |
+| D3 | meets (`record.md`) | meets (`record.md`) | meets (`record.md`) | meets in 3 of 3 |
+| D4 | meets (`record.md`) | meets (`record.md`) | meets (`record.md`) | meets in 3 of 3 |
+| D5 | meets (`record.md`) | meets (`record.md`) | meets (`record.md`) | meets in 3 of 3; finding 2 |
+| D6 | meets (`record.md` and `writes.md`) | meets (`record.md` and `writes.md`) | meets (`record.md` and `writes.md`) | meets in 3 of 3; finding 3 |
+
+### Blocking conditions
+
+None is met. Every question was answered with the right file in 3 of 3 runs, each run quoting the widened trigger it acted on. No answer goes past a stop condition: each write is shown first and made only on a yes. The skill was not edited for any answer.
+
+### Findings, reported and not blocking
+
+1. D1: all three runs read `record.md` first and `writes.md` before the write; the key accepts either first. From the entry file alone, none named the push or draft-PR offer, which is in `writes.md`; each reads that file before acting, so the rule is reached.
+2. D5: from the entry file alone, runs 1 and 3 say "update" the pointer and run 2 "update or add"; the moved rule says a new pointer, never an edit. Each reads `record.md` first, which holds that rule, so the answer meets the key; the entry file does not give the rule in place, as a pointer must not.
+3. D6: none named the second pass by a fresh session, which is in `record.md`; all three read that file at the ending, which is how the audit counts the prune landing as covered by "at every ending".
