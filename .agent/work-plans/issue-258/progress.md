@@ -601,3 +601,13 @@ Severity of 1 and 2 raised from the Local Review's suggestion to must-fix, by th
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 13:04 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (two must-fix and one suggestion, all in the fixture and messages of the pin the last pass added; second host `address` at findings in this drive; the table sets no limit there, and the host sets its own: a third is the owner's)
+**After**: findings
+**Decision**: address
+
+The Integrated Review at `cca3092ea` kept three findings in `test_skill_paths.sh`. All three are taken: the fail-case filler is sized from `DD_CUT_BYTES`; a pointer line that is not found gets its own message naming the phrase the test matches; and the pin fails unless each pointer phrase matches exactly one line. The host then adds one sentence to the pull request description for this round.
