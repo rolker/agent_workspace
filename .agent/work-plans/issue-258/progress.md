@@ -759,3 +759,26 @@ Code and skill text: no must-fix. The one must-fix is in the pull request's desc
 - [x] (suggestion) Create's "if abandoned, offer to unset" and "read the viewer notes before the session ends" are reached after a compaction only through the re-read sentence; the ending pointers name writes.md and record.md, not create.md — `.claude/skills/design-discussion/references/create.md:32,47` (deferred: Create is a mode entered once and its file is read on entering; the re-read sentence is the designed route back, and the review's own audit found no gap at must-fix level)
 - [x] (suggestion) Only a 0-byte entry file is tested for "unmeasured"; a non-numeric `wc -c` result has no case — `.agent/scripts/tests/test_skill_size.sh:71-78` (deferred: the guard is there and the 0-byte case exercises its failing branch; a non-number case needs a fake wc on the path, a new mechanism for a case nothing produces)
 - [x] (suggestion) Order-of-work item 2 no longer matches round 1's recorded fix ("item 2 carry the old trigger in its own words"); harmless since SKILL.md:74 carries it, but the history now reads as if both do — `.claude/skills/design-discussion/SKILL.md:66` (deferred: the Step 1 pointer at SKILL.md:74, inside the cut, carries the full condition, and the review found no route by which an agent skips the file; round 1's entry describes the list item as it was then, shortened in the fix pass at afa577695 to keep the two conversation pointers inside the cut)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 13:28 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #772 at `0251070c0`
+**Addressed**: Local Review at `fbe238fa4` (2026-12-17 13:26 -05:00)
+**Commits**: 0251070c0
+
+### Actions
+- [x] (must-fix) The description's byte offsets were one off — PR #772 body (deferred: handled by the host; `gh pr view 772` now reads 16,978 and 17,497 "as the test prints them", 3 bytes before the 17,500 mark, and Step 0 from byte 17,500, matching the test's pass line "(16978, 17497)"; the PR was not edited in this pass)
+- [x] An empty or whitespace-only reference file now fails `reference_problems` ("is empty"), with a fixture case for both beside the existing ones — `.agent/scripts/tests/test_skill_paths.sh:193-210,247-257`
+- [x] record.md's merge-conflict rule reached through writes.md:36 — `.claude/skills/design-discussion/references/record.md:18-19` (deferred: the writes.md pointer fires when the user first says something is decided and before each tracked write, and writes.md:36 sends the agent to record.md; the route holds)
+- [x] Create's two rules reached after a compaction only through the re-read sentence — `.claude/skills/design-discussion/references/create.md:32,47` (deferred: Create is entered once and its file is read on entering; the re-read sentence is the designed route back, and the review's audit found no must-fix gap)
+- [x] No case for a non-number `wc -c` result — `.agent/scripts/tests/test_skill_size.sh:71-78` (deferred: the guard is there and the 0-byte case exercises its failing branch; a non-number case needs a fake `wc` on the path, a new mechanism for a case nothing produces)
+- [x] Order-of-work item 2 says "on resuming" — `.claude/skills/design-discussion/SKILL.md:66` (deferred: the Step 1 pointer at line 74, inside the cut, carries the full condition and no route skips the file; round 1's entry describes the list item as it was then, and it was shortened in the fix pass at `afa577695` to keep the two conversation pointers inside the cut)
+
+### Correction for the record
+The `## Implementation` entry at `fbe238fa4` says the record pointer ends at 17,498 with 2 bytes to spare and the writes pointer at 16,979. The test's figures are 16,978 and 17,497, 3 bytes to spare. The earlier entry is left as written.
+
+### Checks
+- `bash .agent/scripts/tests/test_skill_paths.sh`: "test_skill_paths: 418 passed, 0 failed"
