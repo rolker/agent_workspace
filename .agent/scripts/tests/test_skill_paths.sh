@@ -1131,51 +1131,72 @@ if [[ -f "$DD" ]]; then
     # measured token count (.agent/knowledge/research_digest.md, entry
     # "Keeping a Large Agent Skill Small").
     DD_CUT_BYTES=17500
-    # dd_pointer_end <file> <reference file>: prints the byte offset, from
-    # the start of the file, where the line that says to read
-    # references/<reference file> ends; prints nothing when no such line.
+    # dd_pointer_end <file> <reference file>: prints "<count> <end>", the
+    # number of lines that say to read references/<reference file> and the
+    # byte offset, from the start of the file, where the first of them
+    # ends; prints "0" when no line says it.
     dd_pointer_end() {
         LC_ALL=C awk -v n="read \`references/$2\` in this skill's folder" \
-            'index($0, n) { print o + length($0); exit } { o += length($0) + 1 }' "$1"
+            'index($0, n) { c++; if (c == 1) e = o + length($0) } { o += length($0) + 1 }
+             END { if (c) print c, e; else print 0 }' "$1"
     }
-    # dd_cut_problems <file>: one line per pointer not found or past the cut.
+    # dd_cut_problems <file>: one failure message per pointer not found,
+    # found on more than one line, or past the cut.
     dd_cut_problems() {
-        local r end
+        local r count end phrase
         for r in writes.md record.md; do
-            end="$(dd_pointer_end "$1" "$r")"
-            if [[ -z "$end" ]]; then
-                echo "the line that says to read references/$r is not found"
+            read -r count end <<< "$(dd_pointer_end "$1" "$r")"
+            phrase="read \`references/$r\` in this skill's folder"
+            if (( count == 0 )); then
+                echo "the line that says to read references/$r is not found. The test finds it by the phrase \"$phrase\"; keep that phrase in the pointer line, or change the test's pattern (dd_pointer_end in .agent/scripts/tests/test_skill_paths.sh) in the same change."
+            elif (( count > 1 )); then
+                echo "the phrase \"$phrase\" is on $count lines. It must appear on one line only: the test measures the first line that carries it, so a second copy could hide a pointer that has moved past the cut."
             elif (( end > DD_CUT_BYTES )); then
-                echo "the references/$r pointer ends at byte $end, past $DD_CUT_BYTES"
+                echo "the references/$r pointer ends at byte $end, past $DD_CUT_BYTES. Claude Code re-attaches only the first 5,000 tokens of an invoked skill after a compaction, taken here as $DD_CUT_BYTES bytes, and the writes.md and record.md pointers are how an agent in mid-conversation finds the write and record rules. Move text that sits ahead of the pointer into a reference file; do not shorten the pointers."
             fi
         done
         return 0
     }
     dd_cut_out="$(dd_cut_problems "$DD")"
     if [[ -z "$dd_cut_out" ]]; then
-        pass "design-discussion: the writes.md and record.md pointers end by byte $DD_CUT_BYTES ($(dd_pointer_end "$DD" writes.md), $(dd_pointer_end "$DD" record.md))"
+        pass "design-discussion: the writes.md and record.md pointers end by byte $DD_CUT_BYTES ($(dd_pointer_end "$DD" writes.md | cut -d' ' -f2), $(dd_pointer_end "$DD" record.md | cut -d' ' -f2))"
     else
         while IFS= read -r p; do
-            fail "design-discussion: $p. Claude Code re-attaches only the first 5,000 tokens of an invoked skill after a compaction, taken here as $DD_CUT_BYTES bytes, and these two pointers are how an agent in mid-conversation finds the write and record rules. Move text that sits ahead of them into a reference file; do not shorten the pointers."
+            fail "design-discussion: $p"
         done <<< "$dd_cut_out"
     fi
-    # The pin on copies: filler ahead of the pointers, and a pointer line
-    # removed, must each fail.
+    # The pin on copies: filler ahead of the pointers, a pointer line
+    # removed, and a pointer line repeated near the top must each fail,
+    # each with its own message. The filler is DD_CUT_BYTES bytes, so any
+    # pointer after it is past the cut whatever the file holds.
     DD_CUT_FIX="$(mktemp -d)" || DD_CUT_FIX=""
     [[ -n "$DD_CUT_FIX" && -d "$DD_CUT_FIX" ]] || { echo "test_skill_paths: mktemp -d failed" >&2; exit 2; }
-    { printf '%0400d\n' 0; cat "$DD"; } > "$DD_CUT_FIX/filler.md"
-    if grep -qF 'the references/record.md pointer ends at byte' <<< "$(dd_cut_problems "$DD_CUT_FIX/filler.md")"; then
-        pass "cut pin: filler that moves the record.md pointer past byte $DD_CUT_BYTES fails"
+    { printf '%0*d\n' "$DD_CUT_BYTES" 0; cat "$DD"; } > "$DD_CUT_FIX/filler.md"
+    dd_fix_out="$(dd_cut_problems "$DD_CUT_FIX/filler.md")"
+    if grep -qF 'the references/record.md pointer ends at byte' <<< "$dd_fix_out" \
+            && grep -qF 'Move text that sits ahead of the pointer into a reference file' <<< "$dd_fix_out"; then
+        pass "cut pin: filler that moves the record.md pointer past byte $DD_CUT_BYTES fails with the move-text message"
     else
-        fail "cut pin: filler that moves the record.md pointer past byte $DD_CUT_BYTES passes"
+        fail "cut pin: filler that moves the record.md pointer past byte $DD_CUT_BYTES does not fail with the move-text message"
     fi
     awk '!index($0, "read `references/writes.md` in this skill'"'"'s folder")' "$DD" > "$DD_CUT_FIX/removed.md"
-    if grep -qF 'the line that says to read references/writes.md is not found' <<< "$(dd_cut_problems "$DD_CUT_FIX/removed.md")"; then
-        pass "cut pin: a removed writes.md pointer line fails"
+    dd_fix_out="$(dd_cut_problems "$DD_CUT_FIX/removed.md")"
+    if grep -qF 'the line that says to read references/writes.md is not found. The test finds it by the phrase' <<< "$dd_fix_out" \
+            && grep -qF "keep that phrase in the pointer line, or change the test's pattern" <<< "$dd_fix_out" \
+            && ! grep -qF 'Move text that sits ahead' <<< "$dd_fix_out"; then
+        pass "cut pin: a removed writes.md pointer line fails with the not-found message"
     else
-        fail "cut pin: a removed writes.md pointer line passes"
+        fail "cut pin: a removed writes.md pointer line does not fail with the not-found message"
     fi
-    rm -f "$DD_CUT_FIX/filler.md" "$DD_CUT_FIX/removed.md"
+    dd_rec_line="$(grep -F 'read `references/record.md` in this skill'"'"'s folder' "$DD")"
+    { head -n 1 "$DD"; printf '%s\n' "$dd_rec_line"; tail -n +2 "$DD"; } > "$DD_CUT_FIX/repeated.md"
+    dd_fix_out="$(dd_cut_problems "$DD_CUT_FIX/repeated.md")"
+    if grep -qF 'in this skill'"'"'s folder" is on 2 lines. It must appear on one line only' <<< "$dd_fix_out"; then
+        pass "cut pin: a record.md pointer line repeated near the top fails with the one-line message"
+    else
+        fail "cut pin: a record.md pointer line repeated near the top does not fail with the one-line message"
+    fi
+    rm -f "$DD_CUT_FIX/filler.md" "$DD_CUT_FIX/removed.md" "$DD_CUT_FIX/repeated.md"
     rmdir "$DD_CUT_FIX"
     # A file with no bash block is not parsed (bash_blocks_parse fails on it).
     for dd_f in "$DD" "$DD_DIR"/references/*.md; do
