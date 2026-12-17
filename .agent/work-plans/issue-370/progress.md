@@ -1390,3 +1390,15 @@ None open.
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 08:16 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Asked "Should I merge pull request 769 into main, and should the skill's record move to tracked files beside the design?", the owner answered: "yes, move the record to tracked files". The host could not tell whether that yes covered the merge and asked "Merge pull request 769 into main now?" in a dialog; he chose "Merge 769 (Recommended)". Reviews re-fetched after his answer at head `9f1726e`: 0 reviews, 0 comments, 0 check-runs.
+
+His record answer stands for the next part: the design-discussion skill keeps its reasons, state and open questions in tracked files beside the design, with the GitHub issue holding only a pointer (the plan's Part D, its own pull request).
