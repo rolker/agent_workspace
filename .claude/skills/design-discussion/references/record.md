@@ -72,4 +72,3 @@
   and the design's decision record, and reports what the record does not account for.
   *Why: a fresh session, asked only whether the note was a useful redirect, found most of
   what the discussing session had missed in one read of the history.*
-- Deriving a whole roadmap from a design is not part of this skill.

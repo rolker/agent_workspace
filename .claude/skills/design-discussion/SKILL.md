@@ -258,6 +258,7 @@ yes (#370, 2026-11-23).*
   (#370, 2026-12-09).*
 - Before each tracked write, at every ending, and when the user first says something is decided, read `references/writes.md` in this skill's folder (beside this `SKILL.md`); it holds the identity, comment signatures, drafts in the documents and their push, and where each kind of item goes.
 - Before the record is first mentioned or read, at every ending, mid-session whenever the user asks for it, before the next long research step when a session may be cut off mid-round, after the branch's first push, and when a draft PR opens, the branch merges or the folder moves, read `references/record.md` in this skill's folder (beside this `SKILL.md`); it holds the record's folder and files, the pointer comment, a level with no document, a discussion kept the old way, and the second reading by a fresh session.
+- Deriving a whole roadmap from a design is not part of this skill.
 
 ### 0. Level, use, anchor and documents
 
