@@ -476,3 +476,20 @@ Round 1's three must-fix findings are fixed at the code head: the resume pointer
 - `skill_carve_check.sh --old origin/main --skill design-discussion` with the two lists: "every line accounted for" (50 rewrites, 24 additions, 8 pointers)
 
 Nothing pushed; no comment posted.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-17 12:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-258 at `304c70a3b`
+**Base**: origin/main
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+**Round**: 3 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Scope: round 2's findings and the fix diff `f17306738..304c70a3b` (commits `e1c34d16a`, `3d9a1b048`, `8f44323aa`, `41c6638e9`, `04a93b999`, `c67064cab`). Cross-model: skipped (round-3 convergence check, per handoff). Round 2's two must-fix findings are fixed: the anchor-checks pointer says "not the top of a git repository" in `SKILL.md:264` and its `additions.txt` row, matching `anchor-checks.md:6,13` and main's wording; `docs/roadmap.md:607` gives "about 22 KB, from 63 KB" and names the budget file, and no other document the branch changed states an exact entry size. Budget: entry file measured 22,523 bytes, 318 lines; 23,000 is the plan rule (rounded up to the next 500), not a raise, as the budget file is not on main. Offsets: `writes.md` pointer ends at byte 17,146, `record.md` at 17,432, Step 0 starts at 17,434. Fix diff read line by line: the resume pointer's restored words match its additions row and resume.md's content; the `$WS_ROOT` source check now requires `agent-workspace-root` in SKILL.md itself (stricter, nothing weakened); the `mktemp -d` guards stop each suite before any `git -C` or write (run with TMPDIR missing: size and carve-check suites exit 2 with their message), and nothing else in those suites changed; `read_text` turns OSError/UnicodeDecodeError into exit 2, named, with three tests; the Codex sentence has one reading and says "not tested". Fresh-agent evidence: SKILL.md is unchanged from `e1c34d16a` to the head, so the runs judged the head's entry file; first run's record kept in `verdicts.md`; verdicts in the second run follow from the saved answers against `answer-key.md`; no blocking condition met (every pointer question right in 3 of 3). Deferred suggestions (`wc -c`, `--old` without `--end-of-options`) each carry a reason; neither is produced by the workspace's flow. Carve check (`--old origin/main`, the two lists): "skill_carve_check: every line accounted for" (50 rewrites, 24 additions, 8 pointers). Suites: test_skill_size 11/0, test_skill_carve_check 24/0, test_skill_paths 412/0, test_plugin_manifest 12/0, test_script_tests_hook_scope 605/0; check_design_anchors.sh exit 0; generate_script_reference.sh --check exit 0.
+
+### Findings
+- [ ] (suggestion) The second run's preamble says "three pointers' wording" changed since `cb4a2e10d`; net, only the resume pointer's words changed (two were shortened and restored, and two were reordered). Say so, or say "changed and restored" — `.agent/work-plans/issue-258/carve-design-discussion/runs/verdicts.md:50`
