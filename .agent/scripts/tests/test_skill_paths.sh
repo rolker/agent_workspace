@@ -177,8 +177,9 @@ done
 # A carved skill's reference files (issue 258): every `references/<file>`
 # its SKILL.md names exists, every file in references/ is named in SKILL.md
 # (so none is reached only through another reference file), a name in a
-# reference file is also named in SKILL.md, no reference file opens with a
-# `---` line (it has no frontmatter), and a reference file of more
+# reference file is also named in SKILL.md, no reference file is empty or
+# whitespace only (a procedure deleted but kept as a file), no reference
+# file opens with a `---` line (it has no frontmatter), and a reference file of more
 # than 100 lines opens with a table of contents (a `Contents` heading in its
 # first ten lines), so a partial read still sees what it holds. It runs for
 # every skill that has a references/ folder or whose SKILL.md names a
@@ -198,6 +199,7 @@ reference_problems() {
             echo "$r is not a .md file"; continue
         fi
         grep -qxF "$r" <<< "$named" || echo "$r is not named in SKILL.md"
+        grep -q '[^[:space:]]' "$rf" || echo "$r is empty"
         while IFS= read -r r2; do
             [[ -z "$r2" ]] && continue
             grep -qxF "$r2" <<< "$named" || echo "$r names $r2, which SKILL.md does not name"
@@ -249,7 +251,19 @@ if grep -qF 'references/fm.md opens with a --- line; a reference file has no fro
 else
     fail "reference guard: a reference file that opens with a --- line passes"
 fi
-rm -f "$RP_FIX/SKILL.md" "$RP_FIX/references/other.md" "$RP_FIX/references/fm.md"
+printf -- '- Before a write, read `references/blank.md` and `references/void.md`.\n' >> "$RP_FIX/SKILL.md"
+printf ' \n\t\n' > "$RP_FIX/references/blank.md"
+: > "$RP_FIX/references/void.md"
+rp_out="$(reference_problems "$RP_FIX")"
+if grep -qF 'references/blank.md is empty' <<< "$rp_out" \
+    && grep -qF 'references/void.md is empty' <<< "$rp_out" \
+    && ! grep -qF 'references/other.md is empty' <<< "$rp_out"; then
+    pass "reference guard: an empty and a whitespace-only reference file both fail"
+else
+    fail "reference guard: an empty or a whitespace-only reference file passes ($rp_out)"
+fi
+rm -f "$RP_FIX/SKILL.md" "$RP_FIX/references/other.md" "$RP_FIX/references/fm.md" \
+    "$RP_FIX/references/blank.md" "$RP_FIX/references/void.md"
 rmdir "$RP_FIX/references" "$RP_FIX"
 
 if [[ "$scoped" -gt 0 ]]; then
