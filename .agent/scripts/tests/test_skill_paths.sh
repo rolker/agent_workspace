@@ -954,15 +954,13 @@ if [[ -f "$DD" ]]; then
         '`local=behind`: first run `git merge --ff-only origin/feature/issue-<N>` in that worktree; when it refuses, say so and ask.' \
         '`uncommitted=`: say each; an uncommitted state file is the newest state, read first and never written over.' \
         '`moved`: run again with `--dir` the `moved_to=` folder, asking which when there are several.' \
-        'names another folder, or a branch the record merged into, run again with that `--dir` or `--base`' \
         '`in-flight`: read the state file and `reasons.md` at `ref=`, and the `## Design draft:` comments the state file lists' \
         'A `behind=` line is a commit after the state file: say the state may be behind (expected after a session cut off), offer a new one.' \
         '`diverged` (exit 3): say the two copies differ, name both, ask which to read; read it, and reconcile the two before any write.' \
         '`ended`: tell the user the discussion on that issue ended' \
         'Start a new state file only on a yes.' \
-        '`none`: an uncommitted state file is the state. Else, with `reasons_exists=yes` or `ref=` the branch, read `reasons.md` and the drafts at `ref=`, say no state file was written, and offer one.' \
-        'Else, when the issue'"'"'s latest `## Design record:` comment (the pointer, Step 7)' \
-        'Else read the `## Design draft:` comments, then look for a discussion kept the old way (Step 7).'
+        '`none`: an uncommitted state file is the state. Else look for the record, in order: the pointer (the issue'"'"'s latest `## Design record:` comment, Step 7) naming another folder or a branch it merged into (run again with that `--dir` or `--base`), the old way (Step 7), `## Design draft:` comments.' \
+        'With none, a `reasons.md` entry for issue <N> at `ref=` or `branch_commits=` above 0: read them, say no state file was written, offer one. Else the discussion is new.'
     has "$DD" "design-discussion step 1: a package anchor passes its checkout and its merge target to the script" \
         'pass `-C <checkout>` and `--base` the merge target: what `dispatch_phase.sh base` prints' \
         'or asked of the user when the branch merged elsewhere and was deleted'
@@ -1000,7 +998,8 @@ if [[ -f "$DD" ]]; then
             'the pointer offered at the move if the branch is pushed' '`test_design_record.sh` tests each case' \
             'The merge target is the branch the drafts'"'"' pull request targets' \
             'Committing a draft with its `reasons.md` entry applies to file records only' \
-            'the issue holds a pointer to the record'; do
+            'the issue holds a pointer to the record' \
+            'with `reasons_exists=yes` or `ref=` the branch'; do
         if grep -qF -- "$dd_old" <<< "$dd_flat"; then
             fail "design-discussion still says the removed text: '$dd_old'"
         else

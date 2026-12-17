@@ -338,12 +338,12 @@ session.
   - `ended`: tell the user the discussion on that issue ended, and read `reasons.md` at
     that ref. Start a new state file only on a yes. `moved`: run again with `--dir` the
     `moved_to=` folder, asking which when there are several.
-  - `none`: an uncommitted state file is the state. Else, with `reasons_exists=yes` or
-    `ref=` the branch, read `reasons.md` and the drafts at `ref=`, say no state file was
-    written, and offer one. Else, when the issue's latest `## Design record:` comment
-    (the pointer, Step 7) names another folder, or a branch the record merged into, run
-    again with that `--dir` or `--base`. Else read the `## Design draft:` comments, then
-    look for a discussion kept the old way (Step 7).
+  - `none`: an uncommitted state file is the state. Else look for the record, in order:
+    the pointer (the issue's latest `## Design record:` comment, Step 7) naming another
+    folder or a branch it merged into (run again with that `--dir` or `--base`), the old
+    way (Step 7), `## Design draft:` comments. With none, a `reasons.md` entry for issue
+    <N> at `ref=` or `branch_commits=` above 0: read them, say no state file was
+    written, offer one. Else the discussion is new.
 
   For an anchor in a package repository, pass `-C <checkout>` and `--base` the merge
   target: what `dispatch_phase.sh base` prints (Step 7), else the pin's branch
