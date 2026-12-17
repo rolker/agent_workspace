@@ -1024,3 +1024,26 @@ Run here: test_skill_paths: 419 passed, 0 failed; test_skill_size: 12 passed, 0 
 
 ### Findings
 - [ ] (suggestion) "the draft" is singular where Create may draft a design and a roadmap; "the drafts" would match "the settings" and create.md:6's general rule — `.claude/skills/design-discussion/SKILL.md:309`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-17 14:02 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #772 at `d7f4a2d93`
+**Sources**: 2 (Local Review @ `108fe5cdc` (covers `d7f4a2d93` via bookkeeping), the pull request description; earlier entries read for their boxes)
+**Cross-source confirmations**: 0
+**CI**: none
+
+GitHub side at the head: 0 reviews, 0 conversation comments, 0 check-runs. `108fe5cdc..d7f4a2d93` touches only this file. Earlier open boxes: the stale entries the helper lists (`304c70a`, `ad99df4`, `3fb4337`, `36ae415`) were each decided by the Integrated Review after them (at `7ed03728b`, `29248a162`, `a78acc351`, `4c45001e2`); every box of the Local Review @ `30d27ceb5` is checked, the four suggestions deferred with reasons in the Implementation @ `7ea6c1866`. None is open. Run at the head: `test_skill_paths.sh` 419 passed, 0 failed; `test_skill_size.sh` 12 passed, 0 failed; `test_skill_carve_check.sh` 24 passed, 0 failed; the carve check against `origin/main` prints "every line accounted for".
+
+The wrong line citations in the boxes of the Local Review @ `30d27ceb5` and the Implementation @ `7ea6c1866` (`documents.md:97`, `writes.md:77`; the rules are at `documents.md:38` and `writes.md:36`) stay as written: those entries are a record. The deferral reasons do not depend on the line numbers, so nothing on this pull request follows. Those two deferrals say "noted for the skill's trial review (issue 370)", but issue 370 (the design-discussion skill's trial record, open) has no comment about them; whoever carries them there should cite `documents.md:38` and `writes.md:36`.
+
+The description matches the head: 319 lines and 22,949 bytes, 51 under the 23,000 budget; 45,309 bytes in 8 reference files; 50 rewrites, 24 additions, 8 pointers; 419/24/12 passed; no CI.
+
+### Findings
+None open.
+
+### False positives
+- (Local Review @ `108fe5cdc`) "the draft" in the Create pointer (`SKILL.md:309`, `additions.txt:15`) should be "the drafts" — the pointer's word is the moved rule's own: `create.md:6-7` says "an uncommitted review draft (step 4) that is rejected or abandoned is removed", singular, a rule applied to each draft; the review's reason ("create.md:6's general rule") points to that same singular. The topic list makes no claim and names no count, and the pointer sends the agent to read `create.md`, where each draft's rule is stated, so the singular cannot send an agent wrong.
