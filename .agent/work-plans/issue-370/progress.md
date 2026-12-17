@@ -2258,3 +2258,22 @@ The fix answers the Integrated Review's open box at `c889e4d89`. Walk: one issue
 
 ### Findings
 - [ ] (suggestion) Line 687 is 101 characters where the file wraps near 90; the same five lines fit with lines 686-687 as "or `## Design record:`. They are its reasons, and the latest listing the open questions" (89) / "is its state; they are never edited, deleted or copied whole. On a yes, move it to files:" (about 90), keeping every rule — `.claude/skills/design-discussion/SKILL.md:686-687`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-17 11:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #771 at `6a6cffba7`
+**Sources**: 2 (Local Review @ `6a6cffba7`, CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request has no reviews, no inline comments, no conversation comments and no check-runs (`ci_wait` is `never`; the fetch printed no check-run warning). Code head `12c34e2a2`; the pushed head `6a6cffba7` and the local `5ef28cef7` add only `progress.md`. The last triage's open box (`c889e4d89`) is fixed at the head: the old-way test reads "there is no pointer for the level or `reasons.md` entry for issue <N> at `ref=`" and adds `## Design record:` to the headings that are not old-way reasons (`.claude/skills/design-discussion/SKILL.md:683-687`), matching Step 1's "this level's pointer" (line 339); the pin at `.agent/scripts/tests/test_skill_paths.sh:968` carries the new sentence, and `test_skill_paths.sh` gives 390 passed, 0 failed. Earlier triaged findings (Pre-Push @ `671b03d`, Local Reviews @ `35f7517`, `6a0a069` and `8c22cef`) stay closed with their reasons; the helper lists them as stale prior rounds.
+
+### Findings
+- [x] (suggestion, Local Review @ `6a6cffba7`) Line 687 is 101 characters where the file wraps near 90; rewrap lines 686-687 — `.claude/skills/design-discussion/SKILL.md:686-687` (left: a wrap nit only; the line's words are right and no hook checks markdown line length (the length checks in `.pre-commit-config.yaml` are Python and YAML), so leaving it makes no false statement, wrong action, silent failure or failing check; the file has 17 lines over 95 characters at the head and had 13 on main, so long lines are not a rule this file keeps)
+
+### False positives
+None.
