@@ -1,0 +1,6 @@
+# Byte budgets for the SKILL.md of each carved skill, read by
+# test_skill_size.sh (issue 258). One line per carved skill, `<skill> <bytes>`,
+# sorted by skill name. Budgets are only lowered. A raise is an edit to this
+# file, seen in the pull request's diff and judged in review. Each later part
+# of issue 258 adds its skill when it lands; a skill not listed is not read.
+design-discussion 23000

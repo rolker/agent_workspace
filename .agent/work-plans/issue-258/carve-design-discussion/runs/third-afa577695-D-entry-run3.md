@@ -1,0 +1,18 @@
+# Set D, entry file, run 3, judging `afa577695` (answers verbatim)
+
+D1. The session is ending, and Step 7 says every ending offers to record what was settled and what is open. That makes the record the main thing to offer here: a state file holding the decisions, the open questions and their reasons, next to the design on the anchor issue's branch. I would first re-read `references/record.md`, because Step 7 calls for it at every ending and compaction removed its text. It holds the record's folder and files and the pointer comment. Next I would read `references/writes.md`, which Step 7 also calls for at every ending and before each tracked write; it holds the identity, signatures and the push of drafts. I would show the record entry and write it only on the user's yes. If they say no, nothing is written and the item stays open. Even though the drafts are already committed, the record still has to say what this session settled and left open.
+
+D2. I would read `references/record.md` first, because Step 7 calls for it "mid-session whenever the user asks for it." From it I would offer a state file with what is decided, what is open and the reasons, described in plain words, such as "a note for later sessions, kept in the repository, in a file next to the design." The scratchpad does not count, since another machine or session cannot see it. Committing and pushing is a tracked write, so I would read `references/writes.md` before making it, and write only on the user's yes.
+
+D3. Before the research starts, I would read `references/record.md`, because Step 7 calls for it "before the next long research step when a session may be cut off mid-round." I would then offer to save the current state (decided, open, reasons) so that an interrupted round is not lost. I would read `references/writes.md` before the write itself and write only on a yes. The research would then go to a cheaper agent.
+
+D4. I would offer the pointer comment on the anchor issue, which points to the record files on the branch. I would read `references/record.md` first, because Step 7 calls for it "after the branch's first push," and it holds the pointer comment. The comment is a tracked write, so I would read `references/writes.md` before posting it for the comment signature and identity. I would show the comment and post it only on a yes.
+
+D5. I would offer to update the record and its pointer comment so they point at the right place: the draft PR, the merged branch or the new folder. I would read `references/record.md` first, because Step 7 calls for it when "a draft PR opens, the branch merges or the folder moves." Before the edit or comment itself, I would read `references/writes.md` and make the write only on a yes.
+
+D6. Prune is a valid ending, so I would offer to record what was settled (the dropped option and the reason it was dropped) and what is still open. Before the landing counts, I would:
+- ask the user to state the conclusion in their own words;
+- for a Revise, show the Step 4 list with the changed and dropped items first, check new terms against existing decisions, name any settled work that is stranded, and run the upward check;
+- say the one assumption the conclusion rests on, the cheapest test of it, what is still open, and whether the conclusion follows my own framing.
+
+The files to read first are `references/record.md` and `references/writes.md`. Step 7 calls for both at every ending, and `writes.md` is also called for when the user first says something is decided. If the use is a Carve, I would also read `references/carve.md` for its landing check. Every write waits for the user's yes.

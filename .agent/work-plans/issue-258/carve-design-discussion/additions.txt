@@ -1,0 +1,24 @@
+Reference files are in `references/`, beside this file: read one when its step is reached, and again when its text is no longer in context.
+Order of work:
+1. Step 0 first, though written last: level, use, the level's own session, anchor issue, documents.
+2. Step 1: prepare quietly; on resuming, `references/resume.md` first.
+3. Steps 2-6: purpose, attack, defend, rounds, land.
+4. Step 7: the record, at each decision and each ending.
+5. Carve or Create, once Step 0 names it: `references/carve.md` or `references/create.md`.
+6. The Needs register, when a design has outgrown one reading: `references/needs-register.md`.
+pointer	- When the user comes back to a discussion, or its branch `feature/issue-<N>` exists, read `references/resume.md` in this skill's folder (beside this `SKILL.md`) first; it holds the resume procedure: the record script and what each of its answers calls for, a package anchor's resume, and the first output.
+pointer	- Before each tracked write, at every ending, and when the user first says something is decided, read `references/writes.md` in this skill's folder (beside this `SKILL.md`); it holds the identity, comment signatures, drafts in the documents and their push, and where each kind of item goes.
+pointer	- Before the record is first mentioned or read, at every ending, mid-session whenever the user asks for it, before the next long research step when a session may be cut off mid-round, after the branch's first push, and when a draft PR opens, the branch merges or the folder moves, read `references/record.md` in this skill's folder (beside this `SKILL.md`); it holds the record's folder and files, the pointer comment, a level with no document, a discussion kept the old way, and the second reading by a fresh session.
+pointer	- For a level of a project or a part of one, before the anchor issue is asked about or offered and before the drafts' worktree is made, read `references/anchor-checks.md` in this skill's folder (beside this `SKILL.md`); it holds the checks for a project that uses no issues and for the anchor repository at a root that is not the top of a git repository.
+pointer	- To find the level's documents, read `references/documents.md` in this skill's folder (beside this `SKILL.md`); it holds the lookup of a project's goals, design and roadmap, and where the workspace's and a part's documents are.
+pointer	- On entering Carve, and at each of its steps through the landing check, read `references/carve.md` in this skill's folder (beside this `SKILL.md`); it holds the part's place and files, the parent's edits and the landing check.
+pointer	- On entering Create, at each of its steps through the landing check, when a Create is resumed, and when Create is abandoned, read `references/create.md` in this skill's folder (beside this `SKILL.md`), and `references/carve.md` for its landing check; it holds the inventory, the branch, the recorded place, the review of drafts, the landing check, the draft and the settings of an abandoned Create, and the limits at a root that is not a git repository.
+pointer	- When a design has outgrown one reading (Step 5), and at each of its steps through the rewrite, read `references/needs-register.md` in this skill's folder (beside this `SKILL.md`); it holds the register of needs, their origin and level, the walk through each group, and the log and the rewrite.
+## Step 0: the anchor checks
+### Contents
+- A project that uses no issues: the audit's `issues` and `github` facts, the issues test, and where support comes from
+- The anchor repository, at a root that is not the top of a git repository: the distro, the repository and its checkout, `<owner/repo>` and its origin, the issues test, the layer and the pin, the anchor issue, the drafts' worktree, where the drafts are written, and document paths in the drafts
+## Step 0: Documents
+## Step 1: on resuming
+## Step 7: tracked writes
+## Step 7: the record

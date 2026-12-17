@@ -11,7 +11,8 @@
 #
 # Cases follow the plan's fixtures (a) to (g):
 #   (a) broken citation fails and is named
-#   (b) valid citations pass, `docs/design.md#glossary` among them
+#   (b) valid citations pass, `docs/design.md#glossary` among them; a
+#       skill's references/ file is read like its SKILL.md (issue 258)
 #   (c) `#<section>` placeholder, `(#295)` and `[x](#12)` are ignored
 #   (d) `#How-it-works` is a malformed anchor
 #   (e) guards are off while the register heading is absent
@@ -154,6 +155,19 @@ mkdir -p "$R/.agent"
 printf 'docs/design.md#how-it-works\n' > "$R/.agent/AGENT_ONBOARDING.md"
 run_checker "$R"
 expect "b: valid citations from every scoped file and a valid in-file link pass" 0
+
+# a skill's reference file (issue 258) is a citer like its SKILL.md
+R="$(new_root bref)"
+plain_design "$R/docs/design.md"
+mkdir -p "$R/.claude/skills/some-skill/references"
+printf 'See docs/design.md#glossary.\n' > "$R/.claude/skills/some-skill/SKILL.md"
+printf 'See docs/design.md#no-such-section.\n' > "$R/.claude/skills/some-skill/references/steps.md"
+run_checker "$R"
+expect "b: a broken citation in a skill's references/ file is checked and named" 1 \
+    ".claude/skills/some-skill/references/steps.md:1:" "no-such-section"
+printf 'See docs/design.md#how-it-works.\n' > "$R/.claude/skills/some-skill/references/steps.md"
+run_checker "$R"
+expect "b: a valid citation in a skill's references/ file passes" 0
 
 # scope: a file outside the scope is not read
 R="$(new_root b2)"

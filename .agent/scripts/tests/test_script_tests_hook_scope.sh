@@ -343,6 +343,10 @@ declare -A ROOT_READERS=(
     # what-next skill over these hook-covered prefixes (docs/ and README.md
     # are deliberately not read: the hook's files: regex does not cover them).
     [test_skill_paths.sh]=".agent/ .claude/ AGENTS.md Makefile"
+    # Reads the budget file and the SKILL.md and references/ of each skill it
+    # lists, and runs the real suites_for_files.sh to check its own
+    # selection (issue 258).
+    [test_skill_size.sh]=".claude/skills .agent/scripts/tests"
     # Whole-tree `cp -r $WS_ROOT/.agent` into its sandbox workspace.
     [test_skill_prefix.sh]=".agent/"
     # Copies the registry library, the status line scripts and the project

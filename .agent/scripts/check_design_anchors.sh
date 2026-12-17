@@ -114,8 +114,9 @@
 #
 # Scope: every citation in README.md, .agent/AGENT_ONBOARDING.md,
 # docs/roadmap.md, docs/design.md (its citations of a part's design; its
-# own anchors are checked as in-file links), .claude/skills/*/SKILL.md and
-# .agent/knowledge/*.md (those that exist); every tracked (`git ls-files`)
+# own anchors are checked as in-file links), .claude/skills/*/SKILL.md,
+# the reference files beside them (.claude/skills/*/references/*.md, issue
+# 258) and .agent/knowledge/*.md (those that exist); every tracked (`git ls-files`)
 # design.md or roadmap.md under a docs/ directory, so a part's design and
 # roadmap; and each sub-roadmap the root's roadmap (above) names in
 # its `## Direction` section's `| Sub-roadmap | Root |` table, with the
@@ -486,7 +487,8 @@ add_citer() {
 }
 shopt -s nullglob
 for f in README.md .agent/AGENT_ONBOARDING.md docs/roadmap.md ${ROADMAP_FILE:+"$ROADMAP_FILE"} \
-         ${DESIGN:+"$DESIGN"} .claude/skills/*/SKILL.md .agent/knowledge/*.md; do
+         ${DESIGN:+"$DESIGN"} .claude/skills/*/SKILL.md .claude/skills/*/references/*.md \
+         .agent/knowledge/*.md; do
     add_citer "$f"
 done
 shopt -u nullglob

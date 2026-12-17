@@ -88,6 +88,7 @@ Scripts marked **(source)** must be sourced; the others are run.
 | `.agent/scripts/sitrep_checks.sh` | Run the checks named in a roadmap's ## Direction section and print one TAB-separated row per line |
 | `.agent/scripts/sitrep_ci_main.sh` | Print the CI state of a root's default branch on GitHub, per workflow, for the sit-rep |
 | `.agent/scripts/sitrep_root.sh` | Print the root the sit-rep reports on (the session's own) and what can be read there, one key=value per line |
+| `.agent/scripts/skill_carve_check.sh` | Check that a skill carved into SKILL.md and references/ holds every line of its old SKILL.md, with only listed rewrites and additions (issue 258) |
 | `.agent/scripts/skill_prefix.sh` | Print how workspace skills are named in a session started in a directory (bare or agent-workspace:) |
 | `.agent/scripts/status_line_command.sh` | The minimal Claude Code status line the installer sets when the user has none: folder, model, and the two status lines |
 | `.agent/scripts/status_line_lines.sh` | Draw this terminal's two status lines from Claude Code's status line JSON on stdin, a colour per state |

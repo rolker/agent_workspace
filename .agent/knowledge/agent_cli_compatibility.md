@@ -59,6 +59,20 @@ a Codex or `agy` session in the workspace checkout reads a skill's
 `SKILL.md` by path from `.claude/skills/`. Despite the folder name, they
 are plain Markdown instructions.
 
+A carved skill (issue 258; `design-discussion` is the first) also keeps
+reference files in a `references/` folder beside its `SKILL.md`, and its
+`SKILL.md` names each one by a path relative to its own folder, at the
+step that needs it. Claude Code gives the skill's base directory when the
+skill is invoked, so the path resolves in the checkout and in the
+plugin's copy. `.claude-plugin/plugin.json` lists whole skill
+directories, so `references/` ships with the plugin. Not tested: a real
+plugin install following a `references/` pointer, whether `agy plugin
+install`'s conversion keeps the sub-folder, and a Codex or Copilot
+session that reads a skill by path and follows the pointer. Codex's
+source cuts a skill's main prompt at 8,000 bytes. Every carved skill's
+entry file is larger than that, so a Codex session that applies the cut
+gets only the entry file's first 8,000 bytes; not tested.
+
 An installed Codex plugin is a cached copy of its package. For a local
 marketplace, register the package with `codex plugin marketplace add`
 and install it with `codex plugin add <plugin>@<marketplace>`. Rebuild a
