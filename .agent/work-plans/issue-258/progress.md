@@ -627,3 +627,20 @@ The Integrated Review at `cca3092ea` kept three findings in `test_skill_paths.sh
 - [x] Pointer phrase counted; more than one line fails with a one-line-only message; new fail case repeats the record.md pointer line near the top — `.agent/scripts/tests/test_skill_paths.sh:1139`
 
 Suite run: `bash .agent/scripts/tests/test_skill_paths.sh` — `test_skill_paths: 416 passed, 0 failed`.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-17 13:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #772 at `3fb433754`
+**Depth**: Deep (reason: about 3,700 changed lines over 42 files, a skill's governance text and test guards; classified on the whole diff)
+**Must-fix**: 0 | **Suggestions**: 3
+
+Weight on the fix `29248a162..HEAD -- test_skill_paths.sh` (work commit `e83aef204`). The three Integrated Review findings are fixed. (1) The filler is `printf '%0*d\n' "$DD_CUT_BYTES" 0`, 17,501 bytes ahead of the file, so any found pointer ends past the cut whatever the file holds. (2) Not found has its own message, which names the matched phrase and `dd_pointer_end`. Past the cut keeps the move-text remedy. The removed case checks its message and that the move-text message is absent. (3) The awk counts matching lines and measures the first. Bytes are still counted as bytes (`LC_ALL=C`). A phrase twice on one line counts once and its line is measured correctly. A last line with no newline gives the right offset. `read` of "0" leaves `end` empty but never read. The repeated fixture is real: the copy sits at line 2, so only the one-line message can fire. Cleanup is `rm -f` of three files and `rmdir`. The script runs `set -uo pipefail` without `-e`, and nothing exits between `mktemp -d` and cleanup. No other line of the suite changed and no pin was deleted. Description checked against the head: 416/24/11 passes, 318 lines and 22,523 bytes, 17,146 and 17,432, and the new sentence at line 25. All true. Cross-model: codex completed with 2 must-fix and 3 suggestions, all on the whole diff and none on the fix. Kept none: the `wc -c` failure and control run were closed earlier with reasons; pointer flags were closed in round 1; nothing produces a symlinked reference; `wc -l` without a final newline is covered by the end-of-file-fixer hook. Gemini failed (headless tool denial). The Claude adversarial pass ran, found no must-fix, and raised the three suggestions below. Run here: test_skill_paths 416/0, test_skill_size 11/0, test_skill_carve_check 24/0; carve check (`--old origin/main`, the two lists) "every line accounted for", exit 0; shellcheck clean. record.md ends 68 bytes before the cut. Ready for the owner's merge decision.
+
+### Findings
+- [ ] (suggestion) The repeated case greps only the shared suffix `... is on 2 lines`; a writes.md count error satisfies it too; add `references/record.md` to the pattern — `.agent/scripts/tests/test_skill_paths.sh:1193`
+- [ ] (suggestion) The filler case does not assert the not-found and one-line messages are absent, as the removed case does for move-text — `.agent/scripts/tests/test_skill_paths.sh:1175`
+- [ ] (suggestion) The comment says the filler is DD_CUT_BYTES bytes; with its newline it is one more ("at least DD_CUT_BYTES") — `.agent/scripts/tests/test_skill_paths.sh:1168`
