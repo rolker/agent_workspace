@@ -18,7 +18,9 @@
 #
 # This test fails on any such reference introduced after this PR.
 #
-# Path scan scope: SKILL.md files ONLY. The tracked .claude/settings.json keeps its two
+# Path scan scope: SKILL.md files and the references/*.md files beside them
+# (a carved skill, issue 258) ONLY; a carved skill's reference files are also
+# checked to be named in its SKILL.md. The tracked .claude/settings.json keeps its two
 # existing relative hook commands as-is -- it is Ask-First and this PR does
 # not edit it; the user tier gets its own generated copy with absolute paths
 # (user_tier_install.sh). Workspace-scoped skills (no session_scope field --
@@ -112,26 +114,34 @@ for d in "$SKILLS"/*/; do
     #  - a table explicitly marked `<!-- skill-paths: patterns-not-commands -->`,
     #    whose cells are path PATTERNS matched against a diff, not commands to
     #    run (the marker covers the table rows that follow it).
-    body="$(awk '
-        NR == 1 && $0 == "---" { fm = 1; next }
-        fm { if ($0 == "---") fm = 0; next }
-        /^## Workspace root[[:space:]]*$/ { skip = 1; next }
-        skip && /^## / { skip = 0 }
-        /skill-paths: patterns-not-commands/ { tbl = 1; next }
-        tbl && /^[[:space:]]*\|/ { next }
-        tbl && /^[[:space:]]*$/ { next }
-        tbl { tbl = 0 }
-        !skip { print }
-    ' "$f")"
+    # A carved skill's references/ files (issue 258) are scanned the same
+    # way, each on its own, since they are read in the same sessions.
+    refs=()
+    for rf in "$d"references/*.md; do [[ -f "$rf" ]] && refs+=("$rf"); done
+    for sf in "$f" ${refs[@]+"${refs[@]}"}; do
+        what="$name ($scope)"
+        [[ "$sf" == "$f" ]] || what="$name ($scope) references/$(basename "$sf")"
+        body="$(awk '
+            NR == 1 && $0 == "---" { fm = 1; next }
+            fm { if ($0 == "---") fm = 0; next }
+            /^## Workspace root[[:space:]]*$/ { skip = 1; next }
+            skip && /^## / { skip = 0 }
+            /skill-paths: patterns-not-commands/ { tbl = 1; next }
+            tbl && /^[[:space:]]*\|/ { next }
+            tbl && /^[[:space:]]*$/ { next }
+            tbl { tbl = 0 }
+            !skip { print }
+        ' "$sf")"
 
-    hits="$(grep -nE "$BAD_RE" <<< "$body" || true)"
-    if [[ -z "$hits" ]]; then
-        pass "$name ($scope): no workspace-relative paths outside the idiom section"
-    else
-        n=$(grep -c . <<< "$hits")
-        fail "$name ($scope): $n workspace-relative reference(s) -- write them as \$WS_ROOT/.agent/scripts/... :"
-        head -n3 <<< "$hits" | sed 's/^/        /'
-    fi
+        hits="$(grep -nE "$BAD_RE" <<< "$body" || true)"
+        if [[ -z "$hits" ]]; then
+            pass "$what: no workspace-relative paths outside the idiom section"
+        else
+            n=$(grep -c . <<< "$hits")
+            fail "$what: $n workspace-relative reference(s) -- write them as \$WS_ROOT/.agent/scripts/... :"
+            head -n3 <<< "$hits" | sed 's/^/        /'
+        fi
+    done
 
     # A skill that uses $WS_ROOT must also say where it comes from...
     if grep -q '\$WS_ROOT' "$f"; then
@@ -146,7 +156,7 @@ for d in "$SKILLS"/*/; do
         # the fallback $WS_ROOT is empty on a machine that never installed
         # it and every command becomes `/.agent/scripts/...` -- a regression
         # on the relative path this idiom replaced.
-        bare=$(grep -nF 'cat ~/.claude/agent-workspace-root' "$f" \
+        bare=$(grep -nF 'cat ~/.claude/agent-workspace-root' "$f" ${refs[@]+"${refs[@]}"} /dev/null \
                | grep -v '2>/dev/null || echo \.' || true)
         if [[ -z "$bare" ]]; then
             pass "$name ($scope): every \$WS_ROOT resolution carries the || echo . fallback"
@@ -156,6 +166,39 @@ for d in "$SKILLS"/*/; do
             head -n3 <<< "$bare" | sed 's/^/        /'
         fi
     fi
+done
+
+# A carved skill's reference files (issue 258): every `references/<file>`
+# its SKILL.md names exists, every file in references/ is named in SKILL.md
+# (so none is reached only through another reference file), a name in a
+# reference file is also named in SKILL.md, and a reference file of more
+# than 100 lines opens with a table of contents (a `Contents` heading in its
+# first ten lines), so a partial read still sees what it holds.
+for d in "$SKILLS"/*/; do
+    [[ -d "$d/references" && -f "$d/SKILL.md" ]] || continue
+    name="$(basename "$d")"
+    named="$(grep -oE 'references/[A-Za-z0-9_.-]+\.md' "$d/SKILL.md" | sort -u)"
+    ok=1
+    while IFS= read -r r; do
+        [[ -z "$r" || -f "$d/$r" ]] && continue
+        fail "$name: SKILL.md names $r, which does not exist"; ok=0
+    done <<< "$named"
+    for rf in "$d"references/*; do
+        [[ -e "$rf" ]] || continue
+        r="references/$(basename "$rf")"
+        if [[ "$rf" != *.md ]]; then
+            fail "$name: $r is not a .md file"; ok=0; continue
+        fi
+        grep -qxF "$r" <<< "$named" || { fail "$name: $r is not named in SKILL.md"; ok=0; }
+        while IFS= read -r r2; do
+            [[ -z "$r2" ]] && continue
+            grep -qxF "$r2" <<< "$named" || { fail "$name: $r names $r2, which SKILL.md does not name"; ok=0; }
+        done < <(grep -oE 'references/[A-Za-z0-9_.-]+\.md' "$rf" | sort -u)
+        if (( $(wc -l < "$rf") > 100 )) && ! head -n 10 "$rf" | grep -qE '^#+ Contents[[:space:]]*$'; then
+            fail "$name: $r is over 100 lines and does not open with a Contents heading"; ok=0
+        fi
+    done
+    (( ok )) && pass "$name: every reference file is named in SKILL.md and exists, and each over 100 lines opens with its contents"
 done
 
 if [[ "$scoped" -gt 0 ]]; then
@@ -780,19 +823,30 @@ fi
 # --- design-discussion (issue 551 part 2): a project's documents come from
 # the lookup, a fallback is only a suggestion, and an answer is recorded
 # as a setting on a yes.
-DD="$SKILLS/design-discussion/SKILL.md"
+# Issue 258 carved the skill into SKILL.md and references/; each pin reads
+# the file its text moved to, and a removed-text pin reads them all.
+DD_DIR="$SKILLS/design-discussion"
+DD="$DD_DIR/SKILL.md"
+DD_ANCHOR="$DD_DIR/references/anchor-checks.md"
+DD_DOCS="$DD_DIR/references/documents.md"
+DD_RESUME="$DD_DIR/references/resume.md"
+DD_WRITES="$DD_DIR/references/writes.md"
+DD_RECORD="$DD_DIR/references/record.md"
+DD_CREATE="$DD_DIR/references/create.md"
+DD_NEEDS="$DD_DIR/references/needs-register.md"
+dd_all() { cat "$DD" "$DD_DIR"/references/*.md 2>/dev/null; }
 if [[ -f "$DD" ]]; then
-    has "$DD" "design-discussion: a project's goals, design and roadmap come from the lookup; a fallback is asked about" \
+    has "$DD_DOCS" "design-discussion: a project's goals, design and roadmap come from the lookup; a fallback is asked about" \
         '"$WS_ROOT/.agent/scripts/project_setting.sh" doc <project> roadmap' \
         'It is a suggestion: ask whether it is the project'"'"'s roadmap (or design) before relying on it' \
         '"$WS_ROOT/.agent/scripts/project_setting.sh" set <project> '"'"'<key>=<value>'"'"'' \
         'quoted as one argument in single quotes' \
         'as a write on its own yes' \
         'never as a fault of the project'
-    has "$DD" "design-discussion: a broken registry or an unknown project is not a refused setting" \
+    has "$DD_DOCS" "design-discussion: a broken registry or an unknown project is not a refused setting" \
         'nothing, exit 2 with the reason `the registry <file> has errors`' \
         'Nothing, exit 3: no project is registered under that name'
-    if grep -qF 'settled for good by #551' "$DD"; then
+    if dd_all | grep -qF 'settled for good by #551'; then
         fail "design-discussion still says where a project keeps its documents is unsettled"
     else
         pass "design-discussion no longer calls the documents' location unsettled"
@@ -803,78 +857,78 @@ if [[ -f "$DD" ]]; then
     # audit's fixed evidence phrase, checked in both files so a rewording of
     # the audit breaks here rather than silently in the skill.
     DD_NOT_GIT='the root is not the top of a git repository, so it has no remote of its own'
-    has "$DD" "design-discussion step 0: the two-case stop rule keys on the audit's evidence for a root that is not a repository" \
+    has "$DD_ANCHOR" "design-discussion step 0: the two-case stop rule keys on the audit's evidence for a root that is not a repository" \
         "\`github\` is \`no\` with the evidence \`$DD_NOT_GIT\`" \
         "\`github\` is \`no\` with any other evidence, or \`unknown\`" \
         'gh repo view github.com/<owner/repo> --json hasIssuesEnabled --jq .hasIssuesEnabled'
     has "$WS_ROOT/.agent/scripts/project_integration_audit.sh" "project_integration_audit.sh: the github fact's evidence for a root that is not a repository is the phrase design-discussion keys on" \
         "fact github no \"$DD_NOT_GIT\""
     # Flattened like has(), so a re-wrapped old stop is still found.
-    if tr '\n' ' ' < "$DD" | tr -s ' ' | grep -qF '`github` is `no` or `unknown`'; then
+    if dd_all | tr '\n' ' ' | tr -s ' ' | grep -qF '`github` is `no` or `unknown`'; then
         fail "design-discussion still stops on github no or unknown for every root"
     else
         pass "design-discussion no longer stops on github no for a root that is not a repository"
     fi
-    has "$DD" "design-discussion step 0: a part in a package repository anchors there, a project-wide level on the home repository" \
+    has "$DD_ANCHOR" "design-discussion step 0: a part in a package repository anchors there, a project-wide level on the home repository" \
         'A part that lives inside one package repository anchors on an issue of that repository' \
         "anchors on an issue of the project's home repository" \
         '# home_repo:' \
         'project_setting.sh set <project> home_repo=<repo>' \
         'Never fall back to the root and never guess a repository'
-    has "$DD" "design-discussion step 0: the anchor's package worktree route, its layer asked, --base when needed" \
+    has "$DD_ANCHOR" "design-discussion step 0: the anchor's package worktree route, its layer asked, --base when needed" \
         '/start-task --issue <owner/repo#N> --type project --project <project> --layer <layer> --package-repos <repo>' \
         'The layer is read from the checkout'"'"'s own path, so the two cannot disagree' \
         'Add `--base <branch>` naming the branch the drafts'"'"' branch starts from in two cases'
     has "$DD" "design-discussion: the level's own session bullet covers a root that is not a repository" \
         'At a root that is a repository of its own, `gh`, `sitrep_root.sh` and the worktree route all act on the session'"'"'s root'
-    has "$DD" "design-discussion step 1: a package anchor is read with -R and re-entered without --layer" \
+    has "$DD_RESUME" "design-discussion step 1: a package anchor is read with -R and re-entered without --layer" \
         '/start-task --issue <owner/repo#N> --type project --project <project>`, never with `--layer` or `--package-repos` again'
-    has "$DD" "design-discussion step 7: a package anchor's comments and draft PR name its repository and base" \
+    has "$DD_WRITES" "design-discussion step 7: a package anchor's comments and draft PR name its repository and base" \
         'each of these calls adds `-R github.com/<owner/repo>`' \
         '"$WS_ROOT/.agent/scripts/gh_create_pr.sh" --draft -R github.com/<owner/repo> --base <base>' \
-        "source it in the anchor repository's checkout (Step 0) instead"
+        "source it in the anchor repository's checkout (Step 0, \`references/anchor-checks.md\`) instead"
     has "$DD" "design-discussion carve: a carve at a root that is not a git repository is not supported yet" \
         'A carve at a root that is not a git repository is not supported yet'
-    has "$DD" "design-discussion step 0: the home checkout is records_home_root from the session's directory, and its refusal stops for every reason" \
+    has "$DD_ANCHOR" "design-discussion step 0: the home checkout is records_home_root from the session's directory, and its refusal stops for every reason" \
         '(source "$WS_ROOT/.agent/scripts/_resolve_work_plans_dir.sh" && records_home_root "$PWD")' \
         'When it refuses, show its message as printed and stop before any tracked write, whatever the reason'
-    has "$DD" "design-discussion step 0: the anchor checkout is the top of its own repository under the root, so a nested root never anchors on the enclosing repository" \
+    has "$DD_ANCHOR" "design-discussion step 0: the anchor checkout is the top of its own repository under the root, so a nested root never anchors on the enclosing repository" \
         'The same evidence is printed for a root nested inside another git repository' \
         'The checkout must be a repository of its own under the root: `git -C <checkout> rev-parse --show-toplevel` prints the checkout itself' \
         'and the checkout is not the root'
-    has "$DD" "design-discussion step 0: the anchor's owner/repo comes from scope_for_pr, origin's own URL must name github.com, and gh in the checkout must resolve the same repository" \
+    has "$DD_ANCHOR" "design-discussion step 0: the anchor's owner/repo comes from scope_for_pr, origin's own URL must name github.com, and gh in the checkout must resolve the same repository" \
         '"$WS_ROOT/.agent/scripts/adapter" --project <project> scope_for_pr <checkout>' \
         'When it fails, show its message and stop before any tracked write' \
         'check that origin'"'"'s own URL names github.com, without printing the URL' \
         "git -C <checkout> remote get-url origin | grep -Eiq '^(https://([^/@]+@)?github\\.com/" \
         '(cd <checkout> && gh repo view --json nameWithOwner --jq .nameWithOwner)'
     # The round 1 text took <owner/repo> from the origin URL itself.
-    if tr '\n' ' ' < "$DD" | tr -s ' ' | grep -qF 'is its checkout'"'"'s origin, `git -C <checkout> remote get-url origin`'; then
+    if dd_all | tr '\n' ' ' | tr -s ' ' | grep -qF 'is its checkout'"'"'s origin, `git -C <checkout> remote get-url origin`'; then
         fail "design-discussion still takes <owner/repo> from the origin URL"
     else
         pass "design-discussion no longer takes <owner/repo> from the origin URL"
     fi
-    has "$DD" "design-discussion step 0: at a root of several distros the session is started in the distro's folder, and at the root itself the skill stops" \
+    has "$DD_ANCHOR" "design-discussion step 0: at a root of several distros the session is started in the distro's folder, and at the root itself the skill stops" \
         '"$WS_ROOT/.agent/scripts/adapter" --from "$PWD" --project <project> session_distro' \
         'a discussion there is held in a session started inside the distro'"'"'s folder' \
         'the fix is a session started in the distro'"'"'s folder'
-    if tr '\n' ' ' < "$DD" | tr -s ' ' | grep -qF 'run the check that line prints'; then
+    if dd_all | tr '\n' ' ' | tr -s ' ' | grep -qF 'run the check that line prints'; then
         fail "design-discussion still runs project_setting.sh list's several-distros check after a not-resolved stop"
     else
         pass "design-discussion has one several-distros rule, with no exception to the home stop"
     fi
-    has "$DD" "design-discussion step 0: a repository name on several lines of adapter repos is asked, and the checkout and the layer come from the one line chosen" \
+    has "$DD_ANCHOR" "design-discussion step 0: a repository name on several lines of adapter repos is asked, and the checkout and the layer come from the one line chosen" \
         'When the name is on more than one line, show those lines and ask which one; the checkout and the layer (below) both come from that one line'
-    has "$DD" "design-discussion step 0: a session_distro refusal is shown as it is and stops" \
+    has "$DD_ANCHOR" "design-discussion step 0: a session_distro refusal is shown as it is and stops" \
         'A refusal: show its message as it is and stop before any tracked write; when it says the root holds several distros'
-    has "$DD" "design-discussion step 0: the layer check names _unnamed, and the pin is read with repo_pin" \
+    has "$DD_ANCHOR" "design-discussion step 0: the layer check names _unnamed, and the pin is read with repo_pin" \
         'A layer folder under `layers/main/` is named `<layer>_ws`, so the layer is its name without the `_ws`; anywhere else the folder'"'"'s name is the layer' \
         'or `_unnamed` when the layer folder is the root itself or a distro'"'"'s folder' \
         '"$WS_ROOT/.agent/scripts/adapter" --project <project> repo_pin <repo> --layer <layer>'
     # The order, not only the phrases: in the anchor repository's checks, the
     # distro, the checkout, scope_for_pr, the issues test, the layer and the pin
     # each come before the one place the anchor issue is offered.
-    dd_flat="$(tr '\n' ' ' < "$DD" | tr -s ' ')"
+    dd_flat="$(tr '\n' ' ' < "$DD_ANCHOR" | tr -s ' ')"
     dd_order_ok=1 dd_prev=0
     for dd_mark in '  - The distro. At a root' 'The checkout must be a repository of its own' \
             'scope_for_pr <checkout>` (ADR-0011)' '  - The issues test of the `yes` case, on that repository' \
@@ -893,61 +947,65 @@ if [[ -f "$DD" ]]; then
         fail "design-discussion step 0: the anchor-repository checks are out of order, or one is missing ('$dd_mark')"
     fi
     has "$DD" "design-discussion step 0: the anchor issue's offer waits for the anchor repository's checks" \
-        'the offer waits until every check under the anchor repository (below) has passed'
-    has "$DD" "design-discussion: the qualified ref is spelled as scope_for_pr printed it, and the base is recorded and its refusal stops" \
-        '`<owner/repo>` spelled exactly as `scope_for_pr` printed it, case included' \
-        'When it refuses or prints no `base=` line, show that and open no pull request' \
-        'for an anchor in a package repository, the base branch too (Step 1)' \
+        'the offer waits until every check under the anchor repository (`references/anchor-checks.md`) has passed'
+    has "$DD_ANCHOR" "design-discussion: the qualified ref is spelled as scope_for_pr printed it" \
+        '`<owner/repo>` spelled exactly as `scope_for_pr` printed it, case included'
+    has "$DD_WRITES" "design-discussion: the base's refusal stops the draft PR" \
+        'When it refuses or prints no `base=` line, show that and open no pull request'
+    has "$DD_RECORD" "design-discussion: the state file records a package anchor's base" \
+        'for an anchor in a package repository, the base branch too (Step 1)'
+    has "$DD_RESUME" "design-discussion: a resume runs again with the base the state file names" \
         'run again with the base the state file names if it differs'
-    has "$DD" "design-discussion: a package anchor's writes run in the owning checkout dispatch_phase.sh where prints, never the worktree's top folder" \
+    has "$DD_ANCHOR" "design-discussion: a package anchor's drafts are in the owning checkout dispatch_phase.sh where prints" \
         '"$WS_ROOT/.agent/scripts/dispatch_phase.sh" where --issue <owner/repo#N> --type project --project <project>` prints' \
         'Call it `<drafts>`' \
-        '`<worktree>` is `<drafts>`, the owning repository'"'"'s checkout inside the package worktree, never the worktree'"'"'s top folder' \
-        'push and run it from `<drafts>` (Step 0)' \
-        '"$WS_ROOT/.agent/scripts/dispatch_phase.sh" base --issue <owner/repo#N> --type project --project <project>` prints' \
         'A document'"'"'s path in the drafts is its path under the anchor repository'"'"'s checkout'
+    has "$DD_WRITES" "design-discussion: a package anchor's writes run in <drafts>, never the worktree's top folder" \
+        '`<worktree>` is `<drafts>`, the owning repository'"'"'s checkout inside the package worktree, never the worktree'"'"'s top folder' \
+        'push and run it from `<drafts>` (Step 0, `references/anchor-checks.md`)' \
+        '"$WS_ROOT/.agent/scripts/dispatch_phase.sh" base --issue <owner/repo#N> --type project --project <project>` prints'
     # Issue 370, Create: the place is recorded first, drafts are reviewed in
     # the viewer with their notes outside the drafts' repository, and at a
     # root that is not a git repository the two checks' limits are said.
-    has "$DD" "design-discussion create: the review viewer, a fresh notes file each round in the session scratchpad, and only exit 0 with approve as a yes" \
+    has "$DD_CREATE" "design-discussion create: the review viewer, a fresh notes file each round in the session scratchpad, and only exit 0 with approve as a yes" \
         '"$WS_ROOT/.agent/scripts/review_viewer.py" <draft.md> --notes <session scratchpad>/<name>-<round>.notes.md' \
         'with a notes file new this round' \
         'Only exit 0 with `**Decision**: approve` is the yes to commit the draft' \
         'show the draft whole in the conversation, where the user'"'"'s yes is the yes to commit'
-    has "$DD" "design-discussion create: only the missing documents, and their settings recorded after the anchor and its checks, unset if abandoned" \
+    has "$DD_CREATE" "design-discussion create: only the missing documents, and their settings recorded after the anchor and its checks, unset if abandoned" \
         'Create records and drafts only the design or roadmap the project lacks' \
         'Once the anchor issue exists and every Step 0 check that can refuse has passed, tell the user the branch the documents land on' \
         '`project_setting.sh unset <project> <key>`'
-    has "$DD" "design-discussion create: at a root that is not a repository, sitrep_checks runs on the drafts and says which lines it could not check" \
+    has "$DD_CREATE" "design-discussion create: at a root that is not a repository, sitrep_checks runs on the drafts and says which lines it could not check" \
         '`sitrep_checks.sh --root <drafts> --roadmap <drafts>/<roadmap>`' \
         'say which lines were not checked, and do not call the roadmap landed on them' \
         'later work of rolker/agent_workspace#596'
-    has "$DD" "design-discussion create: sitrep_checks runs only on a drafted roadmap, and part rows must be true" \
+    has "$DD_CREATE" "design-discussion create: sitrep_checks runs only on a drafted roadmap, and part rows must be true" \
         '`sitrep_checks.sh` only when Create drafted the roadmap' \
         'a `part` row not `true` included'
-    has "$DD" "design-discussion create: at a root that is not a repository, check_design_anchors reads only docs/design.md, never the setting" \
+    has "$DD_CREATE" "design-discussion create: at a root that is not a repository, check_design_anchors reads only docs/design.md, never the setting" \
         '`check_design_anchors.sh <drafts>` reads `<drafts>/docs/design.md` and the fixed roadmap names there, not the settings' \
         'say those were not checked, never that the check passed'
     # Issue 370, Part D: the record (reasons and state) is kept in tracked
     # files beside the design, a state file per anchor issue, read on resume
     # from the files with no gh call; the issue's pointer is only a fallback,
     # and a discussion kept the old way is never mixed with files.
-    has "$DD" "design-discussion step 7: the record is a design_record/ folder beside the design, reasons.md per level and state-<N>.md per discussion" \
+    has "$DD_RECORD" "design-discussion step 7: the record is a design_record/ folder beside the design, reasons.md per level and state-<N>.md per discussion" \
         'a folder `design_record/` beside the level'"'"'s design file: `docs/design_record/` for the workspace' \
         '`reasons.md`, one per level: one entry per decision' \
         '`state-<N>.md`, one per discussion, N the anchor issue'"'"'s number' \
         'A decision that is reversed has its entry revised in place; git keeps what it said before' \
         'It holds nothing git says better, such as whether a commit is pushed' \
         'offer to remove the file in the last commit: a state file is not history'
-    has "$DD" "design-discussion step 7: the pointer comment says only where the record is, is offered for file records only, and is replaced by a new one, never edited" \
+    has "$DD_RECORD" "design-discussion step 7: the pointer comment says only where the record is, is offered for file records only, and is replaced by a new one, never edited" \
         'For a record kept in files, after the branch'"'"'s first push, offer one comment on the anchor issue whose body opens with the line `## Design record: <level>`' \
         '"The record is kept in these files; this comment only says where."' \
         'offer a new pointer, never an edit; the latest for the level wins' \
-        'It is for a person reading the issue, and for a session whose `--dir` finds nothing (Step 1, `none`)'
-    has "$DD" "design-discussion step 1: a resume runs design_record.sh, whose header holds its usage; its paths are absolute or from the repository's top" \
+        'It is for a person reading the issue, and for a session whose `--dir` finds nothing (Step 1, `none`, `references/resume.md`)'
+    has "$DD_RESUME" "design-discussion step 1: a resume runs design_record.sh, whose header holds its usage; its paths are absolute or from the repository's top" \
         'Else run `"$WS_ROOT/.agent/scripts/design_record.sh" --issue <N> --dir <record folder> --doc <design> --doc <roadmap>`' \
         '(paths absolute or from the repository'"'"'s top; its header lists the options and answers) and act on each'
-    has "$DD" "design-discussion step 1: one rule per answer of the script (exits, fetch, shallow, worktree, local, uncommitted, in flight, diverged, none)" \
+    has "$DD_RESUME" "design-discussion step 1: one rule per answer of the script (exits, fetch, shallow, worktree, local, uncommitted, in flight, diverged, none)" \
         '- Exit 1 or 2: show its message and stop; for a missing base, pass `--base`.' \
         '`fetch=failed`: say origin could not be checked. `shallow=yes`: say `behind=` and `branch_commits=` may be short in this clone.' \
         '`worktree=`: every write goes there (`none`: the worktree route makes it first).' \
@@ -956,42 +1014,46 @@ if [[ -f "$DD" ]]; then
         '`in-flight`: read the state file and `reasons.md` at `ref=`, and the `## Design draft:` comments the state file lists' \
         'A `behind=` line is a commit after the state file: say the state may be behind (expected after a session cut off), offer a new one.' \
         '`diverged` (exit 3): say the two copies differ, name both, ask which to read; read it, and reconcile the two before any write.' \
-        '`none`: an uncommitted state file is the state. Else look for the record, in order: this level'"'"'s pointer (its latest `## Design record: <level>` comment, Step 7) naming another folder or a branch it merged into (run again with that `--dir` or `--base`), the old way (Step 7), `## Design draft:` comments.' \
+        '`none`: an uncommitted state file is the state. Else look for the record, in order: this level'"'"'s pointer (its latest `## Design record: <level>` comment, Step 7, `references/record.md`) naming another folder or a branch it merged into (run again with that `--dir` or `--base`), the old way (Step 7, `references/record.md`), `## Design draft:` comments.' \
         'With none of those but `reasons.md` entries for issue <N> at `ref=` or `branch_commits=` above 0 (name the branch and that count), say no state file was found:' \
         'ended, cut off, folder moved (ask where), or other work on the issue.' \
         'Read the entries; say which when they or the user make it plain, else ask.' \
         'Then offer a state file, started only on a yes. Else it is new.'
-    has "$DD" "design-discussion step 1: a package anchor passes its checkout and its merge target to the script" \
+    has "$DD_RESUME" "design-discussion step 1: a package anchor passes its checkout and its merge target to the script" \
         'pass `-C <checkout>` and `--base` the merge target: what `dispatch_phase.sh base` prints' \
         'or asked of the user when the branch merged elsewhere and was deleted'
-    has "$DD" "design-discussion: a discussion kept the old way has a concrete test, keeps its comments untouched, keeps its write rules and is never half in files" \
+    has "$DD_RECORD" "design-discussion: a discussion kept the old way has a concrete test, keeps its comments untouched, keeps its write rules and is never half in files" \
         'there is no pointer for the level or `reasons.md` entry for issue <N> at `ref=`, and the issue holds signed comments from this skill not headed `## Brainstorm:`, `## Design draft:` or `## Design record:`.' \
         'one `reasons.md` index entry for issue <N> linking the old reasons' \
         'they are never edited, deleted or copied whole' \
         'the one exception to one entry per decision' \
         'never half in comments and half in files' \
         'records as it did to its end: each reason and the state as signed comments on the anchor issue, each on its own yes' \
-        '**A discussion kept the old way** (read only when Step 1 finds `none`)'
-    has "$DD" "design-discussion step 7: the second pass reads the issue's comments too for a record kept the old way or in Design draft comments" \
+        '**A discussion kept the old way** (read only when Step 1 finds `none`, `references/resume.md`)'
+    has "$DD_RECORD" "design-discussion step 7: the second pass reads the issue's comments too for a record kept the old way or in Design draft comments" \
         'reads only the tracked record (the documents and the record'"'"'s files, above; for an old-way or `## Design draft:` record, its comments too)'
-    has "$DD" "design-discussion step 7: the state file is removed in the last commit; reasons entries carry the issue to tell discussions apart; a Carve's record is beside the part" \
+    has "$DD_RECORD" "design-discussion step 7: the state file is removed in the last commit; reasons entries carry the issue to tell discussions apart; a Carve's record is beside the part" \
         'offer to remove the file in the last commit: a state file is not history' \
         'with the anchor issue'"'"'s number (it tells two discussions'"'"' entries apart)' \
         'resolve the merge conflict by keeping both' \
         'a Carve'"'"'s record goes beside the part'"'"'s own design, not the parent'"'"'s'
-    has "$DD" "design-discussion: items with no record folder yet follow No document (Step 0 Documents, Create step 2); the needs register's log is the one early entry" \
-        'keep the answer as an open item as Step 7 "No document" says' \
-        'is kept as Step 7 "No document" says' \
+    has "$DD_DOCS" "design-discussion: an unrecorded document's answer is an open item as No document says (Step 0 Documents)" \
+        'keep the answer as an open item as Step 7 "No document" (`references/record.md`) says'
+    has "$DD_CREATE" "design-discussion: Create's confirmed branch is kept as No document says (Create step 2)" \
+        'is kept as Step 7 "No document" (`references/record.md`) says'
+    has "$DD_NEEDS" "design-discussion: the needs register's log is the one early entry" \
         'left empty and filled in when the design is rewritten: the one case where an entry is committed before its draft text'
-    has "$DD" "design-discussion: the record needs the anchor issue, and a level with no place for the folder yet falls back to a headed comment the state file takes in" \
+    has "$DD" "design-discussion: the record needs the anchor issue" \
         '**No anchor issue, no record.**' \
-        'the drafts and the record files go on its branch, and the pointer on the issue (Step 7)' \
-        'Until there is a design file or a roadmap to put the record beside, and for a document that belongs in another repository (Step 0), they go in a signed comment on the anchor issue instead' \
+        'the drafts and the record files go on its branch, and the pointer on the issue (Step 7)'
+    has "$DD_RECORD" "design-discussion: a level with no place for the folder yet falls back to a headed comment the state file takes in" \
+        'Until there is a design file or a roadmap to put the record beside, and for a document that belongs in another repository (Step 0, `references/anchor-checks.md`), they go in a signed comment on the anchor issue instead' \
         'opening with `## Design draft: <document or level>`. When the state file is first written it takes in their open items, and it lists each such comment'"'"'s link' \
         'a later comment'"'"'s link goes into the state file at the same stop'
     # Removed text (the old record in comments, the git prose the script
-    # replaced, ended read from the pointer), flattened like has().
-    dd_flat="$(tr '\n' ' ' < "$DD" | tr -s ' ')"
+    # replaced, ended read from the pointer), flattened like has(), in the
+    # entry file and every reference file.
+    dd_flat="$(dd_all | tr '\n' ' ' | tr -s ' ')"
     for dd_old in 'as a signed comment on the anchor issue (the decision, its reason' \
             'offer a state comment on the anchor issue' 'the next state comment offered' \
             'Undecided state' '"The why"' 'the drafts are on this machine only' \
@@ -1012,12 +1074,16 @@ if [[ -f "$DD" ]]; then
             pass "design-discussion no longer says '$dd_old'"
         fi
     done
-    if tr '\n' ' ' < "$DD" | tr -s ' ' | grep -qE 'Create is not available yet|Create comes in Part 2|comes in Part 2'; then
+    if dd_all | tr '\n' ' ' | tr -s ' ' | grep -qE 'Create is not available yet|Create comes in Part 2|comes in Part 2'; then
         fail "design-discussion still says Create is not available"
     else
         pass "design-discussion no longer says Create is not available"
     fi
-    bash_blocks_parse "$DD" design-discussion
+    # A file with no bash block is not parsed (bash_blocks_parse fails on it).
+    for dd_f in "$DD" "$DD_DIR"/references/*.md; do
+        grep -q '^[[:space:]]*```bash' "$dd_f" || continue
+        bash_blocks_parse "$dd_f" "design-discussion ${dd_f#"$DD_DIR"/}"
+    done
 else
     fail "design-discussion skill is missing: .claude/skills/design-discussion/SKILL.md"
 fi

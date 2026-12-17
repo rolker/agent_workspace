@@ -1,0 +1,50 @@
+  anchor repository instead (below): the anchor issue and its drafts belong to one of	  anchor repository instead (`references/anchor-checks.md`): the anchor issue and its drafts belong to one of
+    project with a design and a roadmap but no goals is Revise too (Step 0 "Documents").	    project with a design and a roadmap but no goals is Revise too (Step 0 "Documents", `references/documents.md`).
+    design and roadmap, as a sub-design of the parent (the Carve section below). A	    design and roadmap, as a sub-design of the parent (`references/carve.md`). A
+    "The record").	    "The record", `references/record.md`).
+    then draft it there (the Create section below). A part with no documents of its own	    then draft it there (`references/create.md`). A part with no documents of its own
+  "The record"). The branch is checked out in a worktree made by the root's own route	  "The record", `references/record.md`). The branch is checked out in a worktree made by the root's own route
+  anchor repository (below) has passed.	  anchor repository (`references/anchor-checks.md`) has passed.
+  comment or file), as for a project that uses no issues (below). Offer the anchor issue	  comment or file), as for a project that uses no issues (`references/anchor-checks.md`). Offer the anchor issue
+      (above), with its title and body shown in full and checked against the project's	      (Step 0, "Anchor issue", in `SKILL.md`), with its title and body shown in full and checked against the project's
+      `.agents/README.md` rules first, and the body written and signed as Step 7 says	      `.agents/README.md` rules first, and the body written and signed as Step 7 says (`references/writes.md`)
+    `-R github.com/<owner/repo>`, its body written and signed as Step 7 says.	    `-R github.com/<owner/repo>`, its body written and signed as Step 7 says (`references/writes.md`).
+    anchor runs there (Step 7's identity, each commit, the push and `gh_create_pr.sh`,	    anchor runs there (`references/writes.md`: Step 7's identity, each commit, the push and `gh_create_pr.sh`,
+  - The Documents lookup below reads the project's settings, whose paths are relative	  - The Documents lookup (`references/documents.md`) reads the project's settings, whose paths are relative
+    record its drafts on the anchor issue (Step 7, "No document").	    record its drafts on the anchor issue (Step 7, "No document", `references/record.md`).
+      Step 7's "No document" applies to it.	      Step 7's "No document" (`references/record.md`) applies to it.
+    answer as an open item as Step 7 "No document" says, so later sessions find it.	    answer as an open item as Step 7 "No document" (`references/record.md`) says, so later sessions find it.
+  them. With no record folder yet (Step 7, "No document"), go to `none` below. Else run	  them. With no record folder yet (Step 7, "No document", `references/record.md`), go to `none` below. Else run
+    this level's pointer (its latest `## Design record: <level>` comment, Step 7) naming	    this level's pointer (its latest `## Design record: <level>` comment, Step 7, `references/record.md`) naming
+    the old way (Step 7), `## Design draft:` comments. With none of those but `reasons.md`	    the old way (Step 7, `references/record.md`), `## Design draft:` comments. With none of those but `reasons.md`
+  target: what `dispatch_phase.sh base` prints (Step 7), else the pin's branch	  target: what `dispatch_phase.sh base` prints (Step 7, `references/writes.md`), else the pin's branch
+  outgrown one reading, the Needs register section below is a way to get there.	  outgrown one reading, `references/needs-register.md` is a way to get there.
+- **Carve:** run the landing check in the Carve section, once its writes are committed on	- **Carve:** run the landing check in `references/carve.md`, once its writes are committed on
+  For an anchor in a package repository (Step 0), `<worktree>` is `<drafts>`, the	  For an anchor in a package repository (Step 0, `references/anchor-checks.md`), `<worktree>` is `<drafts>`, the
+  repository, source it in the anchor repository's checkout (Step 0) instead. The	  repository, source it in the anchor repository's checkout (Step 0, `references/anchor-checks.md`) instead. The
+  with no file location, "No document" below), and each issue body it opens, is written	  with no file location, "No document" in `references/record.md`), and each issue body it opens, is written
+  file is removed afterwards. For an anchor in a package repository (Step 0), each of these	  file is removed afterwards. For an anchor in a package repository (Step 0, `references/anchor-checks.md`), each of these
+  and its `reasons.md` entry (below) are shown together and committed together, on one	  and its `reasons.md` entry (`references/record.md`) are shown together and committed together, on one
+  repository, push and run it from `<drafts>` (Step 0), as	  repository, push and run it from `<drafts>` (Step 0, `references/anchor-checks.md`), as
+  `<owner/repo>` shown to the user in Step 0. Without `--base` the pull request	  `<owner/repo>` shown to the user in Step 0 (`references/anchor-checks.md`). Without `--base` the pull request
+  item in the state file (below) rather than adding a section the readers do not know.	  item in the state file (`references/record.md`) rather than adding a section the readers do not know.
+  (Step 0). *Why: "I'm trying to steer the workspace towards not depending on github	  (Step 0, `references/anchor-checks.md`). *Why: "I'm trying to steer the workspace towards not depending on github
+    at each write: where the discussion stands (the one-liner of Step 1 first), the open	    at each write: where the discussion stands (the one-liner of Step 1, `references/resume.md`, first), the open
+    the discussion ends, place each item still in it as "Where each kind goes" says, and	    the discussion ends, place each item still in it as "Where each kind goes" (`references/writes.md`) says, and
+    issue, and for a session whose `--dir` finds nothing (Step 1, `none`). *(untested)*	    issue, and for a session whose `--dir` finds nothing (Step 1, `none`, `references/resume.md`). *(untested)*
+  0), they go in a signed comment on the anchor issue instead, the reasons too, its body	  0, `references/anchor-checks.md`), they go in a signed comment on the anchor issue instead, the reasons too, its body
+  file (the Create section).	  file (`references/create.md`).
+- **A discussion kept the old way** (read only when Step 1 finds `none`): there is no	- **A discussion kept the old way** (read only when Step 1 finds `none`, `references/resume.md`): there is no
+first and made on the user's yes to it (Step 7's rule), the identity set first (Step 7).	first and made on the user's yes to it (Step 7's rule), the identity set first (Step 7, `references/writes.md`).
+it (Step 7), the identity set first; an uncommitted review draft (step 4) that is	it (Step 7), the identity set first (`references/writes.md`); an uncommitted review draft (step 4) that is
+   claims. The first drafts mostly point to those documents (Step 7, in the design	   claims. The first drafts mostly point to those documents (`references/writes.md`, Step 7, in the design
+   default branch the worktree starts from; in a package worktree, the base Step 7	   default branch the worktree starts from; in a package worktree, the base Step 7 (`references/writes.md`)
+   (say so, and ask whether to go on or stop), is kept as Step 7 "No document" says:	   (say so, and ask whether to go on or stop), is kept as Step 7 "No document" (`references/record.md`) says:
+   document that has none, as Step 0 "Documents" says, before drafting it. A setting	   document that has none, as Step 0 "Documents" (`references/documents.md`) says, before drafting it. A setting
+   names. The record's folder goes beside the design (Step 7, "The record"), so its	   names. The record's folder goes beside the design (Step 7, "The record", `references/record.md`), so its
+5. **Landing check.** Commit the drafts, then run the Carve section's commands against	5. **Landing check.** Commit the drafts, then run the Carve section's commands (`references/carve.md`) against
+   (Step 0). Three limits; say each and record it as open in the state file:	   (Step 0, `references/anchor-checks.md`). Three limits; say each and record it as open in the state file:
+     this route (Step 0): record its draft on the anchor issue (Step 7, "No document").	     this route (Step 0, `references/anchor-checks.md`): record its draft on the anchor issue (Step 7, "No document", `references/record.md`).
+issue's branch; each decision's reason is still recorded as Step 7 says.	issue's branch; each decision's reason is still recorded as Step 7 (`references/record.md`) says.
+   record"), in the order made, the section where its text lives left empty and filled	   record", `references/record.md`), in the order made, the section where its text lives left empty and filled
+   (Step 7, "Drafts live in the documents from the first session"). The design is	   (Step 7, "Drafts live in the documents from the first session", `references/writes.md`). The design is
