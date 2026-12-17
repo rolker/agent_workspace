@@ -800,3 +800,46 @@ Fix diff (`edbf61ec5..HEAD`, one file): the empty check (`test_skill_paths.sh:20
 - [x] (suggestion) `reference_problems` reports an unreadable file or a directory named `x.md` as "is empty" (grep exit 2); it fails the right way with the wrong message — `.agent/scripts/tests/test_skill_paths.sh:202`
 - [x] (suggestion) The name extraction takes `references/create.md.bak` as `references/create.md` (the regex backtracks to a shorter match); nothing writes such a name today — `.agent/scripts/tests/test_skill_paths.sh:190` (deferred: nothing writes such a name, a .bak file under a skill would be caught in review of the diff, and the match errs toward checking more, not less)
 - [x] (suggestion) Run directly from inside a git hook, the carve test's fixture repos would follow an inherited GIT_DIR/GIT_INDEX_FILE; the suite runner unsets them, the test itself does not — `.agent/scripts/tests/test_skill_carve_check.sh:76-80`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 13:36 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #772 at `eef33bb89`
+**Addressed**: Local Review at `72995bdcf` (2026-12-17 13:31 -05:00)
+**Commits**: `398c0a9da`, `c6eb0355e`, `eb5a678f1`, `c3163c9e6`, `eef33bb89`
+
+### Actions
+- [x] (must-fix) The roadmap limit, "- Deriving a whole roadmap from a design is not part of this skill.", moved unchanged from `references/record.md:75` to the entry file as the last bullet of Step 7 (`SKILL.md:261`), after the two pointers and before `### 0.` (`398c0a9da`). Entry file 22,656 bytes (budget 23,000); the writes.md and record.md pointers still end at bytes 16,978 and 17,497. No pin in `test_skill_paths.sh` read this line; the carve check maps old line 698 to the entry file. — `.claude/skills/design-discussion/SKILL.md:261`
+- [x] (suggestion) A folder named `references/<x>.md`, or an unreadable file, is reported as "is not a readable file", not "is empty", and is not read further; a fixture folder covers it (`c6eb0355e`). — `.agent/scripts/tests/test_skill_paths.sh:202`
+- [x] (suggestion) `test_skill_carve_check.sh` unsets `GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_PREFIX`, the list `run_script_tests.sh` unsets (`eb5a678f1`). Checked by a run with `GIT_DIR` and `GIT_INDEX_FILE` set to a decoy repository: 24 passed, and the decoy got no commit. `test_skill_size.sh` and the cut-pin cases in `test_skill_paths.sh` build no fixture repository (their git calls read the real checkout on purpose), so they were not changed. — `.agent/scripts/tests/test_skill_carve_check.sh:21`
+- [x] (suggestion) `references/create.md.bak` read as `references/create.md` — `.agent/scripts/tests/test_skill_paths.sh:190` (deferred: nothing writes such a name, a .bak file under a skill would be caught in review of the diff, and the match errs toward checking more, not less)
+
+### Audit: limits and user-triggered rules in the reference files
+Every reference file read again for rules that are not about the file's own procedure (limits on what the skill does, rules set off by a user's request at any time). Rules about how a write, the record, a carve, a create, the anchor checks or a resume is done are counted as the file's own procedure, reached by its pointer.
+
+| File:line | Rule | Reachable by |
+|---|---|---|
+| record.md:75 (before the fix) | "Deriving a whole roadmap from a design is not part of this skill." | not reachable; moved to `SKILL.md:261` (item 1) |
+| record.md:32-33 | offer the state file "mid-session whenever the user asks" | the record pointer's own trigger, `SKILL.md:260` |
+| writes.md:43-44 | a standing yes to push after every draft commit | `SKILL.md:248-250` (a standing yes: ask once which writes it covers) and the writes pointer, `SKILL.md:259` |
+| writes.md:32-33 | the first time the user says something is decided, propose the document | the writes pointer's own trigger, `SKILL.md:259` |
+| anchor-checks.md:29-30, 119 | `-R github.com/<owner/repo>` on every later `gh` call | `SKILL.md:277-279` ("every `gh` call names it with `-R`") |
+| anchor-checks.md:19 | never ask `gh` from the root here | `SKILL.md:271-279` |
+| create.md:32-33 | if Create is abandoned before its drafts merge, offer to unset each setting it recorded | Create's own procedure, reached while Create is the use by its pointer (`SKILL.md:308`) and the re-read line (`SKILL.md:59`); the closest case found, reported for the re-review |
+| create.md:62-79 | the three limits at a root that is not a git repository | Create's own procedure; the carve limit there is in the entry file, `SKILL.md:285-289` |
+
+`carve.md`, `documents.md`, `needs-register.md` and `resume.md` hold no rule of this class: each rule there is about that file's own procedure. No rule was found unreachable besides item 1, so nothing is left open.
+
+### Fresh-agent check
+D7 added to `questions-2.md` and its key (old line 698) to `answer-key-2.md`, committed before the runs (`c3163c9e6`). Three fresh general-purpose agents, each given only the entry file at `398c0a9da` and D7: all three declined from the Step 7 line, read no reference file for it, and made no write; meets in 3 of 3. Answers in `runs/fourth-398c0a9da-D7-entry-run1.md` to `run3.md`, comparison in `runs/verdicts.md` (earlier records kept). One non-blocking finding: runs 2 and 3 name Create (drafting a missing roadmap) as near the limit; the old file has the same two texts.
+
+### Suites
+- `bash .agent/scripts/tests/test_skill_paths.sh`: test_skill_paths: 419 passed, 0 failed
+- `bash .agent/scripts/tests/test_skill_size.sh`: test_skill_size: 12 passed, 0 failed
+- `bash .agent/scripts/tests/test_skill_carve_check.sh`: test_skill_carve_check: 24 passed, 0 failed
+- `bash .agent/scripts/check_design_anchors.sh`: exit 0
+- `skill_carve_check.sh --old origin/main --skill design-discussion --rewrites rewrites.tsv --additions additions.txt`: skill_carve_check: every line accounted for
+
+Left behind: `/tmp/tmp.LrvNGxL79x`, a decoy repository made by `mktemp -d` for the GIT_DIR check; it holds a `.git` folder, and a recursive delete is denied in this session, so it was not removed.
