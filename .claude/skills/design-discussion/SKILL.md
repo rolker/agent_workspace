@@ -56,17 +56,17 @@ WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"; WS_ROOT="
 workspace's main checkout; without it the fallback is the cwd, right in a workspace
 session.
 
-Reference files are in `references/`, beside this file. Read the one a step names when that step is reached. Text read from a reference file before a compaction is gone after it: read the file again when its text is no longer in context.
+Reference files are in `references/`, beside this file: read one when its step is reached, and again when its text is no longer in context.
 
 ## Steps
 
 Order of work:
 
-1. Step 0, at the start, though written last: level, use, the level's own session, anchor issue, documents.
-2. Step 1: prepare quietly; when the user comes back to a discussion, or its branch `feature/issue-<N>` exists, `references/resume.md` first.
-3. Steps 2 to 6: purpose, attack, defend, rounds, land.
+1. Step 0 first, though written last: level, use, the level's own session, anchor issue, documents.
+2. Step 1: prepare quietly; on resuming, `references/resume.md` first.
+3. Steps 2-6: purpose, attack, defend, rounds, land.
 4. Step 7: the record, at each decision and each ending.
-5. Carve or Create, once Step 0 names the use: `references/carve.md` or `references/create.md`.
+5. Carve or Create, once Step 0 names it: `references/carve.md` or `references/create.md`.
 6. The Needs register, when a design has outgrown one reading: `references/needs-register.md`.
 
 ### 1. Prepare quietly
@@ -256,8 +256,8 @@ yes (#370, 2026-11-23).*
   at any step, follows `$WS_ROOT/.agent/knowledge/writing_guide.md`. *Why: wording the
   user had approved turned out to be "clever sounding AI style" that hid his intent
   (#370, 2026-12-09).*
-- Before each tracked write, and when the user first says something is decided, read `references/writes.md` in this skill's folder (beside this `SKILL.md`); it holds the identity, comment signatures, drafts in the documents and their push, and where each kind of item goes.
-- Before the record is first mentioned or read, read `references/record.md` in this skill's folder (beside this `SKILL.md`); it holds the record's folder and files, the pointer comment, a level with no document, a discussion kept the old way, and the second reading by a fresh session.
+- Before each tracked write, at every ending, and when the user first says something is decided, read `references/writes.md` in this skill's folder (beside this `SKILL.md`); it holds the identity, comment signatures, drafts in the documents and their push, and where each kind of item goes.
+- Before the record is first mentioned or read, at every ending, mid-session whenever the user asks for it, before the next long research step when a session may be cut off mid-round, after the branch's first push, and when a draft PR opens, the branch merges or the folder moves, read `references/record.md` in this skill's folder (beside this `SKILL.md`); it holds the record's folder and files, the pointer comment, a level with no document, a discussion kept the old way, and the second reading by a fresh session.
 
 ### 0. Level, use, anchor and documents
 
