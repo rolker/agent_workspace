@@ -69,7 +69,9 @@ directories, so `references/` ships with the plugin. Not tested: a real
 plugin install following a `references/` pointer, whether `agy plugin
 install`'s conversion keeps the sub-folder, and a Codex or Copilot
 session that reads a skill by path and follows the pointer. Codex's
-8,000-byte cut for a skill's main prompt is not met by any carved skill.
+source cuts a skill's main prompt at 8,000 bytes. Every carved skill's
+entry file is larger than that, so a Codex session that applies the cut
+gets only the entry file's first 8,000 bytes; not tested.
 
 An installed Codex plugin is a cached copy of its package. For a local
 marketplace, register the package with `codex plugin marketplace add`
