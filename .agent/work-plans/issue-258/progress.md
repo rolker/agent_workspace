@@ -414,3 +414,27 @@ Text move verified: all 50 rewrite rows read, each only re-points a cross-refere
 - `skill_carve_check.sh --old origin/main --skill design-discussion` with the two lists: "every line accounted for" (50 rewrites, 24 additions, 8 pointers)
 
 Not re-run: the fresh-agent checks (the host decides). Nothing pushed.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-17 12:37 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-258 at `d66e2d7fb`
+**Base**: origin/main
+**Depth**: Deep (reason: 2,574 insertions over 37 files, a skill's governance text and test guards; fix round classified on the whole diff)
+**Must-fix**: 2 | **Suggestions**: 6
+**Round**: 2 | **Ship**: recommended — round 2: 2 mechanical must-fix (prev 3), not rising; fix and ship rather than another full round
+
+Round 1's three must-fix findings are fixed at the code head: the resume pointer and order-of-work item 2 carry the old trigger in its own words (resume.md:3) and stay a trigger; the reference guard runs for a SKILL.md naming `references/` with no folder (fixture fails as it should); the negative pins read captured text through here-strings, no `dd_all |` pipe left, no pin deleted (410 -> 412 passes, the two new fixture cases). Carve check exits 0 (50 rewrites, 24 additions, 8 pointers); `rewrites.tsv` unchanged since round 1, only four `additions.txt` rows changed, each matching the entry file. Temp file removed on success and on a bad `--old` (checked with TMPDIR in the scratchpad). Offsets measured: `writes.md` pointer ends 17,123, `record.md` 17,409, entry 22,489, as the implementation entry says. Budget judgment: the anchor-checks wording was bent to fit 22,500; the right outcome is the accurate words and the budget set by its own rule from the built file (rounded up to the next 500 bytes; 23,000 if the file passes 22,500). That is the rule applied, not a raise, since the budget is not yet on main. The resume pointer's "its answers" is accurate and stays a topic noun; restoring the longer words is optional. Cross-model: codex completed (3 must-fix claimed: two kept as suggestions, being failure paths nothing here produces, and the fresh-agent rerun kept as a suggestion; it also found the roadmap size); gemini failed (headless tool denial, empty response). Claude adversarial ran and found both must-fix independently.
+
+### Findings
+- [ ] (must-fix) The anchor-checks pointer says "a root that is not a git repository"; the old words, and the file's own Contents (anchor-checks.md:6,13), say "not the top of a git repository", which also covers a root nested inside another repository, the case the file warns `gh` about. Restore "the top of" in the pointer and its additions row; set the budget from the built file by its rule — `.claude/skills/design-discussion/SKILL.md:264`
+- [ ] (must-fix) Roadmap says the entry is 22,405 bytes; it is 22,489 at the head (and changes again with the fix). Give the final size — `docs/roadmap.md:607`
+- [ ] (suggestion) The fresh-agent runs judged `cb4a2e10d`; the resume trigger, two pointers' wording and the Step 0 pointer order changed since, and the 17,500/20,000 cut runs no longer match the file. Rerun set A and the cuts, or say in the pull request they predate the fix — `.agent/work-plans/issue-258/carve-design-discussion/runs/verdicts.md:3`
+- [ ] (suggestion) The `$WS_ROOT` source check now passes when the `agent-workspace-root` line is only in a reference file, though SKILL.md's own commands use `$WS_ROOT`; require it in SKILL.md when any of the skill's files uses `$WS_ROOT` — `.agent/scripts/tests/test_skill_paths.sh:148`
+- [ ] (suggestion) A failed `wc -c` gives an empty size that reads as 0 and passes the budget; fail when the measurement fails — `.agent/scripts/tests/test_skill_size.sh:71`
+- [ ] (suggestion) A failed `mktemp -d` leaves `R` empty, so `git -C ""` acts on the current checkout and the fixture's commit could take staged changes; stop when it fails — `.agent/scripts/tests/test_skill_carve_check.sh:72`
+- [ ] (suggestion) `--old` reaches `git show` with no option terminator, and a Python open or decode error exits 1 where the header says 2 — `.agent/scripts/skill_carve_check.sh:79`
+- [ ] (suggestion) "Codex's 8,000-byte cut ... is not met by any carved skill" can be read either way; say no carved entry file is under it — `.agent/knowledge/agent_cli_compatibility.md:72`
