@@ -176,3 +176,20 @@ The split is well measured (every range and size checks out) and the order is ri
 - [ ] Extend the generic path and fallback guards and every removed-text read to `references/*.md`; split mixed `has` calls (findings 9, 10)
 - [ ] Add layer 3's budget to `docs/design.md#instruction-layers` (finding 11)
 - [ ] Correct the recorded offsets to 22,764, 28,265 and 37,125
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 11:47 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the Plan Review found eleven must-change points; ten have one clear fix each and the eleventh, the size test's reach, is decided below for the owner's veto; first host `revise` at this plan checkpoint)
+**After**: plan
+**Decision**: revise
+
+The Plan Review (`5b23ce7c5`) of the plan at `a43142d04`: needs-work, eleven must-change points. The plan is revised with every one. Host decisions that go with it, each for the owner's veto:
+
+- **The size test covers carved skills only** (must-change 6, option a). The issue asks for the guard "so this does not regress", and only a carved skill can regress. Exact budgets for all 24 skills would fail any pull request that grows any skill, about 4 in 10 merges at last month's rate. The budget file holds one line per carved skill; this part adds `design-discussion`. Its budget is the post-carve size rounded up to the next 500 bytes. The test fails when the entry file is over its budget. A raise is an edit to the budget file, seen in the pull request's diff and judged in review; there is no environment override and no comparison with main. Each later part adds its skill. Undo: add lines to the budget file.
+- **The entry file's tail past the 5,000-token cut is accepted; no ninth file** (the plan's open question 1). Moving the Revise text of Steps 1, 4 and 6 away from its steps stays the owner's call and is not proposed. The plan states the claim as it is: which rules are inside the first 5,000 tokens, which are past it, and which are in reference files read at session start or before a write.
+- **Step numbers stay; a numbered order-of-work list in doing order opens the file** (must-change 2, open question 2). It is a pointer list, added to the allowed additions.
+- **The Wording bullet of Step 7 stays in the entry file with Step 7's opening**; "What this is not" stays last, as in the old file.
+- **The carve check compares counts of lines across all new files and reads a committed list of rewrites** (old line, new line) for each re-pointed cross-reference; moved text is not re-wrapped.
+- The read-when for the anchor checks is the review's: for a level of a project or a part of one, before the anchor issue is asked about or offered.
