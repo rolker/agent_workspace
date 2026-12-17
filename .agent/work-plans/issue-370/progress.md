@@ -1694,3 +1694,17 @@ Round 2's five must-fix are fixed (ended is decided from git only; refs and path
 - [ ] (suggestion) A top-level `--dir` defaults `--doc` to `:(top).`, which matches nothing, so behind is silently empty; and Step 1 gives no `--dir`/`--doc` for "No document" or early Create — `.agent/scripts/design_record.sh:203-206`, `.claude/skills/design-discussion/SKILL.md:325-327`
 - [ ] (suggestion) A package anchor on a new machine whose branch was merged to a non-pin base and deleted cannot find its base (the pointer does not name it) — `.claude/skills/design-discussion/SKILL.md:349-352`
 - [ ] (suggestion) Tests: no case for a folder rename, a branch in another worktree, an untracked state file on a branch with no commits, `--base origin/<b>`, a merge-commit deletion, a shallow clone; "base commits are not behind" has no positive pair in the same world; the harness does not check `mktemp` before using `$T` — `.agent/scripts/tests/test_design_record.sh`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 09:13 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (round 3 left 4 must-fix findings, each with a clear fix; this is the first host address at rounds for this pull request, and publishing with them open would ship a script that reads a moved record folder as an ended discussion)
+**After**: rounds
+**Decision**: address
+
+Round 3 (`8735bde7d`) confirmed round 2's five must-fix items fixed and found 4 new ones: a moved record folder reads as ended (`design_record.sh`); Step 1 has no rule for exit 1 or 2, for `uncommitted=not-checked`, or for `status=none` with an uncommitted state file; the pointer has no stated use in Step 1 and breaks the old-way test; nothing brings the worktree up to date when origin's copy is ahead. Seven suggestions, among them cuts that bring the resume passage to about 30 lines.
+
+Directions for the fix pass (host decisions, listed for the owner's veto): fix the four; take the size cuts; take the script robustness items that are cheap and real; state the script's limits in its header (merge commits assumed, the prune's reach, shallow clones). Prefer removing a rule to adding one. The suite's cleanup line (`rm -r` in its exit trap, written after auto mode refused `rm -rf`) is not touched: whether it stays is a question put to the owner on 2026-12-17 and not yet answered.
+
+Correction to the Checkpoint of 2026-12-17 (After: plan, Decision: proceed), item 2: the sentence "The design branch is enough to resume from: no `gh` call needed" is not the owner's wording. It is an agent's suggestion in the note of 2026-11-24, which he asked to have recorded. The decision in item 2 stands as a host decision.
