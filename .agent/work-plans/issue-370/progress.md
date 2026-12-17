@@ -2227,3 +2227,19 @@ None.
 The triage (`c889e4d89`) confirmed the cold read's two must-fix findings fixed and its six boxes rightly left, closed one suggestion of the approving review (`14a53c257`), and kept the other as a must-fix: the old-way test's "no pointer" is read as a pointer of any level, so with two levels anchored on one issue, one kept the old way and the other with a pointer, a resumed old-way discussion can reach "Else it is new" and start over without its reasons. The test is scoped to the level's pointer, and `## Design record:` joins the headings that are not old-way reasons.
 
 This is the third host `address` at a findings checkpoint on this pull request (after `951deaf56` and `cd89d8196`; the cold read's findings routed to a fix with no checkpoint). The host's own limit from here: whatever checkpoint follows this fix and its review, its answer is the owner's.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 11:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #771 at `12c34e2a2`
+**Addressed**: Integrated Review at `8c22cefae` (2026-12-17 11:06 -05:00)
+**Commits**: 12c34e2a2
+
+### Actions
+- [x] Old-way test scoped to the level's own pointer and `## Design record:` comments excluded from old-way reasons; pin updated — `.claude/skills/design-discussion/SKILL.md:683-687`, `.agent/scripts/tests/test_skill_paths.sh:968`
+
+### Checks
+- `bash .agent/scripts/tests/test_skill_paths.sh`: test_skill_paths: 390 passed, 0 failed
+- Skill stays at 886 lines; no other sentence lists the non-old-way headings or tests "no pointer" without the level (Step 1's `none` rule already reads "this level's pointer").
