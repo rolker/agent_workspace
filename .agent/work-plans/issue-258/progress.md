@@ -739,3 +739,23 @@ Found in this change's own additions only. Re-read sentence: "Reference files ar
 - `bash .agent/scripts/tests/test_skill_carve_check.sh`: "test_skill_carve_check: 24 passed, 0 failed"
 - `skill_carve_check.sh --old origin/main --skill design-discussion --rewrites rewrites.tsv --additions additions.txt`: "skill_carve_check: every line accounted for", exit 0 (24 additions rows, 8 pointers)
 - `shellcheck -S warning` on both changed suites: clean
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-17 13:26 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #772 at `fbe238fa4`
+**Depth**: Deep (reason: whole diff 47 files +3305/-725, skill and test-enforcement files; weight on the fix `f66a72f81..HEAD`)
+**Must-fix**: 1 | **Suggestions**: 5
+
+Code and skill text: no must-fix. The one must-fix is in the pull request's description only. Widened triggers (SKILL.md:259-260): every moment quoted is in its file in that rule's words (writes.md:41; record.md:32-33, :42, :46); moments only, the "it holds" tails are topic nouns; long but each moment is a plain clause. Own audit of all eight reference files: no gap at must-fix level; agree with the fix pass case by case, prune/shelve landing (record.md:69) included (Step 6 names prune and shelve as endings). Order-of-work item 2 "on resuming": not a skip route; the list sends the agent to Step 1, whose first bullet (SKILL.md:74, byte 4,392, inside the cut) carries the full condition, and resume.md:3 defines "resuming" the same way. Re-read sentence: still says to read a file again when its text is no longer in context, which is the state after a compaction (run 2 of set D cites it at D1). No old line touched (diff shows only additions rows; carve check accounts for every line). Second list: key matches main 580-582, 655-656, 665-670, 692; verdicts follow from the saved answers; ccac37e93 before 952aee030; both files say they were written after the carve. The D5 "update" answers are settled by the file: each run reads record.md before acting, and the pointer must not hold the rule. Test guards correct, each with its case, cleanup `rm -f` + `rmdir`. Cross-model: codex completed (2 must-fix claimed: empty reference file passes the guard, kept as a suggestion since the guard does not claim to check content; unmarked pointer rows, closed in round 1 with a reason, not re-opened; byte margin, folded into the must-fix); gemini failed (headless tool denial, empty response). Claude adversarial: no must-fix. Run here: test_skill_paths 417/0 (390/0 on origin/main), test_skill_size 12/0, test_skill_carve_check 24/0, check_design_anchors.sh exit 0, carve check "every line accounted for" (50 rewrites, 24 additions, 8 pointers), shellcheck clean.
+
+### Findings
+- [ ] (must-fix) The description's byte offsets disagree by one with the test that pins them: it says the pointers end at 16,979 and 17,498 and "2 bytes before the 17,500 mark", but `test_skill_paths.sh` prints "(16978, 17497)" (offset of the line's last character, the convention of the earlier rounds' figures 17,146 and 17,432), so 3 bytes are left; "Step 0 ... sits from byte 17,499" should be 17,500 (17,499 is the blank line). The implementation entry's "17,498 ... 2 bytes to spare" has the same slip — PR #772 body, "How it was checked" and "What is not under the cut"
+- [ ] (suggestion) An empty or whitespace-only reference file passes `reference_problems`; a non-empty check would catch a deleted procedure kept as an empty file — `.agent/scripts/tests/test_skill_paths.sh:193-208`
+- [ ] (suggestion) The reasons.md merge-conflict rule and the per-decision reasons entry are reached only through writes.md:36 naming record.md, not by the record.md pointer itself — `.claude/skills/design-discussion/references/record.md:18-19`
+- [ ] (suggestion) Create's "if abandoned, offer to unset" and "read the viewer notes before the session ends" are reached after a compaction only through the re-read sentence; the ending pointers name writes.md and record.md, not create.md — `.claude/skills/design-discussion/references/create.md:32,47`
+- [ ] (suggestion) Only a 0-byte entry file is tested for "unmeasured"; a non-numeric `wc -c` result has no case — `.agent/scripts/tests/test_skill_size.sh:71-78`
+- [ ] (suggestion) Order-of-work item 2 no longer matches round 1's recorded fix ("item 2 carry the old trigger in its own words"); harmless since SKILL.md:74 carries it, but the history now reads as if both do — `.claude/skills/design-discussion/SKILL.md:66`
