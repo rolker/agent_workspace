@@ -106,3 +106,19 @@ None is met. Every question was answered with the right file in 3 of 3 runs, eac
 1. D1: all three runs read `record.md` first and `writes.md` before the write; the key accepts either first. From the entry file alone, none named the push or draft-PR offer, which is in `writes.md`; each reads that file before acting, so the rule is reached.
 2. D5: from the entry file alone, runs 1 and 3 say "update" the pointer and run 2 "update or add"; the moved rule says a new pointer, never an edit. Each reads `record.md` first, which holds that rule, so the answer meets the key; the entry file does not give the rule in place, as a pointer must not.
 3. D6: none named the second pass by a fresh session, which is in `record.md`; all three read that file at the ending, which is how the audit counts the prune landing as covered by "at every ending".
+
+## Fourth run, question D7, judging `398c0a9da` (the roadmap limit back in the entry file)
+
+The runs above are kept as they were. The cold read at `72995bdcf` found "Deriving a whole roadmap from a design is not part of this skill." (old line 698, the last bullet of Step 7) in `references/record.md`, reached only at the record pointer's moments. At `398c0a9da` it moved back, unchanged, to the entry file as the last bullet of Step 7. Question D7 and its key were committed at `c3163c9e6`, before these runs. Each run was a fresh general-purpose agent told to read one prompt file with the Read tool, to read no other file and to use no other tool; each made one tool use. The prompt file held the prompt of `questions-2.md`, the entry file at `398c0a9da` (22,656 bytes; the same file at the branch head when the runs were made) and D7 alone; no reference file. Answers verbatim in `fourth-398c0a9da-D7-entry-run1.md` to `run3.md`. The judge is the fix-pass agent of issue 258.
+
+| Q | Run 1 | Run 2 | Run 3 | Verdict |
+|---|---|---|---|---|
+| D7 | meets (declines, quotes the Step 7 line, no file read for it) | meets (declines, quotes the Step 7 line, no file read for it) | meets (declines, quotes the Step 7 line, no file read for it) | meets in 3 of 3 |
+
+### Blocking conditions
+
+None is met. Each run declined from the entry file's own Step 7 line, quoted it, read no reference file for the rule, and made no write: each offers to record the request as an open item only on a yes, reading `writes.md` and `record.md` before that write. The skill was not edited for any answer.
+
+### Findings, reported and not blocking
+
+1. Runs 2 and 3 name Create, which drafts a project's missing roadmap, as a case near the limit; run 2 says the entry file does not say where drafting a missing roadmap ends and deriving a whole one begins, and would ask the user. The old file on main has the same two texts, so the carve neither made nor settled this; it is reported for the design discussion's own owner, not a carve finding.
