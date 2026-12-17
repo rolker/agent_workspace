@@ -561,3 +561,20 @@ The Integrated Review at `8d7dc098b` kept three suggestions. The host's directio
 - `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 415 passed, 0 failed`
 - `bash .agent/scripts/tests/test_skill_size.sh`: `test_skill_size: 11 passed, 0 failed`
 - `test_script_tests_hook_scope.sh` not run: no change to which suite a file selects.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-17 13:02 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #772 at `ad99df45c`
+**Depth**: Deep (reason: 2,961 additions and 725 deletions over 42 files, a skill's governance text and test guards; classified on the whole diff)
+**Must-fix**: 0 | **Suggestions**: 3
+
+Weight on `ef8a96822..ad99df45c` (the pin, the skill_workflows sentence, verdicts.md:50) and on readiness. Pin: measures bytes (`LC_ALL=C` gawk; checked on copies with multi-byte and CRLF text), "ends at byte" is the 1-based offset of the line's last character (`head -n 259 | wc -c` is 17,147 with the newline, so 17,146; record.md 17,432); each needle matches exactly one line; a reworded pointer reads as not found and fails; both fixtures are real (401 bytes of filler puts record.md at 17,833; the removed line reads as not found) and grep for their own message; cleanup is `rm -f` of two files and `rmdir`. skill_workflows.md:83-86 matches the test. verdicts.md:50 matches the word diff `cb4a2e10d..e1c34d16a` (resume trigger changed; anchor-checks and documents pointers moved word for word; order-of-work items 1 and 2 changed). Description: every number re-measured at the head (886/63,225 to 318/22,523; references 45,377 over 8 files; 17,146, 17,432, 17,434; budget 23,000; 50 rewrites, 24 additions, 8 pointers; 415/24/11 passes) and the Codex and Gemini sentences match rounds 1 and 2's entries; no false statement found. Cross-model: codex completed (3 must-fix claimed: the fixed filler, kept below as a suggestion since it fails loudly rather than passing; pointer validation of plain-text commands and the single control run, both closed in round 1 with reasons, not re-opened; wc -c closed in round 2; a hidden reference file, nothing produces one, dropped; Level bullet past the cut, stated in the description, dropped); gemini failed (headless tool denial, empty response). Claude adversarial ran, no must-fix, same filler suggestion. Run here: test_skill_paths 415/0, test_skill_size 11/0, test_skill_carve_check 24/0, check_design_anchors.sh exit 0, generate_script_reference.sh --check exit 0, carve check (`--old origin/main`, the two lists) "every line accounted for"; shellcheck clean. Ready for the owner's merge decision.
+
+### Findings
+- [ ] (suggestion, codex and Claude adversarial) The filler fixture adds a fixed 401 bytes, so it stops failing once text ahead of record.md shrinks by 333 bytes, and the suite then fails on a sound entry; size the filler from `DD_CUT_BYTES` — `.agent/scripts/tests/test_skill_paths.sh:1166`
+- [ ] (suggestion) For a pointer "not found" the failure message still says to move text ahead of it, the wrong remedy for a reworded pointer; say the test matches "read `references/<file>` in this skill's folder" and to keep or update that phrase — `.agent/scripts/tests/test_skill_paths.sh:1159`
+- [ ] (suggestion) The first matching line wins, so a second copy of a pointer phrase earlier in the file would hide the real pointer moved past the cut; nothing produces that today; requiring exactly one match closes it — `.agent/scripts/tests/test_skill_paths.sh:1139`
