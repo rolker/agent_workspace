@@ -9,7 +9,9 @@
 # files passes; a listed rewrite passes and an unlisted one fails; a stale
 # rewrite fails; a pointer with a backtick, a digit or a banned word after
 # "it holds", without "it holds", or naming a missing file fails; a banned
-# word inside a longer word passes; usage errors exit 2.
+# word inside a longer word passes; a rewrite row with an empty new or old
+# side fails; an old file over the 128 KiB a single environment variable
+# can hold is read in full; usage errors exit 2.
 #
 # The temporary repositories are removed file by file, then folder by
 # folder with rmdir.
@@ -175,6 +177,29 @@ p='- On entering Carve, read `references/gone.md` in this skill'"'"'s folder; it
 replace_line "$(skill)" "$(sed -n '$p' "$(skill)")" "$p"
 printf 'pointer\t%s\n' "$p" > "$R/additions.txt"
 expect "a pointer naming a missing file fails" 1 'pointer names a missing file references/gone.md'
+
+# The rule is also gone from the new file, so only the refusal catches it.
+new_repo; printf '%s\t%s\n' '- Step A rule (below).' '' >> "$R/rewrites.tsv"
+replace_line "$(skill)" $'- Step A rule (below).\n' ''
+expect "a rewrite row with an empty new side fails (it would delete a rule)" 1 "rewrites row 2: a side is empty"
+new_repo; printf '%s\t%s\n' '' '- A new rule.' >> "$R/rewrites.tsv"
+expect "a rewrite row with an empty old side fails (it would rewrite the blank lines)" 1 "rewrites row 2: a side is empty"
+
+# An old file of about 200 KiB, over the kernel's cap on one environment
+# variable (MAX_ARG_STRLEN, 128 KiB): carved into itself, it must pass, and a
+# line lost near its end must still be found.
+new_repo
+python3 -I -c 'import sys; open(sys.argv[1],"w").write("".join(f"Line {i} of a long old skill file, padded to make it large.\n" for i in range(3500)))' "$(skill)"
+git -C "$R" add .claude/skills/s/SKILL.md
+git -C "$R" -c user.name=t -c user.email=t@example.invalid commit -qm big
+: > "$R/rewrites.tsv"; : > "$R/additions.txt"; rm -f "$(ref)"
+if [[ "$(wc -c < "$(skill)")" -gt 131072 ]]; then
+    expect "an old file over 128 KiB is read in full and passes" 0 "every line accounted for"
+    replace_line "$(skill)" $'Line 3498 of a long old skill file, padded to make it large.\n' ''
+    expect "a line lost near the end of an old file over 128 KiB fails" 1 "lost (expected 1, found 0): Line 3498 of"
+else
+    fail "the large old file is not over 128 KiB ($(wc -c < "$(skill)") bytes)"
+fi
 
 new_repo
 OUT="$(bash "$CHECK" -C "$R" --skill s --rewrites "$R/rewrites.tsv" --additions "$R/additions.txt" 2>&1)"; RC=$?

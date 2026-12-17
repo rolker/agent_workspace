@@ -23,6 +23,9 @@
 #                       the new line (a cross-reference re-pointed to the
 #                       file its target moved to). Each old line must be in
 #                       the old file; every occurrence of it is rewritten.
+#                       A row with an empty side is refused: an empty new
+#                       side would delete a rule, an empty old side would
+#                       rewrite the blank lines.
 #   --additions <file>  one row per added line (headings, pointers, an
 #                       order-of-work list, a table of contents). A row
 #                       `pointer<TAB><line>` marks a pointer, which must name
@@ -41,6 +44,10 @@
 # Exit: 0 every count matches and every pointer passes; 1 a mismatch or a
 # pointer failure (each one printed); 2 a usage error or a file that cannot
 # be read.
+#
+# The old file is written to a temporary file (mktemp) and read from there,
+# not passed in an environment variable, whose size the kernel caps near
+# 128 KiB; the temporary file is removed on exit.
 
 set -uo pipefail
 
@@ -67,20 +74,26 @@ TOP="$(git -C "$REPO" rev-parse --show-toplevel 2>/dev/null)" \
     || { echo "skill_carve_check.sh: not a git repository: $REPO" >&2; exit 2; }
 DIR="$TOP/.claude/skills/$SKILL"
 [[ -f "$DIR/SKILL.md" ]] || { echo "skill_carve_check.sh: no $DIR/SKILL.md" >&2; exit 2; }
-OLD_TEXT="$(git -C "$TOP" show "$OLD_REV:.claude/skills/$SKILL/SKILL.md" 2>/dev/null)" \
+OLD_FILE="$(mktemp)" || { echo "skill_carve_check.sh: cannot make a temporary file" >&2; exit 2; }
+trap 'rm -f "$OLD_FILE"' EXIT
+git -C "$TOP" show "$OLD_REV:.claude/skills/$SKILL/SKILL.md" > "$OLD_FILE" 2>/dev/null \
     || { echo "skill_carve_check.sh: cannot read .claude/skills/$SKILL/SKILL.md at $OLD_REV" >&2; exit 2; }
 
-OLD_TEXT="$OLD_TEXT" exec python3 -I - "$DIR" "$REWRITES" "$ADDITIONS" <<'PY'
+python3 -I - "$DIR" "$REWRITES" "$ADDITIONS" "$OLD_FILE" <<'PY'
 import os, re, sys
 from collections import Counter, defaultdict
 
-skill_dir, rewrites_path, additions_path = sys.argv[1:4]
+skill_dir, rewrites_path, additions_path, old_path = sys.argv[1:5]
 BANNED = ("stop", "never", "only", "must", "ask", "offer", "exit", "run", "pass")
 
 def norm(line):
     return line.rstrip()
 
-old_lines = [norm(l) for l in os.environ["OLD_TEXT"].split("\n")]
+with open(old_path, encoding="utf-8") as fh:
+    old_text = fh.read()
+if old_text.endswith("\n"):
+    old_text = old_text[:-1]
+old_lines = [norm(l) for l in old_text.split("\n")]
 failures = []
 
 # Rewrites: old line -> new line.
@@ -94,7 +107,9 @@ with open(rewrites_path, encoding="utf-8") as fh:
             failures.append(f"rewrites row {n}: expected one tab, found {len(parts) - 1}")
             continue
         old, new = norm(parts[0]), norm(parts[1])
-        if old == new:
+        if not old.strip() or not new.strip():
+            failures.append(f"rewrites row {n}: a side is empty (a rewrite re-points a line, it never deletes or adds one)")
+        elif old == new:
             failures.append(f"rewrites row {n}: the new line is the old line")
         elif old in rewrites:
             failures.append(f"rewrites row {n}: the old line is listed twice")
@@ -200,3 +215,4 @@ if failures:
     sys.exit(1)
 print("skill_carve_check: every line accounted for")
 PY
+exit $?
