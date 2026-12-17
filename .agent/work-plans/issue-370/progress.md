@@ -2096,3 +2096,19 @@ Recorded here because no checkpoint carried it: the fix pass at `35f7517b0` remo
 Pins in `.agent/scripts/tests/test_skill_paths.sh` follow the new text; two negative pins added for the replaced wording. The skill stays at 886 lines.
 
 Suite run: `bash .agent/scripts/tests/test_skill_paths.sh` — `test_skill_paths: 387 passed, 0 failed`
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-17 10:55 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #771 at `6a0a069dc`
+**Depth**: Light (reason: narrow review of fix commit `2459e46e7` per host scope; cross-model reviewers and specialist sub-reviews skipped (host scope))
+**Must-fix**: 0 | **Suggestions**: 2
+
+Reviewed `2459e46e7` against the three open boxes of the Integrated Review at `cd89d8196` and the header of `.agent/scripts/design_record.sh`. The `none` bullet parses and holds for each case: an ended discussion with entries on the base (merged), a discussion cut off on the unmerged branch, document commits with no entries (other work), a moved record folder (the pointer is tried first, as Step 7 says a move gets a new pointer; else "ask where"), and a new discussion (no entries and `branch_commits=` 0 or absent: "neither" reads as the two conditions of the "but" clause). No contradiction with Step 7 ("The record", the pointer, "A discussion kept the old way"). The shallow line matches the header (`shallow=yes` may shorten `behind=` and `branch_commits=`). Positive pins match the new text; the two negative pins guard the removed wording. `bash .agent/scripts/tests/test_skill_paths.sh`: "test_skill_paths: 387 passed, 0 failed". Skill is 886 lines (limit 886). Cross-model reviewers and specialist sub-reviews: skipped (host scope).
+
+### Findings
+- [ ] (suggestion) "Read the entries" has nothing to read when only `branch_commits=` is above 0; "Read any entries (and the branch's commits)" would say what to read then — `.claude/skills/design-discussion/SKILL.md:344`
+- [ ] (suggestion) "Then offer a state file" also fires for "other work on the issue" and an ended discussion the user does not reopen; tie the offer to the discussion going on — `.claude/skills/design-discussion/SKILL.md:345`
