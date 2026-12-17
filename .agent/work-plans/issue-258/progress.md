@@ -74,3 +74,18 @@ Comment: https://github.com/rolker/agent_workspace/issues/258#issuecomment-78129
 - [ ] Record the baseline before editing: `design-discussion` bytes and line count, and the byte position of the first conversation rule (past 25,000 today), then the same numbers after.
 - [ ] Pointer rule from the digest to write into the plan: no summaries left where text moved; a pointer that names what only the file holds; every pointed-to file exists (tested).
 - [ ] Keep the carve a text move; any mechanism-to-script work (Step 0) goes to its own follow-up issue, opened by the host after the owner agrees.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 11:35 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the review keeps the scope the owner's comment on the issue set; its actions are inputs to the plan and change no behaviour he asked for)
+**After**: issue-actions
+**Decision**: proceed
+
+The owner's direction of 2026-12-17 is on the issue as a comment he approved word for word ("I'm worried this skill might grow too big. Should we research how others are using agents for software design help, or how to break up into smaller pieces?" and "yes, start the research and line up the split"); asked in a dialog whether to post it and start the split of design-discussion under this issue, he chose "Post and start (Recommended)". The Issue Review (`0bbfca0a8`) finds this first part well scoped: carve `design-discussion` only, as one pull request that says `Part of #258`, with the size test. Host decisions on its actions, for the owner's veto:
+
+- No second correcting comment on the issue: the owner's comment already gives today's sizes, the order and the replaced `what-next`; the plan states the per-skill budget.
+- The carve is a text move with no rule changed. Moving Step 0's lookup into a script is not part of it; that needs its own issue, which is the owner's to open.
+- The plan settles: the entry file's order and byte positions, the reference files, the pointer rule, how the pins follow moved text, the size test and its budget file, and a before-and-after check that runs without a live design session.
+- The three empty boxes in the review's Actions list are a formatting slip in that entry, not actions.
