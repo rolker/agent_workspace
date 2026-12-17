@@ -2153,3 +2153,27 @@ None.
 - [x] (suggestion) Refs are re-read by name after the ancestry checks; resolve once to SHAs so a concurrent fetch or commit cannot mix snapshots — `.agent/scripts/design_record.sh:329-377` (deferred: left: needs a concurrent fetch or commit during a one-second read-only script, on a branch one session works at a time; hardening for a case the flow does not produce)
 - [x] (suggestion) `exists()` accepts any tree entry type (folder, link, submodule) as the state file — `.agent/scripts/design_record.sh:340-344` (deferred: left: the skill writes a file there; hardening for a case the flow does not produce)
 - [x] (suggestion) The second pass reads only tracked files, so for an old-way discussion or a document in another repository (reasons in issue comments) it reports recorded reasons as missing — `.claude/skills/design-discussion/SKILL.md:692-694`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 11:02 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #771 at `648115c1b`
+**Addressed**: Local Review at `6a0a069` (2026-12-17 10:59 -05:00)
+**Commits**: 648115c1b
+
+### Actions
+- [x] (must-fix) Old-way test matched a moved, ended discussion: it now also needs no `reasons.md` entry for issue <N> at `ref=`, and the move's index entry is "for issue <N>", so Step 1 goes on to its reasons.md case — `.claude/skills/design-discussion/SKILL.md:684-692`
+- [x] (must-fix) Pointer of another level: Step 1 follows "this level's pointer (its latest `## Design record: <level>` comment, Step 7)"; Step 7 "the latest for the level wins" — `.claude/skills/design-discussion/SKILL.md:339,670`
+- [x] (suggestion) Second pass reads the issue's comments too for an old-way or `## Design draft:` record — `.claude/skills/design-discussion/SKILL.md:693-697`
+- [x] (suggestion) `local=behind` wording — `.agent/scripts/design_record.sh:337` (deferred: fast-forward refuses visibly; Step 1 says so and asks)
+- [x] (suggestion) worktree at an old tip with both copies in the base — `SKILL.md:328-330` (deferred: second machine and merged branch; worktree removed at merge; visible merge conflict)
+- [x] (suggestion) single-branch clone answers `none` — `.agent/scripts/design_record.sh:211-217` (deferred: in the script's Limits; the flow makes no such clone)
+- [x] (suggestion) line break in a file name in status output — `.agent/scripts/design_record.sh:291-299` (deferred: refused for folder and documents; no step produces one)
+- [x] (suggestion) refs re-read by name — `.agent/scripts/design_record.sh:329-377` (deferred: needs a concurrent fetch or commit during a one-second read-only script)
+- [x] (suggestion) `exists()` accepts any tree entry — `.agent/scripts/design_record.sh:340-344` (deferred: the skill writes a file there; hardening)
+
+### Checks
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 390 passed, 0 failed`
+- Skill at 886 lines (budget 886). Pins: the new old-way clause and index entry, the level wording in Step 1 and Step 7, the second-pass words; the old wording ("never an edit; the latest wins", "the issue's latest `## Design record:` comment") pinned as removed.
