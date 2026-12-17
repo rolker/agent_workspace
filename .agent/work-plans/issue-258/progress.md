@@ -1047,3 +1047,13 @@ None open.
 
 ### False positives
 - (Local Review @ `108fe5cdc`) "the draft" in the Create pointer (`SKILL.md:309`, `additions.txt:15`) should be "the drafts" — the pointer's word is the moved rule's own: `create.md:6-7` says "an uncommitted review draft (step 4) that is rejected or abandoned is removed", singular, a rule applied to each draft; the review's reason ("create.md:6's general rule") points to that same singular. The topic list makes no claim and names no count, and the pointer sends the agent to read `create.md`, where each draft's rule is stated, so the singular cannot send an agent wrong.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 15:16 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+The owner chose "Merge (Recommended)" for pull request 772 at the merge dialog, shown: nothing lost in the move; five rules found unreachable after it and fixed, the last review and triage clean; the entry file full (3 bytes ahead of the pinned pointers, 51 under budget); no real design session run on the carved skill and no CI. The cold read (Codex) ran once for this pull request, before the question. Reviews re-fetched before this entry: none on GitHub. Issue 258 stays open for the other large skills.
