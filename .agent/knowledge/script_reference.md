@@ -46,7 +46,7 @@ Scripts marked **(source)** must be sourced; the others are run.
 | `.agent/scripts/configure_git_identity.sh` | Write a persistent agent git identity to the workspace's and every registered project repository's .git/config |
 | `.agent/scripts/cross_model_review.sh` | Cross-model adversarial review of a PR or local branch by external CLI agents (codex, claude, gemini) |
 | `.agent/scripts/dashboard.sh` | Unified workspace status: health checks, repository sync, git status, worktrees, GitHub PRs and issues |
-| `.agent/scripts/design_record.sh` | Find a design discussion's record from git alone: which copy of its branch to read, and whether it is in flight, ended, moved or not started (issue 370) |
+| `.agent/scripts/design_record.sh` | Find a design discussion's record from git alone: which copy of its branch to read, and whether its state file is there (issue 370) |
 | `.agent/scripts/detect_agent_identity.sh` | Detect the agent's framework, name, email and model; --write records them in .agent/.identity |
 | `.agent/scripts/detect_cli_env.sh` | Detect which AI CLI framework is running and export AGENT_FRAMEWORK and AGENT_FRAMEWORK_VERSION **(source)** |
 | `.agent/scripts/discover_governance.sh` | Inventory the governance documents of the workspace and every registered project root as TSV |

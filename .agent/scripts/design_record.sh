@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # .agent/scripts/design_record.sh
-# Summary: Find a design discussion's record from git alone: which copy of its branch to read, and whether it is in flight, ended, moved or not started (issue 370)
+# Summary: Find a design discussion's record from git alone: which copy of its branch to read, and whether its state file is there (issue 370)
 #
 # Usage:
 #   design_record.sh --issue <N> --dir <record folder> [-C <dir>]
@@ -47,8 +47,8 @@
 # prints up to status=diverged, then worktree= and uncommitted=.
 #   top=<the repository's top folder>
 #   fetch=ok|failed|skipped|no-origin
-#   shallow=yes        only in a shallow clone: its history may hide the
-#                      commit that ended a discussion, so none may be ended
+#   shallow=yes        only in a shallow clone: its cut history may shorten
+#                      the behind= list and branch_commits=
 #   base=<the base ref read, e.g. origin/main>
 #   branch_local=<sha>|missing|in-base
 #   branch_origin=<sha>|missing|in-base
@@ -58,15 +58,9 @@
 #   state=<path>  state_exists=yes|no
 #   reasons=<path>  reasons_exists=yes|no
 #   status=in-flight   the state file is on the ref read
-#   status=ended       the state file was removed; ended_by=<sha>, the
-#                      newest commit on the ref's first-parent line that
-#                      removed it; with none there, the newest in its whole
-#                      history (a merge counts only when its first parent
-#                      had the file)
-#   status=moved       the commit that removed it added a state-<N>.md in
-#                      another folder, against its first parent; one
-#                      moved_to=<folder> per folder
-#   status=none        the state file was never on the ref
+#   status=none        the state file is not on the ref read: never written,
+#                      or removed when the discussion ended (history is not
+#                      read to tell which)
 #   status=diverged    the copies differ (see What it does); the two are
 #                      named on stderr (for a base change the copy lacks,
 #                      the copy and that base commit)
@@ -98,16 +92,8 @@
 #     rebase merge, a copy of the branch left behind, local or kept on
 #     origin by the host, is not in the base and is read as live; delete
 #     it, then run it again.
-#   - A move of the record folder is found only when one commit removes the
-#     state file and adds a state-<N>.md elsewhere. A move made in two
-#     commits (added, later removed) and a move to the repository's top read
-#     as ended. An ending merged together with another level's state-<N>.md
-#     for the same issue (both in one merge commit) reads as moved to it.
 #   - `git fetch --prune origin` removes every stale remote-tracking ref of
 #     the repository, not only this branch's.
-#   - A shallow clone (shallow=yes) may read an ended discussion as none.
-#   - An ending made while resolving a merge of the branch into a base that
-#     never had the file reads none (merges through merge_pr.sh edit nothing).
 #   - A clone made with --single-branch fetches only its own branch, so
 #     origin's copy of feature/issue-<N> is not fetched and reads missing.
 #   - A folder or document name with a line break is refused.
@@ -363,59 +349,12 @@ say "state_exists=$STATE_EXISTS"
 say "reasons=$REASONS"
 say "reasons_exists=$REASONS_EXISTS"
 
-MOVED=()
-if [[ "$STATE_EXISTS" == yes ]]; then
-    STATUS=in-flight
-else
-    # The ending is the newest commit on the ref's first-parent line that
-    # removed the file against its first parent (a merge included): a merge
-    # from a side branch, whatever that branch merged into itself, is not.
-    # Only when that line has none (the file came in and went in one merge,
-    # on a base that never had it) is the full history walked, children
-    # before parents: there a merge counts only when its first parent had the
-    # file, as a later merge of a branch forked while it existed removes it
-    # only against that branch (its second parent).
-    cands="$(g log --first-parent --diff-merges=first-parent --no-renames --diff-filter=D \
-        --format='%H %P' "$REF_FULL" -- "$(lit "$STATE")")" || refuse "git log failed (above)"
-    if [[ -z "$cands" ]]; then
-        cands="$(g log -m --full-history --topo-order --no-renames --diff-filter=D \
-            --format='%H %P' "$REF_FULL" -- "$(lit "$STATE")")" || refuse "git log failed (above)"
-    fi
-    ended_by=""
-    while read -r c p1 p2; do
-        [[ -n "$c" ]] || continue
-        if [[ -n "$p2" ]]; then
-            had="$(exists "$p1" "$STATE")" || exit 2
-            [[ "$had" == yes ]] || continue
-        fi
-        ended_by="$c"; break
-    done <<< "$cands"
-    if [[ -z "$ended_by" ]]; then
-        STATUS=none
-    else
-        STATUS=ended
-        # A move: the removing commit added a state-<N>.md elsewhere, compared
-        # with its first parent, which had the file.
-        added_list="$(g diff-tree -z -r --no-renames --name-only --diff-filter=A "$ended_by^1" "$ended_by" | tr '\0' '\n')" \
-            || refuse "git diff-tree failed (above)"
-        while IFS= read -r added; do
-            [[ "$added" == */"state-$N.md" ]] || continue
-            [[ "$added" == "$STATE" ]] && continue
-            d="$(dirname -- "$added")"
-            seen=0
-            for m in "${MOVED[@]+"${MOVED[@]}"}"; do [[ "$m" == "$d" ]] && seen=1; done
-            [[ "$seen" -eq 1 ]] || MOVED+=("$d")
-        done <<< "$added_list"
-        [[ "${#MOVED[@]}" -gt 0 ]] && STATUS=moved
-    fi
-fi
+if [[ "$STATE_EXISTS" == yes ]]; then STATUS=in-flight; else STATUS=none; fi
 say "status=$STATUS"
-[[ "$STATUS" == ended ]] && say "ended_by=$ended_by"
-for d in "${MOVED[@]+"${MOVED[@]}"}"; do say "moved_to=$d"; done
 
 report_worktree
 
-if [[ ( "$STATUS" == in-flight || "$STATUS" == none ) && "$FROM_BRANCH" -eq 1 ]]; then
+if [[ "$FROM_BRANCH" -eq 1 ]]; then
     if [[ "${#DOCS[@]}" -eq 0 ]]; then
         parent="$(dirname -- "$DIR")"
         [[ "$parent" == . ]] && parent=""

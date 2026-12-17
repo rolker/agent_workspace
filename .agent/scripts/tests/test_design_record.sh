@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests for .agent/scripts/design_record.sh (issue 370): where a design
-# discussion's record is, read from git alone, and whether the discussion is
-# in flight, ended or not started.
+# discussion's record is, read from git alone, and whether its state file is
+# there (in flight) or not (none).
 #
 # Every case builds scratch repositories under one private temp folder: a
 # local bare `origin` and one or more clones standing in for machines. Git's
@@ -9,9 +9,9 @@
 #   only a local branch (before the first push); only origin's branch (a new
 #   machine); local behind origin (and --no-fetch reading the stale copy);
 #   local ahead; diverged (exit 3); no network (a fetch that fails, and
-#   --no-fetch); the state file removed on purpose on the branch (ended);
+#   --no-fetch); the state file removed on purpose on the branch (none);
 #   the branch merged and deleted on origin with a stale remote-tracking ref
-#   (pruned by the fetch; ended read from the base through a --no-ff merge);
+#   (pruned by the fetch; none read from the base through a --no-ff merge);
 #   the branch merged but still on origin; a discussion delivered in several
 #   pull requests (the base holds the state file while the branch goes on);
 #   a discussion reopened after it ended; a session cut off after a push and
@@ -22,9 +22,9 @@
 #   on another branch; a base that does not exist and no origin/HEAD
 #   (refused); a repository with no origin; two levels each with a state
 #   file for the same issue; usage errors. Since round 3: a record folder
-#   moved (git mv, and a move with an edit), a removal followed later by an
-#   unrelated state file elsewhere (ended), a removal made in a merge
-#   commit; the branch checked out in a second worktree while the script
+#   moved (git mv, and a move with an edit: none at the old folder, in
+#   flight at the new), a removal followed later by an unrelated state file
+#   elsewhere (none), a removal made in a merge commit; the branch checked out in a second worktree while the script
 #   runs from the main checkout (its uncommitted and untracked state file
 #   reported), on a branch with no commits; local=behind; --base
 #   origin/<b>; a shallow clone; a branch commit to the same document is
@@ -42,8 +42,8 @@
 #   move) and merged after it; branch_commits= on none; a broken ref below
 #   the branch's name. Since round 6: a branch forked while the state file
 #   existed that merges the base after the ending (and after a move then an
-#   ending), and an ending back-dated by another machine's clock. Fixture
-#   steps go through x(), so a broken fixture fails the suite.
+#   ending): none, with no ended_by= line. Fixture steps go through x(), so
+#   a broken fixture fails the suite.
 #
 # Run: bash .agent/scripts/tests/test_design_record.sh
 
@@ -191,7 +191,7 @@ is "fetch failed reported" fetch failed
 is "reads the local refs" ref origin/feature/issue-5
 is "in flight" status in-flight
 
-echo "TEST: state removed on purpose on the branch (ended, not merged)"
+echo "TEST: state removed on purpose on the branch (not merged)"
 world endbranch
 start "$W/a"
 commit "$W/a" "state" "$S=s1" "$RD/reasons.md=r1"
@@ -199,13 +199,13 @@ commit "$W/a" "end" "$S="
 push "$W/a" -u origin feature/issue-5
 run --issue 5 --dir "$RD" -C "$W/a"
 is "reads the branch, not the base" ref feature/issue-5
-is "ended" status ended
-is "ended_by is the removing commit" ended_by "$(git -C "$W/a" rev-parse HEAD)"
+is "removed: none" status none
+ok "no ended_by line" [ "$(lines ended_by)" = 0 ]
 is "reasons still there" reasons_exists yes
-ok "a removal is not a move" [ "$(lines moved_to)" = 0 ]
+ok "no moved_to line" [ "$(lines moved_to)" = 0 ]
 commit "$W/a" "unrelated later" "other/design_record/state-5.md=x"
 run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
-is "a state file added elsewhere later: still ended" status ended
+is "a state file added elsewhere later: still none" status none
 
 echo "TEST: merged and deleted on origin, stale remote-tracking ref"
 x git clone -q "$W/origin.git" "$W/b"   # b sees origin/feature/issue-5
@@ -220,7 +220,7 @@ run --issue 5 --dir "$RD" -C "$W/b"
 is "fetch --prune drops the stale copy" branch_origin missing
 ok "the stale ref is gone" bash -c '! git -C "$1" rev-parse -q --verify refs/remotes/origin/feature/issue-5 >/dev/null' _ "$W/b"
 is "reads the base" ref origin/main
-is "ended, read through the --no-ff merge" status ended
+is "none, read through the --no-ff merge" status none
 is "reasons on the base" reasons_exists yes
 
 echo "TEST: reopened after it ended"
@@ -287,7 +287,7 @@ commit "$W/a" "first draft" "docs/design.md=d1"
 push "$W/a" -u origin feature/issue-5
 run --issue 5 --dir "$RD" -C "$W/a"
 is "reads the branch" ref feature/issue-5
-is "none, not ended" status none
+is "none" status none
 is "no state file" state_exists no
 is "one branch commit changes the level's documents" branch_commits 1
 commit "$W/a" "code only" "src/code.txt=c2"
@@ -349,7 +349,7 @@ run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
 is "the top level is in flight" status in-flight
 is "its own path" state "$S"
 run --issue 5 --dir parts/x/design_record/ -C "$W/a" --no-fetch
-is "the part's level ended" status ended
+is "the part's level, its state file removed: none" status none
 is "its own path (trailing slash dropped)" state parts/x/design_record/state-5.md
 
 echo "TEST: a moved record folder"
@@ -359,9 +359,8 @@ commit "$W/a" "state" "$S=s1" "$RD/reasons.md=r1"
 x git -C "$W/a" mv docs/design_record docs/new_record
 x git -C "$W/a" commit -q -m "move the folder"
 run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
-is "git mv of the folder: moved, not ended" status moved
-is "moved_to names the new folder" moved_to docs/new_record
-ok "no ended_by on a move" [ "$(lines ended_by)" = 0 ]
+is "git mv of the folder: the old folder reads none" status none
+ok "no moved_to line" [ "$(lines moved_to)" = 0 ]
 run --issue 5 --dir docs/new_record -C "$W/a" --no-fetch
 is "run again with that folder: in flight" status in-flight
 x mkdir -p "$W/a/parts/p"
@@ -370,8 +369,9 @@ echo "edited in the move" > "$W/a/parts/p/design_record/state-5.md"
 x git -C "$W/a" add -A
 x git -C "$W/a" commit -q -m "move and edit"
 run --issue 5 --dir docs/new_record -C "$W/a" --no-fetch
-is "a move with an edit: moved" status moved
-is "to the new folder" moved_to parts/p/design_record
+is "a move with an edit: the old folder reads none" status none
+run --issue 5 --dir parts/p/design_record -C "$W/a" --no-fetch
+is "the new folder: in flight" status in-flight
 
 echo "TEST: a removal made in a merge commit"
 world evil
@@ -384,8 +384,7 @@ x git -C "$W/a" merge -q --no-commit side 2>/dev/null
 x git -C "$W/a" rm -q "$S"
 x git -C "$W/a" commit -q -m "merge with the removal"
 run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
-is "ended" status ended
-is "ended_by is the merge" ended_by "$(git -C "$W/a" rev-parse HEAD)"
+is "removed in a merge commit: none" status none
 
 echo "TEST: a side branch forked before the ending and merged after it"
 world sidemerge
@@ -393,16 +392,14 @@ start "$W/a"
 commit "$W/a" "state" "$S=s1"
 x git -C "$W/a" branch -q other
 commit "$W/a" "end" "$S="
-end="$(git -C "$W/a" rev-parse HEAD)"
 commit "$W/a" "another level, later" "parts/x/design_record/state-5.md=x"
 x git -C "$W/a" checkout -q other
 commit "$W/a" "other work" "src/other.txt=o"
 x git -C "$W/a" checkout -q feature/issue-5
 x git -C "$W/a" merge -q --no-ff --no-edit other
 run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
-is "ended" status ended
-is "ended_by is the ending, not the later merge" ended_by "$end"
-ok "no false move to the later level" [ "$(lines moved_to)" = 0 ]
+is "removed, then a side branch merged: none" status none
+ok "no moved_to line for the later level" [ "$(lines moved_to)" = 0 ]
 commit "$W/a" "reopen" "$S=again"
 run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
 is "reopened after that merge: in flight" status in-flight
@@ -417,9 +414,9 @@ commit "$W/a" "other work" "src/other.txt=o"
 x git -C "$W/a" checkout -q feature/issue-5
 x git -C "$W/a" merge -q --no-ff --no-edit other
 run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
-is "a move, then a merge of a branch forked before it: moved" status moved
-is "to the new folder" moved_to docs/new_record
-ok "named once" [ "$(lines moved_to)" = 1 ]
+is "a move, then a merge of a branch forked before it: the old folder reads none" status none
+run --issue 5 --dir docs/new_record -C "$W/a" --no-fetch
+is "the new folder: in flight" status in-flight
 
 echo "TEST: a branch forked while the state file existed merges the base after the ending"
 # at <seconds>: the next commits' dates, so the order is not left to the clock
@@ -427,21 +424,21 @@ at() { export GIT_AUTHOR_DATE="@$((1700000000 + $1)) +0000"; export GIT_COMMITTE
 mergeto() { x git -C "$1" checkout -q "$2"; x git -C "$1" merge -q --no-ff --no-edit "$3"; }
 world forkmerge
 start "$W/a"
-at 100; commit "$W/a" "state" "$S=s1"
+at 100; commit "$W/a" "state" "$S=s1" "$RD/reasons.md=r1"
 at 110; mergeto "$W/a" main feature/issue-5
 x git -C "$W/a" checkout -q -b X main
 at 120; commit "$W/a" "x work" "src/x.txt=x"
 x git -C "$W/a" checkout -q feature/issue-5
 at 130; commit "$W/a" "end" "$S="
 at 140; mergeto "$W/a" main feature/issue-5
-end="$(git -C "$W/a" rev-parse HEAD)"
 at 150; mergeto "$W/a" X main
 at 160; mergeto "$W/a" main X
 push "$W/a" origin main
 run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
 is "the base is read" ref origin/main
-is "ended" status ended
-is "ended_by is the ending's merge, not the side branch's merge of the base" ended_by "$end"
+is "ended, then the side branch merged: none" status none
+is "the level's reasons are there" reasons_exists yes
+ok "no ended_by line" [ "$(lines ended_by)" = 0 ]
 world forkmove
 G=docs/new_record
 start "$W/a"
@@ -456,34 +453,16 @@ at 140; mergeto "$W/a" main feature/issue-5
 x git -C "$W/a" checkout -q feature/issue-5
 at 150; commit "$W/a" "end" "$G/state-5.md="
 at 160; mergeto "$W/a" main feature/issue-5
-end="$(git -C "$W/a" rev-parse HEAD)"
 at 170; mergeto "$W/a" Z main
 at 180; mergeto "$W/a" main Z
 push "$W/a" origin main
 run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
-is "the old folder: moved" status moved
-is "to the new folder" moved_to "$G"
-run --issue 5 --dir "$G" -C "$W/a" --no-fetch
-is "the new folder: ended" status ended
-is "by the ending's merge" ended_by "$end"
-echo "TEST: an ending back-dated by another machine's clock"
-world clock
-start "$W/a"
-at 100; commit "$W/a" "state" "$S=s1"
-at 110; commit "$W/a" "end" "$S="
-x git -C "$W/a" branch -q Y
-at 120; commit "$W/a" "reopen" "$S=again"
-at 50; commit "$W/a" "end again" "$S="
-end="$(git -C "$W/a" rev-parse HEAD)"
-x git -C "$W/a" checkout -q Y
-at 130; commit "$W/a" "y work" "src/y.txt=y"
-at 140; mergeto "$W/a" feature/issue-5 Y
-at 150; mergeto "$W/a" main feature/issue-5
-push "$W/a" origin main
 unset GIT_AUTHOR_DATE GIT_COMMITTER_DATE
-run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
-is "read from a base that never had the file: ended" status ended
-is "ended_by is the last ending, whatever its date" ended_by "$end"
+is "the old folder: none" status none
+ok "no moved_to line" [ "$(lines moved_to)" = 0 ]
+run --issue 5 --dir "$G" -C "$W/a" --no-fetch
+is "the new folder, ended: none" status none
+ok "no ended_by line" [ "$(lines ended_by)" = 0 ]
 
 echo "TEST: the branch checked out in a second worktree"
 world wt
@@ -661,9 +640,7 @@ x git -C "$W/a" mv "my record" "new record"
 x git -C "$W/a" commit -q -m "merge and move"
 run --issue 5 --dir "my record" -C "$W/a" --no-fetch
 is "the state path keeps its space" state "my record/state-5.md"
-is "moved" status moved
-is "to the folder with a space" moved_to "new record"
-ok "named once, though both parents had the file" [ "$(lines moved_to)" = 1 ]
+is "moved away in a merge: none" status none
 echo changed > "$W/a/new record/state-5.md"
 run --issue 5 --dir "new record" -C "$W/a" --no-fetch
 is "in flight there" status in-flight
