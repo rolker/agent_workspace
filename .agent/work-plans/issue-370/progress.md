@@ -2021,3 +2021,21 @@ asking.
 - docs/design.md and skill_workflows.md name no removed answer; not changed
 - Lines: design_record.sh 442 to 381, its suite 690 to 667, SKILL.md 888 to 886
 - Real run, `design_record.sh --issue 370 --dir docs/design_record`: status=none, branch_commits=4
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-17 10:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #771 at `35f7517b0`
+**Depth**: Deep (reason: narrow review of the fix pass f2d01110c..35f7517b0 per host scope; the whole PR touches governance files and a new script); static, governance, plan-drift, Claude adversarial and cross-model sub-reviews skipped (host scope)
+**Must-fix**: 0 | **Suggestions**: 3
+
+Checked: no script, suite, skill, design.md, skill_workflows.md or script_reference.md text still relies on or documents ended/ended_by/moved/moved_to as script answers (the suite only asserts their absence); no dead code (exists() still used; the FROM_BRANCH guard simplification is equivalent, since diverged exits before it); copy choice, in-flight/none, diverged with lacks_base_state, local=behind, worktree=, uncommitted=, behind=, branch_commits=, refusals and exit codes unchanged. Cases: a (ended, merged) and b (cut off, entries on branch) are handled by the none rule; e (reopened) reads in-flight; c and d below.
+Results: test_design_record.sh 168 passed, 0 failed; test_skill_paths.sh 385 passed, 0 failed; generate_script_reference.sh --check exit 0; shellcheck -S warning clean; design_record.sh --issue 370 --dir docs/design_record: status=none, reasons_exists=no, branch_commits=4, exit 0.
+
+### Findings
+- [ ] (suggestion) Case c: "say the discussion ended or was cut off before a state file" can be false when the branch's commits are other work under the same number (an implementation branch); name that third possibility, and make the yes explicit ("offer a state file"): the "ask" asks which, so "only on a yes" has no question of its own — `.claude/skills/design-discussion/SKILL.md:342-345`
+- [ ] (suggestion) Case d: a record folder moved mid-discussion with no pointer reads as ended or cut off at the old folder, and a yes would start a second state file there; no step of the skill moves a folder (only the pointer rule mentions it), so it is a suggestion: list "or the folder moved: ask where" among the causes — `.claude/skills/design-discussion/SKILL.md:338-345`
+- [ ] (suggestion) The shallow rule names only `behind=`; the script header says a shallow clone may also shorten `branch_commits=`, which the none rule relies on — `.claude/skills/design-discussion/SKILL.md:328-329`
