@@ -43,7 +43,8 @@
 # holds the other. With no copy left it reads the base.
 #
 # Output, one key=value per line, printed only once the script can answer:
-# on exit 1 or 2 nothing is printed to stdout.
+# on exit 1 or 2 nothing is printed to stdout; exit 3 is an answer and
+# prints up to status=diverged, then worktree= and uncommitted=.
 #   top=<the repository's top folder>
 #   fetch=ok|failed|skipped|no-origin
 #   shallow=yes        only in a shallow clone: its history may hide the
@@ -57,12 +58,16 @@
 #   state=<path>  state_exists=yes|no
 #   reasons=<path>  reasons_exists=yes|no
 #   status=in-flight   the state file is on the ref read
-#   status=ended       the state file was removed; ended_by=<sha>
+#   status=ended       the state file was removed; ended_by=<sha>, the
+#                      newest commit on the ref's history that removed it (a
+#                      merge counts only when its first parent had the file)
 #   status=moved       the commit that removed it added a state-<N>.md in
-#                      another folder; one moved_to=<folder> per folder
+#                      another folder, against its first parent; one
+#                      moved_to=<folder> per folder
 #   status=none        the state file was never on the ref
 #   status=diverged    the copies differ (see What it does); the two are
-#                      named on stderr
+#                      named on stderr (for a base change the copy lacks,
+#                      the copy and that base commit)
 #   worktree=<path>|none   the worktree feature/issue-<N> is checked out in
 #                      (a worktree whose folder is gone counts as none)
 #   uncommitted=<git status code> <path>   one per uncommitted change to the
@@ -73,6 +78,9 @@
 #                      commits left out: a merge of the base would list the
 #                      base's changes; an edit made while resolving a merge
 #                      is missed)
+#   branch_commits=<count>   for none read from the branch: its commits that
+#                      change a --doc or the record folder (left out as for
+#                      behind=)
 #
 # Exit codes:
 #   0  answered (any status but diverged)
@@ -181,13 +189,14 @@ g() { git -c log.showSignature=false -c core.quotePath=false --no-optional-locks
 # has_ref <full ref name>: 0 when it exists, 1 when not; a broken ref stops
 # the script (for-each-ref warns on stderr and lists nothing for one).
 has_ref() {
-    local out err
+    local out err l
     err="$(g for-each-ref --format='%(refname)' "$1" 2>&1 >/dev/null)" \
         || refuse "git for-each-ref failed: $err"
     out="$(g for-each-ref --format='%(refname)' "$1" 2>/dev/null)" \
         || refuse "git for-each-ref failed"
     if grep -qxF -- "$1" <<< "$out"; then return 0; fi
-    [[ -z "$err" ]] || refuse "the ref $1 is broken: $err"
+    # a warning about a ref below this one (e.g. $1/x) is not about this ref
+    while IFS= read -r l; do [[ -z "$l" || "$l" == *" $1/"* ]] || refuse "the ref $1 is broken: $err"; done <<< "$err"
     return 1
 }
 # ancestor <a> <b>: 0 when a is in b, 1 when not; a git failure stops the script
@@ -265,14 +274,43 @@ say "branch_origin=$R"
 #      commit of the base only carries changes made in its parents, and the
 #      merge of a part delivered earlier is not in the branch that goes on.
 # Of two live copies, the one that holds the other is read.
+# lacks_base_state <ref>: 0 when the base has such a commit the ref lacks;
+# sets LACKED to it
 lacks_base_state() {
-    local out
-    out="$(g rev-list -1 --no-merges --full-history "$BASE_FULL" "^$1" -- "$(lit "$STATE")")" \
+    LACKED="$(g rev-list -1 --no-merges --full-history "$BASE_FULL" "^$1" -- "$(lit "$STATE")")" \
         || refuse "git rev-list failed (above)"
-    [[ -n "$out" ]]
+    [[ -n "$LACKED" ]]
+}
+# report_worktree: the worktree the branch is checked out in, read from any
+# checkout of the repository, and the record's uncommitted changes there. A
+# worktree whose folder is gone (git lists it as prunable) is no worktree.
+report_worktree() {
+    local wl cur="" curbr="" prn=0 line st skip=0 WT=""
+    wl="$(g worktree list --porcelain)" || refuse "git worktree list failed (above)"
+    pick() { [[ -n "$cur" && "$curbr" == "$LOCAL_FULL" && "$prn" -eq 0 && -d "$cur" ]] && WT="$cur"; return 0; }
+    while IFS= read -r line; do
+        case "$line" in
+            "worktree "*) pick; cur="${line#worktree }"; curbr=""; prn=0 ;;
+            "branch "*) curbr="${line#branch }" ;;
+            prunable|"prunable "*) prn=1 ;;
+        esac
+    done <<< "$wl"
+    pick
+    say "worktree=${WT:-none}"
+    [[ -n "$WT" ]] || return 0
+    st="$(git -c core.quotePath=false --no-optional-locks -C "$WT" status --porcelain -z \
+        --untracked-files=all -- "$(lit "$DIR")" | tr '\0' '\n')" \
+        || refuse "git status failed in $WT (above)"
+    while IFS= read -r line; do
+        if [[ "$skip" -eq 1 ]]; then skip=0; continue; fi   # a rename's old path
+        [[ -n "$line" ]] || continue
+        say "uncommitted=$line"
+        [[ "$line" == [RC]* ]] && skip=1
+    done <<< "$st"
 }
 diverged() {
     say "status=diverged"
+    report_worktree
     flush
     echo "design_record: $1; ask which to read" >&2
     exit 3
@@ -299,7 +337,7 @@ else
     FROM_BRANCH=0
 fi
 if [[ "$FROM_BRANCH" -eq 1 ]] && lacks_base_state "$REF_FULL"; then
-    diverged "${REF_FULL#refs/*/} lacks a change to $STATE that is in $BASE_REF (the branch was merged from another copy)"
+    diverged "${REF_FULL#refs/*/} ($(g rev-parse "$REF_FULL")) lacks $LACKED, a change to $STATE in $BASE_REF (the branch was merged from another copy)"
 fi
 case "$REF_FULL" in
     "$LOCAL_FULL") say "ref=$BR" ;;
@@ -325,32 +363,39 @@ MOVED=()
 if [[ "$STATE_EXISTS" == yes ]]; then
     STATUS=in-flight
 else
-    # -m and --full-history: a deletion made in a merge commit, or on a side
-    # branch whose merge's first parent never had the file, is still found.
-    ended_by="$(g log -1 -m --full-history --no-renames --diff-filter=D \
-        --format=%H "$REF_FULL" -- "$(lit "$STATE")")" || refuse "git log failed (above)"
-    ended_by="${ended_by%%$'\n'*}"
+    # The ending is the newest commit that removed the file on the line of
+    # history read. -m and --full-history find a removal made in a merge
+    # commit, or on a side branch whose merge's first parent never had the
+    # file. A merge counts only when its first parent had the file: a later
+    # merge of a branch that forked while the file existed removes it only
+    # against that branch (its second parent), and is not the ending.
+    cands="$(g log -m --full-history --no-renames --diff-filter=D \
+        --format='%H %P' "$REF_FULL" -- "$(lit "$STATE")")" || refuse "git log failed (above)"
+    ended_by=""
+    while read -r c p1 p2; do
+        [[ -n "$c" ]] || continue
+        if [[ -n "$p2" ]]; then
+            had="$(exists "$p1" "$STATE")" || exit 2
+            [[ "$had" == yes ]] || continue
+        fi
+        ended_by="$c"; break
+    done <<< "$cands"
     if [[ -z "$ended_by" ]]; then
         STATUS=none
     else
         STATUS=ended
         # A move: the removing commit added a state-<N>.md elsewhere, compared
-        # with each parent that had the file.
-        parents="$(g rev-parse "$ended_by^@")" || refuse "git rev-parse failed (above)"
-        for p in $parents; do
-            had="$(exists "$p" "$STATE")" || exit 2
-            [[ "$had" == yes ]] || continue
-            added_list="$(g diff-tree -z -r --no-renames --name-only --diff-filter=A "$p" "$ended_by" | tr '\0' '\n')" \
-                || refuse "git diff-tree failed (above)"
-            while IFS= read -r added; do
-                [[ "$added" == */"state-$N.md" ]] || continue
-                [[ "$added" == "$STATE" ]] && continue
-                d="$(dirname "$added")"
-                seen=0
-                for m in "${MOVED[@]+"${MOVED[@]}"}"; do [[ "$m" == "$d" ]] && seen=1; done
-                [[ "$seen" -eq 1 ]] || MOVED+=("$d")
-            done <<< "$added_list"
-        done
+        # with its first parent, which had the file.
+        added_list="$(g diff-tree -z -r --no-renames --name-only --diff-filter=A "$ended_by^1" "$ended_by" | tr '\0' '\n')" \
+            || refuse "git diff-tree failed (above)"
+        while IFS= read -r added; do
+            [[ "$added" == */"state-$N.md" ]] || continue
+            [[ "$added" == "$STATE" ]] && continue
+            d="$(dirname -- "$added")"
+            seen=0
+            for m in "${MOVED[@]+"${MOVED[@]}"}"; do [[ "$m" == "$d" ]] && seen=1; done
+            [[ "$seen" -eq 1 ]] || MOVED+=("$d")
+        done <<< "$added_list"
         [[ "${#MOVED[@]}" -gt 0 ]] && STATUS=moved
     fi
 fi
@@ -358,45 +403,25 @@ say "status=$STATUS"
 [[ "$STATUS" == ended ]] && say "ended_by=$ended_by"
 for d in "${MOVED[@]+"${MOVED[@]}"}"; do say "moved_to=$d"; done
 
-# The worktree the branch is checked out in, read from any checkout of the
-# repository, and the record's uncommitted changes there. A worktree whose
-# folder is gone (git lists it as prunable) is no worktree.
-WT=""
-wl="$(g worktree list --porcelain)" || refuse "git worktree list failed (above)"
-cur=""; curbr=""; prn=0
-pick() { [[ -n "$cur" && "$curbr" == "$LOCAL_FULL" && "$prn" -eq 0 && -d "$cur" ]] && WT="$cur"; return 0; }
-while IFS= read -r line; do
-    case "$line" in
-        "worktree "*) pick; cur="${line#worktree }"; curbr=""; prn=0 ;;
-        "branch "*) curbr="${line#branch }" ;;
-        prunable|"prunable "*) prn=1 ;;
-    esac
-done <<< "$wl"
-pick
-say "worktree=${WT:-none}"
-if [[ -n "$WT" ]]; then
-    st="$(git -c core.quotePath=false --no-optional-locks -C "$WT" status --porcelain -z \
-        --untracked-files=all -- "$(lit "$DIR")" | tr '\0' '\n')" \
-        || refuse "git status failed in $WT (above)"
-    skip=0
-    while IFS= read -r line; do
-        if [[ "$skip" -eq 1 ]]; then skip=0; continue; fi   # a rename's old path
-        [[ -n "$line" ]] || continue
-        say "uncommitted=$line"
-        [[ "$line" == [RC]* ]] && skip=1
-    done <<< "$st"
-fi
+report_worktree
 
-if [[ "$STATUS" == in-flight && "$FROM_BRANCH" -eq 1 ]]; then
-    s="$(g log -1 --format=%H "$REF_FULL" -- "$(lit "$STATE")")" || refuse "git log failed (above)"
+if [[ ( "$STATUS" == in-flight || "$STATUS" == none ) && "$FROM_BRANCH" -eq 1 ]]; then
     if [[ "${#DOCS[@]}" -eq 0 ]]; then
-        parent="$(dirname "$DIR")"
+        parent="$(dirname -- "$DIR")"
         [[ "$parent" == . ]] && parent=""
         DOCS=("$parent")
     fi
     specs=()
     for d in "${DOCS[@]}"; do specs+=("$(lit "$d")"); done
     specs+=("$(lit "$DIR")" ":(top,literal,exclude)$STATE")
+    if [[ "$STATUS" == none ]]; then
+        n="$(g rev-list --count --no-merges "$REF_FULL" "^$BASE_FULL" -- "${specs[@]}")" \
+            || refuse "git rev-list failed (above)"
+        say "branch_commits=$n"
+        flush
+        exit 0
+    fi
+    s="$(g log -1 --format=%H "$REF_FULL" -- "$(lit "$STATE")")" || refuse "git log failed (above)"
     out="$(g log --format='behind=%h %s' --no-merges "$s..$REF_FULL" "^$BASE_FULL" -- "${specs[@]}")" \
         || refuse "git log failed (above)"
     if [[ -n "$out" ]]; then

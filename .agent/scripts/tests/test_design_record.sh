@@ -36,8 +36,12 @@
 #   and symbolically linked --dir and --doc, and one outside the
 #   repository; a worktree whose folder was moved away; --base main~1; a
 #   broken ref; a missing tree object (a failing git command); folder names
-#   with spaces and a move seen from both parents of a merge. Fixture steps
-#   go through x(), so a broken fixture fails the suite.
+#   with spaces and a move seen from both parents of a merge. Since round 5:
+#   diverged with the worktree's lines and both copies named; the local copy
+#   merged with a draft only; a side branch forked before an ending (or a
+#   move) and merged after it; branch_commits= on none; a broken ref below
+#   the branch's name. Fixture steps go through x(), so a broken fixture
+#   fails the suite.
 #
 # Run: bash .agent/scripts/tests/test_design_record.sh
 
@@ -66,6 +70,8 @@ OUT=""
 RC=0
 # run <args...>: runs the script, keeps stdout in OUT and the exit code in RC
 run() { RC=0; OUT="$("$DR" "$@" 2>/dev/null)" || RC=$?; }
+# err <args...>: the script's stderr only
+err() { { "$DR" "$@" >/dev/null; } 2>&1; }
 val() { grep -m1 "^$1=" <<< "$OUT" | cut -d= -f2-; }
 lines() { grep -c "^$1=" <<< "$OUT"; }
 is() {  # <label> <key> <expected>
@@ -168,6 +174,11 @@ ok "exit 3" [ "$RC" = 3 ]
 is "status diverged" status diverged
 is "no ref chosen" ref ""
 ok "both copies named" bash -c '[[ "$1" =~ ^[0-9a-f]{40}$ && "$2" =~ ^[0-9a-f]{40}$ ]]' _ "$(val branch_local)" "$(val branch_origin)"
+is "diverged still names the worktree" worktree "$W/b"
+echo changed > "$W/b/$S"
+run --issue 5 --dir "$RD" -C "$W/b" --no-fetch
+ok "diverged: exit 3" [ "$RC" = 3 ]
+is "and the uncommitted state file there" uncommitted " M $S"
 
 echo "TEST: no network"
 x git clone -q "$W/origin.git" "$W/c"
@@ -276,6 +287,13 @@ run --issue 5 --dir "$RD" -C "$W/a"
 is "reads the branch" ref feature/issue-5
 is "none, not ended" status none
 is "no state file" state_exists no
+is "one branch commit changes the level's documents" branch_commits 1
+commit "$W/a" "code only" "src/code.txt=c2"
+run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
+is "a code commit is not counted" branch_commits 1
+x git -C "$W/a" checkout -q -b feature/issue-6 main
+run --issue 6 --dir "$RD" -C "$W/a" --no-fetch
+ok "none read from the base: no branch_commits line" [ "$(lines branch_commits)" = 0 ]
 
 echo "TEST: subfolder, -C from outside, outside without -C"
 world where
@@ -367,6 +385,40 @@ run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
 is "ended" status ended
 is "ended_by is the merge" ended_by "$(git -C "$W/a" rev-parse HEAD)"
 
+echo "TEST: a side branch forked before the ending and merged after it"
+world sidemerge
+start "$W/a"
+commit "$W/a" "state" "$S=s1"
+x git -C "$W/a" branch -q other
+commit "$W/a" "end" "$S="
+end="$(git -C "$W/a" rev-parse HEAD)"
+commit "$W/a" "another level, later" "parts/x/design_record/state-5.md=x"
+x git -C "$W/a" checkout -q other
+commit "$W/a" "other work" "src/other.txt=o"
+x git -C "$W/a" checkout -q feature/issue-5
+x git -C "$W/a" merge -q --no-ff --no-edit other
+run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
+is "ended" status ended
+is "ended_by is the ending, not the later merge" ended_by "$end"
+ok "no false move to the later level" [ "$(lines moved_to)" = 0 ]
+commit "$W/a" "reopen" "$S=again"
+run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
+is "reopened after that merge: in flight" status in-flight
+world sidemove
+start "$W/a"
+commit "$W/a" "state" "$S=s1"
+x git -C "$W/a" branch -q other
+x git -C "$W/a" mv docs/design_record docs/new_record
+x git -C "$W/a" commit -q -m "move the folder"
+x git -C "$W/a" checkout -q other
+commit "$W/a" "other work" "src/other.txt=o"
+x git -C "$W/a" checkout -q feature/issue-5
+x git -C "$W/a" merge -q --no-ff --no-edit other
+run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
+is "a move, then a merge of a branch forked before it: moved" status moved
+is "to the new folder" moved_to docs/new_record
+ok "named once" [ "$(lines moved_to)" = 1 ]
+
 echo "TEST: the branch checked out in a second worktree"
 world wt
 x git -C "$W/a" worktree add -q -b feature/issue-5 "$W/wt5" main
@@ -426,6 +478,9 @@ run --issue 5 --dir "$RD" -C "$W/a"
 is "origin's copy deleted and pruned" branch_origin missing
 ok "the base holds an ending the local copy lacks: exit 3" [ "$RC" = 3 ]
 is "diverged" status diverged
+e="$(err --issue 5 --dir "$RD" -C "$W/a" --no-fetch)"
+ok "stderr names both: the local copy and the base's ending" bash -c '[[ "$1" == *"$2"* && "$1" == *"$3"* ]]' _ "$e" \
+    "$(git -C "$W/a" rev-parse feature/issue-5)" "$(git -C "$W/b" rev-parse 'feature/issue-5')"
 
 echo "TEST: the mirror: the local copy merged, origin's copy ahead"
 world mirror
@@ -451,6 +506,25 @@ ok "origin's copy now holds the local tip: exit 0" [ "$RC" = 0 ]
 is "origin's copy is read" ref origin/feature/issue-5
 is "in flight" status in-flight
 is "the local branch is behind" local behind
+
+echo "TEST: the mirror with a draft only: the local copy merged, origin's copy ahead"
+world mirror2
+start "$W/a"
+commit "$W/a" "state" "$S=s1" "$RD/reasons.md=r1"
+push "$W/a" -u origin feature/issue-5
+x git clone -q "$W/origin.git" "$W/b"
+x git -C "$W/b" checkout -q feature/issue-5
+commit "$W/a" "draft 2" "docs/design.md=a2"
+x git -C "$W/a" checkout -q main
+x git -C "$W/a" merge -q --no-ff -m "merge 5" feature/issue-5
+push "$W/a" origin main
+commit "$W/b" "draft on the old copy" "docs/design.md=b2"
+push "$W/b" origin feature/issue-5
+run --issue 5 --dir "$RD" -C "$W/a"
+is "the local copy is in the base" branch_local in-base
+ok "no state change lacked: exit 0" [ "$RC" = 0 ]
+is "origin's copy is read" ref origin/feature/issue-5
+is "in flight" status in-flight
 
 echo "TEST: absolute --dir and --doc"
 world abs
@@ -494,6 +568,11 @@ echo garbage > "$W/a/.git/refs/heads/feature/issue-5"
 run --issue 5 --dir "$RD" -C "$W/a" --no-fetch
 ok "a broken ref: refused (2)" [ "$RC" = 2 ]
 ok "and nothing on stdout" [ -z "$OUT" ]
+x mkdir -p "$W/a/.git/refs/heads/feature/issue-7"
+echo garbage > "$W/a/.git/refs/heads/feature/issue-7/x"
+run --issue 7 --dir "$RD" -C "$W/a" --no-fetch
+ok "a broken ref below the branch's name is not the branch: exit 0" [ "$RC" = 0 ]
+is "and the branch reads missing" branch_local missing
 world gitfail
 start "$W/a"
 commit "$W/a" "state" "$S=s1"
