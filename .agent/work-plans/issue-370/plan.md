@@ -6,162 +6,187 @@ https://github.com/rolker/agent_workspace/issues/370 (open)
 
 ## Context
 
-Part 1 (Revise and Carve) is delivered: pull request 553 (design-discussion skill, part 1; merged) was `Part of #370`. This revision plans the rest of the issue. The owner restated the goal on 2026-12-16: "What I really want is to update the design discussion skill with expreince from the project11 design session about the stores and other similar feedback", to be run under #370 (A skill for high-level design discussions; open) "with Create". The newest Issue Review (2026-12-16 16:23) and the host's Checkpoint after it (issue-actions, proceed) set the scope; the Plan Review of this plan's first version (needs-work, eight findings) and the host's Checkpoint after it (plan, revise) set this revision. The Part 1 plan is kept below, marked delivered.
+Issue 370 is delivered in several pull requests. Delivered:
+- Part 1 (Revise and Carve): pull request 553 (design-discussion skill, part 1; merged).
+- Parts A, B and C: pull request 769 (design-discussion lessons, Create and the needs register; merged 2026-12-17 as `0a3a1865a`). A is the lessons as short rules and the writing-guide clause on open, closed and merged. B is Create, the banner and the description. C is the needs register, marked untested. Their plan text is dropped from this file; git holds it (`c182ebdda` and earlier). Nothing in them is re-planned here.
 
-#551 (where a project keeps its goals, design and roadmap; closed) is met: `project_setting.sh doc <project> goals|design|roadmap` exists and Step 0 uses it.
+Left: Part D, where the record lives. This revision plans it as one pull request that carries `Closes #370`. The skill is now 809 lines. Every line number in the earlier Part D is stale, so each place below is named by its text.
 
-State of the skill: `.claude/skills/design-discussion/SKILL.md` is 619 lines (Step 0 runs lines 61 to 312) and includes pull request 768 (anchor in the repository that owns the level, at a project root that is not a git repository; merged), the first part of #596 (design-discussion stops for a multi-repository project; open). #596's plan names its later parts as Part B, the document lookup for such a root following a setting's path to the repository that owns it, and Part C, `sitrep` and `audit-project` reading such a root.
+**What the owner decided.** Asked "should the skill's record move to tracked files beside the design?" (the design-discussion skill's reasons for each decision, its "where we stand" state and its open questions, which today are comments on the discussion's GitHub issue), the owner answered on 2026-12-17: "yes, move the record to tracked files". His earlier words, from the trial note of 2026-11-23: "I'm trying to steer the workspace towards not depending on github issues." The note of 2026-11-24 adds the evidence: in a design session whose record was files (a resume file written at each stop, a log of findings, a queue of side thoughts), a different session on a different machine rebuilt the design's state from those files alone, while the issue and the pull request description had stopped weeks earlier.
 
-**The cut, as this plan's own decision (it departs from nothing the host decided):** two pull requests. The first holds Parts A, B and C, one commit per part and the writing-guide clause as its own commit, all `Part of #370`. Part D is its own pull request, built only on the owner's yes, which has not come yet; it carries `Closes #370` if built. If he answers no, the first pull request carries `Closes #370`. While his answer is open, the first pull request's body says: "Part of #370. The change of where reasons, state and the open list are recorded (Part D of the plan) is a separate pull request, built only on the owner's yes, and is not decided here; this pull request leaves Step 1's resume order and Step 7's 'The why' and 'Undecided state' as they are." The host edits that body to `Closes #370` before merge if his answer is no and arrives first.
+**Host decisions for this revision (the host's directions, listed for the owner's veto; not his words):**
+1. Step 0's "No anchor issue, no record" rule stays. Part D carries only the pointer change. The second Plan Review's finding 3 (a declined anchor needs a write route: tracked files need a branch, the skill has no worktree route without an issue, and `design-discussion` is not in the Skill Worktree Exception allowlist of `worktree_create.sh`) is answered by keeping the rule, not by a new route. A route for a discussion with no anchor issue belongs to #544 (modular workflow: GitHub-optional backends; open, checked 2026-12-17) and #393 (records lookup: where a project's records live; open, checked 2026-12-17).
+2. The old item 5 (a start question, "committed from the first session, or local until you say") is not built. Its only source is another session's unchecked report of 2026-12-16; none of the owner's recorded words asks for it, and his answer of 2026-12-17 says tracked files. The record is tracked from the first session.
+3. The state-comment check the earlier plan parked in Part D belongs here, restated for a file (Resume, below).
 
-## Approach
+**Mechanism choices of this plan** (the planner's; the owner may change them): the file names and the folder name, the two-file split, the pointer comment's heading, and one yes covering a decision's text and its reason (D3).
 
-### Part A: the lessons as short rules (commits 1 and 2 of pull request 1)
+## Approach: Part D, where the record lives (one pull request, `Closes #370`)
 
-Each rule is one or two sentences that extend an existing step, with its *Why* in the skill's own form (the owner's dated words, from the trial notes on #370; no project named). Rule numbers are those of the note of 2026-12-16.
+### D1. Which files, and where
 
-Step 5 (rounds, sort by level):
-1. Agree the structure before the items in it (rule 1; 2026-12-09, 2026-12-16).
-2. Extend "sort by level": a design level states the need, how it is met goes to the level below (rule 2). Each level is kept to a size the owner can digest, agreed with him for that level, with the detail in sub-designs; the skill states no number (note of 2026-12-09: "limited to about one page maybe, and the extra broken out into sub-designs", a suggestion he may revisit). Each statement goes to the level and place it belongs.
-3. Precondition of "goes down a level" (note of 2026-12-16, owner 2026-12-02: "write what we need to remember to deal with it when we focus on the bathy design"): each lower level or sub-design keeps a list of things to remember, so an item moved down is not lost. The skill's parking rule records a parked item; this names the list it goes to for a level below, and a statement is not moved down until that list exists. The skill text takes the owner's words without the example's name.
-4. Mark wording as the owner's or the agent's; a yes to the substance is not a yes to wording he has not seen (rule 3; note of 2026-12-09: "(owner)" must mean his words). Each item in a batch is understandable alone (rule 4). Gathered text is shown whole for review and text the owner writes is settled one item per turn (notes of 2026-12-04 and 2026-12-09). Plain prose per `writing_guide.md`, not only at Step 7.
-5. Rule 2's "need" level sits beside the register (Part C): not repeated there.
+A folder named `design_record`, in the same directory as the level's design file, holding two files:
+- `reasons.md`: the reasons.
+- `state.md`: where the discussion stands and what is open.
 
-Steps 1 and 5:
-6. Check before asserting: a design claim against the design, a code claim against the code, a cited issue read first (rule 5, three cases). Say whether a cited issue is open or closed (rule 6).
+The names avoid `docs/decisions/` (the workspace's ADRs), which a hook and several readers treat specially.
 
-Steps 4 and 6 (Revise):
-7. Something with a good use is changed, not removed (rule 7). Search closed issues for what earlier fixes taught, as the content of the existing upward check (rule 9).
+| Level | Design file | Record folder |
+|---|---|---|
+| The workspace | `docs/design.md` | `docs/design_record/` |
+| A project | the path `project_setting.sh doc <project> design` prints (its `set` path; for Create, the path just recorded) | `design_record/` in that file's directory |
+| A part | the `design.md` beside its sub-roadmap file (ADR-0022) | `design_record/` beside that `design.md` |
 
-Step 7, in the intro and "Where each kind goes" only, not "The why" or "Undecided state":
-8. Each idea stated once, in the section it belongs to (rule 8); no change log inside a design document, git holds the history (pull request 743, merged); point to designs already documented instead of repeating them (rule 11); look up established terms in the owner's field before defining one (rule 10); record where a statement came from (2026-12-09).
-9. The three frictions of the note of 2026-11-23, placed:
-   - (a) "Comment" was unclear: the owner asked "do you mean the commit messages?" after the question went unanswered three times. Step 7's intro gets one sentence: when first offering a record, say in plain words what it is for and where it goes ("a note for later sessions, kept in the issue"), not the word "comment" alone. This is in the intro, outside "The why", so A to C stay independent of D; D rewrites the wording of its own offers.
-   - (b) The standing yes covered commits only, and every comment needed its own yes: Step 7's one rule on tracked writes gets one sentence: when the owner gives a standing yes, ask once which kinds of write it covers (commits, pushes, comments) and keep to that. The skill's own standing yes covers pushes only today; this does not widen it without his word.
-   - (c) The agent said an edit was made before making it (and an instruction file's change needs his OK first): not added to this skill. "Verify before claiming" in `AGENTS.md` ("Each claim ... traces to a command run or a file read") and the Ask First list cover it for every skill; rule 5 above sits beside it. No new text.
-10. Rule 12 (needs that trace only to an agent, as candidates to drop) and the register belong to Part C, not here.
+A level with no design file and no place recorded for one (Step 7 "No document" today): the record folder goes beside the roadmap; where not even that location exists, the comment on the anchor issue stays the fallback, as today, and the pointer step below still applies. At a root that is not a git repository, the record's paths follow the same rule as the documents: the path under the anchor repository's checkout, written under `<drafts>`; a record that belongs in another repository is not written by this route, and Step 0's existing sentence ("say so, and record its drafts on the anchor issue") covers it, unchanged.
 
-Already in the skill, so nothing added: resume order and one-liner first, parking a detail with both conditions, sorting by level, one decision per turn, the decision-list check, the fresh second pass, "look facts up yourself", the pointer to `writing_guide.md` in Step 7. Stays a note on the issue, not in the skill: the 950-to-554 row counts, the order of the four batches the owner saw per group (the three steps go to Part C), and the project's file layout.
+### D2. What each file holds, and what never goes in
 
-Separate commit 2, the writing-guide clause: add "and whether it is open or closed" to the line of `.agent/knowledge/writing_guide.md` that reads "Each issue or pull request number comes with a few words saying what it is." (line 52). It is the Checkpoint's own decision to put it in this pull request.
+`reasons.md`: one entry per decision, newest last: the decision, its reason, the date, who said it (the owner's words marked as his, Step 5's rule) and where the decided text now lives (document and section). A decision that is later reversed gets a new entry that says which it replaces; the old entry stays (the Decisions role, `docs/design.md#documentation-layers`, is history that is never rewritten). When the decision is a rule, an ADR draft is offered as well, as the skill says today. The needs register's log (Needs register, step 6) is these same entries, not a second log.
 
-### Part B: Create, banner, description (commit 3)
+`state.md`: replaced in place at each stop, never appended to; git holds the earlier states. Four short sections: where the discussion stands (the one-liner first, as Step 1 asks for it); the open questions and the options still in play; what was parked and why, with the Step 5 list of things to remember below each level where one exists; where the drafts are (branch, draft pull request, pushed or not, and for an anchor in a package repository the base branch). The open list also takes what the old text sent to the anchor issue: a carve not supported yet, a Create limit, a purpose question answered "not sure", a setting that could not be recorded.
 
-A short section like Carve's, from the 2026-12-04 use and the method of 2026-12-09 and 2026-12-16.
-1. Replace "Create is not available yet; it comes in Part 2" in Step 0 "Use" and "Say that Create comes in Part 2" in Step 7 "No document" with a pointer to the Create section. These two sentences, plus Step 0 "Documents", are what #596 Parts B and C will also edit (the real overlap with #596's plan is Step 0's document lookup, which Create's "record the place first" step uses; Step 7 "No document" only for the one sentence). The second pull request to land rebases over the first.
-2. Record the place first: set the `design` and `roadmap` settings (each on its own yes; Step 0 "Documents" already says how) before drafting. This relaxes "No document: a comment, not a new file" for Create only, because the settings make the new files' paths ones the readers look at, which is what that rule protects.
-3. Prepare: an inventory of what exists (designs, ADR status, gaps, stale claims) by a cheaper read-only agent in the background; the first drafts are mostly pointers to existing documents, with "no design yet" where nothing exists (Part A's rule 11).
-4. Review: show each gathered draft whole in `"$WS_ROOT/.agent/scripts/review_viewer.py" <draft.md>` (launched in the background; the process exiting when the owner closes the window is the signal to read the notes file; the owner approved both drafts of the 2026-12-04 use this way; `$WS_ROOT` as the skill's other paths). Run `sitrep_checks.sh` on the draft roadmap before showing it. Leave a purpose question open on "not sure" and record it open on the state record (Step 7).
-5. Landing check: `sitrep_checks.sh` over the new roadmap; `check_design_anchors.sh` is a pass only when it exits 0 (the Carve section says how).
-6. Which branch the documents live on: the skill has no rule and none is invented. Create asks and records the answer open on the state record. The sit-rep reading a roadmap from a named branch (the owner's 2026-12-04 suggestion) is not this pull request's; the host parked it in the inbox, a new issue being the owner's.
-7. Create at a root that is not a git repository (checked against the scripts and the skill, below).
-8. Banner and frontmatter `description`: say Revise (2026-11-23) and a Create-shaped use (2026-12-04) are recorded, Carve is not, the 2026-12-31 revisit stays, and the first use of the lessons and of Create as written is itself a use to record. The manifest `.claude-plugin/plugin.json` carries no per-skill description (checked), so nothing is regenerated.
-9. `.agent/knowledge/skill_workflows.md`: the `design-discussion` row says "Create comes later"; update it.
+Never in either file: a change log of the design (pull request 743, merged, and Step 7's rule since pull request 769: the design keeps no change log; `reasons.md` is not inside the design and records why, dated, not how the text changed); the design's own text (stated once, in the design; the record points to the section); an entry meant for the issue's `progress.md` (ADR-0013; a `## Checkpoint` there derails a later `/run-issue`); anything private beyond what the design may say.
 
-**Create at a root that is not a git repository (finding 6).** The only recorded Create use (2026-12-04) was at such a root. Checked against what pull request 768 put in Step 0: the anchor is an issue of the home repository (`records_home_root`) for a level that spans the project; the drafts are written in a package worktree of that repository (`/start-task --issue <owner/repo#N> --layer ... --package-repos ...`, `<drafts>` from `dispatch_phase.sh where`); Step 0 "Documents" runs `project_setting.sh doc <project> design|roadmap|goals` and `set` at the root, and says "A document's path in the drafts is its path under the anchor repository's checkout"; a document outside that checkout is "another repository, which this route does not write: say so, and record its drafts on the anchor issue". So Create can work there through the home repository when the new design and roadmap are written inside the home repository's checkout: the settings name root-relative paths into that checkout, the drafts go to `<drafts>/<path>`, and `doc` answers exit 1 ("not written yet", which Step 0 says to report) until they merge. Planned that way. The limits, stated once in the Create section as Carve states its own ("not supported yet; say so and record it as open"):
-- a design or roadmap that belongs in a repository other than the home repository: not written by this route (Step 0's existing sentence); Create says so and records the draft on the anchor.
-- the landing check on a roadmap there: `sitrep_checks.sh` takes `--root` and `--roadmap`; checks whose paths or `gh-issue` repository are relative to the project root (a folder with no `origin`) cannot be resolved from the drafts. What is missing is a `sitrep_checks.sh` and `sitrep` that read a root with no repository across its package repositories: #596 Part C. Create runs the check with `--root <drafts>` and `--roadmap <drafts>/<path>` where every check resolves inside the home repository, and says plainly which Direction lines it could not check; it does not call the roadmap landed on an unchecked line. The implementer verifies this against the fixture in `test_worktree_create.sh` (a root that is not a git repository, with a manifest and `home_repo` set), as #596's own plan does for its route; if the fixture refuses, the section states the refusal as the limit and names it. The document lookup following a setting to the repository that owns it is #596 Part B, which would lift the first limit.
-The limit is reported to the owner in the pull request either way.
+### D3. When written, and on which branch
 
-### Part C: the needs register, a short section marked untested (commit 4)
+On the anchor issue's branch, in the drafts' worktree, as the drafts are now (Step 7 "Drafts live in the documents from the first session", with `<drafts>` for a package anchor). Every write follows Step 7's one rule: shown first, made on the owner's yes to that item.
+- A decision: when the owner says it is decided, the draft text and its `reasons.md` entry are shown together, one yes, one commit. (Today the reason is a second item and a second yes; the 2026-11-23 note records the owner's friction with extra yeses.)
+- The state: offered at every ending, mid-session whenever he asks, and before a long research step when a session may be cut off (*untested*, as today). One yes commits `state.md`.
+- Push: the existing rule ("Drafts leave the machine") is unchanged. `state.md` says whether the latest commit is pushed.
 
-The method's own record was read for this revision (read-only: `git show feature/issue-391:docs/world_store_design_session/review/needs_register/README.md`, 132 lines, at `/home/roland/project11/rolling/core/src/unh_marine_autonomy`); the implementer reads its `DECISIONS.md` (833 lines) the same way before writing. The path may be cited as a source in the plan and the pull request; the skill text names no project. What the method needs in a short section (marked *untested*: the one-page rewrite from the decision log is not done yet), for a design that has outgrown one reading:
-1. Pull every need out of the whole record. A need is something the design must do, allow, avoid or guarantee, or a constraint it must respect, in plain words, not a mechanism unless the mechanism was asked for.
-2. One row per need: the need (the owner's own words when he said it), its origin, a quote or field event, its source (file and heading or line, date), a theme, a level, and notes (duplicates, conflicts, later reversal; superseded needs still get a row with the reversal in notes).
-3. Four origins, exactly one each: `owner` (his own idea or words; approving an agent's proposal is not this), `owner-approved` (agent wording the record shows him accepting), `field` (comes from something that happened: a bug, a fix, a measurement), `agent` (an agent's idea with no sign of his acceptance and no field event behind it). When unsure between two, pick the weaker (agent, then owner-approved, then owner) and say why in notes. (Part A's rule 3 and Part C's drop-candidate rule depend on this split.)
-4. Level, one of: purpose, theme, part, sub-design, detail, process. Needs that fit no theme are kept and shown first: they show which themes are missing (note of 2026-12-09); do not force a row into a theme.
-5. Agree the structure with the owner before walking any row (Part A's rule 1). Rows are then sorted into the agreed groups; merge into one row per distinct need with every origin listed, strongest first, and a column for where each stands in the design now.
-6. Per group, the owner sees only what needs him, in this order: (a) the group's topic headings and the rows that leave it for a lower-level list, one yes; (b) conflicts between needs, one per message with proposed wording; (c) batches with no new wording, each for one yes: field lessons the design does not cover; needs marked dropped that his words or a field event still support; needs that trace only to an agent (candidates to drop; rule 12); items earlier groups sent to this group. Step (a) depends on Part A's list of things to remember below each level (its rule 3).
-7. Decisions go to a log; the one-page design is rewritten from the log, not edited in place.
-Not in the skill: the row counts, the group letters and names of the one project's themes, the file names.
-If the `DECISIONS.md` read shows something the method needs that is not above, it is added; if the record cannot be read at implementation time, the part stops and says so rather than writing the method from the note.
+### D4. The pointer on the anchor issue
 
-### Part D: where the record lives (its own pull request; built only on the owner's yes; `Closes #370`)
+One signed comment, written on his yes, whose body opens with the line `## Design record: <level>` (found by that heading, as the brainstorm comments are) and says only: the repository, the branch (or, after merge, the default branch), the record folder's path, the draft pull request when there is one, and the sentence "The record is kept in these files; this comment only says where." No state, no reasons, nothing that can go stale.
 
-The evidence is the two trial notes of 2026-11-23 (posted 2026-11-24; his words "I'm trying to steer the workspace towards not depending on github issues") and the note headed "Second data point for keeping design progress in tracked files". All or none:
-1. Reasons, the state record and the open list live in tracked files beside the design, written at each stop; the anchor issue, where there is one, holds a pointer. Step 7 "The why" and "Undecided state" are rewritten to that; the "no document" fallback keeps a comment where no file location exists yet.
-2. Step 1's resume order starts from those files; the anchor's comment is read only as the pointer. The state-comment check (a session resuming from an anchor with no current state record says so and asks for one before going on; *untested*) goes here. If he answers no, the check goes into pull request 1's Part A as one sentence in Step 1 on the state comment (the resume order itself unchanged otherwise), and the first pull request carries `Closes #370`.
-3. The places this part changes, complete (finding 7): Step 0 "Anchor issue" ("Every session writes to that issue and resumes from it"); Step 0 "No anchor issue, no record" (a declined anchor no longer means nothing can be saved, since the record is files; the rule is rewritten); Step 0 "Documents" last sentence ("record the answer on the anchor issue instead"); Step 0 "Use" and "Carve" lines that record an open item on the anchor issue (lines 83 and 86); Step 1 "On resuming" (line 315); Step 7 intro, "The why", "Undecided state", "No document", "Second pass" ("documents, the anchor issue and its comments"); the banner and the frontmatter `description` ("tracked documents and the discussion's issue"); `.agent/knowledge/skill_workflows.md`; the Decisions row of `docs/design.md#documentation-layers` (ADR-0017, same change); `.agent/scripts/tests/test_skill_paths.sh` checks that pin the changed text.
-4. Overlap with #596 (open): D edits Step 0's anchor wording, so the Context claim of the first version that Step 0 is untouched is withdrawn. Part D does not remove Step 0's "project that uses no issues" test: the 2026-11-24 note's third point (the anchor need not be a GitHub issue) is carried as far as "a declined or missing anchor issue does not end the record", and the rest of the test is left to #544 (GitHub-optional backends; open) and #393 (where a project's records live; open).
-5. The question of whether the skill asks at the start where unsettled notes go. Source of the observation: another workspace session's report of 2026-12-16 that the owner wanted working notes kept local until he was more settled; it is not checked against the owner's words and no trial note on #370 records it, so it is recorded here as reported. Proposed default (his to confirm): tracked from the first session, as now, with one start question "committed from the first session, or local until you say", the answer recorded on the state record. Nothing changes before he answers.
+Posted: once, after the first push of the branch (before that, a session elsewhere cannot read the files, so a pointer would point at nothing; `state.md` says "this machine only"). Updated: a new pointer comment, never an edit, when the location changes (a draft pull request opens, the branch merges and the path is now on the default branch, the folder moves). The latest pointer wins. For an anchor in a package repository the post names the repository with `-R github.com/<owner/repo>`, as Step 7 says for every comment. Step 7's "Every comment is signed" paragraph keeps its sentences (a test pins them) and its list of comments becomes the pointer and drafts with no document.
+
+### D5. What a resuming session reads, in order
+
+Step 1 "On resuming":
+1. The anchor issue's latest `## Design record` comment: the one `gh` read of the record, and only to learn where the files are.
+2. `state.md`, then `reasons.md`, on the branch the pointer names, read from the repository (the files are the truth; the pointer only locates them). If the branch is gone, the same paths on the default branch.
+3. The level's design, the roadmap's Direction lines, the branch or draft pull request holding the drafts, open issues that cite them: unchanged.
+4. Earlier preparation (the brainstorm comments, found by their `## Brainstorm: <topic>` heading) stays on the issue: that is the brainstorm skill's contract, which this change does not touch.
+The first output stays the one-liner, progress against the roadmap's lines, then the context for the detail being resumed.
+
+State check (host decision 3, *untested*): if step 2 finds no `state.md`, or a `state.md` that does not mention the branch's latest commit's work (the drafts have moved since it was written), the session says so and offers to write a current one from the branch, the draft pull request and the issue, and asks before going on. It does not resume from a stale state silently.
+
+### D6. A discussion already in flight (its record is still comments)
+
+A resume that finds no `## Design record` comment, and no record folder on the branch or the default branch, is an in-flight discussion of the old kind. Rules:
+- Old comments are never edited, deleted or copied wholesale. They stay where they are.
+- Step 1 then reads in the old order: the anchor issue's latest state comment and its other comments (the reasons). The skill says in one sentence how to tell them apart: the state comment is the latest signed comment that lists open questions and where the drafts are; the rest of the signed comments that are not brainstorm comments are reasons. (This is the old behaviour; it stays only for a discussion with no record folder.)
+- The session offers, on a yes, to move to the record: write `state.md` fresh from the latest state comment, write `reasons.md` with one first entry saying "Reasons given before this file are in the comments of issue <ref>, listed by link" with the links of the old reason comments, post the pointer. New reasons then go to the file. The old comments are linked, not rewritten.
+- On a no, the session keeps working the old way for this discussion and says so in its hand-back; nothing is written to files. It does not mix the two (half in comments, half in files).
+
+### D7. How Create, Carve and the needs register agree
+
+- Create: "record it as open in the state comment" (the branch answer, a purpose question left open, the three limits at a root that is not a git repository) becomes "in `state.md`'s open list". Create's `design_record` folder lands beside the design the setting just recorded (D1), so Create's step 3 ("Record the place") comes before the first record write, as it already comes before drafting. "A resumed Create ... goes on from the drafts on the anchor issue's branch" stays. The document for another repository ("record its draft on the anchor issue (Step 7, 'No document')") stays as it is: it has no file location in this checkout, which is the fallback's own condition.
+- Carve: Step 0 "Use" (the Carve line), "record the carve as open on the anchor issue" becomes "in `state.md`'s open list". The Carve section's own text has no record write. A carved part's record folder is the part's own, beside its `design.md` (D1), so the parent's record holds only what crosses the boundary (ADR-0022).
+- Needs register: its sentence "each decision's reason is still recorded as Step 7 says" stays true as it is; the "log" of its step 6 is `reasons.md` (D2). Add nothing.
+
+### D8. Every place this touches
+
+In `.claude/skills/design-discussion/SKILL.md`, found by text:
+1. Frontmatter `description`: "saves every decision, open question and reason in tracked documents and the discussion's issue" becomes tracked files beside the design, the issue holding a pointer.
+2. Banner (the "Trial version" block): one sentence that the record moved to files on 2026-12-17 and the first use is itself a use to record. The banner's own sentence about outcomes going in a comment on the workspace's issue 370 stays (it is the trial's record, not a design discussion's).
+3. Step 0 "Use" Carve line: "record the carve as open on the anchor issue".
+4. Step 0 "Anchor issue": "Every session writes to that issue and resumes from it" becomes: every session writes its record on that issue's branch and resumes from the pointer on the issue.
+5. Step 0 "No anchor issue, no record": rule kept; only its list "every record path in Step 7 (drafts, reasons, the state comment) needs it" is reworded to the new files and the pointer (the files need the anchor's branch, the pointer needs the issue).
+6. Step 0 "Documents", last sentence: "record the answer on the anchor issue instead" becomes the open list of `state.md`.
+7. Step 1 "On resuming" (D5, D6) and one clause under "Earlier preparation" saying brainstorm comments stay on the issue.
+8. Step 7: the intro's sentence "the next state comment offered lists it among the open questions" (the next `state.md`); the plain-words sentence's example ("a note for later sessions, kept in the issue") becomes "kept in the repository, in a file next to the design"; "Every comment is signed" (D4); "Drafts leave the machine" (its last sentences name "The state comment (below)"); "Where each kind goes" (its last paragraph, "record that item on the anchor issue (below)"); "The why", "Undecided state" and "No document" merge into one "The record" bullet group (D1 to D6); "Second pass" ("documents, the anchor issue and its comments" becomes the record files and the design).
+9. The Create section's three "state comment" sentences (steps 2, 4 and 6, and the Why of 4) and its Carve-side mention (D7). The Carve section: none beyond Step 0. The needs register: none.
+
+Outside the skill:
+10. `.agent/knowledge/skill_workflows.md`, the `design-discussion` row: "goes to the level's tracked documents or the discussion's issue" becomes the files beside the design, the issue holding a pointer.
+11. `docs/design.md`, the Decisions row of `#documentation-layers` (ADR-0017, same change): "or the anchor issue's comments for a design discussion's reasons" becomes the `design_record/reasons.md` beside the level's design, the anchor issue holding a pointer. Check the section's other sentences for a claim about where reasons live.
+12. `.agent/scripts/tests/test_skill_paths.sh`, design-discussion block (D10).
+
+Checked for other readers of the record in issue comments (grep of `.claude/skills/`, `.agent/scripts/`, `.agent/knowledge/`, `docs/`, `.claude-plugin/` for "state comment", "undecided state", "anchor issue", "design-discussion"): none read the state or reason comments. The only reader of anchor-issue comments is `brainstorm`, for its own `## Brainstorm: <topic>` comments, which stay. `sitrep`, `audit-workspace`, `audit-project`, `onboard-project` and `AGENT_ONBOARDING.md` mention the skill only by name or for the `design` and `roadmap` settings. The implementer repeats the grep before the first commit.
+
+### D9. Size
+
+The skill must not grow. Expected: Step 7 loses "The why" (9 lines), "Undecided state" (7) and "No document" (6), about 22 lines, and gains "The record" (about 24: D1 to D4 in short sentences, with the table of D1 as three lines). Step 1 gains about 6 (D5, D6). The banner, description and the reworded sentences are line-neutral. Expected change: +4 to +10 lines, 809 to about 813 to 819; the limit is 820. If it runs past, the Step 1 in-flight rule is the first thing to cut to a sentence that points to Step 7. The test file grows by about 30 lines; `docs/design.md` and `skill_workflows.md` change in place.
+
+### D10. Tests
+
+In `.agent/scripts/tests/test_skill_paths.sh`'s design-discussion block (a new group, in the same style as the Create pins):
+- Existing pins that must still pass: the package-anchor sentences of Step 7 (`each of these calls adds -R github.com/<owner/repo>`, `gh_create_pr.sh --draft -R ...`, `source it in the anchor repository's checkout`), the "anchor issue's offer waits" pin, the Create pins. None of them quotes the changed text (read).
+- New `has` pins: the folder and file names (`design_record`, `reasons.md`, `state.md`); the pointer heading `## Design record:`; the resume order's first step; the in-flight sentence (old comments are never edited and a session does not mix the two); "No anchor issue, no record" still present.
+- New negative pins, in the style of the existing ones (a flattened `grep -qF` that fails if the old text returns): the phrase "as a signed comment on the anchor issue" for reasons, and "offer a state comment on the anchor issue", must be gone.
+- `bash_blocks_parse` already runs over the skill and stays.
+The wording of the skill's prose beyond these pins is checked by review, as in pull request 769. `make lint` and the skill-text test run on the branch. The Create and Carve limit text is not exercised by a script.
 
 ## Pull requests and order
 
-| Pull request | Parts | Why this grouping |
-|---|---|---|
-| 1 (`Part of #370`; `Closes #370` if the owner says no to D) | A, B, C, a commit per part, the writing-guide clause as its own commit | One review of one skill file and one merge decision for the owner. The parts touch different lines, and each is a separate commit to review on its own. |
-| 2 (`Closes #370`, only on the owner's yes) | D | Changes `docs/design.md`, waits on his answer, and can be dropped whole. |
-
-## Size
-
-Rough growth from 619 lines: Part A about 50 lines (twelve rules at two to four lines each with Why, the list of things to remember, the three frictions), Part B about 50 with the limits, Part C about 25, Part D about net zero. About 740 to 760 lines, short of doubling. If length becomes a problem, what could move to `.agent/knowledge/` (a reference file the skill cites): Step 0's location tables and package-repository detail (the largest, but #596's region), the Step 7 identity block and the tracked-write procedures, and the *Why* lines of settled rules. Nothing moves in this work.
-
-## Tests
-
-`.agent/scripts/tests/test_skill_paths.sh` covers the skill's script-path idioms and pins some Step 0 text; run it after each commit that edits the skill. New `has` checks pin the phrases that name scripts and paths (`review_viewer.py`, `sitrep_checks.sh --root`, the Create section's limit sentence), not the prose. No test covers the rest of the skill's prose: the rules, Create's steps, the register section and Part D's wording are checked only by review and by the trial uses the banner names. The writing-guide clause has no test; `grep` for the clause is the check. `test_plugin_manifest.sh` is not needed (the manifest carries no per-skill description), and no script changes. The Create-at-a-root-with-no-repository route is verified against the `test_worktree_create.sh` fixture by running it, not by a new test. The pre-commit hooks run on every commit (with `SKIP=validate-script-tests`, the host's convention).
+One pull request, `Closes #370`, with a commit per concern: (1) the skill; (2) `skill_workflows.md` and the `docs/design.md` row; (3) the tests. It builds on `0a3a1865a`, so it needs no rebase over 769.
 
 ## Files to Change
 
-| File | Change | Part |
-|------|--------|------|
-| `.claude/skills/design-discussion/SKILL.md` | Rules in Steps 1, 4, 5, 6, 7; Create section and its limits; Step 0 "Use" and Step 7 "No document" sentences; register section; banner and `description`; Part D's list in its pull request | A, B, C, D |
-| `.agent/knowledge/writing_guide.md` | "and whether it is open or closed" on line 52, own commit | A |
-| `.agent/knowledge/skill_workflows.md` | `design-discussion` row | B (and D if the wording changes) |
-| `.agent/scripts/tests/test_skill_paths.sh` | `has` checks for new script and path text | A, B, C, D |
-| `docs/design.md` | Decisions row of `#documentation-layers` | D only |
+| File | Change |
+|------|--------|
+| `.claude/skills/design-discussion/SKILL.md` | D8 items 1 to 9 |
+| `.agent/knowledge/skill_workflows.md` | the `design-discussion` row |
+| `docs/design.md` | Decisions row of `#documentation-layers` |
+| `.agent/scripts/tests/test_skill_paths.sh` | pins and negative pins (D10) |
 
 ## Prior Art
 
-Part 1's prior art stands (below). New: the trial notes on #370 (2026-11-23, 2026-11-24, 2026-12-04, 2026-12-09, 2026-12-16) as the evidence for each rule; the needs register's own `README.md` (read) for Part C; `review_viewer.py` (issue 545's viewer, in this workspace) for Create's whole-draft review; pull request 768's anchor route for Create at a root with no repository. Nothing new is built outside skill text.
+The two trial notes of 2026-11-23 and 2026-11-24 on issue 370 (the evidence, quoted above); the project that used a decisions file and an open section as its state record, by the owner's request (note of 2026-11-23); the brainstorm skill's heading-found comment as the model for the pointer; Step 7's own wording of drafts, push and signature, reused. No new mechanism is built outside skill text.
 
 ## Serves
 
-The long view and Trust, control and information (`README.md#workspace-goals`); `docs/design.md#documentation-layers` (Decisions row, Part D only) and `docs/design.md#instruction-layers` (skills).
+The long view and Trust, control and information (`README.md#workspace-goals`); `docs/design.md#documentation-layers` (the Decisions row) and `docs/design.md#instruction-layers` (skills).
 
 ## Design Picture
 
-Parts A to C: no change to the design picture. Part D changes the Decisions row of `docs/design.md#documentation-layers` in the same change (ADR-0017).
+Yes: the Decisions row of `docs/design.md#documentation-layers` names the anchor issue's comments as where a design discussion's reasons live. It changes in the same pull request (ADR-0017).
 
 ## Principles Self-Check
 
 | Principle | Consideration |
 |---|---|
-| Keep one current design | Part D, the only part that changes the design, is separate and waits for the owner's yes; the rules say each idea once |
-| Capture decisions where they will be found | The default for unsettled notes is proposed in Part D, marked his to confirm, with the source of the observation said as reported |
-| Small steps | Two pull requests, a commit per part; each rule is a sentence or two in the step it extends |
-| Only what's needed | The register, its four origins and its per-group order are in Part C only, marked *untested* |
-| Look for prior art | The register's own record is read; the viewer and 768's route are reused |
-| Verify before claiming | Rules 5 and 6 are general; this plan states each cited number's state |
-| A safeguard has to earn its cost | Each rule has a *Why*; a rule with none is marked *untested* |
+| Keep one current design | Reasons and state are outside the design, in a record beside it; the design stays one current picture with no change log |
+| Capture decisions where they will be found | The files sit beside the design and are read from the branch; the pointer says where and holds nothing that can go stale |
+| Small steps | One pull request, three commits; the skill does not grow |
+| Only what's needed | The start question (old item 5) is not built; no write route for a discussion with no anchor issue |
+| Verify before claiming | Each place was found by reading the current file; issue states checked with `gh` on 2026-12-17 |
+| A safeguard has to earn its cost | The state check on resume is marked untested |
 
 ## ADR Compliance
 
 | ADR | Triggered | How addressed |
 |---|---|---|
-| 0017 Design is the current picture | Yes | Rules about one statement in its place; the Decisions row changes with Part D in the same change |
-| 0022 A part owns its inside | Yes | Structure rules apply between a design and its sub-designs; Carve unchanged |
-| 0013 Progress timeline | Watch | The skill never writes `progress.md` on the anchor; kept in Part D |
-| 0018 Plugin delivery | No | No new skill; name and `session_scope` unchanged |
+| 0017 Design is the current picture | Yes | The Decisions row changes with the skill; the design keeps no change log |
+| 0013 Progress timeline | Yes | The record is never an entry in `progress.md`; the rule stays in the skill |
+| 0022 A part owns its inside | Yes | A part's record sits beside its own `design.md` |
+| 0018 Plugin delivery | No | No new skill |
 
 ## Consequences
 
 | If we change... | Also update... | Included in plan? |
 |---|---|---|
-| Skill's Create and trial status | Banner, `description`, `skill_workflows.md` row | Yes (B) |
-| Skill text | `test_skill_paths.sh` run and new checks | Yes |
-| The writing-guide clause | Every skill that follows AGENTS.md's writing rule now says open or closed | Yes (A) |
-| Record location | `docs/design.md#documentation-layers`, Step 0 anchor wording and "No anchor issue, no record", Step 1, Step 7 "Second pass", banner, `description` | Yes (D, on the owner's yes) |
-| #596's later parts (open) | Step 0 "Documents" and the two Create sentences; rebase the second to land | Noted in B |
+| Where reasons and state live | Step 0, Step 1, Step 7, Create, banner, description (D8) | Yes |
+| The skill's text | `skill_workflows.md` row, `docs/design.md` row, the skill-text test | Yes |
+| Discussions in flight | The in-flight rule (D6); no old comment is edited | Yes |
+| #544 and #393 (both open) | A route with no anchor issue | No: theirs; the rule stays |
+| #596 (design-discussion stops for a multi-repository project; open) | Step 0's anchor wording is also its region | Noted: the record's path rule reuses its `<drafts>` rule; rebase over any #596 change that lands first |
 
 ## Open Questions
 
-- The owner's yes or no on Part D (record location), and his confirmation of the default for unsettled notes. Nothing in pull request 1 waits on it.
-- Whether the home-repository route works for Create's drafts at a root with no repository: verified against the fixture by the implementer; the section states the refusal as the limit if not.
-- Whether `DECISIONS.md` shows more the method needs than the `README.md` read here gives.
+- Not built, for the owner: the start question "committed from the first session, or local until you say". Reason: its only source is another session's unchecked report; none of his recorded words asks for it, and his answer of 2026-12-17 says tracked files. Say so if he wants it.
+- Where a discussion with no anchor issue keeps its record: #544 and #393 (both open). Until they answer, such a discussion has no saved record, as now.
+- The planner's mechanism choices (D1 to D4): the folder name `design_record`, two files not three, the pointer heading, one yes for a decision and its reason. Marked for his veto; none is in his words.
+- Whether `reasons.md` entries for a reversed decision are new entries (as planned, to match the Decisions row's "never rewritten") or edited in place (the 2026-11-23 note: "decisions can be revised"; the project there revised its decisions file in place). Planned as new entries; his call.
+- The first use of the record as files is itself a use to record (banner).
 
 ## Estimated Scope
 
-Two pull requests: one for A, B and C (`Part of #370`), one for D on the owner's yes (`Closes #370`); if he says no, the first closes the issue.
+One pull request, `Closes #370`; about +4 to +10 lines in the skill, +30 in the test, two rows reworded.
+
+---
+
 
 ---
 
