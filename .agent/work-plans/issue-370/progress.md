@@ -1402,3 +1402,20 @@ None.
 Asked "Should I merge pull request 769 into main, and should the skill's record move to tracked files beside the design?", the owner answered: "yes, move the record to tracked files". The host could not tell whether that yes covered the merge and asked "Merge pull request 769 into main now?" in a dialog; he chose "Merge 769 (Recommended)". Reviews re-fetched after his answer at head `9f1726e`: 0 reviews, 0 comments, 0 check-runs.
 
 His record answer stands for the next part: the design-discussion skill keeps its reasons, state and open questions in tracked files beside the design, with the GitHub issue holding only a pointer (the plan's Part D, its own pull request).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 08:17 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan's Part D must be revised before it is built: the second Plan Review's must-change 3 is open, and the owner has now answered the question the part waited on)
+**After**: plan
+**Decision**: revise
+
+Pull request 769 (Parts A, B and C) merged as `0a3a1865a`. Issue 370 is still open because Part D is not delivered. The plan is at `c182ebdda`, the commit the second Plan Review read, and that review left must-change 3 open: Part D's "a declined anchor no longer means nothing can be saved" has no write route.
+
+The owner's answer on Part D, asked "should the skill's record move to tracked files beside the design?": "yes, move the record to tracked files".
+
+Directions for the revision (host decisions, listed for the owner's veto):
+- Must-change 3: keep Step 0's "No anchor issue, no record" rule as it is and carry only the pointer change. A write route with no anchor issue belongs to issue 544 (GitHub-optional backends; open) and issue 393 (where a project's records live; open).
+- Part D item 5 (a start question on where unsettled notes go): not built. Its only source is another session's unchecked report; none of the owner's recorded words asks for it. The record is tracked from the first session, as his answer says. The plan keeps it as an open question.
+- Part D is the last part: its pull request carries `Closes #370`.
