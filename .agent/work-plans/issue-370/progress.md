@@ -2243,3 +2243,18 @@ This is the third host `address` at a findings checkpoint on this pull request (
 ### Checks
 - `bash .agent/scripts/tests/test_skill_paths.sh`: test_skill_paths: 390 passed, 0 failed
 - Skill stays at 886 lines; no other sentence lists the non-old-way headings or tests "no pointer" without the level (Step 1's `none` rule already reads "this level's pointer").
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-17 11:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #771 at `6a6cffba7`
+**Depth**: Light (reason: narrow review of the one wording fix `12c34e2a2` per host scope; cross-model reviewers and specialist sub-reviews skipped (host scope))
+**Must-fix**: 0 | **Suggestions**: 1
+
+The fix answers the Integrated Review's open box at `c889e4d89`. Walk: one issue anchors level A (old way, signed reason comments) and level B (a `## Design record: B` pointer). Resuming A, Step 1 `none` (lines 338-345) finds no pointer for A, then reaches the old-way test (lines 683-687): no pointer for the level A, no `reasons.md` entry for issue <N> at A's `ref=`, and signed comments not headed `## Brainstorm:`, `## Design draft:` or `## Design record:`, so A's comments match and are read as its reasons; B's pointer is excluded by its heading and does not join them. Other cases hold: an old-way discussion alone on its issue matches; one moved to files has its `reasons.md` index entry and does not match; a level with its own pointer is caught first by Step 1 and fails "no pointer for the level"; an issue with only draft or record comments does not match. "there is no pointer for the level or `reasons.md` entry" reads as neither exists. The bullet parses from 683 to 691; the commit touched only the skill, the pin and `progress.md`. `test_skill_paths.sh`: 390 passed, 0 failed; the skill is 886 lines. No hook checks markdown line length (the length checks in `.pre-commit-config.yaml` are Python and YAML), so the 101-character line 687 is a wrap nit only.
+
+### Findings
+- [ ] (suggestion) Line 687 is 101 characters where the file wraps near 90; the same five lines fit with lines 686-687 as "or `## Design record:`. They are its reasons, and the latest listing the open questions" (89) / "is its state; they are never edited, deleted or copied whole. On a yes, move it to files:" (about 90), keeping every rule — `.claude/skills/design-discussion/SKILL.md:686-687`
