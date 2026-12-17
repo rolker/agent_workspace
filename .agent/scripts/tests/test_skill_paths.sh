@@ -944,36 +944,52 @@ if [[ -f "$DD" ]]; then
         '"The record is kept in these files; this comment only says where."' \
         'offer a new pointer, never an edit; the latest wins' \
         'Step 1 resumes from the files and needs none'
-    has "$DD" "design-discussion step 1: a resume fetches first, reads the branch from the copy that is ahead, finds the state file by the number, with no gh call" \
-        'Fetch first, `git fetch origin`; with no network, read the local copies and say origin could not be checked' \
-        'whichever of the local branch and `origin/feature/issue-<N>` is ahead' \
-        'when they have diverged, say so and ask which to read' \
-        "grep -E '(^|/)design_record/state-<N>\\.md\$'" \
-        'look the same way in origin'"'"'s copy of the branch the drafts merge into (the merge target)'
-    has "$DD" "design-discussion step 1: a state file behind the branch is checked from the top, the branch's own commits only, and only for a state file read from the branch" \
-        'When the state file came from the branch, the state is behind' \
-        '`git -C <top> log --oneline --no-merges "${s:?the state file is not committed}..<ref>" "^<merge target>" -- <documents> <record folder> '"':!<state file>'"'` lists them'
-    has "$DD" "design-discussion step 1: a pointer with no state file is an ended discussion, read from the merge target, a new state file only on a yes" \
-        'With no state file on either, read the anchor issue'"'"'s latest comment that opens with `## Design record:`' \
-        'means the discussion ended: read `reasons.md` and the design from the merge target' \
-        'start a new state file only on a yes' \
-        'A pointer to a branch that no longer exists is no error'
-    has "$DD" "design-discussion step 1: a discussion kept the old way keeps its comments untouched and is never half in files" \
-        'Old comments are never edited, deleted or copied whole' \
-        'a session does not mix the two, half in comments and half in files'
+    has "$DD" "design-discussion step 1: a resume runs design_record.sh, which its own suite tests, and says what it reports; the merge target is defined once" \
+        'The merge target is the branch the drafts'"'"' pull request targets: the repository'"'"'s default branch, or for an anchor in a package repository the base Step 0 gives' \
+        'Run `"$WS_ROOT/.agent/scripts/design_record.sh" --issue <N> --dir <record folder> --doc <design> --doc <roadmap>`' \
+        '`test_design_record.sh` tests each case' \
+        'Say each `uncommitted=` change, and `fetch=failed` as "origin could not be checked"'
+    has "$DD" "design-discussion step 1: one rule per answer of the script (in flight, diverged, ended, none)" \
+        '`in-flight`: read the state file and `reasons.md` at that ref, and the `## Design draft:` comments the state file lists' \
+        'A `behind=` line is a commit after the state file: say the state may be behind, which is expected after a session that was cut off, and offer to write a current one' \
+        '`diverged` (exit 3): say the two copies differ, name both, ask which to read' \
+        '`ended`: tell the user the discussion on that issue ended' \
+        'Start a new state file only on a yes, on the issue'"'"'s branch as the worktree route makes it' \
+        '`none`: fall back, in this order, to the latest comment opening with `## Design record:` (the pointer), the comments opening with `## Design draft:`'
+    has "$DD" "design-discussion step 1: a package anchor passes its checkout and its merge target to the script" \
+        'pass `-C <drafts>` (`-C <checkout>` on a new machine) and `--base` the merge target: what `dispatch_phase.sh base` prints'
+    has "$DD" "design-discussion: a discussion kept the old way has a concrete test, keeps its comments untouched, keeps its write rules and is never half in files" \
+        'the issue has no pointer and holds signed comments from this skill not headed `## Brainstorm:` or `## Design draft:`' \
+        'they are never edited, deleted or copied whole' \
+        'the one exception to one entry per decision' \
+        'never half in comments and half in files' \
+        'records as it did to its end: each reason and the state as signed comments on the anchor issue, each on its own yes' \
+        'Committing a draft with its `reasons.md` entry applies to file records only'
+    has "$DD" "design-discussion step 7: the state file's removal is what ends a discussion; reasons entries carry the issue to tell discussions apart; a Carve's record is beside the part" \
+        'that removal is what Step 1 reads as ended' \
+        'with the anchor issue'"'"'s number (it tells two discussions'"'"' entries apart)' \
+        'resolve the merge conflict by keeping both' \
+        'a Carve'"'"'s record goes beside the part'"'"'s own design, not the parent'"'"'s'
+    has "$DD" "design-discussion: items with no record folder yet follow No document (Step 0 Documents, Create step 2); the needs register's log is the one early entry" \
+        'keep the answer as an open item as Step 7 "No document" says' \
+        'is kept as Step 7 "No document" says' \
+        'left empty and filled in when the design is rewritten: the one case where an entry is committed before its draft text'
     has "$DD" "design-discussion: the record needs the anchor issue, and a level with no place for the folder yet falls back to a headed comment the state file takes in" \
         '**No anchor issue, no record.**' \
         'the drafts and the record files go on its branch, and the pointer on the issue (Step 7)' \
         'Until there is a design file or a roadmap to put the record beside, and for a document that belongs in another repository (Step 0), they go in a signed comment on the anchor issue instead' \
-        'opening with `## Design draft: <document or level>`. When the state file is first written it takes in their open items, and it lists each such comment'"'"'s link'
-    # The old record in comments, flattened like has() so a re-wrap is found.
+        'opening with `## Design draft: <document or level>`. When the state file is first written it takes in their open items, and it lists each such comment'"'"'s link' \
+        'a later comment'"'"'s link goes into the state file at the same stop'
+    # Removed text (the old record in comments, the git prose the script
+    # replaced, ended read from the pointer), flattened like has().
     dd_flat="$(tr '\n' ' ' < "$DD" | tr -s ' ')"
     for dd_old in 'as a signed comment on the anchor issue (the decision, its reason' \
             'offer a state comment on the anchor issue' 'the next state comment offered' \
             'Undecided state' '"The why"' 'the drafts are on this machine only' \
-            'state-<owner>-<repo>-<N>.md'; do
+            'state-<owner>-<repo>-<N>.md' 'marks an ended discussion' 'means the discussion ended' \
+            'git ls-tree -r --name-only' 'git rev-list --left-right' 'a merge conflict keeps both'; do
         if grep -qF -- "$dd_old" <<< "$dd_flat"; then
-            fail "design-discussion still keeps the record in issue comments: '$dd_old'"
+            fail "design-discussion still says the removed text: '$dd_old'"
         else
             pass "design-discussion no longer says '$dd_old'"
         fi
