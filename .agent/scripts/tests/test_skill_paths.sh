@@ -927,6 +927,48 @@ if [[ -f "$DD" ]]; then
     has "$DD" "design-discussion create: at a root that is not a repository, check_design_anchors reads only docs/design.md, never the setting" \
         '`check_design_anchors.sh <drafts>` reads `<drafts>/docs/design.md` and the fixed roadmap names there, not the settings' \
         'say those were not checked, never that the check passed'
+    # Issue 370, Part D: the record (reasons and state) is kept in tracked
+    # files beside the design, a state file per anchor issue, read on resume
+    # from the files with no gh call; the issue's pointer is only a fallback,
+    # and a discussion kept the old way is never mixed with files.
+    has "$DD" "design-discussion step 7: the record is a design_record/ folder beside the design, reasons.md per level and state-<N>.md per discussion" \
+        'a folder `design_record/` beside the level'"'"'s design file: `docs/design_record/` for the workspace' \
+        '`reasons.md`, one per level: one entry per decision' \
+        '`state-<N>.md`, one per discussion, N the anchor issue'"'"'s number' \
+        'A decision that is reversed has its entry revised in place; git keeps what it said before' \
+        'It holds nothing git says better, such as whether a commit is pushed' \
+        'offer to remove the file in the last commit: a state file is not history' \
+        '`check_design_anchors.sh` does not read the record'
+    has "$DD" "design-discussion step 7: the pointer comment says only where the record is, and is replaced by a new one, never edited" \
+        'whose body opens with the line `## Design record: <level>`' \
+        '"The record is kept in these files; this comment only says where."' \
+        'offer a new pointer, never an edit; the latest wins' \
+        'Step 1 resumes from the files and needs none'
+    has "$DD" "design-discussion step 1: a resume reads the files first, local branch, origin's copy, the merge target, with no gh call; the pointer only after" \
+        'read the record from the files, with no `gh` call: the level'"'"'s `design_record/state-<N>.md`, then its `reasons.md`' \
+        'the local branch or its worktree, origin'"'"'s copy of the branch after `git fetch origin`, the branch the drafts merge into' \
+        'Only when no branch holds the state file, read the anchor issue'"'"'s latest comment that opens with `## Design record:`' \
+        'the skill needs no pointer when the files are found'
+    has "$DD" "design-discussion step 1: a state file behind the branch is said and offered for rewrite" \
+        '"$(git log -1 --format=%H <branch> -- <state file>)"..<branch> -- . '"':!<state file>'"'` lists them and the state is behind'
+    has "$DD" "design-discussion step 1: a discussion kept the old way keeps its comments untouched and is never half in files" \
+        'Old comments are never edited, deleted or copied whole' \
+        'a session does not mix the two, half in comments and half in files'
+    has "$DD" "design-discussion: the record needs the anchor issue, and a level with no place for the folder falls back to a comment" \
+        '**No anchor issue, no record.**' \
+        'the drafts and the record files go on its branch, and the pointer on the issue (Step 7)' \
+        'With neither a design file nor a roadmap to put the record beside, or for a document that belongs in another repository (Step 0), they go in a signed comment on the anchor issue instead'
+    # The old record in comments, flattened like has() so a re-wrap is found.
+    dd_flat="$(tr '\n' ' ' < "$DD" | tr -s ' ')"
+    for dd_old in 'as a signed comment on the anchor issue (the decision, its reason' \
+            'offer a state comment on the anchor issue' 'the next state comment offered' \
+            'Undecided state' '"The why"' 'the drafts are on this machine only'; do
+        if grep -qF -- "$dd_old" <<< "$dd_flat"; then
+            fail "design-discussion still keeps the record in issue comments: '$dd_old'"
+        else
+            pass "design-discussion no longer says '$dd_old'"
+        fi
+    done
     if tr '\n' ' ' < "$DD" | tr -s ' ' | grep -qE 'Create is not available yet|Create comes in Part 2|comes in Part 2'; then
         fail "design-discussion still says Create is not available"
     else
