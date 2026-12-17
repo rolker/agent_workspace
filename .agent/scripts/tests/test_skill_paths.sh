@@ -947,20 +947,17 @@ if [[ -f "$DD" ]]; then
     has "$DD" "design-discussion step 1: a resume runs design_record.sh, whose header holds its usage; its paths are absolute or from the repository's top" \
         'Else run `"$WS_ROOT/.agent/scripts/design_record.sh" --issue <N> --dir <record folder> --doc <design> --doc <roadmap>`' \
         '(paths absolute or from the repository'"'"'s top; its header lists the options and answers) and act on each'
-    has "$DD" "design-discussion step 1: one rule per answer of the script (exits, fetch, shallow, worktree, local, uncommitted, in flight, diverged, ended, moved, none)" \
+    has "$DD" "design-discussion step 1: one rule per answer of the script (exits, fetch, shallow, worktree, local, uncommitted, in flight, diverged, none)" \
         '- Exit 1 or 2: show its message and stop; for a missing base, pass `--base`.' \
-        '`fetch=failed`: say origin could not be checked. `shallow=yes`: say an ended discussion may read as `none` in this clone.' \
+        '`fetch=failed`: say origin could not be checked. `shallow=yes`: say the `behind=` list may be short in this clone.' \
         '`worktree=`: every write goes there (`none`: the worktree route makes it first).' \
         '`local=behind`: first run `git merge --ff-only origin/feature/issue-<N>` in that worktree; when it refuses, say so and ask.' \
         '`uncommitted=`: say each; an uncommitted state file is the newest state, read first and never written over.' \
-        '`moved`: run again with `--dir` the `moved_to=` folder, asking which when there are several.' \
         '`in-flight`: read the state file and `reasons.md` at `ref=`, and the `## Design draft:` comments the state file lists' \
         'A `behind=` line is a commit after the state file: say the state may be behind (expected after a session cut off), offer a new one.' \
         '`diverged` (exit 3): say the two copies differ, name both, ask which to read; read it, and reconcile the two before any write.' \
-        '`ended`: tell the user the discussion on that issue ended' \
-        'Start a new state file only on a yes.' \
         '`none`: an uncommitted state file is the state. Else look for the record, in order: the pointer (the issue'"'"'s latest `## Design record:` comment, Step 7) naming another folder or a branch it merged into (run again with that `--dir` or `--base`), the old way (Step 7), `## Design draft:` comments.' \
-        'With none, a `reasons.md` entry for issue <N> at `ref=` (read it) or `branch_commits=` above 0 (name the branch and its count of commits to the level'"'"'s documents or record): offer a state file. Else it is new.'
+        'With none, `reasons.md` entries for issue <N> at `ref=`, or `branch_commits=` above 0 (name the branch and its count of commits to the level'"'"'s documents or record), say the discussion ended or was cut off before a state file: read the entries, say which when they or the user make it plain, else ask. Start a state file only on a yes; on a no, go on without one. Else it is new.'
     has "$DD" "design-discussion step 1: a package anchor passes its checkout and its merge target to the script" \
         'pass `-C <checkout>` and `--base` the merge target: what `dispatch_phase.sh base` prints' \
         'or asked of the user when the branch merged elsewhere and was deleted'
@@ -971,8 +968,8 @@ if [[ -f "$DD" ]]; then
         'never half in comments and half in files' \
         'records as it did to its end: each reason and the state as signed comments on the anchor issue, each on its own yes' \
         '**A discussion kept the old way** (read only when Step 1 finds `none`)'
-    has "$DD" "design-discussion step 7: the state file's removal is what ends a discussion; reasons entries carry the issue to tell discussions apart; a Carve's record is beside the part" \
-        'that removal is what Step 1 reads as ended' \
+    has "$DD" "design-discussion step 7: the state file is removed in the last commit; reasons entries carry the issue to tell discussions apart; a Carve's record is beside the part" \
+        'offer to remove the file in the last commit: a state file is not history' \
         'with the anchor issue'"'"'s number (it tells two discussions'"'"' entries apart)' \
         'resolve the merge conflict by keeping both' \
         'a Carve'"'"'s record goes beside the part'"'"'s own design, not the parent'"'"'s'
@@ -999,7 +996,8 @@ if [[ -f "$DD" ]]; then
             'The merge target is the branch the drafts'"'"' pull request targets' \
             'Committing a draft with its `reasons.md` entry applies to file records only' \
             'the issue holds a pointer to the record' \
-            'with `reasons_exists=yes` or `ref=` the branch'; do
+            'with `reasons_exists=yes` or `ref=` the branch' \
+            'status=ended' 'moved_to=' 'ended_by=' 'what Step 1 reads as ended'; do
         if grep -qF -- "$dd_old" <<< "$dd_flat"; then
             fail "design-discussion still says the removed text: '$dd_old'"
         else

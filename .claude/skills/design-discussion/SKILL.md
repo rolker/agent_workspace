@@ -324,8 +324,8 @@ session.
   <design> --doc <roadmap>` (paths absolute or from the repository's top; its header
   lists the options and answers) and act on each:
   - Exit 1 or 2: show its message and stop; for a missing base, pass `--base`.
-  - `fetch=failed`: say origin could not be checked. `shallow=yes`: say an ended
-    discussion may read as `none` in this clone.
+  - `fetch=failed`: say origin could not be checked. `shallow=yes`: say the `behind=`
+    list may be short in this clone.
   - `worktree=`: every write goes there (`none`: the worktree route makes it first).
     `local=behind`: first run `git merge --ff-only origin/feature/issue-<N>` in that
     worktree; when it refuses, say so and ask. `uncommitted=`: say each; an uncommitted
@@ -335,15 +335,14 @@ session.
     file: say the state may be behind (expected after a session cut off), offer a new one.
   - `diverged` (exit 3): say the two copies differ, name both, ask which to read; read
     it, and reconcile the two before any write.
-  - `ended`: tell the user the discussion on that issue ended, and read `reasons.md` at
-    that ref. Start a new state file only on a yes. `moved`: run again with `--dir` the
-    `moved_to=` folder, asking which when there are several.
   - `none`: an uncommitted state file is the state. Else look for the record, in order:
     the pointer (the issue's latest `## Design record:` comment, Step 7) naming another
     folder or a branch it merged into (run again with that `--dir` or `--base`), the old
-    way (Step 7), `## Design draft:` comments. With none, a `reasons.md` entry for issue
-    <N> at `ref=` (read it) or `branch_commits=` above 0 (name the branch and its count
-    of commits to the level's documents or record): offer a state file. Else it is new.
+    way (Step 7), `## Design draft:` comments. With none, `reasons.md` entries for issue
+    <N> at `ref=`, or `branch_commits=` above 0 (name the branch and its count of commits
+    to the level's documents or record), say the discussion ended or was cut off before
+    a state file: read the entries, say which when they or the user make it plain, else
+    ask. Start a state file only on a yes; on a no, go on without one. Else it is new.
 
   For an anchor in a package repository, pass `-C <checkout>` and `--base` the merge
   target: what `dispatch_phase.sh base` prints (Step 7), else the pin's branch
@@ -656,9 +655,8 @@ yes (#370, 2026-11-23).*
     pushed. Offer it at every ending, mid-session whenever the user asks, and before the
     next long research step when a session may be cut off mid-round *(untested)*. When
     the discussion ends, place each item still in it as "Where each kind goes" says, and
-    offer to remove the file in the last commit: a state file is not history, and that
-    removal is what Step 1 reads as ended *(untested)*. An item with no place yet keeps
-    the file.
+    offer to remove the file in the last commit: a state file is not history
+    *(untested)*. An item with no place yet keeps the file.
   - Neither file holds the design's own text (an entry points to its section), a change
     log of the design, or anything the design itself may not say. Neither is an entry
     in the issue's `progress.md`: a `## Checkpoint` or any other entry on the anchor
