@@ -503,3 +503,28 @@ Scope: round 2's findings and the fix diff `f17306738..304c70a3b` (commits `e1c3
 **Decision**: publish
 
 Round 3 (`ef8a96822`) approved: round 2's two must-fix findings fixed, no new one, ready to publish. The host ran `test_skill_size.sh` (11 passed), `test_skill_carve_check.sh` (24 passed) and `test_skill_paths.sh` (412 passed) at the head. The branch is up to date with main. The one open suggestion (`runs/verdicts.md:50` says three pointers' wording changed since the first run, where net only the resume pointer's did) goes to triage with the pull request.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-17 12:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #772 at `7ed03728b`
+**Sources**: 2 (Local Review (Pre-Push) @ `304c70a3b` (covers `7ed03728b` via bookkeeping), the pull request description; earlier rounds @ `3202b5ae6` and `d66e2d7fb` read for their closed and deferred boxes)
+**Cross-source confirmations**: 0
+**CI**: none
+
+GitHub side at the head: 0 reviews, 0 conversation comments, 0 check-runs. Measured at the head: entry 318 lines and 22,523 bytes; references 45,377 bytes; origin/main's file 886 lines and 63,225 bytes; `writes.md` pointer ends at 17,146, `record.md` pointer at 17,432, Step 0's heading at 17,434; budget 23,000. Carve check against origin/main (`b6e88fc73`, an ancestor of the head) with the two lists: "every line accounted for" (50 rewrites, 24 additions, 8 pointers). Run here: `test_skill_paths.sh` 412 passed, 0 failed (390 passed on a snapshot of origin/main); `test_skill_carve_check.sh` 24 passed; `test_skill_size.sh` 11 passed. `rewrites.tsv` is unchanged since round 1's `3202b5ae6`; `additions.txt` changed in three rows since, each re-read by rounds 2 and 3. Every other number in the description matches the files or the timeline.
+
+### Findings
+- [ ] (suggestion, Local Review @ `304c70a3b`, confirmed here) "three pointers' wording" changed since `cb4a2e10d` is false: the word diff `cb4a2e10d..e1c34d16a` of SKILL.md shows only the resume pointer's words changed (its trigger); the anchor-checks and documents pointers were moved unchanged, and the shortened topic words were restored. Say "the resume pointer's trigger, the order of two pointers" — `.agent/work-plans/issue-258/carve-design-discussion/runs/verdicts.md:50`
+- [ ] (suggestion, integrator) The description's "Codex ran in rounds 1 and 2 and found three of the five" is not what the record supports. Round 2's codex output (`review-codex-findings.md`, ignored by git, the round 2 file) has the roadmap size as its suggestion 7, not a must-fix; round 2's anchor-checks must-fix was found by the Claude adversarial pass, not codex. Round 1's entry says only "4 must-fix claimed, 2 kept" and its codex file is overwritten, so which round 1 must-fix codex found is not on record. Supported figure: codex found one of round 2's two (rated a suggestion) and, by round 1's entry, at most two of round 1's three. Reword to what the entries say — pull request description, "How it was checked"
+- [ ] (suggestion, integrator; rounds 1 and 2 read together) Round 1 noted the budget was the only guard keeping the `writes.md` and `record.md` pointers inside 17,500 bytes and asked for pinned offsets; it was deferred as "decided at the plan checkpoint", but the checkpoint (`progress.md:278`) decided how a raise is seen, not offset pins. Round 2's fix then set the budget to 23,000, so the entry has 477 bytes of budget slack against 68 bytes before the cut: 69 bytes added to Steps 1 to 7 move the `record.md` pointer past 17,500 with every test passing. Pin the two pointer ends under 17,500 in the size test, or say in the description that nothing keeps them there — `.agent/scripts/tests/test_skill_size.sh:71`
+
+### False positives
+- (round 1) Carve check does not verify that a rewrite only re-points a cross-reference, nor non-pointer additions, nor the text before "it holds" — the reason holds: the script's job (plan step 8a) is line accounting; the two lists are committed, shown in each carve's pull request and short; round 1 read all 50 rows and 24 additions, rewrites are unchanged since and the three changed addition rows were re-read in rounds 2 and 3. An empty side is refused.
+- (round 1) Nothing enforces "budgets are only lowered" — the reason holds: the budget file (lines 3-4) and `docs/design.md:1324` say a raise is an edit judged in review, and the description lists it for the owner's veto. Not a silent failure: a raise shows in the diff.
+- (round 1) The plan's two internal disagreements (control runs three vs once; the Wording bullet moved against plan line 11) — the reason holds: the plan is a record, and the description states both (control ran once; "One bullet changed position inside its step"). The plan gives set B no run count.
+- (round 2) A failed `wc -c` reads as size 0 in `test_skill_size.sh:71` — the reason holds: the file was just checked with `-f`, and the only way `wc` fails on it is an unreadable tracked file, which a git checkout does not produce.
+- (round 2) `--old` reaches `git show` without `--end-of-options` in `skill_carve_check.sh:79` — the reason holds: the argument is `<rev>:<path>` and starts with a dash only for a rev that starts with one; git refuses ref names that start with a dash, and the script's callers (an agent or a suite) pass a ref they chose; a bad rev fails `git show` and exits 2, not silently.
