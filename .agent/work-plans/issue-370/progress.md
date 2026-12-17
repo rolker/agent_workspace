@@ -642,3 +642,763 @@ Full pass: .venv/bin/pre-commit run --files $(git diff --name-only origin/main..
 **Decision**: merge
 
 Owner answered "Merge" for PR #553 (Part 1 of #370): reviews clean (round 3 approved, triage no open findings), all 10 CI checks passed. The issue stays open; Part 2 (Create plus the location question) depends on #551.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 13:51 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: plan
+**Decision**: restart
+
+The owner restated the goal for the rest of this issue (2026-12-16). His words:
+
+"What I really want is to update the design discussion skill with expreince from the project11 design session about the stores and other similar feedback"
+
+Asked where that work should be tracked, with Create (the mode still owed here as Part 2) named as overlapping it: "run the lessons under issue 370, with Create"
+
+The experience he means is recorded on this issue as trial notes (2026-11-23, 2026-12-04, 2026-12-09, 2026-12-16). The drive starts again at issue review, against this goal. Issue 596 (the skill stops at a multi-repository project's root) is driven separately and changes the same skill file.
+
+## Issue Review
+**Status**: complete
+**When**: 2026-12-16 16:23 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+
+**Issue**: #370
+
+Comment: https://github.com/rolker/agent_workspace/issues/370#issuecomment-7786225826
+
+### Scope Assessment
+
+**Well-scoped?** Yes, as one PR, if the lessons go in as short rules placed in the steps they extend and Create is written with them. Part 1 (Revise and Carve) merged as #553. #551 (where a project keeps its goals, design and roadmap) is closed, so the dependency Part 2 waited on is met: `project_setting.sh doc <project> goals|design|roadmap` exists and Step 0 already uses it. The review of 2026-11-21 recommended Part 2 as a separate later PR; the owner's restated goal (2026-12-16) replaces that, so Create is planned with the lessons. The size is moderate: the skill is 619 lines, Step 0 is about 250 of them and is not touched here (issue 596 owns it).
+**Right repo?** Yes. A workspace skill, `session_scope: both`.
+**Serves**: "The long view" and "Trust, control and information" (the owner's limited attention) of `README.md#workspace-goals`; design section `docs/design.md#documentation-layers` (the Decisions row, see Design picture).
+**Design picture?** No change for the rules and Create themselves. One question changes it: the 2026-11-23 and 2026-11-24 notes record the owner's direction that reasons, state and the open list live in tracked files beside the design, not in anchor-issue comments ("I'm trying to steer the workspace towards not depending on github issues"). The skill's Step 7 ("The why", "Undecided state") and the Decisions row of `docs/design.md#documentation-layers` still name anchor-issue comments. Moving them changes that row, so it goes to the owner on its own (first Action).
+**Dependencies**: #551 closed. #596 (the skill at a root that is not a git repository) is open; its later parts rewrite parts of Step 0 and Step 7, the same regions Create touches ("Use", "No document"), so the two PRs conflict textually; land one, rebase the other. #544 and #393 (GitHub-optional records) are where the answer to the first question is implemented, not here. Closed and not blocking: #742 (writing preference), #734 (change log dropped from the design document).
+
+**What the experience supports (checked against the 2026-12-16 note, the earlier notes and the skill's current text).** Several lessons are already in the skill: the resume order and one-liner first, parking a detail with both conditions, sorting by level, one decision per turn, the decision-list check, the fresh second pass, "look facts up yourself", and the pointer to `writing_guide.md` in Step 7. The review therefore sorts the new material into three groups.
+
+*Becomes a rule in an existing step, one or two sentences each, each with its *Why* in the skill's form (the owner's dated words, no project named):*
+- Step 5, agree the structure before the items (rule 1; 2026-12-09, 2026-12-16). Extend "sort by level" with: a design level states the need, how it is met goes to the level below (rule 2).
+- Step 5, wording: mark wording as the owner's or the agent's, and a yes to the substance is not a yes to wording he has not seen (rule 3); each item in a batch is understandable alone (rule 4); gathered text is shown whole for review, text the owner writes is settled one item per turn (2026-12-04, 2026-12-09). Plain prose per `writing_guide.md`, not only at Step 7.
+- Step 1 and Step 5, check before asserting (rule 5: design claims against the design, code claims against the code, a cited issue read first), and say whether a cited issue is open or closed (rule 6).
+- Step 4 and Step 6 (Revise): something with a good use is changed, not removed (rule 7); search closed issues for what earlier fixes taught (rule 9, with the upward check).
+- Step 7, where each kind goes: each idea stated once in the section it belongs to (rule 8); no change log inside a design document, git holds the history (#734; an agent's observation, but it matches the closed issue and the owner's own act); point to designs already documented instead of repeating them (rule 11); look up established terms in the owner's field before defining one (rule 10). Record where a statement came from (2026-12-09).
+- Step 1, a state comment is the resume point for a long-lived anchor issue: the skill already offers one at every ending; add that a session resuming from an anchor with no current state comment says so and asks for one before going on (an agent's observation, no failure behind it yet: mark it *untested*).
+
+*Needs the owner (open questions below):* the record location, the local notes choice, the needs register.
+
+*Stays a note on the issue, not in the skill:* the 950-to-554 row counts, the order of the three batches shown to the owner per group, and the project's file layout; they are one session's figures and one project's paths. The skill carries the method in a few lines at most (third question) and names no project.
+
+**Create.** Planned with the lessons. What the trial notes give it (2026-12-04, the one use, plus the 2026-12-09 and 2026-12-16 method):
+- Replaces "Create is not available yet" in Step 0 "Use" and "Say that Create comes in Part 2" in Step 7 "No document".
+- Record the place first: set the `design` and `roadmap` settings (each on its own yes, Step 0 already says how) before drafting, so the new files sit where every reader looks. This relaxes "No document → a comment, not a new file" for Create only.
+- Prepare: an inventory of what exists (designs, ADR status, gaps, stale claims) run by a cheaper read-only agent in the background; the first drafts are mostly pointers to existing documents, with "no design yet" where nothing exists (rule 11).
+- Review: show each gathered draft whole; run the sit-rep's checks (`sitrep_checks.sh`) on the draft roadmap before showing it; leave a purpose question open on "not sure" and record it open.
+- Landing check: `sitrep_checks.sh` over the new roadmap; `check_design_anchors.sh` is a pass only when it exits 0 (the Carve section already says how).
+- Which branch the documents live on: the sit-rep reads the branch checked out on a machine, and the skill has no rule. Do not invent one; Create asks which branch the documents live on and records the answer open on the state record, and a reader-side change (the sit-rep reading a named branch, the owner's 2026-12-04 suggestion) goes to its own issue.
+- A root that is not a git repository (the case of the 2026-12-04 use) is #596's, not this PR's.
+- Trial status: the banner says Part 1 and a trial of Revise and Carve. Update it to say Revise (2026-11-23) and a Create-shaped use (2026-12-04) are recorded, Carve is not, and the 2026-12-31 revisit stays. The first use of the lessons and of Create as written here is itself a use to record.
+
+**Size per level.** The skill states no size and no line limit. The only rule is "a size the owner can digest, agreed with him for the level", which is the owner's own statement and settles nothing about the number (his "about one page maybe" of 2026-12-09 is a suggestion).
+
+### Principle Alignment
+
+| Principle | Status | Notes |
+|---|---|---|
+| Keep one current design | Action needed | Bring to the owner on its own: whether the skill's record of reasons, state and open questions moves from anchor-issue comments to tracked files beside the design, the issue holding a pointer (his 2026-11-23 and 2026-11-24 direction). It changes the Decisions row of `docs/design.md#documentation-layers`, Step 7 "The why" and "Undecided state", and Step 1's resume order. Until he answers, the PR makes no change to those parts. |
+| Capture decisions where they will be found | Action needed | The skill says "no decision waits in scratch", and the 2026-12-16 observation says that in one review the owner asked to keep working notes local until he was more settled. Ask the owner whether the skill asks at the start where unsettled notes go (tracked drafts from the first session, as now, or local until he says), and what the default is. Do not change the rule before he answers. |
+| Small steps; step back when they stop converging | Watch | Twelve rules plus Create in one PR is large. Keep each rule to the sentence that extends an existing step, write Create as a short section like Carve's, and stop at the rules above. The skill is 619 lines already; check the growth and name what could move to `.agent/knowledge/` if it doubles. |
+| Only what's needed | Watch | Rule 12 (agent-only needs as drop candidates), the register's row format and the per-group procedure are tied to the register; they go in only if the owner answers yes to the third question. |
+| Look for prior art before building | Watch | The register is the one method here with no counterpart in the skill. The method's record is in the project's session folder; read it (not just the note) before writing a line of it into the skill, and write the skill text without the project's name. |
+| Verify before claiming | Watch | Rules 5 and 6 are general. Put them in this skill, and propose (host decision) one clause in `.agent/knowledge/writing_guide.md` ("each issue or pull request number comes with a few words saying what it is, and whether it is open or closed"), which every skill that writes about an issue follows through AGENTS.md. |
+| A safeguard has to earn its cost | Watch | Each new rule carries its *Why*; a rule with none (the state-comment check, rule 12 if kept) is marked *untested*, as the skill does. |
+
+### ADR Applicability
+
+| ADR | Triggered | Notes |
+|---|---|---|
+| ADR-0017 (design is the current picture) | Yes | The rules about one statement in its place and no change log apply it. The first Action changes the Decisions row of the design if the owner agrees: update `docs/design.md` in the same change. |
+| ADR-0022 (a part owns its inside) | Yes | Create at project level writes the level's design and roadmap; a part's own goals are Carve's. The structure rules (need above, how below) apply between a design and its sub-designs. |
+| ADR-0013 (progress timeline) | Watch | The skill never writes `progress.md` on the anchor; keep that rule if the record moves to files. |
+| ADR-0018 (plugin skill delivery) | No | No new skill; the name and `session_scope` do not change. |
+
+### Consequences
+
+- `.agent/knowledge/skill_workflows.md` row for `design-discussion` says "trial (Revise and Carve; Create comes in Part 2)": update with the skill.
+- The skill's own frontmatter `description` and its trial banner name Revise and Carve only: add Create and the trial status.
+- `docs/design.md#documentation-layers` Decisions row, if the owner moves the record to files.
+- `.agent/scripts/tests/test_skill_paths.sh` covers the skill's script paths; run it after the edit. No other test covers the skill's prose, so say so in the PR.
+- `.agent/knowledge/writing_guide.md`, one clause for rule 6, if the host takes it.
+- Sequencing with #596's later parts (same regions of Step 0 and Step 7).
+
+### Recommendations
+
+- Plan one PR: the rules grouped as above, each in the step it extends, with a *Why* in the skill's form citing the dated note on this issue, no project named and no size stated; plus Create as described; the banner, description and `skill_workflows.md` row updated. Closes #370 when merged and the trial uses are recorded as the banner says.
+- Ask the owner, on its own and before the plan fixes Step 7: do reasons, state and the open list move to tracked files beside the design, the issue holding a pointer (his 2026-11-23 and 2026-11-24 direction)?
+- Ask the owner: should the skill ask at the start where unsettled notes go (tracked from the first session, or local until he says), and with which default?
+- Ask the owner: does the needs register become a short section of the skill for a design that has outgrown one reading (a few lines: pull every need from the record, tag its origin, group by theme and level, agree the structure, walk each group, decisions to a log, rewrite from the log), or stay a documented method on this issue until the one-page rewrite shows it works? This review recommends the short section marked *untested*, because the register is what let him decide 554 rows, but the 2026-12-16 note itself leaves it open.
+- For the host, not the owner: hold the proposal to add "open or closed" to `.agent/knowledge/writing_guide.md` as its own small change or fold it into this PR; and open an issue for a sit-rep that reads a roadmap from a named branch (2026-12-04) if the owner wants it, not here.
+- Sequence this PR and #596's later parts: the second to land rebases over the first.
+
+### Actions
+- [ ] Bring to the owner on its own: whether the skill's record of reasons, state and the open list moves from anchor-issue comments to tracked files beside the design, the issue holding a pointer (his 2026-11-23 and 2026-11-24 direction). It changes the Decisions row of `docs/design.md#documentation-layers`, Step 7 "The why" and "Undecided state", and Step 1's resume order. Until he answers, the PR makes no change to those parts.
+- [ ] Ask the owner whether the skill asks at the start where unsettled notes go (tracked drafts from the first session, as now, or local until he says), and what the default is. Do not change the rule before he answers.
+- [ ] Plan one PR: the rules grouped as above, each in the step it extends, with a Why in the skill's form citing the dated note on this issue, no project named and no size stated; plus Create as described; the banner, description and `skill_workflows.md` row updated. Closes #370 when merged and the trial uses are recorded as the banner says.
+- [ ] Ask the owner, on its own and before the plan fixes Step 7: do reasons, state and the open list move to tracked files beside the design, the issue holding a pointer (his 2026-11-23 and 2026-11-24 direction)?
+- [ ] Ask the owner: should the skill ask at the start where unsettled notes go (tracked from the first session, or local until he says), and with which default?
+- [ ] Ask the owner: does the needs register become a short section of the skill for a design that has outgrown one reading, or stay a documented method on this issue until the one-page rewrite shows it works? This review recommends the short section marked untested.
+- [ ] For the host, not the owner: hold the proposal to add "open or closed" to `.agent/knowledge/writing_guide.md` as its own small change or fold it into this PR; and open an issue for a sit-rep that reads a roadmap from a named branch (2026-12-04) if the owner wants it, not here.
+- [ ] Sequence this PR and #596's later parts: the second to land rebases over the first.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 16:24 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the review's scope is the owner's restated goal; its one design-changing question goes to the owner on its own and is planned as a separable part, so nothing waits on it)
+**After**: issue-actions
+**Decision**: proceed
+
+Proceed to the plan, with these host decisions on the review's actions and questions:
+
+- The lessons and Create are planned together, as the review sets out.
+- Where the record lives (reasons, state and the open list in tracked files beside the design, the issue holding a pointer) changes the design, so it is asked of the owner on its own. The plan carries it as a separate last part, built only on his yes. Until then the plan's other parts leave Step 1's resume order and Step 7's "The why" and "Undecided state" alone.
+- Whether the skill asks at the start where unsettled notes go belongs to that same part, since it is the same text. The plan proposes a default there; it is the owner's with the part.
+- The needs register goes in as a short section marked untested, as the review recommends. It is the method of the session the owner's words name.
+- The clause "and whether it is open or closed" is added to the issue-number line of .agent/knowledge/writing_guide.md in this pull request, as its own commit.
+- No issue is opened for the sit-rep reading a roadmap from a named branch: a new issue is the owner's. It is parked in the inbox.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-16 16:26 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-370/plan.md` at `e162b0f6b`
+
+Revised plan for the rest of #370 (Part 1, pull request 553, kept marked delivered), in four parts: A the lessons as short rules plus the writing-guide clause as its own commit (pull request 1); B Create with banner, description and workflow row (pull request 2); C the needs register as a short untested section, after reading the method's own record (pull request 3); D where the record lives, built only on the owner's yes (pull request 4, `Closes #370`; otherwise pull request 3 closes). Departure: the state-comment check moves from Part A to Part D because it edits Step 1's resume order.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-16 16:29 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #370 — A skill for high-level design discussions
+**Plan**: `.agent/work-plans/issue-370/plan.md` at `e162b0f6b`
+**Branch**: `feature/issue-370`
+
+Repository: rolker/agent_workspace. Judged against the owner's restated goal (2026-12-16), the newest Issue Review (2026-12-16 16:23) and the host's Checkpoint after it (issue-actions, proceed). Every trial note on the issue was read in full (2026-11-23, posted 2026-11-24; 2026-11-24 second data point; 2026-12-04; 2026-12-09; 2026-12-16), with the issue's comments read through `gh`.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Needs work | Four pull requests where the review said one and the checkpoint said "in this pull request" (writing-guide clause); the departure is not stated as one, and the reasons for keeping A, B and C apart do not hold (finding 8). |
+| Issue alignment | Needs work | Most of the 2026-12-16 rules are placed faithfully and each checked against its note. Dropped or narrowed: the owner's 2026-12-09 direction on a digestible size per level (finding 1), the "list of things to remember" below each level (finding 2), the review viewer (finding 3), the register's four origins (finding 4), the three frictions of the 2026-11-23 note (finding 5). Serves: "The long view and Trust, control and information (`README.md#workspace-goals`); `docs/design.md#documentation-layers` (Decisions row, Part D only) and `docs/design.md#instruction-layers` (skills)." Both anchors exist; no rule broken. |
+| File targeting | Good | Files right. `.claude-plugin/plugin.json` lists only the skill path and a generic description, so B8's conditional can be settled now: no manifest regeneration. |
+| Consequences | Needs work | Part D's list misses Step 0 "No anchor issue, no record", the frontmatter `description`, the banner, and Step 7 "Second pass", all of which name the anchor issue as the record (finding 7). |
+| Principle alignment | Good | Each rule carries a dated Why; untested ones are marked; no size stated; no project named in skill text. |
+| ADR compliance | Good | ADR-0017 (Part D changes the Decisions row in the same change), ADR-0022, ADR-0013 (no `progress.md` on the anchor) handled. |
+| ROS conventions | N/A | Workspace plan. |
+
+Claims checked against files: the skill is 619 lines and Step 0 runs lines 61 to 312; the quoted sentences in Step 0 "Use" (line 84) and Step 7 "No document" (line 549) exist; `writing_guide.md` line 52 is the issue-number line; the `skill_workflows.md` row says "Create comes later"; `project_setting.sh doc` exists and Step 0 says how to set a key on its own yes; `check_design_anchors.sh` reads the `design` setting; the Decisions row of `docs/design.md#documentation-layers` names "the anchor issue's comments"; #551 (where a project keeps its goals, design and roadmap) is closed; #734 (drop the design document's change log) is closed by pull request 743 "Drop the design document's Change log; git keeps its history"; `test_skill_paths.sh`, `test_plugin_manifest.sh` and `.agent/scripts/review_viewer.py` exist.
+
+Part C's record: readable on this machine, read-only. The registered project's home repository checkout has `feature/issue-391`, local and `origin` both at `bd8642da` (2026-12-16 13:59 -05:00, matching `git ls-remote`), with `docs/world_store_design_session/review/needs_register/README.md` (132 lines) and `DECISIONS.md` (833 lines) plus the group files. Part C's stop condition does not apply.
+
+Part D's independence: Parts A to C, as planned, leave Step 1's resume order and Step 7's "The why" and "Undecided state" alone (A4 goes to "Where each kind goes"). Nothing in A or C becomes wrong if D lands. B does if its Create text writes "the anchor issue" for the open purpose question and the branch question; written as "the state record (Step 7)", it needs no rework. B8's banner and description would be edited again by D.
+
+### Findings
+
+1. **[Issue alignment, Part A]** The owner's 2026-12-09 direction ("limited to about one page maybe, and the extra broken out into sub-designs"; each thought to the level and place it belongs) is not planned as a rule. The plan says only that no size is stated. The Issue Review's form is the rule: each level is kept to a size the owner can digest, agreed with him for that level, with detail in sub-designs, no number. Add it to Step 5's sort-by-level extension (rule 2), Why from the 2026-12-09 note.
+2. **[Issue alignment, Part A]** Rule 2 ("how it is met goes down a level") lacks its precondition from the 2026-12-16 note, in the owner's words of 2026-12-02: "write what we need to remember to deal with it when we focus on the bathy design". Each lower level or sub-design keeps a list of things to remember, so an item moved down is not lost. The skill's parking rule records a parked item but names no such list. Add it with rule 2 (the skill text names no project).
+3. **[Issue alignment, Part B]** The 2026-12-04 note says "The skill does not mention the viewer": the owner approved both whole drafts in `review_viewer.py`, and that is `.agent/scripts/review_viewer.py` in this workspace (launched in the background, the notes file read when the window closes). B4's "show each gathered draft whole" should name it as the way to show a whole draft, `$WS_ROOT`-qualified.
+4. **[Issue alignment, Part C]** "Tag its origin (the owner, the agent)" narrows the method. The record's README (read here) uses four origins: the owner's own words, agent wording he approved, a field event, agent only, with "pick the weaker when unsure". Rule 3 ("(owner) must mean his words") and rule 12 (agent-only as drop candidates) depend on that split, and the field origin feeds the "field lessons the design doesn't cover" batch. Plan the four.
+5. **[Issue alignment]** The 2026-11-23 note's frictions are not placed anywhere (not a rule, not "already in the skill", not "stays a note"). (a) "Comment" was unclear: the skill should say what a reason record is for and where it goes when it first offers one. (b) The owner's standing yes covered commits only, and every comment needed its own yes, which added turns (the skill's standing yes covers pushes only). (c) The agent said an edit was made before making it. Place each: (a) and (b) belong with Part D's record if they concern comments, or to Step 7 now; (c) may be judged already covered by AGENTS.md, but say so.
+6. **[Part B, #596]** B7 hands a root that is not a git repository to #596 (the skill stops for a multi-repository project; open). #596's plan names its later parts as Part B, the document lookup for such a root, and Part C, `sitrep` and `audit-project`. Neither adds Create there, and the one recorded Create use (2026-12-04) was at such a root. Create's section should say what it does there now, as the Carve bullet does ("not supported yet; say so and record it as open"), or wait on #596 Part B and say so. The plan's overlap claim (Step 0 "Use", Step 7 "No document") is not what #596's plan describes: the real overlap is Step 0's document lookup, which Create's "record the place first" step uses. Order B after #596's Part B, or state the limit.
+7. **[Consequences, Part D, Context]** The Context says Step 0 "is not touched here", but D5 edits Step 0's anchor wording, so D also overlaps #596. D's consequences miss: Step 0 "No anchor issue, no record" ("every record path in Step 7 ... needs it"); the frontmatter `description` ("in tracked documents and the discussion's issue"); the banner; and Step 7 "Second pass" ("documents, the anchor issue and its comments"). Also say whether D takes up the 2026-11-24 note's third point (the anchor need not be a GitHub issue, which removes most of Step 0's "project that uses no issues" test) or leaves it to #596.
+8. **[Scope]** The four-pull-request cut departs from the Issue Review ("Plan one PR") and the Checkpoint ("in this pull request") without saying so. The reasons given do not hold. A touches lines B and C do not. B's overlap with #596 is a few sentences whichever way it ships. C waits on an unreadable record, and the record is readable here. Each pull request costs the owner a merge decision and a decision summary, and runs a full review loop. Ship A, B and C as one pull request (the writing-guide clause its own commit, a commit per part), and keep D separate. It waits on his answer, changes `docs/design.md`, and carries `Closes #370` when built. State the cut as the plan's own decision.
+
+### Suggestions
+
+- A7 says "the order of the three batches per group"; the 2026-12-16 note has three steps, and four batches in step 3. Name which stays a note (the four batches' order) and which goes to Part C (the three steps).
+- D4 cites a "2026-12-16 observation" that the owner wanted notes kept local. No trial note on the issue records it; only the Issue Review mentions it. Ask the host to record its source on the issue, or label it as reported, before it shapes a default.
+- The state-record check moved into D: say where it goes if the owner answers no (into the A to C pull request, or dropped).
+- Part C: add the 2026-12-09 point that needs fitting no theme show which themes are missing.
+- B8: the manifest carries no per-skill description (checked), so drop the conditional regeneration step.
+- Practise rule 6 in the plan text itself: #734 is cited without saying it is closed.
+
+### Summary
+
+A sound structure: rules sit in the steps they extend, and Part D is properly fenced off. Several items the trial notes record as the owner's experience or direction are dropped or narrowed (findings 1 to 5). Create's behaviour at the root of its only recorded use is unspecified (finding 6). The pull-request cut should be two, not four (finding 8). Fix those before implementation.
+
+### Recommended Actions
+
+- [ ] Add the digestible-size-per-level rule (no number) and the "things to remember" list below each level to Part A (findings 1, 2).
+- [ ] Name `review_viewer.py` in Create's whole-draft review (finding 3).
+- [ ] Plan the register's four origins in Part C (finding 4).
+- [ ] Place each 2026-11-23 friction (finding 5).
+- [ ] State Create's behaviour at a root that is not a git repository and correct the #596 overlap description (finding 6).
+- [ ] Complete Part D's consequences and correct the "Step 0 not touched" claim (finding 7).
+- [ ] Recut to one pull request for A to C plus a separate D, or state the four-way cut as a departure with reasons that hold (finding 8).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 16:30 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan review found eight must-change points, three of them things the owner said in the trial notes that the plan drops or narrows; the plan is the record later parts are checked against, so it is revised, not corrected in a handoff)
+**After**: plan
+**Decision**: revise
+
+Revise the plan against all eight must-change findings and the suggestions of the Plan Review. Host decisions for the revision:
+
+- Two pull requests, not four. Parts A, B and C share the first, a commit per part and the writing-guide clause as its own commit. Part D stays its own pull request, built only on the owner's yes; it carries `Closes #370` if built, otherwise the first does.
+- Create at a root that is not a git repository (finding 6): the plan checks against the scripts what the skill can do there since pull request 768. If Create can work there through the home repository, it is planned. If not, Create states the limit once, as Carve does, and names what is missing and which part of issue 596 supplies it. The only recorded Create use was at such a root, so the limit is reported to the owner either way.
+- The source of the "keep working notes local" observation is another workspace session's report of 2026-12-16, not checked against the owner's words. The plan records it that way; the default in Part D stays his to confirm.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-16 16:33 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Dispatch**: resumed (agent aa1fdc76f0dffe447, resume 1 of 3)
+**Plan**: `.agent/work-plans/issue-370/plan.md` at `c182ebdda`
+
+Revised after the Plan Review (needs-work, eight findings). Two pull requests: Parts A (rules, with the size-per-level and things-to-remember rules and the three 2026-11-23 frictions placed; writing-guide clause its own commit), B (Create, naming the review viewer) and C (the register with its four origins, planned from its README) in the first, a commit per part, `Part of #370`; Part D (record location, its full list of places) its own pull request on the owner's yes, `Closes #370`, else the first closes. Create at a root with no repository works through the home repository for drafting (pull request 768's route); its limits (documents outside the home checkout, landing check on roadmap lines resolving outside it, #596 Parts B and C) are stated once and verified against the `test_worktree_create.sh` fixture by the implementer.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-16 16:35 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a69ab253030ee31c0, resume 1 of 3)
+**Verdict**: needs-work
+
+**Issue**: #370 — A skill for high-level design discussions
+**Plan**: `.agent/work-plans/issue-370/plan.md` at `c182ebdda`
+**Branch**: `feature/issue-370`
+
+Re-review of the revised plan, judged on `git diff e162b0f6b c182ebdda -- .agent/work-plans/issue-370/plan.md` against the earlier Plan Review (16:29), the host's Checkpoint (plan, revise, 16:30) and the owner's restated goal. Serves (unchanged, checked): "The long view and Trust, control and information (`README.md#workspace-goals`); `docs/design.md#documentation-layers` (Decisions row, Part D only) and `docs/design.md#instruction-layers` (skills)."
+
+### Earlier findings
+
+| Earlier | Met? | Where |
+|---|---|---|
+| 1 digestible size per level, no number | Met | A2 |
+| 2 list of things to remember below a level | Met | A3; "not moved down until that list exists" follows from the 2026-12-16 note ("Step 1 depends on every sub-design ... having a list") |
+| 3 the review viewer | Met | B4; launch and notes-file use match the script's header |
+| 4 four origins | Met | C3, matching the register README |
+| 5 the 2026-11-23 frictions | Met | A9 (a), (b), (c) placed; (c) see judgement 2 |
+| 6 Create at a root with no repository | Partly | B7 and its paragraph; see findings 1 and 2 |
+| 7 Part D's consequences, the Step 0 claim | Met | D3, D4; see finding 3 for a new problem in D3 |
+| 8 the cut | Met | Context and the pull request table: two pull requests, stated as the plan's own decision, in line with the host's Checkpoint |
+| Suggestions (batches, observation source, state check on a no, themes missing, manifest, open or closed) | All met | A, D5, D2, C4, B8, Context |
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Two pull requests: A, B and C with a commit per part, then D on the owner's yes. |
+| Issue alignment | Good | Every trial-note item from the first review is now placed. |
+| File targeting | Good | `test_skill_paths.sh` added for the new `has` checks. |
+| Consequences | Needs work | Finding 2 (a third limit of Create at a root with no repository); finding 3 (Part D). |
+| Principle alignment | Needs work | "Test what breaks": the verification names a fixture that cannot run the route (finding 1). |
+| ADR compliance | Good | Unchanged from the first review. |
+| ROS conventions | N/A | Workspace plan. |
+
+### The three judgements
+
+1. **Create at a root that is not a git repository: the route holds, with one limit missing and the wrong fixture named.** Checked against Step 0 on this branch. The home-repository anchor is real (`records_home_root`). So is the package worktree (`/start-task ... --layer ... --package-repos`), with `<drafts>` from `dispatch_phase.sh where`. Step 0 says "A document's path in the drafts is its path under the anchor repository's checkout", and that a document outside it is "in another repository, which this route does not write". `doc` exit 1 is "not written yet". The `sitrep_checks.sh` limit (#596 Part C) is right. Two things do not hold: the fixture (finding 1) and `check_design_anchors.sh` (finding 2).
+2. **The edit claimed before it was made: the judgement holds.** The plan's own quote does not support it, though. The AGENTS.md line it cites reads "Each claim in a PR description, a hand-back or a document traces to ...", and the plan's "..." drops the narrowing. A statement to the owner in conversation is none of those. `docs/principles.md#verify-before-claiming` ("Check before saying that something is done ...") does cover it, and so does the Ask First list for the instruction file. Cite the principle (suggestion).
+3. **Part D's partial take on the third point is right as scope.** Leaving the rest to #544 (GitHub-optional backends; open) and #393 (where a project's records live; open) matches Step 0, which already names those two as "where that support comes from". But the one piece D keeps does not work as written (finding 3).
+
+### Findings
+
+1. **[Part B, Tests, Open Questions]** The plan has the implementer verify Create's route against "the fixture in `test_worktree_create.sh` (a root that is not a git repository, with a manifest and `home_repo` set)". That file has no package-worktree fixture: it has no `--package-repos` at all. Its root with no repository (the issue 728 case) uses a stub type whose `adapter.sh` is empty and answers only `repos`, for `records_home_root`. Step 0 says only a type with layers has the `--layer` route, so a run there refuses for a reason that is not Create's. The plan says to state a refusal as the limit, so the implementer would write a false limit into the skill. Name the fixtures that do exercise the route: `test_package_issue_loop.sh` (a `ros2_colcon` project, package worktrees for `owner/pkg_a#7`), and `test_ros2_colcon.sh` (`records_home_root` with `home_repo` on a tool root).
+2. **[Part B, Create at a root with no repository]** A third limit is missing. Create's landing check runs `check_design_anchors.sh` against `<drafts>`. There `project_document_for_dir` finds no project (`_project_registry.sh` lines 1785 to 1788: a worktree counts only when the root is the top of its own repository, and this root is not). So the script ignores the `design` setting and reads `<drafts>/docs/design.md`. A design the settings place anywhere else in the home repository gets exit 2, which the plan rightly never counts as a pass, so Create could never land it and would not say why. Either have Create put the design at `docs/design.md` of the home repository there, or state the limit beside the other two. The plan currently says the limits are two.
+3. **[Part D, item 3]** "A declined anchor no longer means nothing can be saved, since the record is files; the rule is rewritten" has no route behind it. Tracked files need a branch, and Step 0 says the skill has "no worktree route that needs no issue": drafts go on the anchor issue's branch, and `design-discussion` is not in the Skill Worktree Exception allowlist of `worktree_create.sh`. So without an anchor issue there is nowhere to commit the files. D must name the route for writing with no anchor (a change to the allowlist or the route, which is #544's or #393's) or keep the rule as it is and carry only the pointer change. This holds only on the owner's yes, so it does not block pull request 1.
+
+### Suggestions
+
+- A9 (c): cite `docs/principles.md#verify-before-claiming` instead of the elided AGENTS.md line (judgement 2).
+- B1 says #596 "Parts B and C will also edit" Step 0 "Documents". Per #596's plan, Part C is `sitrep` and `audit-project`, not the skill. Say Part B.
+
+### Summary
+
+Every first-round finding and suggestion is met in the text. Three new problems remain. Two are in Create at a root with no repository: a verification fixture that cannot run the route, and a landing-check limit left out. The third is in Part D: no write route without an anchor issue. All three are short fixes to the plan.
+
+### Recommended Actions
+
+- [ ] Name `test_package_issue_loop.sh` and `test_ros2_colcon.sh` as the fixtures for Create's route (finding 1).
+- [ ] State the `check_design_anchors.sh` limit, or fix the design's place, for Create at a root with no repository (finding 2).
+- [ ] Give Part D's "declined anchor" rewrite a route, or drop it (finding 3).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 16:36 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the second plan review found all fourteen earlier points met and three new ones, each a short fix; two are corrections the implementation can carry, the third is in the part that is not built yet)
+**After**: plan
+**Decision**: proceed
+
+Proceed to implement the first pull request (Parts A, B and C), with the second Plan Review's findings as binding corrections:
+
+- Must-change 1: Create's route at a root that is not a git repository is verified against the fixtures that run the package route (`test_package_issue_loop.sh`, `test_ros2_colcon.sh`), not `test_worktree_create.sh`. A refusal that has another cause is not written into the skill as a limit.
+- Must-change 2: Create states a third limit beside the other two. At such a root `check_design_anchors.sh`, run on the drafts, reads only `docs/design.md` there and not the `design` setting. For a design placed elsewhere, Create says the anchors were not checked and does not call that check passed. The skill does not fix where a project puts its design.
+- Must-change 3 concerns Part D only, which is not built in this pull request and waits on the owner's answer. The plan's Part D is revised before it is built, at the plan checkpoint after the first pull request merges.
+- Both suggestions are taken: cite `docs/principles.md#verify-before-claiming`; only Part B of issue 596 touches Step 0 "Documents".
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-16 16:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-370 at `4c57f37f8`
+
+Parts A, B and C of the plan (`plan.md` at `c182ebdda`), with the second Plan Review's findings and the host's Checkpoint (plan, proceed) as binding corrections. Part D is not built.
+
+Commits:
+- `1b4201755` Part A: the lessons as short rules, each with its *Why* from the dated trial notes. Step 1: check before asserting, and say whether a cited issue is open or closed. Step 4: something with a good use is changed, not dropped. Step 5: structure before items; a design states the need, and how it is met goes down a level; a size the user can digest, with no number; a list of things to remember below each level; gathered text shown whole; whose wording; each batch item stands alone; plain prose. Step 6: search closed issues. Step 7 intro: say what a record is for, and ask what a standing yes covers. "Where each kind goes": each idea once, point to what is documented, no change log (pull request 743, merged), look up terms, record the source.
+- `202caa6c9` The `writing_guide.md` clause: "and whether it is open or closed".
+- `0832c094f` Part B: the Create section, Step 0 "Use" and Step 7 "No document" pointing to it, the banner, the description, the `skill_workflows.md` row, and five `test_skill_paths.sh` checks.
+- `aae9380a7` Part C: the needs register section, marked *untested*, with a pointer from Step 5.
+- `4c57f37f8` Banner: a *Why* may come from what worked, not only from a failure. This belongs to Part B. Folding it in with `git rebase --autosquash` was denied by auto mode, so it is a separate commit.
+
+Corrections:
+1. Create's route at a root that is not a git repository was checked against the scripts and the package-route fixtures. `test_package_issue_loop.sh` and `test_ros2_colcon.sh` both pass on this branch, which covers the package worktree, `dispatch_phase.sh where` and `records_home_root` with `home_repo`. I wrote a sandbox to run Create's whole sequence at a root outside every repository: settings into the home checkout, `doc` exit 1, drafts, both checks, and a design placed elsewhere. Auto mode denied it, so that sequence was not run. The Create section states only what the scripts show. `_project_document_value_error` accepts a root-relative path into a package checkout. `sitrep_checks.sh`'s header says `--root` resolves check paths and the `gh-issue` repository from that root. No refusal from another cause was written in as a limit.
+2. The third limit is stated. I checked it against `check_design_anchors.sh` lines 206-239 and `project_document_name_for_root` (`_project_registry.sh`, the worktree branch). At `<drafts>` the lookup finds no project, because the root is not the top of its own repository. So the check reads the fixed candidates: `docs/design.md` and the roadmap names. A design placed elsewhere either gives exit 2 or the result for another file, and Create says its anchors were not checked.
+3. Part D is not built. Step 1's resume order and Step 7's "The why" and "Undecided state" are unchanged. Every Part A to C rule could be written without touching them. The needs register's files are working drafts on the anchor issue's branch, and reasons are still recorded as Step 7 says.
+4. Friction (c) adds no skill text. `docs/principles.md#verify-before-claiming` (heading checked) is the citation for the pull request, not the elided AGENTS.md line. Only Step 0 "Use" was touched in Step 0, not "Documents".
+
+Sources (read-only): the trial notes on #370 (`gh issue view 370 --comments`), and the method's `README.md` and `DECISIONS.md` on rolker/unh_marine_autonomy `feature/issue-391`, `docs/world_store_design_session/review/needs_register/`, read with `git show`. From `DECISIONS.md`, Part C also takes these points: one log line per decision, in the order made; where a row goes is decided by which group a reader would look in; and the rewrite is drafted one heading per message and replaces the design only on the user's yes. Its 2026-12-16 line "use one page as a very rough guide. Don't make things more complicated just so you can hit a one page target" agrees with the no-number size rule. That line is not on #370, so the skill does not quote it.
+
+Checked by reading only: the `review_viewer.py` header (background launch, notes path, decision values, exit 2 for no display). A grep finds no project name, repository, branch or path in the added text. `grep -rn` under `.claude/`, `.agent/knowledge/` and `docs/` finds no other "Create comes in Part 2" text; the `skill_workflows.md` row was the only one. The plugin manifest carries no per-skill description.
+
+Design picture: `docs/design.md` is unchanged. Its Decisions row (the anchor issue's comments for a discussion's reasons) is Part D's to change.
+
+Size: the skill went from 619 to 801 lines, about 60 lines over the plan's 720 to 740. Part A took about 77 lines, Part B about 65 and Part C about 40. If that is too long, Step 0's anchor-repository detail (about 110 lines) and Create's three limits at a root with no repository could move to a `.agent/knowledge/` file the skill cites. That region is #596's (design-discussion at a root with no repository; open). Nothing was moved here.
+
+Suites:
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 351 passed, 0 failed` (346 before Part B's five new checks).
+- `bash .agent/scripts/tests/test_package_issue_loop.sh`: `test_package_issue_loop: 256 passed, 0 failed`.
+- `bash .agent/scripts/tests/test_ros2_colcon.sh`: `=== Results: 1924 passed, 0 failed, 0 skipped ===`.
+
+No test covers the rules' prose, the register section or Create's steps. Review and the trial uses named in the banner check them.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-16 16:51 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-370 at `335f24c2b`
+**Base**: origin/main
+**Depth**: Standard (reason: skill file plus governance knowledge files, 4 files +227/-26 outside work-plans)
+**Must-fix**: 6 | **Suggestions**: 9
+**Round**: 1 | **Ship**: continue — round 1: 6 must-fix; first round always re-reviews after fixes
+
+Specialists: static (test_skill_paths 351 passed, 0 failed; no linter profile for .md), governance, plan drift, Claude adversarial (subagent), cross-model gemini (complete, substantive) and codex (complete, substantive).
+
+### Findings
+- [x] (must-fix) Create 1 records the settings before the anchor issue and, at a root that is not a repository, before the anchor-repository checks that can refuse; Create 3 runs "while the anchor issue is settled", after step 1. Put Create's writes after Step 0's anchor (and its checks); run the inventory during the anchor question; say to unset a setting if Create is abandoned — `.claude/skills/design-discussion/SKILL.md:700-715`
+- [x] (must-fix) Create 2 "Which branch": the answer has no route; the worktree exists by then, worktree_create.sh takes --base only for package worktrees, and the draft PR targets the default branch at a single-repository root; "record the answer as open" is unclear when he answered. Ask before the worktree and say how the answer applies, or say the route uses the default branch and the choice stays open — `.claude/skills/design-discussion/SKILL.md:706-710`
+- [x] (must-fix) Create 4 "(the command of step 5)" points at a step with no command (Create 5 refers on to Carve 4) and reads as Step 5 Rounds; point at Carve 4's sitrep_checks line — `.claude/skills/design-discussion/SKILL.md:716-717`
+- [x] (must-fix) Review viewer: a window killed or failed (exit 1) before any write leaves the previous round's notes file, so an old `approve` can be read as a yes (review_viewer.py NotesWriter docstring). Read the decision only on exit 0; exit 1 approves nothing — `.claude/skills/design-discussion/SKILL.md:724-727`
+- [x] (must-fix) Create applies when the design or the roadmap is missing, but step 1 records both and the section drafts "them"; an existing design (or a `none` answer) could be redrafted, and recording unrecorded goals that no step drafts leaves `doc goals` at exit 1. Record and draft only the missing documents; keep an existing one — `.claude/skills/design-discussion/SKILL.md:694-705`
+- [x] (must-fix) Create 5 "report as that section says": Carve's rules cover only part/not-followed rows, and sitrep_checks.sh exits 0 with unknown or unchecked rows; say which results block calling the new roadmap landed — `.claude/skills/design-discussion/SKILL.md:732-734`
+- [x] (suggestion) "agreed with him for that level" adds a per-level size agreement no note states; drop it or mark it untested — `.claude/skills/design-discussion/SKILL.md:415-420`
+- [x] (suggestion) Create 6 third limit: when the design setting maps to <drafts>/docs/design.md (the common case) the check does read it; limit "not checked" to a design elsewhere, and add that a roadmap at a non-fixed name is not followed — `.claude/skills/design-discussion/SKILL.md:748-753`
+- [x] (suggestion) Create 6 second limit: say `<roadmap>` is the path under the checkout, not the root-relative setting, and that check paths written relative to the project root fail under --root <drafts> too — `.claude/skills/design-discussion/SKILL.md:741-747`
+- [x] (suggestion) Say where a draft is written for the viewer before the yes (uncommitted in <drafts>, approve as the yes to commit), and read the notes before the session ends (session scratchpad may be cleared) — `.claude/skills/design-discussion/SKILL.md:716-723`
+- [x] (suggestion) `doc` answers exit 1 until the root checkout itself has the file (merged and pulled), not merely merged — `.claude/skills/design-discussion/SKILL.md:702-703`
+- [x] (suggestion) Needs register: origin ranking omits `field`; Step 5's three marks have no counterpart of `owner-approved`; say what a yes to each step-5(c) batch does — `.claude/skills/design-discussion/SKILL.md:434-440,770-787`
+- [x] (suggestion) A project with design and roadmap but no goals fits neither Revise nor Create; one line on that case — `.claude/skills/design-discussion/SKILL.md:77-86`
+- [x] (suggestion) Length: Create 1's Why repeats Step 7 "No document"'s exception; Create 6's lookup explanation and Step 5 "Plain prose" vs Step 7 "Wording" overlap; banner has a stray line break at "marked *untested*" — `.claude/skills/design-discussion/SKILL.md:9-21,444-447,700-705,748-753`
+- [x] (suggestion) Writing guide: no break found that misleads; the trial-note citations carry no open/closed state beyond the banner's "#370; open", acceptable as source citations — `.claude/skills/design-discussion/SKILL.md` (deferred: no change asked: the review found no misleading break, and the trial-note citations are source citations)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-16 16:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a3f555a64bb621fa3, resume 1 of 3)
+
+**Branch**: feature/issue-370 at `d3add92c5`
+**Addressed**: Local Review (Pre-Push) at `335f24c2b` (2026-12-16 16:51 -05:00)
+**Commits**: d3add92c5
+
+All fixes are in one commit, `d3add92c5`, because they rewrite one section together; splitting them would have needed interactive staging. The skill went from 801 to 800 lines. Suite: `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 351 passed, 0 failed`. The pins were updated for the viewer (a new notes file each round; exit 0 with approve), for the missing-only and after-the-anchor order, and for the third limit.
+
+### Actions
+- [x] (must-fix 1) The order of writes. Create 1 is now the inventory, run while the anchor question is asked. Create 2 records a setting only after the anchor issue exists and every Step 0 check that can refuse has passed, and offers `project_setting.sh unset` if Create is abandoned. Reading Step 0 and Create top to bottom: Step 0 "Documents" offers `set` only after the anchor bullets, and "No anchor issue, no record" already forbids any file without an anchor. Nothing tracked is written before a check that can refuse. — `.claude/skills/design-discussion/SKILL.md:691-702`
+- [x] (must-fix 2) The branch question is no longer asked. The documents land on the branch the pull request targets. At a single-repository root that is the default branch the worktree starts from (`_wt_default_start_point`), and a draft PR without `--base` targets it. In a package worktree it is the pin's branch or the worktree's `--base`, which Step 7 passes as `--base`. Another branch is said to have no route and is recorded as open. — `.claude/skills/design-discussion/SKILL.md:703-707`
+- [x] (must-fix 3) The pointer now reads "the `sitrep_checks.sh` line of Carve step 4". — `.claude/skills/design-discussion/SKILL.md:709-710`
+- [x] (must-fix 4) The viewer. Only exit 0 with `**Decision**: approve` is a yes. Exit 1 (a usage error or a failed window) and exit 2 (no display or no tkinter) approve nothing, as do the other decisions. Each round uses a notes file that did not exist before it, because `NotesWriter` moves an old file aside only at its first write. The draft is written uncommitted into the drafts' worktree first, and the notes are read before the session ends. — `.claude/skills/design-discussion/SKILL.md:708-726`
+- [x] (must-fix 5) Missing documents only. Create records and drafts only the design or roadmap the project lacks. It keeps a document that exists or one answered `none`, and records no setting for a document it does not draft. Create no longer records `goals`, since no step of Create drafts them. A project with a design and a roadmap but no goals is now Revise, through Step 0 "Documents". — `.claude/skills/design-discussion/SKILL.md:76-77,683-689`
+- [x] (must-fix 6) The landing check, from `sitrep_checks.sh`'s header. The roadmap passes on exit 0 with no `section` row, no `format` row and no `unchecked` line or deferral. A `false` line is expected on a new roadmap, and an `unknown` line is named and blocks landing on it. `partial` means either a mixed cell or one with an unchecked part, so the case is ruled out instead: each line of a new roadmap gets one check. Carve's part rules are no longer cited. — `.claude/skills/design-discussion/SKILL.md:727-735`
+- [x] (suggestion) The size rule. "Agreed with him for that level" is dropped, because no note says it. His 2026-12-09 words are quoted: "limited to about one page maybe, and the extra broken out into sub-designs". — `.claude/skills/design-discussion/SKILL.md:414-418`
+- [x] (suggestion) The third limit is narrowed to what `check_design_anchors.sh` does. A design at `docs/design.md` is checked. A design anywhere else is not read, and a roadmap under another name has its pointer table not followed. — `.claude/skills/design-discussion/SKILL.md:748-752`
+- [x] (suggestion) The second limit. `<roadmap>` is the path under the checkout, not the path in the setting. A check path relative to the project root fails under `--root <drafts>`. — `.claude/skills/design-discussion/SKILL.md:740-747`
+- [x] (suggestion) Where the draft is written (uncommitted, in the drafts' worktree), and the notes read before the session ends. This is met by must-fix 4. — `.claude/skills/design-discussion/SKILL.md:708-722`
+- [x] (suggestion) `doc` answers exit 1 until the file is at that path under the root (merged and pulled). — `.claude/skills/design-discussion/SKILL.md:698-699`
+- [x] (suggestion) The needs register, checked against the method's README and DECISIONS.md, read-only with `git show`. The record's "when unsure" ranking leaves out `field` (agent < roland-approved < roland), so it stays a choice between those three. The merge's strongest-first list includes `field`, and that list is now written out: `owner`, `field`, `owner-approved`, `agent`. Step 5's "Whose wording" now has a mark for agent wording he approved. A batch yes accepts every placement the agent named (covered, moved to a lower-level list, dropped), as the log shows ("accept all five as placed"). — `.claude/skills/design-discussion/SKILL.md:431-437,770-787`
+- [x] (suggestion) A design and a roadmap but no goals: this is Revise. It is met by must-fix 5. — `.claude/skills/design-discussion/SKILL.md:76-77`
+- [x] (suggestion) Length. Create 1's repeated Why was trimmed. Create 6 no longer explains the lookup. Step 5 "Plain prose" is folded into Step 7 "Wording", which keeps its Why. The banner's stray break is joined. — `.claude/skills/design-discussion/SKILL.md:17-20,539-542,736-752`
+- [x] (suggestion) Writing guide: no break was found, and none is needed. — `.claude/skills/design-discussion/SKILL.md` (deferred: no change asked: the review found no misleading break, and the trial-note citations are source citations)
+
+Verified by reading only: `worktree_create.sh` and `_wt_default_start_point` (the default start point), the `review_viewer.py` header and `NotesWriter`, `sitrep_checks.sh`'s output and result rules, and `check_design_anchors.sh`'s lookup. The sandbox route run stays blocked, so nothing about a root that is not a git repository was run again.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-16 17:02 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a3c0e981f107b7f65, resume 1 of 3)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-370 at `79132afc1`
+**Base**: origin/main
+**Depth**: Standard (reason: fix-round re-review classified on the whole diff; skill and governance knowledge files)
+**Must-fix**: 4 | **Suggestions**: 9
+**Round**: 2 | **Ship**: continue — round 2: 4 must-fix is high; another independent read warranted
+
+Round 1's six must-fix are met (fix diff `335f24c2b..79132afc1`, code in `d3add92c5`). Judged: the branch statement (default start point via `_wt_default_start_point`, `gh_create_pr.sh` passing `--base` through, the package `base=`) holds; missing-only Create holds; step 5's result names match `sitrep_checks.sh` (section, format, unchecked, unknown, false; exit 0 when rows print), with gaps below; the fresh notes file per round is right (`NotesWriter` rotates only at first write); the register's tie-break leaving out `field` matches its README (agent < roland-approved < roland; merge order roland, field, roland-approved, agent), read with `git show`. Step 5 "Plain prose" folded into Step 7 "Wording" with its Why: no rule lost. Step 1 "On resuming", Step 7 "The why" and "Undecided state" unchanged against origin/main. test_skill_paths 351 passed, 0 failed. Cross-model: gemini and codex complete, substantive; fresh Claude adversarial subagent ran.
+
+### Findings
+- [x] (must-fix) Create's intro says each file is made on the user's yes, but step 4 writes the draft uncommitted before the viewer's yes; say the intro covers settings and commits, and that a rejected or abandoned uncommitted draft is removed — `.claude/skills/design-discussion/SKILL.md:687-688,708`
+- [x] (must-fix) Viewer fallback has no yes: only exit 0 with approve is the yes, yet exit 1 or 2 shows the draft in the conversation; say the user's yes there is the yes to commit — `.claude/skills/design-discussion/SKILL.md:719-723`
+- [x] (must-fix) Landing check always runs sitrep_checks "with the new roadmap"; when only the design is drafted (roadmap exists or is `none`) there is no new roadmap; make the roadmap check conditional, or run it on the existing roadmap — `.claude/skills/design-discussion/SKILL.md:727-728`
+- [x] (must-fix) The pass rule accepts broken pointers: a `| Sub-roadmap | Root |` row's `part` result can be `unchecked` or `unknown` with exit 0 (sitrep_checks.sh header 125-150); require `part` rows `true` as Carve does, and name a deferral cell with several checks (can be `partial`) — `.claude/skills/design-discussion/SKILL.md:730-735`
+- [x] (suggestion) Branch: tell the user which branch the documents land on and ask if that is the one before recording settings (plan B.6 asked; note of 2026-12-04 has the user choosing); another stays open — `.claude/skills/design-discussion/SKILL.md:695-707`
+- [x] (suggestion) A new notes path each round loses the viewer's changes-since-last-round highlights; from round 2 pass `--previous <name>-<round-1>.reviewed` when that file exists — `.claude/skills/design-discussion/SKILL.md:711-716`
+- [x] (suggestion) Step 4's pre-review sitrep_checks run has no result rule; point it at step 5's, and at step 6's `--root <drafts>` form at a root that is not a repository — `.claude/skills/design-discussion/SKILL.md:709-710`
+- [x] (suggestion) A recorded `design` setting naming a not-yet-merged file makes check_design_anchors exit 2 in the project's other checkouts until merge (check_design_anchors.sh 153-155, 223-227); one sentence — `.claude/skills/design-discussion/SKILL.md:695-701`
+- [x] (suggestion) A path row with "no lines (no design yet)" is unchecked by design; say it is expected so it is not read as a failure — `.claude/skills/design-discussion/SKILL.md:730-735`
+- [x] (suggestion) Bare #596 in a section whose open items go into a project's state comment; write rolker/agent_workspace#596 — `.claude/skills/design-discussion/SKILL.md:745`
+- [x] (suggestion) A project with a design and `roadmap=none` (or the reverse) is routed to Create, which drafts nothing, and has no route to Revise its existing document — `.claude/skills/design-discussion/SKILL.md:76-87`
+- [x] (suggestion) Needs register 5(c): the placements (covered, lower-level list, dropped) have none for a field lesson or restored need kept at this level — `.claude/skills/design-discussion/SKILL.md:783-786`
+- [x] (suggestion) Writing guide clause: "open, closed or merged" fits pull requests better than "open or closed" — `.agent/knowledge/writing_guide.md:52`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-16 17:05 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a3f555a64bb621fa3, resume 2 of 3)
+
+**Branch**: feature/issue-370 at `fe067a60b`
+**Addressed**: Local Review (Pre-Push) at `79132afc1` (2026-12-16 17:02 -05:00)
+**Commits**: 6bc211c6f, fe067a60b
+
+The skill stays at 800 lines. Suite: `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 352 passed, 0 failed`. The pins were updated for the conversation yes, the branch question, the roadmap-only `sitrep_checks.sh` run with `part` rows `true`, and the full `rolker/agent_workspace#596`.
+
+### Actions
+- [x] (must-fix) The intro now says the yes covers settings and commits, and that an uncommitted review draft that is rejected or abandoned is removed. — `.claude/skills/design-discussion/SKILL.md:682-689`
+- [x] (must-fix) On viewer exit 1 or 2 the draft is shown whole in the conversation, and the user's yes there is the yes to commit. — `.claude/skills/design-discussion/SKILL.md:719-727`
+- [x] (must-fix) `check_design_anchors.sh` always runs. `sitrep_checks.sh` runs only when Create drafted the roadmap. — `.claude/skills/design-discussion/SKILL.md:728-731`
+- [x] (must-fix) The pass rule is taken from the header of `sitrep_checks.sh`. The script must exit 0 and every row must be `true`, except three kinds of row expected on a new roadmap: a `false` line or deferral (not yet true, or not yet due), a `path` row whose path has no lines yet, and a `not-followed` part row. Any other row blocks landing, including a `part` row that is not `true` and a `partial` result. Each row of the new roadmap gets one check. — `.claude/skills/design-discussion/SKILL.md:731-735`
+- [x] (suggestion) Branch. After the anchor and its checks, and before any setting is recorded, the user is told the branch the documents land on and asked whether it is the one. On a no, the skill says it has no route for another branch, records that as open, and asks whether to go on or stop. — `.claude/skills/design-discussion/SKILL.md:695-701`
+- [x] (suggestion) From round 2, the viewer is started with `--previous <name>-<last round>.reviewed` when that file exists. This was checked against the `review_viewer.py` header: the snapshot is named `<notes path without .notes.md>.reviewed`, and a `--previous` file that is missing is a usage error. — `.claude/skills/design-discussion/SKILL.md:709-715`
+- [x] (suggestion) The roadmap check before review now points to step 5's rule, and to step 6's form at a root that is not a git repository. — `.claude/skills/design-discussion/SKILL.md:709-711`
+- [x] (suggestion) Until the drafts merge, `check_design_anchors.sh` in the project's other checkouts exits 2 on the recorded `design` setting. This was checked against `check_design_anchors.sh` lines 223-227. — `.claude/skills/design-discussion/SKILL.md:702-706`
+- [x] (suggestion) A path with no lines yet is expected. This is met by the pass rule. — `.claude/skills/design-discussion/SKILL.md:733`
+- [x] (suggestion) #596 is now written as `rolker/agent_workspace#596`. — `.claude/skills/design-discussion/SKILL.md:745`
+- [x] (suggestion) A project whose only missing document is answered `none` is now Revise. — `.claude/skills/design-discussion/SKILL.md:86`
+- [x] (suggestion) The needs register: an item that needs new wording at this level leaves its batch and is settled like a conflict. This was checked read-only with `git show` against the method's decision log, where a field lesson that needed wording was added with its own proposed text, outside the "placed without new design wording" batches. — `.claude/skills/design-discussion/SKILL.md:784-788`
+- [x] (suggestion) `writing_guide.md` now says "whether it is open, closed or, for a pull request, merged". — `.agent/knowledge/writing_guide.md:52`
+
+Verified by reading only: the headers of `sitrep_checks.sh` and `review_viewer.py`, and lines 223-227 of `check_design_anchors.sh`. The sandbox run stays blocked. No register tag name holding a person's name is copied: the skill keeps `owner` and `owner-approved`.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-16 17:07 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a3c0e981f107b7f65, resume 2 of 3)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-370 at `d882d6b32`
+**Base**: origin/main
+**Depth**: Standard (reason: round 3 convergence check per handoff)
+**Must-fix**: 1 | **Suggestions**: 1
+**Round**: 3 | **Ship**: recommended — round 3: 1 mechanical must-fix (prev 4), not rising — fix and ship rather than another full round
+
+Cross-model: skipped (round-3 convergence check, per handoff). Scope: round 2's findings and the fix diff `5f9ae930d..d882d6b32` (code in `6bc211c6f`, `fe067a60b`). Round 2's four must-fix are met: the intro now covers settings and commits and removes a rejected uncommitted draft; exit 1 or 2 shows the draft in the conversation where the user's yes is the yes; sitrep_checks runs only on a drafted roadmap; `part` rows must be `true`, `not-followed` expected (sitrep_checks.sh header, part kinds). Suggestions met: the branch question asked after the anchor and before any setting; `--previous <name>-<last round>.reviewed` when it exists (review_viewer.py: `--previous FILE`, a missing one exits 1, snapshot named from the notes path); the step-4 check points at step 5 and step 6; the other-checkouts exit 2; `no lines (no design yet)` path rows expected; `rolker/agent_workspace#596`; a `none` answer is Revise; the register's new-wording item settled like a conflict; the writing-guide "merged". Step 1 "On resuming", Step 7 "The why" and "Undecided state" unchanged against origin/main (only "No document" after them differs, as planned). test_skill_paths 352 passed, 0 failed.
+
+### Findings
+- [x] (must-fix) The pass rule excepts only a `line` or `deferral` that is `false`; a pointer row is followed and the sub-roadmap's rows print as `subline` and `subdeferral` (sitrep_checks.sh header), so a pointed-to part's not-yet-true lines block landing; except `subline`/`subdeferral` `false` too — `.claude/skills/design-discussion/SKILL.md:730-735`
+- [x] (suggestion) "check_design_anchors.sh in the project's other checkouts exits 2" holds for a recorded `design` setting at a single-repository root, not for a roadmap setting nor a package checkout; narrow it — `.claude/skills/design-discussion/SKILL.md:703-706`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 17:07 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (round 3 left one mechanical must-fix, down from four; publishing with it would ship a landing rule that blocks a good roadmap)
+**After**: rounds
+**Decision**: address
+
+Address the round 3 review's one must-fix and its one suggestion before publishing. The must-fix: the Create landing rule allows `false` only on `line` and `deferral` rows, so a new roadmap that points at existing sub-roadmaps would fail to land on every part line not yet true (`subline`, `subdeferral`). This is the first host `address` answer at a rounds checkpoint in this drive.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-16 17:08 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a3f555a64bb621fa3, resume 3 of 3)
+
+**Branch**: feature/issue-370 at `6727d8e80`
+**Addressed**: Local Review (Pre-Push) at `d882d6b32` (2026-12-16 17:07 -05:00)
+**Commits**: 6727d8e80
+
+The skill stays at 800 lines. Suite: `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 352 passed, 0 failed`. No test pins the changed wording, so no pin was changed.
+
+### Actions
+- [x] (must-fix) The pass rule now also allows `false` on `subline` and `subdeferral` rows. These are the row kinds the header of `sitrep_checks.sh` gives for a followed part's lines and deferrals (header line 152). A `subformat` row is always `unchecked`, so the rule "every row `true`" still blocks it. The paragraph stays the same length. — `.claude/skills/design-discussion/SKILL.md:728-735`
+- [x] (suggestion) The exit-2 note is narrowed: until the drafts merge, `check_design_anchors.sh` exits 2 on a recorded `design` at a single-repository root. — `.claude/skills/design-discussion/SKILL.md:705-706`
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-16 17:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a3c0e981f107b7f65, resume 3 of 3)
+**Verdict**: approved
+
+**Branch**: feature/issue-370 at `fccf7a44c`
+**Base**: origin/main
+**Depth**: Standard (reason: round 4 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+**Round**: 4 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Cross-model: skipped (round-4 convergence check, per handoff). Scope: round 3's two findings and the fix diff `933f6de98..fccf7a44c` (code in `6727d8e80`). Both closed. The landing rule now excepts `false` on `line`, `deferral`, `subline` and `subdeferral` rows; `subformat` is the sub-roadmap's `format` rows, which are always `unchecked`, so it still blocks (sitrep_checks.sh header "Row kinds for parts" and the ROW_RE at line 473). The exit-2 note holds as narrowed: at a single-repository root a recorded `design` naming a missing file gives `project_document_for_dir` a non-zero rc and `check_design_anchors.sh` exits 2 ("no design file under"); a missing roadmap only leaves ROADMAP_FILE empty. test_skill_paths: 352 passed, 0 failed.
+
+### Findings
+- [ ] (suggestion) Line 707 is 102 characters, against the file's prose wrap of about 88 (only code blocks and the frontmatter run longer); rewrap the paragraph — `.claude/skills/design-discussion/SKILL.md:707`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 17:09 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (round 4 approved with no must-fix; the one open suggestion is a line to rewrap, which the first fix pass after publishing carries)
+**After**: publish
+**Decision**: publish
+
+Publish the first pull request of this part (Parts A, B and C). Four pre-push rounds: round 1 found 6 must-fix, round 2 found 4, round 3 found 1, round 4 (a narrow check) approved. Gemini, Codex and a fresh Claude adversarial reviewer ran in rounds 1 and 2 and each found things of substance. Not verified by running, in any round: Create's sequence end to end at a root that is not a git repository (the implementer's sandbox run was denied by the session's permission check and was not done another way). One suggestion is open: rewrap one over-long line of the Create section.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-16 17:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #769 at `4c03f55`
+**Sources**: 2 (Local Review (Pre-Push) @ `fccf7a4` (covers 4c03f55 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No pull-request reviews, inline comments or conversation comments on the head; no check-run on the head (the workspace's CI runs on no pull request; no Copilot review requested). The local timeline carries one open suggestion from round 4; read at the head, line 707 of the skill is still 102 characters, against the prose wrap of about 88 around it.
+
+### Findings
+- [x] (suggestion, Local Review (Pre-Push) @ `fccf7a4` covers 4c03f55 via bookkeeping) Line 707 is 102 characters, against the file's prose wrap of about 88; rewrap the paragraph of Create step 3 ("Record the place") — `.claude/skills/design-discussion/SKILL.md:707`
+
+### False positives
+None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 17:11 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (one valid suggestion is open, a line to rewrap; fixing it is a one-paragraph change)
+**After**: findings
+**Decision**: address
+
+Address the one open finding of the Integrated Review: line 707 of the design-discussion skill is 102 characters against the file's prose wrap of about 88. Rewrap that paragraph; no words change.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-16 17:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #769 at `96ac4eb`
+**Addressed**: Integrated Review at `4c03f55` (2026-12-16 17:11 -05:00)
+**Commits**: 96ac4eb
+
+### Actions
+- [x] Rewrapped Create step 3 ("Record the place") to the file's 88-character prose wrap, no word changes: old lines 706 (89 chars) to 708 became lines 706 to 708, the longest now 88 — `.claude/skills/design-discussion/SKILL.md:706`
+- [x] Checked the rest of Create and the needs-register section for prose over 88: none; line 718 (109) is a command inside an indented bash fence and was left as is
+
+### Checks
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 352 passed, 0 failed` (its `has` pins read the file flattened, so the moved line breaks cannot break a pin)
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-16 17:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #769 at `1ea48eb`
+**Depth**: Light (reason: narrow convergence check of one finding's fix, commit `96ac4eb`; the whole diff was read by four pre-push rounds and only line breaks changed since approved round 4)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Cross-model and specialist sub-reviews: skipped (host scope for this round). `git diff --word-diff=porcelain 96ac4eb^ 96ac4eb -- .claude/skills/design-discussion/SKILL.md` shows only `~` (line-break) lines, no added or removed words. Create step 3's prose lines are now 73 to 88 characters, within the file's wrap. The progress.md change in the commit ticks the Integrated Review's one box. test_skill_paths: 352 passed, 0 failed.
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-16 17:14 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a2db346908b576eeb, resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #769 at `3b6bd5e`
+**Sources**: 2 (Local Review @ `1ea48eb` (covers 3b6bd5e via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No pull-request reviews, inline comments or conversation comments on the head, and no check-run on it. The one open finding from the last triage (the rewrap of line 707 of the design-discussion skill) was fixed in `96ac4eb`, and the Local Review at `1ea48eb` approved it with no findings. I checked that fix at the head: the paragraph's prose lines are 73 to 88 characters. The only change since `1ea48eb` is this issue's progress.md. The sources lookup lists the round 4 pre-push entry at `fccf7a4` as stale; its one finding is the one that was fixed and ticked.
+
+### Findings
+None open.
+
+### False positives
+None.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-16 17:16 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #769 at `2742cc8`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 1 | **Suggestions**: 4
+
+### Findings
+- [x] (must-fix) Create step 6 says a check path relative to the project root "fails there", but `sitrep_checks.sh` resolves it under `<drafts>` and gives `false` for a missing file (or a wrong `true` if one matches), and step 5 accepts `false` on line rows of a new roadmap: tell the session to read each check's path itself to find the lines not checked, not to rely on the result — `.claude/skills/design-discussion/SKILL.md:742`
+- [x] (suggestion) A bare `gh-issue N` in a drafted roadmap queries the drafts repository's origin; ask for `owner/repo#N` when the issue lives in another repository (the script honours it) — `.claude/skills/design-discussion/SKILL.md:740`
+- [x] (suggestion) A resumed Create finds its setting recorded and `doc` exit 1 until the drafts merge; say that it continues from the drafts on the branch rather than writing them anew — `.claude/skills/design-discussion/SKILL.md:699`
+- [x] (suggestion) Step 3 can replace a recorded `design`/`roadmap` value whose file is missing, and the abandon path offers only `unset`; keep the earlier value and offer to restore it — `.claude/skills/design-discussion/SKILL.md:703`
+- [x] (suggestion) The plan has Create record the branch answer open on the state record; the text records it only on a no (the state comment already names the branch) — `.claude/skills/design-discussion/SKILL.md:690`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-16 17:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent abd7b082ec5154587, resume 1 of 3)
+
+**PR**: #769 at `786c5cb`
+**Addressed**: Local Review at `2742cc8` (2026-12-16 17:16 -05:00)
+**Commits**: 781c130, 59241b0, 41ec35c, 4740e99, 786c5cb
+
+### Actions
+- [x] (must-fix) Create step 6 no longer says a project-root path "fails there": it is read under the checkout and gives `false` or a wrong `true`, so the session reads each line's check itself and names a line whose check names such a path as not checked, whatever the script printed. Checked against `sitrep_checks.sh` `in_root`/`check_path` (path joined to `--root`; a missing parent echoes `false`) and the `file-exists` branch (`[ -e ]` true or false) — `.claude/skills/design-discussion/SKILL.md:748` (781c130)
+- [x] (suggestion) Step 6 says a bare `gh-issue <N>` reads the checkout's origin and an issue of another repository is written `gh-issue <owner/repo>#<N>`; confirmed in `check_gh_issue` — `.claude/skills/design-discussion/SKILL.md:746` (59241b0)
+- [x] (suggestion) Step 3: a resumed Create that finds the setting recorded and `doc` at exit 1 goes on from the drafts on the anchor issue's branch and does not write them again — `.claude/skills/design-discussion/SKILL.md:708` (4740e99)
+- [x] (suggestion) Step 3 records a setting only for a missing document that has none; a recorded setting is kept, never replaced, and its missing file is drafted at the path it names, so the unset offer covers only what Create recorded. Consistent with Step 0 "Documents" (a recorded file that is missing: say so, with the reason) — `.claude/skills/design-discussion/SKILL.md:704` (41ec35c)
+- [x] (suggestion) Step 7 "Undecided state" names where the drafts are (their own branch, draft PR), not the branch they land on, so step 2 says the branch the user confirms is named in the next state comment offered. Step 7 left unchanged — `.claude/skills/design-discussion/SKILL.md:699` (786c5cb)
+
+### Checks
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 352 passed, 0 failed`, after every commit; no pin changed (the step 6 pin 'say which lines were not checked, and do not call the roadmap landed on them' is kept)
+- The skill is 807 lines (800 before); no prose line in Create or the needs register is over 88 characters; Step 1 "On resuming" and Step 7 "The why" and "Undecided state" are unchanged against `origin/main`
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-16 17:21 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a38c0b3f656bb1ea1, resume 1 of 3)
+**Verdict**: approved
+
+**PR**: #769 at `1fba79a`
+**Depth**: Light (reason: narrow convergence check of the five findings from the Local Review at `2742cc8` and their fix diff `d60b7bc85..1fba79ae4`; four pre-push rounds and an earlier read by Codex covered the whole diff)
+**Must-fix**: 0 | **Suggestions**: 1
+
+Cross-model and specialist sub-reviews: skipped (host scope). Read the whole Create section and Step 0 "Documents", and checked each fix against the script it names. (1) Step 6 holds against `sitrep_checks.sh`: `in_root` joins the path to `--root`, `check_path` echoes `false` for a missing parent, and the `file-exists` branch tests `[ -e ]`, so a path relative to the project root gives `false` or a wrong `true`; the session now reads each line's check itself, which overrides step 5's acceptance of `false` line rows. (2) `check_gh_issue` takes a bare number's repository from `git -C <root> remote get-url origin` and accepts `<owner/repo>#<N>`. (3) Step 3 records only where no setting is recorded and keeps a recorded one; this matches Step 0 "Documents" (a recorded file that is missing gives `doc` exit 1, "say so"), and the unset offer still covers only what Create recorded. (4) The resumed-Create sentence is present; see the suggestion. (5) Step 2 names the confirmed branch in the next state comment; Step 1 "On resuming" and Step 7 "The why" and "Undecided state" have the same bytes as `origin/main`. No prose line in Create is over 88 characters (line 722 is a code block that was already there). The changed text names no real project. test_skill_paths: 352 passed, 0 failed.
+
+### Findings
+- [ ] (suggestion) A resumed Create "goes on from the drafts on the anchor issue's branch and does not write them again", but a session cut off after step 3 recorded the setting and before a draft was committed finds no draft on the branch (step 4's drafts are uncommitted until approved); say that a draft not yet on the branch, or not in the worktree, is drafted as step 4 says — `.claude/skills/design-discussion/SKILL.md:708`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-16 17:22 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a2db346908b576eeb, resume 2 of 3)
+**Reviews-read**: none
+
+**PR**: #769 at `36df5a3`
+**Sources**: 2 (Local Review @ `1fba79a` (covers 36df5a3 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request has no reviews, no inline or conversation comments, and no check-run on the head. The Codex cold read at `2742cc8` raised five findings, and the Implementation ticked all five in `781c130`..`786c5cb`. The Local Review at `1fba79a` checked each of those fixes against the script it names and approved them. The only change since `1fba79a` is this issue's progress.md. That review's one suggestion holds at the head, read against step 4. Step 4 writes each draft uncommitted and commits it only on the user's approval, and step 5 commits the drafts. A session that ends after step 3 records the setting, but before step 5, leaves no draft on the branch. A draft may still be in the worktree uncommitted, or there may be no draft at all. In that case "goes on from the drafts on the anchor issue's branch and does not write them again" (line 708) leaves the resumed session with nothing to go on from and no instruction. Nothing is lost: a draft can be rewritten. So this is a suggestion, not a must-fix.
+
+### Findings
+- [x] (suggestion, Local Review @ `1fba79a` covers 36df5a3 via bookkeeping) A resumed Create goes on from the drafts on the anchor issue's branch, but one cut off after step 3 and before step 5's commit finds none there, since drafts stay uncommitted until approved. Say that a draft not yet on the branch is taken from the worktree when it is there, or else drafted as step 4 says, and reviewed before it is committed — `.claude/skills/design-discussion/SKILL.md:708`
+
+### False positives
+None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-16 17:22 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (one valid suggestion is open, in text this pull request adds; the fix is one clause)
+**After**: findings
+**Decision**: address
+
+Address the one open finding of the third Integrated Review: Create step 3 tells a resumed Create to go on from the drafts on the branch, but a session that ended after the setting was recorded and before a draft was committed finds none there. Say what it does then: take the draft from the worktree if it is there, else draft it as step 4 says, and review it before it is committed.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-16 17:23 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent abd7b082ec5154587, resume 2 of 3)
+
+**PR**: #769 at `32f09d3f5`
+**Addressed**: Integrated Review at `36df5a3` (2026-12-16 17:22 -05:00)
+**Commits**: 32f09d3f5
+
+### Actions
+- [x] (suggestion) Create step 3's resume sentence now covers a draft not yet committed: it is taken from the worktree if it is there, else drafted as step 4 says, and is reviewed before it is committed. The paragraph is rewrapped at 88, with no other words changed — `.claude/skills/design-discussion/SKILL.md:708-714`
+
+### Checks
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 352 passed, 0 failed`; no pin changed
+- The skill is 809 lines
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-16 17:23 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a38c0b3f656bb1ea1, resume 2 of 3)
+**Verdict**: approved
+
+**PR**: #769 at `9234806`
+**Depth**: Light (reason: narrow convergence check of one suggestion's fix, commit `32f09d3`, the resume sentence of Create step 3; four pre-push rounds, an earlier Codex read and the last check of its fixes covered the rest, unchanged since)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Cross-model and specialist sub-reviews: skipped (host scope). The word diff of `32f09d3` on the skill replaces only "again." with "again; a draft not on the branch is taken from the worktree if it is there, else drafted as step 4 says, and is reviewed before it is committed."; every other change is a line break. The sentence now covers a session that ended after step 3 recorded the setting and before a draft was committed. It agrees with step 4, where drafts are written uncommitted and only an approval commits them, and with step 5, which commits them. The commit's progress.md change ticks the suggestion's box. Create step 3's prose lines are 46 to 88 characters. test_skill_paths: 352 passed, 0 failed.
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-16 17:24 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a2db346908b576eeb, resume 3 of 3)
+**Reviews-read**: none
+
+**PR**: #769 at `f6f63e9`
+**Sources**: 2 (Local Review @ `9234806` (covers f6f63e9 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request has no reviews, no inline or conversation comments, and no check-run on the head. The suggestion from the third triage was fixed in `32f09d3`. That suggestion was the resumed Create in step 3 that finds no draft on the branch. The Local Review at `9234806` approved the fix with no findings. Read at the head, step 3 (`.claude/skills/design-discussion/SKILL.md:708-714`) now says that a draft not on the branch is taken from the worktree if it is there, or else drafted as step 4 says, and is reviewed before it is committed. This agrees with step 4, where drafts stay uncommitted until approved. The only change since `9234806` is this issue's progress.md. The sources lookup lists the older entries at `fccf7a4` and `1fba79a` as stale, and the findings they hold were all fixed and ticked.
+
+### Findings
+None open.
+
+### False positives
+None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 08:16 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Asked "Should I merge pull request 769 into main, and should the skill's record move to tracked files beside the design?", the owner answered: "yes, move the record to tracked files". The host could not tell whether that yes covered the merge and asked "Merge pull request 769 into main now?" in a dialog; he chose "Merge 769 (Recommended)". Reviews re-fetched after his answer at head `9f1726e`: 0 reviews, 0 comments, 0 check-runs.
+
+His record answer stands for the next part: the design-discussion skill keeps its reasons, state and open questions in tracked files beside the design, with the GitHub issue holding only a pointer (the plan's Part D, its own pull request).

@@ -905,6 +905,33 @@ if [[ -f "$DD" ]]; then
         'push and run it from `<drafts>` (Step 0)' \
         '"$WS_ROOT/.agent/scripts/dispatch_phase.sh" base --issue <owner/repo#N> --type project --project <project>` prints' \
         'A document'"'"'s path in the drafts is its path under the anchor repository'"'"'s checkout'
+    # Issue 370, Create: the place is recorded first, drafts are reviewed in
+    # the viewer with their notes outside the drafts' repository, and at a
+    # root that is not a git repository the two checks' limits are said.
+    has "$DD" "design-discussion create: the review viewer, a fresh notes file each round in the session scratchpad, and only exit 0 with approve as a yes" \
+        '"$WS_ROOT/.agent/scripts/review_viewer.py" <draft.md> --notes <session scratchpad>/<name>-<round>.notes.md' \
+        'with a notes file new this round' \
+        'Only exit 0 with `**Decision**: approve` is the yes to commit the draft' \
+        'show the draft whole in the conversation, where the user'"'"'s yes is the yes to commit'
+    has "$DD" "design-discussion create: only the missing documents, and their settings recorded after the anchor and its checks, unset if abandoned" \
+        'Create records and drafts only the design or roadmap the project lacks' \
+        'Once the anchor issue exists and every Step 0 check that can refuse has passed, tell the user the branch the documents land on' \
+        '`project_setting.sh unset <project> <key>`'
+    has "$DD" "design-discussion create: at a root that is not a repository, sitrep_checks runs on the drafts and says which lines it could not check" \
+        '`sitrep_checks.sh --root <drafts> --roadmap <drafts>/<roadmap>`' \
+        'say which lines were not checked, and do not call the roadmap landed on them' \
+        'later work of rolker/agent_workspace#596'
+    has "$DD" "design-discussion create: sitrep_checks runs only on a drafted roadmap, and part rows must be true" \
+        '`sitrep_checks.sh` only when Create drafted the roadmap' \
+        'a `part` row not `true` included'
+    has "$DD" "design-discussion create: at a root that is not a repository, check_design_anchors reads only docs/design.md, never the setting" \
+        '`check_design_anchors.sh <drafts>` reads `<drafts>/docs/design.md` and the fixed roadmap names there, not the settings' \
+        'say those were not checked, never that the check passed'
+    if tr '\n' ' ' < "$DD" | tr -s ' ' | grep -qE 'Create is not available yet|Create comes in Part 2|comes in Part 2'; then
+        fail "design-discussion still says Create is not available"
+    else
+        pass "design-discussion no longer says Create is not available"
+    fi
     bash_blocks_parse "$DD" design-discussion
 else
     fail "design-discussion skill is missing: .claude/skills/design-discussion/SKILL.md"
