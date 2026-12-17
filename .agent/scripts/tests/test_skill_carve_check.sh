@@ -209,6 +209,17 @@ OUT="$(bash "$CHECK" -C "$R" --skill s --rewrites "$R/rewrites.tsv" --additions 
 OUT="$(bash "$CHECK" -C "$R" --old no-such-rev --skill s --rewrites "$R/rewrites.tsv" --additions "$R/additions.txt" 2>&1)"; RC=$?
 [[ $RC -eq 2 ]] && pass "an unreadable old revision exits 2" || fail "an unreadable old revision exits $RC, expected 2"
 
+# A file Python cannot decode is a file that cannot be read: exit 2, named.
+new_repo; printf 'Bad byte: \xff\n' >> "$(ref)"
+expect "a reference file that is not UTF-8 exits 2 and is named" 2 "cannot read references/carve.md"
+new_repo; printf 'Bad byte: \xff\n' >> "$R/additions.txt"
+expect "an additions list that is not UTF-8 exits 2 and is named" 2 "cannot read $R/additions.txt"
+new_repo
+printf 'Bad byte: \xff\n' >> "$(skill)"
+git -C "$R" add .claude/skills/s/SKILL.md
+git -C "$R" -c user.name=t -c user.email=t@example.invalid commit -qm bad
+expect "an old SKILL.md that is not UTF-8 exits 2 and is named" 2 "cannot read the old SKILL.md"
+
 echo ""
 echo "test_skill_carve_check: ${PASS} passed, ${FAIL} failed"
 [[ $FAIL -eq 0 ]]

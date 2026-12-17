@@ -89,8 +89,16 @@ BANNED = ("stop", "never", "only", "must", "ask", "offer", "exit", "run", "pass"
 def norm(line):
     return line.rstrip()
 
-with open(old_path, encoding="utf-8") as fh:
-    old_text = fh.read()
+def read_text(path, what):
+    # A file that cannot be opened or is not UTF-8 is exit 2, as the header says.
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return fh.read()
+    except (OSError, UnicodeDecodeError) as err:
+        print(f"skill_carve_check.sh: cannot read {what}: {err}", file=sys.stderr)
+        sys.exit(2)
+
+old_text = read_text(old_path, "the old SKILL.md")
 if old_text.endswith("\n"):
     old_text = old_text[:-1]
 old_lines = [norm(l) for l in old_text.split("\n")]
@@ -98,39 +106,37 @@ failures = []
 
 # Rewrites: old line -> new line.
 rewrites = {}
-with open(rewrites_path, encoding="utf-8") as fh:
-    for n, row in enumerate(fh.read().split("\n"), 1):
-        if not row.strip():
-            continue
-        parts = row.split("\t")
-        if len(parts) != 2:
-            failures.append(f"rewrites row {n}: expected one tab, found {len(parts) - 1}")
-            continue
-        old, new = norm(parts[0]), norm(parts[1])
-        if not old.strip() or not new.strip():
-            failures.append(f"rewrites row {n}: a side is empty (a rewrite re-points a line, it never deletes or adds one)")
-        elif old == new:
-            failures.append(f"rewrites row {n}: the new line is the old line")
-        elif old in rewrites:
-            failures.append(f"rewrites row {n}: the old line is listed twice")
-        elif old not in old_lines:
-            failures.append(f"rewrites row {n}: the old line is not in the old file: {old.strip()}")
-        else:
-            rewrites[old] = new
+for n, row in enumerate(read_text(rewrites_path, rewrites_path).split("\n"), 1):
+    if not row.strip():
+        continue
+    parts = row.split("\t")
+    if len(parts) != 2:
+        failures.append(f"rewrites row {n}: expected one tab, found {len(parts) - 1}")
+        continue
+    old, new = norm(parts[0]), norm(parts[1])
+    if not old.strip() or not new.strip():
+        failures.append(f"rewrites row {n}: a side is empty (a rewrite re-points a line, it never deletes or adds one)")
+    elif old == new:
+        failures.append(f"rewrites row {n}: the new line is the old line")
+    elif old in rewrites:
+        failures.append(f"rewrites row {n}: the old line is listed twice")
+    elif old not in old_lines:
+        failures.append(f"rewrites row {n}: the old line is not in the old file: {old.strip()}")
+    else:
+        rewrites[old] = new
 used = Counter(l for l in old_lines if l in rewrites)
 old_after = [rewrites.get(l, l) for l in old_lines]
 
 # Additions, with pointer rows.
 additions = Counter()
 pointers = []
-with open(additions_path, encoding="utf-8") as fh:
-    for row in fh.read().split("\n"):
-        if not row.strip():
-            continue
-        if row.startswith("pointer\t"):
-            row = row[len("pointer\t"):]
-            pointers.append(norm(row))
-        additions[norm(row)] += 1
+for row in read_text(additions_path, additions_path).split("\n"):
+    if not row.strip():
+        continue
+    if row.startswith("pointer\t"):
+        row = row[len("pointer\t"):]
+        pointers.append(norm(row))
+    additions[norm(row)] += 1
 
 for p in pointers:
     label = p.strip()[:70]
@@ -161,8 +167,7 @@ if os.path.isdir(ref_dir):
             files.append((f"references/{name}", os.path.join(ref_dir, name)))
 new_by_file = {}
 for label, path in files:
-    with open(path, encoding="utf-8") as fh:
-        new_by_file[label] = [norm(l) for l in fh.read().split("\n")]
+    new_by_file[label] = [norm(l) for l in read_text(path, label).split("\n")]
 
 expected = Counter(l for l in old_after if l.strip()) + Counter({k: v for k, v in additions.items() if k.strip()})
 actual = Counter(l for lines in new_by_file.values() for l in lines if l.strip())
