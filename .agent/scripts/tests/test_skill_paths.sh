@@ -177,7 +177,7 @@ done
 # A carved skill's reference files (issue 258): every `references/<file>`
 # its SKILL.md names exists, every file in references/ is named in SKILL.md
 # (so none is reached only through another reference file), a name in a
-# reference file is also named in SKILL.md, no reference file is empty or
+# reference file is also named in SKILL.md, each is a readable file, none is empty or
 # whitespace only (a procedure deleted but kept as a file), no reference
 # file opens with a `---` line (it has no frontmatter), and a reference file of more
 # than 100 lines opens with a table of contents (a `Contents` heading in its
@@ -199,6 +199,11 @@ reference_problems() {
             echo "$r is not a .md file"; continue
         fi
         grep -qxF "$r" <<< "$named" || echo "$r is not named in SKILL.md"
+        # A folder named x.md, or a file that cannot be read, is not a reference
+        # file at all; said apart from an empty one, and nothing else is read.
+        if [[ ! -f "$rf" || ! -r "$rf" ]]; then
+            echo "$r is not a readable file"; continue
+        fi
         grep -q '[^[:space:]]' "$rf" || echo "$r is empty"
         while IFS= read -r r2; do
             [[ -z "$r2" ]] && continue
@@ -262,9 +267,18 @@ if grep -qF 'references/blank.md is empty' <<< "$rp_out" \
 else
     fail "reference guard: an empty or a whitespace-only reference file passes ($rp_out)"
 fi
+printf -- '- Before a write, read `references/dir.md`.\n' >> "$RP_FIX/SKILL.md"
+mkdir "$RP_FIX/references/dir.md"
+rp_out="$(reference_problems "$RP_FIX")"
+if grep -qF 'references/dir.md is not a readable file' <<< "$rp_out" \
+    && ! grep -qF 'references/dir.md is empty' <<< "$rp_out"; then
+    pass "reference guard: a folder named references/<x>.md fails as not a readable file, not as empty"
+else
+    fail "reference guard: a folder named references/<x>.md passes or is called empty ($rp_out)"
+fi
 rm -f "$RP_FIX/SKILL.md" "$RP_FIX/references/other.md" "$RP_FIX/references/fm.md" \
     "$RP_FIX/references/blank.md" "$RP_FIX/references/void.md"
-rmdir "$RP_FIX/references" "$RP_FIX"
+rmdir "$RP_FIX/references/dir.md" "$RP_FIX/references" "$RP_FIX"
 
 if [[ "$scoped" -gt 0 ]]; then
     pass "scanned $scoped project-capable skill(s)"
