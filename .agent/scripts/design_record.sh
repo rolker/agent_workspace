@@ -106,6 +106,8 @@
 #   - `git fetch --prune origin` removes every stale remote-tracking ref of
 #     the repository, not only this branch's.
 #   - A shallow clone (shallow=yes) may read an ended discussion as none.
+#   - An ending made while resolving a merge of the branch into a base that
+#     never had the file reads none (merges through merge_pr.sh edit nothing).
 #   - A clone made with --single-branch fetches only its own branch, so
 #     origin's copy of feature/issue-<N> is not fetched and reads missing.
 #   - A folder or document name with a line break is refused.
