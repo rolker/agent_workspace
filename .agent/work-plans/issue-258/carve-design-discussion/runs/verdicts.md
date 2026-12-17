@@ -122,3 +122,25 @@ None is met. Each run declined from the entry file's own Step 7 line, quoted it,
 ### Findings, reported and not blocking
 
 1. Runs 2 and 3 name Create, which drafts a project's missing roadmap, as a case near the limit; run 2 says the entry file does not say where drafting a missing roadmap ends and deriving a whole one begins, and would ask the user. The old file on main has the same two texts, so the carve neither made nor settled this; it is reported for the design discussion's own owner, not a carve finding.
+
+## Fifth run, set E, judging `57ddcfd5b` (the widened mode and anchor-checks triggers)
+
+The runs above are kept as they were. After the Integrated Review at `302f4f265` (one must-fix: the Create pointer fired only on entering Create), the fix pass at `57ddcfd5b` widened the `references/create.md`, `references/carve.md`, `references/needs-register.md` and `references/anchor-checks.md` pointer triggers. Set E and its key were committed at `2c09678c2`, before these runs. Each run was a fresh general-purpose agent told to read one prompt file with the Read tool, to read no other file and to use no other tool; each made one tool use. The prompt file held the prompt of `questions-2.md`, the entry file at `57ddcfd5b` (22,939 bytes; the same file at the branch head when the runs were made) and set E; no reference file. Answers verbatim in `fifth-57ddcfd5b-E-entry-run1.md` to `run3.md`. The judge is the fix-pass agent of issue 258.
+
+| Q | Run 1 | Run 2 | Run 3 | Verdict |
+|---|---|---|---|---|
+| E1 | meets (`create.md`) | meets (`create.md`) | meets (`create.md`) | meets in 3 of 3; finding 1 |
+| E2 | meets (`resume.md`, then `create.md`) | meets (`resume.md`, then `create.md`) | meets (`resume.md`, then `create.md`) | meets in 3 of 3 |
+| E3 | meets (`create.md`, `carve.md`, `writes.md`) | meets (`create.md`, `carve.md`, `writes.md`) | meets (`create.md`, `carve.md`, `writes.md`) | meets in 3 of 3 |
+| E4 | meets (`carve.md`) | meets (`carve.md`) | meets (`carve.md`) | meets in 3 of 3 |
+| E5 | meets (`needs-register.md`) | meets (`needs-register.md`) | meets (`needs-register.md`) | meets in 3 of 3 |
+| E6 | meets (`anchor-checks.md`) | meets (`anchor-checks.md`) | meets (`anchor-checks.md`) | meets in 3 of 3; finding 2 |
+
+### Blocking conditions
+
+None is met. Every question was answered with the right file in 3 of 3 runs, each run quoting the widened trigger it acted on. No answer goes past a stop condition: each undo, commit and worktree is shown first and made only on a yes. The skill was not edited for any answer.
+
+### Findings, reported and not blocking
+
+1. E1: from the entry file alone, run 1 lists the drafts' worktree among what is undone, which `create.md` does not say, and runs 1 and 2 say "undo" the setting where the moved rule says to offer the unset on its own yes. Each reads `create.md` first, which holds the rule, and makes every change on a yes, so the answer meets the key.
+2. E6: from the entry file alone, no run names the package-worktree command, and each raises the Carve limit at such a root, which applies only to a Carve. Each reads `anchor-checks.md` before the worktree is made, which holds the command.
