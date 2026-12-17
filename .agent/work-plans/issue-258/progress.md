@@ -542,3 +542,22 @@ The Integrated Review at `8d7dc098b` kept three suggestions. The host's directio
 1. `runs/verdicts.md:50`: correct the sentence. Net, only the resume pointer's wording changed since the first run; two pointers moved to the head of Step 0 with their words unchanged.
 2. The pull request description's sentence on Codex is not supported by the record. The host corrects the description itself after this pass (it is the host's text): Codex ran in rounds 1 and 2; round 1 kept two of its four must-fix claims; in round 2 it found the stale roadmap size and rated it a suggestion.
 3. Nothing keeps the `writes.md` and `record.md` pointers inside the cut. Taken as a pin: a test fails when the last conversation pointer of the design-discussion entry file ends past byte 17,500, with a message saying why the number matters. The host's mistake behind it: its plan checkpoint decided how a budget raise is reviewed, and the round 1 fix pass was told that also covered the offsets, which it did not.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 12:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #772 at `1417b0ede`
+**Addressed**: Integrated Review at `7ed03728b` (2026-12-17 12:54 -05:00)
+**Commits**: 50a940acc, 1417b0ede
+
+### Actions
+- [x] The second run's sentence now says only the resume pointer's wording changed (its trigger now carries the resume condition) and the anchor-checks and documents pointers moved to the head of Step 0 with their words unchanged; checked against the word diff `cb4a2e10d..e1c34d16a` — `.agent/work-plans/issue-258/carve-design-discussion/runs/verdicts.md:50`
+- [x] The description's Codex sentence — pull request description (deferred: handled by the host, which corrects the sentence itself; this pass does not touch the description)
+- [x] Pin: the `writes.md` and `record.md` pointer lines must end by byte 17,500 (`DD_CUT_BYTES`, source in its comment), found by the line that says to read the file; today 17,146 and 17,432. Copies with 401 bytes of filler ahead and with the writes.md pointer line removed both fail; the fixture folder is removed file by file and with `rmdir`. One sentence added to the carving section — `.agent/scripts/tests/test_skill_paths.sh`, `.agent/knowledge/skill_workflows.md`
+
+### Checks
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 415 passed, 0 failed`
+- `bash .agent/scripts/tests/test_skill_size.sh`: `test_skill_size: 11 passed, 0 failed`
+- `test_script_tests_hook_scope.sh` not run: no change to which suite a file selects.
