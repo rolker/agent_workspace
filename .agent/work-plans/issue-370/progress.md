@@ -1507,3 +1507,19 @@ The plan at `93bccaf4f` is implemented with these corrections, which override th
 7. A reversed decision: its entry in `reasons.md` is revised in place, and git history keeps what it said before. The owner's words in the 2026-11-23 note are "decisions can be revised" and that rigid records "have added friction in the past". The plan's "a new entry, never rewritten" rested on the Decisions row of `docs/design.md`, which this change rewrites.
 8. The review's suggestions are taken: the two Step 0 sentences and the second Create step 2 sentence it names go on the list of places; the stale-state check is mechanical (commits on the branch that touch the drafts after the state file's last commit mean the state is behind); `docs/design.md`'s intro paragraph and glossary entry "reference versus record" are checked and changed only if they say where reasons live; one clause says citations in `reasons.md` are not checked by `check_design_anchors.sh`; the needs register's log entry leaves "where the text now lives" empty until the design is written.
 9. Size: no line limit is set. The text is as short as it can be while complete; the implementer reports the count.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 08:33 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-370 at `a21080071`
+
+Part D (the record in tracked files), with the nine corrections of the newest plan Checkpoint. For the pull request: `Part of #370`.
+
+- `7e1e78c8d` skill text: Step 7 "The why" and "Undecided state" become one "The record" bullet group: `design_record/` beside the level's design (beside the roadmap with no design; under `<drafts>` for a package anchor), `reasons.md` per level (reversed decision revised in place, ADR draft for a rule, not read by `check_design_anchors.sh`), `state-<N>.md` per anchor issue (no push status; items placed and removal offered at the end), what neither file holds, and the `## Design record: <level>` pointer, posted after the first push, replaced never edited. "No document" kept as a named bullet (its three references stay true): state file first, a comment only with no design file and no roadmap, or for a document in another repository. Step 1 resume reads the files with no `gh` call (local branch or worktree, origin's copy after a fetch, the merge target), push state from git, a mechanical stale-state check, the pointer only after, then the old-way comments: never edited, moved on a yes, never mixed. Step 0 (Carve line, Anchor issue, No anchor issue, issues-enabled case, Documents), Step 7 intro, plain-words example, signed comments list, "Drafts leave the machine", "Where each kind goes", Second pass, Create steps 2, 3, 4 and 6, needs register step 6 (its "where" left empty until the rewrite), description and banner reworded. The pinned base-branch clause kept word for word in the state file's text. 809 to 872 lines.
+- `66c69b7d3` `docs/design.md`: the Decisions row and the opening paragraph of `# The design` name `design_record/reasons.md`; the state file is said to be working state, not a role. The glossary entry "reference versus record" names no place for reasons and is unchanged.
+- `a21080071` `skill_workflows.md` row; `test_skill_paths.sh`: 6 new pin groups and 6 negative pins.
+
+Suites: `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 364 passed, 0 failed`.
+
+Not done or for review: the quote the brief gives as the owner's 2026-11-24 words ("Step 1's resume order starts from those files...") is in an agent-written note made at his request; the skill cites it as the note, not as his words. The `state-<owner>-<repo>-<N>.md` form (correction 1) covers a case no route of the skill produces today (the record is always on the anchor repository's branch). The glossary's "a record ... is never rewritten" sits beside `reasons.md` revised in place; left as it is, since correction 8 limits glossary changes to where reasons live.
