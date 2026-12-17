@@ -336,13 +336,13 @@ session.
   - `diverged` (exit 3): say the two copies differ, name both, ask which to read; read
     it, and reconcile the two before any write.
   - `none`: an uncommitted state file is the state. Else look for the record, in order:
-    the pointer (the issue's latest `## Design record:` comment, Step 7) naming another
-    folder or a branch it merged into (run again with that `--dir` or `--base`), the old
-    way (Step 7), `## Design draft:` comments. With none of those but `reasons.md` entries
-    for issue <N> at `ref=` or `branch_commits=` above 0 (name the branch and that count),
-    say no state file was found: ended, cut off, folder moved (ask where), or other work
-    on the issue. Read the entries; say which when they or the user make it plain, else
-    ask. Then offer a state file, started only on a yes. With neither, it is new.
+    this level's pointer (its latest `## Design record: <level>` comment, Step 7) naming
+    another folder or a branch it merged into (run again with that `--dir` or `--base`),
+    the old way (Step 7), `## Design draft:` comments. With none of those but `reasons.md`
+    entries for issue <N> at `ref=` or `branch_commits=` above 0 (name the branch and that
+    count), say no state file was found: ended, cut off, folder moved (ask where), or
+    other work on the issue. Read the entries; say which when they or the user make it
+    plain, else ask. Then offer a state file, started only on a yes. Else it is new.
 
   For an anchor in a package repository, pass `-C <checkout>` and `--base` the merge
   target: what `dispatch_phase.sh base` prints (Step 7), else the pin's branch
@@ -663,11 +663,11 @@ yes (#370, 2026-11-23).*
     issue's timeline derails a later `/run-issue` on that issue, whose next phase is
     read from those entries.
   - The pointer. For a record kept in files, after the branch's first push, offer one
-    comment on the anchor issue whose body opens with the line `## Design record:
-    <level>` and says only the repository, the branch, the folder's path and the draft
-    PR if there is one, then "The record is kept in these files; this comment only says
-    where." When that changes (a draft PR opens, the branch merges, the folder moves),
-    offer a new pointer, never an edit; the latest wins. It is for a person reading the
+    comment on the anchor issue whose body opens with the line `## Design record: <level>`
+    and says only the repository, the branch, the folder's path and the draft PR if there
+    is one, then "The record is kept in these files; this comment only says where." When
+    that changes (a draft PR opens, the branch merges, the folder moves), offer a new
+    pointer, never an edit; the latest for the level wins. It is for a person reading the
     issue, and for a session whose `--dir` finds nothing (Step 1, `none`). *(untested)*
 - **No document.** If the level has no goals, design or roadmap, or a Revise target is
   missing (say, no Direction section), the conversation still runs: drafts and open
@@ -680,21 +680,21 @@ yes (#370, 2026-11-23).*
   comment's link goes into the state file at the same stop. Create is the one exception:
   once the setting naming the new file's place is recorded, the draft goes in that
   file (the Create section).
-- **A discussion kept the old way** (read only when Step 1 finds `none`): the issue has no
-  pointer and holds signed comments from this skill not headed `## Brainstorm:` or `##
-  Design draft:`. Those are its reasons, and the latest listing the open questions is
-  its state; they are never edited, deleted or copied whole. Offer, on a yes, to move it
-  to the files: `state-<N>.md` written fresh from that state, and one `reasons.md` index
-  entry linking the old reason comments (the one exception to one entry per decision).
-  On a no, it records as it did to its end: each reason and the state as signed comments
-  on the anchor issue, each on its own yes, never half in comments and half in files.
-  *(untested)*
+- **A discussion kept the old way** (read only when Step 1 finds `none`): there is no
+  pointer or `reasons.md` entry for issue <N> at `ref=`, and the issue holds signed
+  comments from this skill not headed `## Brainstorm:` or `## Design draft:`. Those are
+  its reasons, and the latest listing the open questions is its state; they are never
+  edited, deleted or copied whole. Offer, on a yes, to move it to the files:
+  `state-<N>.md` written fresh from that state, and one `reasons.md` index entry for issue
+  <N> linking the old reasons (the one exception to one entry per decision). On a no, it
+  records as it did to its end: each reason and the state as signed comments on the anchor
+  issue, each on its own yes, never half in comments and half in files. *(untested)*
 - **Second pass.** On a prune or shelve landing, offer a second pass by a fresh session
   (or a different model) that reads only the tracked record (the documents and the
-  record's files, above) and the design's decision record, and reports what the record
-  does not account for. *Why: a fresh session, asked only whether the note was a useful
-  redirect, found most of what the discussing session had missed in one read of the
-  history.*
+  record's files, above; for an old-way or `## Design draft:` record, its comments too)
+  and the design's decision record, and reports what the record does not account for.
+  *Why: a fresh session, asked only whether the note was a useful redirect, found most of
+  what the discussing session had missed in one read of the history.*
 - Deriving a whole roadmap from a design is not part of this skill.
 
 ## Carve

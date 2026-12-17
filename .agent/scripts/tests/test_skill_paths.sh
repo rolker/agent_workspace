@@ -942,7 +942,7 @@ if [[ -f "$DD" ]]; then
     has "$DD" "design-discussion step 7: the pointer comment says only where the record is, is offered for file records only, and is replaced by a new one, never edited" \
         'For a record kept in files, after the branch'"'"'s first push, offer one comment on the anchor issue whose body opens with the line `## Design record: <level>`' \
         '"The record is kept in these files; this comment only says where."' \
-        'offer a new pointer, never an edit; the latest wins' \
+        'offer a new pointer, never an edit; the latest for the level wins' \
         'It is for a person reading the issue, and for a session whose `--dir` finds nothing (Step 1, `none`)'
     has "$DD" "design-discussion step 1: a resume runs design_record.sh, whose header holds its usage; its paths are absolute or from the repository's top" \
         'Else run `"$WS_ROOT/.agent/scripts/design_record.sh" --issue <N> --dir <record folder> --doc <design> --doc <roadmap>`' \
@@ -956,21 +956,24 @@ if [[ -f "$DD" ]]; then
         '`in-flight`: read the state file and `reasons.md` at `ref=`, and the `## Design draft:` comments the state file lists' \
         'A `behind=` line is a commit after the state file: say the state may be behind (expected after a session cut off), offer a new one.' \
         '`diverged` (exit 3): say the two copies differ, name both, ask which to read; read it, and reconcile the two before any write.' \
-        '`none`: an uncommitted state file is the state. Else look for the record, in order: the pointer (the issue'"'"'s latest `## Design record:` comment, Step 7) naming another folder or a branch it merged into (run again with that `--dir` or `--base`), the old way (Step 7), `## Design draft:` comments.' \
+        '`none`: an uncommitted state file is the state. Else look for the record, in order: this level'"'"'s pointer (its latest `## Design record: <level>` comment, Step 7) naming another folder or a branch it merged into (run again with that `--dir` or `--base`), the old way (Step 7), `## Design draft:` comments.' \
         'With none of those but `reasons.md` entries for issue <N> at `ref=` or `branch_commits=` above 0 (name the branch and that count), say no state file was found:' \
         'ended, cut off, folder moved (ask where), or other work on the issue.' \
         'Read the entries; say which when they or the user make it plain, else ask.' \
-        'Then offer a state file, started only on a yes. With neither, it is new.'
+        'Then offer a state file, started only on a yes. Else it is new.'
     has "$DD" "design-discussion step 1: a package anchor passes its checkout and its merge target to the script" \
         'pass `-C <checkout>` and `--base` the merge target: what `dispatch_phase.sh base` prints' \
         'or asked of the user when the branch merged elsewhere and was deleted'
     has "$DD" "design-discussion: a discussion kept the old way has a concrete test, keeps its comments untouched, keeps its write rules and is never half in files" \
-        'the issue has no pointer and holds signed comments from this skill not headed `## Brainstorm:` or `## Design draft:`' \
+        'there is no pointer or `reasons.md` entry for issue <N> at `ref=`, and the issue holds signed comments from this skill not headed `## Brainstorm:` or `## Design draft:`' \
+        'one `reasons.md` index entry for issue <N> linking the old reasons' \
         'they are never edited, deleted or copied whole' \
         'the one exception to one entry per decision' \
         'never half in comments and half in files' \
         'records as it did to its end: each reason and the state as signed comments on the anchor issue, each on its own yes' \
         '**A discussion kept the old way** (read only when Step 1 finds `none`)'
+    has "$DD" "design-discussion step 7: the second pass reads the issue's comments too for a record kept the old way or in Design draft comments" \
+        'reads only the tracked record (the documents and the record'"'"'s files, above; for an old-way or `## Design draft:` record, its comments too)'
     has "$DD" "design-discussion step 7: the state file is removed in the last commit; reasons entries carry the issue to tell discussions apart; a Carve's record is beside the part" \
         'offer to remove the file in the last commit: a state file is not history' \
         'with the anchor issue'"'"'s number (it tells two discussions'"'"' entries apart)' \
@@ -1001,7 +1004,8 @@ if [[ -f "$DD" ]]; then
             'the issue holds a pointer to the record' \
             'with `reasons_exists=yes` or `ref=` the branch' \
             'status=ended' 'moved_to=' 'ended_by=' 'what Step 1 reads as ended' \
-            'say the discussion ended or was cut off' 'the `behind=` list may be short'; do
+            'say the discussion ended or was cut off' 'the `behind=` list may be short' \
+            'never an edit; the latest wins' 'the issue'"'"'s latest `## Design record:` comment'; do
         if grep -qF -- "$dd_old" <<< "$dd_flat"; then
             fail "design-discussion still says the removed text: '$dd_old'"
         else
