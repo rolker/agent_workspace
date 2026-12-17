@@ -369,10 +369,48 @@ Text move verified: all 50 rewrite rows read, each only re-points a cross-refere
 - [x] (must-fix) The pointer-target guard skips a skill with no `references/` folder, so a SKILL.md naming a missing `references/<file>` passes when the whole folder is gone; check names from every SKILL.md before testing for the folder — `.agent/scripts/tests/test_skill_paths.sh:177`
 - [x] (must-fix) Negative pins pipe `dd_all` (67,782 bytes, over the 64 KiB pipe buffer) into `grep -q` under `pipefail`: an early match can SIGPIPE `cat` (status 141, reproduced on a larger stream; 0 of 100 at today's size), making the forbidden-text check pass; line 849 is new (main grepped the file directly); read from a captured variable — `.agent/scripts/tests/test_skill_paths.sh:849` (also 867, 906, 915, 1077)
 - [x] (suggestion) `$WS_ROOT` source and `|| echo .` checks run only when the entry uses `$WS_ROOT`; a reference-only use escapes both — `.agent/scripts/tests/test_skill_paths.sh:147`
-- [ ] (suggestion) Control and set B ran once against the plan's three; no verdict changes (every control answer met the key, entry runs agreed 3 of 3), but the PR should say so as a deviation — `.agent/work-plans/issue-258/progress.md:349`
+- [x] (suggestion) Control and set B ran once against the plan's three; no verdict changes (every control answer met the key, entry runs agreed 3 of 3), but the PR should say so as a deviation — `.agent/work-plans/issue-258/progress.md:349` (deferred: the plan is a record and is not edited after implementation; the single control and set B runs were the host's instruction to the implementer, and the pull request states them as a deviation)
 - [x] (suggestion) Carve check accepts a rewrite with an empty new side (deletes a rule), does not check that a rewrite only adds a cross-reference, and does not check non-pointer additions or the text before "it holds" — `.agent/scripts/skill_carve_check.sh:96` (deferred: empty side taken: a rewrite row with an empty new or old side is now refused, with tests; the rest not taken: the review read all 50 rewrite rows and all 24 additions by hand and found them clean, and those lists are short and reviewed in each carve's pull request)
 - [x] (suggestion) The old file is passed in an environment variable, capped near 128 KiB on Linux; read it from a file — `.agent/scripts/skill_carve_check.sh:72`
 - [x] (suggestion) "documents (after Step 7 below)" reads as "do documents after Step 7"; say where Step 0 sits — `.claude/skills/design-discussion/SKILL.md:65`
 - [x] (suggestion) The anchor-checks and documents pointers come after the "at the start, ask" anchor bullet; put them at the head of Step 0 (pointers are additions, so placement is free) — `.claude/skills/design-discussion/SKILL.md:290`
-- [ ] (suggestion) The budget (95 bytes headroom) is the only guard keeping the `writes.md`/`record.md` pointers inside 17,500 bytes, and nothing enforces "only lowered"; pin the pointer offsets — `.agent/scripts/tests/test_skill_size.sh:56`
-- [ ] (suggestion) The plan says no rule is reordered within its step (line 11) but moves the Wording bullet (line 49); the PR should state the one move — `.agent/work-plans/issue-258/plan.md:11`
+- [x] (suggestion) The budget (95 bytes headroom) is the only guard keeping the `writes.md`/`record.md` pointers inside 17,500 bytes, and nothing enforces "only lowered"; pin the pointer offsets — `.agent/scripts/tests/test_skill_size.sh:56` (deferred: decided at the plan checkpoint: a raise is an edit to the budget file, seen in review; the headroom (now 91 bytes before 17,500 for the record.md pointer, 11 bytes under the 22,500 budget) is stated in the pull request)
+- [x] (suggestion) The plan says no rule is reordered within its step (line 11) but moves the Wording bullet (line 49); the PR should state the one move — `.agent/work-plans/issue-258/plan.md:11` (deferred: the plan is a record and is not edited after implementation; the pull request states the Wording bullet's move as a deviation)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 12:32 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-258 at `6644683f3`
+**Addressed**: Local Review (Pre-Push) at `3202b5ae6` (2026-12-17 12:24 -05:00)
+**Commits**: `a63045b08`, `05ca5def6`, `6644683f3`
+
+### Actions
+- [x] (must-fix) The resume pointer and order-of-work item 2 carry the condition in the old text's words: "when the user comes back to a discussion, or its branch `feature/issue-<N>` exists"; additions rows updated — `.claude/skills/design-discussion/SKILL.md:66,74` (`6644683f3`)
+- [x] (must-fix) The reference-file guard runs for every skill with a `references/` folder or whose SKILL.md names a `references/` path; the check is a function, and a fixture shows a SKILL.md naming `references/writes.md` with no folder fails, and a missing named file and an unnamed file both fail — `.agent/scripts/tests/test_skill_paths.sh:170` (`05ca5def6`)
+- [x] (must-fix) The negative pins read the nine files once into `dd_raw` and `dd_all_flat` and match with here-strings; the three pins that piped run-issue (94 KB) and orchestrator through `tr` into `grep -q` were fixed the same way. Checked on a copy of the tracked tree with forbidden texts placed right after the entry file's frontmatter and about 470 KB of filler appended to `references/writes.md`: the old suite passed the "settled for good by #551" pin in 6 of 20 runs, the new one failed it in 20 of 20 — `.agent/scripts/tests/test_skill_paths.sh:866` (`05ca5def6`)
+- [x] (suggestion) The `$WS_ROOT` use and source checks read the skill's `references/*.md` too — `.agent/scripts/tests/test_skill_paths.sh:147` (`05ca5def6`)
+- [x] (suggestion) Control and set B ran once — `progress.md:349` (deferred: the plan is a record and is not edited after implementation; the single control run was the host's instruction; stated in the pull request as a deviation)
+- [x] (suggestion) A rewrite row with an empty new or old side is refused, with tests; checking that a rewrite only adds a cross-reference, non-pointer additions and the text before "it holds" not taken — `.agent/scripts/skill_carve_check.sh:96` (partly deferred: the review read all 50 rewrite rows and all 24 additions by hand and found them clean; those lists are short and reviewed in each carve's pull request) (`a63045b08`)
+- [x] (suggestion) The old file is written to a mktemp file and read from there; a test with a 200 KiB old file passes and finds a line lost near its end (the old script failed both with "Argument list too long"). Summary line unchanged, `generate_script_reference.sh --check` passes — `.agent/scripts/skill_carve_check.sh:72` (`a63045b08`)
+- [x] (suggestion) Order-of-work item 1 reads "Step 0, at the start, though written last: ..." — `.claude/skills/design-discussion/SKILL.md:65` (`6644683f3`)
+- [x] (suggestion) The anchor-checks and documents pointers moved to the head of Step 0; no pin keys on their position; carve check passes — `.claude/skills/design-discussion/SKILL.md:264` (`6644683f3`)
+- [x] (suggestion) Pin the pointer offsets — `test_skill_size.sh:56` (deferred: decided at the plan checkpoint; a raise is an edit to the budget file, seen in review; headroom stated in the pull request)
+- [x] (suggestion) The Wording bullet's move — `plan.md:11` (deferred: the plan is a record; stated in the pull request as a deviation)
+
+### Measured
+
+- Entry `SKILL.md`: 22,489 bytes (budget 22,500). The new wording first measured 22,543, so two pointers' topic lists were shortened: the resume pointer's "what each of its answers calls for" became "its answers", and the anchor-checks pointer's "not the top of a git repository" became "not a git repository"; item 1's wording was kept short for the same reason.
+- `writes.md` pointer ends at byte 17,123; `record.md` pointer ends at 17,409 (91 bytes inside 17,500). Step 0's heading starts at 17,411.
+- Between 17,500 and 20,000: the anchor-checks pointer (17,452 to 17,755, so it straddles the 17,500 cut), the documents pointer (to 17,984), Level, the level's own session (from 18,308), Use with Revise and Carve; the 20,000 cut falls inside the Create sub-bullet. Anchor issue starts at 20,094, "What this is not" at 22,086.
+
+### Suites run (result lines)
+
+- `test_skill_paths.sh`: 412 passed, 0 failed
+- `test_skill_size.sh`: 11 passed, 0 failed
+- `test_skill_carve_check.sh`: 21 passed, 0 failed
+- `generate_script_reference.sh --check`: exit 0
+- `skill_carve_check.sh --old origin/main --skill design-discussion` with the two lists: "every line accounted for" (50 rewrites, 24 additions, 8 pointers)
+
+Not re-run: the fresh-agent checks (the host decides). Nothing pushed.
