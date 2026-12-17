@@ -782,3 +782,21 @@ The `## Implementation` entry at `fbe238fa4` says the record pointer ends at 17,
 
 ### Checks
 - `bash .agent/scripts/tests/test_skill_paths.sh`: "test_skill_paths: 418 passed, 0 failed"
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-17 13:31 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #772 at `72995bdcf`
+**Depth**: Deep (reason: whole diff 47 files +3362/-725, skill and test-enforcement files; weight on the fix `edbf61ec5..HEAD`)
+**Must-fix**: 1 | **Suggestions**: 3
+
+Fix diff (`edbf61ec5..HEAD`, one file): the empty check (`test_skill_paths.sh:202`) fails a 0-byte file and a whitespace-only file and passes a file with content; the case asserts both and that other.md is not flagged; cleanup is `rm -f` of all five files plus `rmdir`, nothing recursive; nothing else changed. Claude adversarial probed CRLF-only, newline-only, NUL-only, locales: no must-fix. Four deferred boxes: each reason holds against the code (writes.md:36 sends to record.md; SKILL.md:308 and :59 give Create's route; test_skill_size.sh:72-75 has the guard; SKILL.md:74 carries the resume condition). Description checked: pointers end 16,978 and 17,497 as the test prints, 3 bytes before 17,500; Step 0 heading at byte 17,500, `## What this is not` at 22,185; sizes 886/63,225 to 318/22,588, references 45,377; counts 418, 24, 12; review history matches the entries. Cross-model: codex completed (2 must-fix claimed: the roadmap line, kept below; GIT_DIR inheritance in the standalone carve test, kept as a suggestion since the suite runner unsets it and a direct run has none; 3 suggestions, of which unmarked pointer rows and the single control run were closed earlier with reasons and are not re-opened); gemini failed (headless tool denial, empty response). Run here: test_skill_paths 418/0, test_skill_size 12/0, test_skill_carve_check 24/0, carve check "every line accounted for" (50 rewrites, 24 additions, 8 pointers), check_design_anchors.sh exit 0, shellcheck clean.
+
+### Findings
+- [ ] (must-fix) "Deriving a whole roadmap from a design is not part of this skill." (old SKILL.md:698, last bullet of Step 7) moved to record.md:75, reached only by the record pointer's moments; a user asking for a whole roadmap mid-session fires none of them, and the entry file's `## What this is not` (SKILL.md:311-318) says the skill changes the roadmap, so the scope limit is unreachable when it applies (on main it was loaded with the whole file). It needs a place or trigger in the entry file; the description's "none was found in the other six" then needs correcting — `.claude/skills/design-discussion/references/record.md:75`
+- [ ] (suggestion) `reference_problems` reports an unreadable file or a directory named `x.md` as "is empty" (grep exit 2); it fails the right way with the wrong message — `.agent/scripts/tests/test_skill_paths.sh:202`
+- [ ] (suggestion) The name extraction takes `references/create.md.bak` as `references/create.md` (the regex backtracks to a shorter match); nothing writes such a name today — `.agent/scripts/tests/test_skill_paths.sh:190`
+- [ ] (suggestion) Run directly from inside a git hook, the carve test's fixture repos would follow an inherited GIT_DIR/GIT_INDEX_FILE; the suite runner unsets them, the test itself does not — `.agent/scripts/tests/test_skill_carve_check.sh:76-80`
