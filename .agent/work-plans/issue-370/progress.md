@@ -1884,3 +1884,27 @@ Suites run: `bash .agent/scripts/tests/test_design_record.sh`: `=== Results: 166
 - [x] Uncommitted deletion or conflicted state file — (deferred: the session reads `uncommitted=` and asks)
 - [x] Worktree left on a merged branch — (deferred: the worktree route removes it at merge; declined in round 4)
 - [x] Hardening for cases the flow never produces — (deferred: nothing in the skill's flow produces them)
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-17 10:02 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-370 at `671b03d01`
+**Base**: origin/main
+**Depth**: Standard (reason: governance-touching: a skill, `docs/design.md` and a new script; fix round classified on the whole branch diff)
+**Must-fix**: 1 | **Suggestions**: 7
+**Round**: 6 | **Ship**: recommended — round 6: 1 mechanical must-fix (prev 2), not rising; fix and ship rather than another full round
+
+Round 5's must-fix 1 (the `none` order) is fixed. Walked through the rule: issue 370 itself (script: `ref=feature/issue-370`, `status=none`, `branch_commits=4`) finds no pointer and takes the old way, reading its comments; a fresh branch with no commits reads the base, prints no `branch_commits=`, and is new; a discussion cut off after its first draft commit (draft and `reasons.md` entry committed together) gets `branch_commits=1` and is offered a state file; a level whose shared `reasons.md` holds only other issues' entries is new; a discussion with only `## Design draft:` comments is excluded from the old-way test and found by the draft-comment step. `branch_commits=` counts only `--doc` and record-folder commits: a work-plan-only branch reads 0 (tried). Round 5's must-fix 2 is half fixed: a merge of a forked branch into the base no longer counts, but a forked branch that merges the base into itself after the ending still does (below). Lead tried in /tmp/claude-1000/s/325396303203/scratchpad/dr-r6: side branch forked before the ending and merged after, removal in a merge resolution on the branch, ending merged to a base that never had the file and to one that did, each reopened and re-ended: all right. Stdout: exits 1 and 2 print nothing on any path; exit 3 prints `worktree=`/`uncommitted=` after `status=diverged`. Every output line and exit code has one rule in Step 1 or is informational. Outside reviewers: Gemini and Codex ran (complete); fresh Claude adversarial ran (repros in /tmp/claude-1000/s/325396303203/scratchpad/adv6). Gemini's and Codex's must-fix items (false `local=behind`, a worktree on a merged branch, newline filenames, a tag shadowing the branch, `fetch.pruneTags`, `--topo-order`) are taken as suggestions: each is covered by an existing Step 1 rule, already declined, or from no case the skill's flow produces. `test_design_record.sh`: 166 passed, 0 failed; `test_skill_paths: 381 passed, 0 failed`; `check_design_anchors.sh` exit 0; `generate_script_reference.sh --check` exit 0; shellcheck --severity=warning clean on both (one SC2016 info in the suite, intended). Skill 888 lines, unchanged.
+
+### Findings
+- [ ] (must-fix) `ended_by=` still names an unrelated merge: a branch forked while the state file existed that merges the base into itself after the ending, then is merged, passes the first-parent test (its first parent, the branch, had the file) and wins as newest. ended_by is wrong (adv6/r4), and after a move then an ending it reads `ended` instead of `moved` (adv6/r3: `--dir F` gives ended_by "Mz main into Z", should be moved_to=G). Walk the ref's first-parent line first (`git log --first-parent -m --no-renames --diff-filter=D`), fall back to the full-history walk only when it finds nothing; add the r3 and r4 shapes as tests — `.agent/scripts/design_record.sh:366-382`
+- [ ] (suggestion) Candidate order is by commit date; add `--topo-order` to the ending and `behind=` lookups (moot for the ending after the first-parent walk) (Gemini, adversarial) — `.agent/scripts/design_record.sh:372,424`
+- [ ] (suggestion) An ending made while resolving a merge of the branch into a base that never had the file reads `none` (lead, dr-r6/D2); PR merges never edit, so no flow produces it: add it to the header's Limits — `.agent/scripts/design_record.sh:92-109`
+- [ ] (suggestion) `branch_commits=` above 0 on a same-named implementation branch with doc commits offers a state file for a discussion that is new; name the branch in the offer (adversarial) — `.claude/skills/design-discussion/SKILL.md:342-346`
+- [ ] (suggestion) `local=behind` when the local copy is in the base but not in origin's copy: the read is right and Step 1's "when it refuses, say so and ask" covers the refused fast-forward; agree with the round-5 deferral (Gemini, Codex) — `.agent/scripts/design_record.sh:347`
+- [ ] (suggestion) Hardening from no case the flow produces: newline in committed filenames, a tag named like the branch, `fetch.pruneTags`, non-English git warnings in `has_ref`, SSH prompts on fetch, non-blob state entries, refs read by name after capture (Codex, Gemini) — `.agent/scripts/design_record.sh:197,222,302,343-352,389`
+- [ ] (suggestion) A worktree left on an older commit when both copies are merged: declined in rounds 4 and 5 (the worktree route removes it at merge); agree (Codex) — `.claude/skills/design-discussion/SKILL.md:329-332`
+- [ ] (suggestion) Step 1 passes `--doc <design> --doc <roadmap>` though a level may lack one; say to pass only existing documents (Gemini) — `.claude/skills/design-discussion/SKILL.md:323-324`
