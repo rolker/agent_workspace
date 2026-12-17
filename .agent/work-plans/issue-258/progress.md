@@ -659,7 +659,7 @@ Weight on the fix `29248a162..HEAD -- test_skill_paths.sh` (work commit `e83aef2
 GitHub side at the head: 0 reviews, 0 conversation comments, 0 check-runs. The previous Integrated Review's three boxes are closed at the head: the filler is `printf '%0*d\n' "$DD_CUT_BYTES" 0` (`test_skill_paths.sh:1171`); the not-found case has its own message naming the phrase and `dd_pointer_end` (line 1150), and its fail case checks the move-text message is absent; the awk counts matching lines and more than one fails with the one-line message (lines 1139-1141, 1152). Run here: `test_skill_paths.sh` 416 passed, 0 failed; `test_skill_size.sh` 11 passed, 0 failed; `test_skill_carve_check.sh` 24 passed, 0 failed; entry 318 lines, 22,523 bytes; pointers end at 17,146 and 17,432, each phrase on one line; references 8 files, 45,377 bytes. The pull request description matches the head (sizes, offsets, test counts, the round-two sentence on the pin's three fixes); `a78acc351` changes only `progress.md` after `e83aef204`.
 
 ### Findings
-- [ ] (suggestion, Local Review @ `3fb433754`, confirmed here) The comment says "The filler is DD_CUT_BYTES bytes"; `printf '%0*d\n' 17500 0 | wc -c` is 17,501. A false byte count in a test whose point is byte offsets misleads its reader, though the conclusion it supports holds either way. Fix: "The filler is DD_CUT_BYTES zeros and a newline" — `.agent/scripts/tests/test_skill_paths.sh:1168`
+- [x] (suggestion, Local Review @ `3fb433754`, confirmed here) The comment says "The filler is DD_CUT_BYTES bytes"; `printf '%0*d\n' 17500 0 | wc -c` is 17,501. A false byte count in a test whose point is byte offsets misleads its reader, though the conclusion it supports holds either way. Fix: "The filler is DD_CUT_BYTES zeros and a newline" — `.agent/scripts/tests/test_skill_paths.sh:1168`
 
 ### False positives
 - (Local Review @ `3fb433754`) The repeated case's grep (`in this skill's folder" is on 2 lines`) does not name `references/record.md`, so a writes.md count error would satisfy it — the fixture copies only the record.md pointer line, so the writes.md phrase can be on 2 lines in it only if it is already on 2 lines in the entry file or the record.md line carries it too; either makes the entry-file check above it fail with the same message. Both counts come from one function in one loop, so no fault in counting can make the writes.md count 2 while the record.md count is not.
@@ -678,9 +678,64 @@ GitHub side at the head: 0 reviews, 0 conversation comments, 0 check-runs. The p
 Codex (via `cross_model_review.sh --pr 772 --issue 258 --agents codex`, EXIT=0) read the title, URL and diff only. Each finding below is Codex's, with its severity; the lead checked each location against the file at `5d4f986c3` and each matches what Codex says.
 
 ### Findings
-- [ ] (must-fix) The `writes.md` pointer fires only before a tracked write or a first decision, so an ending with neither (unpushed drafts, no new decision, a declined state update) never reaches the "at every ending, offer to push or open a draft PR" rule in `writes.md:41-42`; add every ending to the trigger and a behaviour question for it — `.claude/skills/design-discussion/SKILL.md:259`
-- [ ] (must-fix) The `record.md` pointer fires "before the record is first mentioned", but the rule to offer a state file before a long research step that risks interruption lives only in `record.md:32-33`; a fresh discussion can reach research without the record coming up; add an explicit trigger and a behaviour question — `.claude/skills/design-discussion/SKILL.md:260`
-- [ ] (suggestion) The pointer check bans backticks, digits and listed words after "it holds", but accepts an unquoted command or flag such as `it holds gh issue create --draft`, which the plan's pointer rule forbids; add negative fixtures or narrow the documented guarantee — `.agent/scripts/skill_carve_check.sh:152-159`
-- [ ] (suggestion) The frontmatter strip runs on reference files too: a reference that opens with a `---` rule and has no second `---` has its whole body dropped, silently skipping the path guard; strip frontmatter in `SKILL.md` only or require the closing delimiter — `.agent/scripts/tests/test_skill_paths.sh:125-126`
-- [ ] (suggestion) A failed `wc -c` leaves `size` empty, which `$((size + 0))` turns into 0, so an unreadable entry file passes its budget; check the exit status and report a measurement failure — `.agent/scripts/tests/test_skill_size.sh:71-72`
-- [ ] (suggestion) The evidence records one control run on the old file where plan step 8c names three; run the other two or record the reduced comparison as a plan deviation — `.agent/work-plans/issue-258/carve-design-discussion/runs/verdicts.md:3`
+- [x] (must-fix) The `writes.md` pointer fires only before a tracked write or a first decision, so an ending with neither (unpushed drafts, no new decision, a declined state update) never reaches the "at every ending, offer to push or open a draft PR" rule in `writes.md:41-42`; add every ending to the trigger and a behaviour question for it — `.claude/skills/design-discussion/SKILL.md:259`
+- [x] (must-fix) The `record.md` pointer fires "before the record is first mentioned", but the rule to offer a state file before a long research step that risks interruption lives only in `record.md:32-33`; a fresh discussion can reach research without the record coming up; add an explicit trigger and a behaviour question — `.claude/skills/design-discussion/SKILL.md:260`
+- [x] (suggestion) The pointer check bans backticks, digits and listed words after "it holds", but accepts an unquoted command or flag such as `it holds gh issue create --draft`, which the plan's pointer rule forbids; add negative fixtures or narrow the documented guarantee — `.agent/scripts/skill_carve_check.sh:152-159` (deferred: the additions list is short, committed, and read row by row in each carve's review (rounds 1 to 3 read every row here); a pattern check for what looks like a command would be a guess)
+- [x] (suggestion) The frontmatter strip runs on reference files too: a reference that opens with a `---` rule and has no second `---` has its whole body dropped, silently skipping the path guard; strip frontmatter in `SKILL.md` only or require the closing delimiter — `.agent/scripts/tests/test_skill_paths.sh:125-126`
+- [x] (suggestion) A failed `wc -c` leaves `size` empty, which `$((size + 0))` turns into 0, so an unreadable entry file passes its budget; check the exit status and report a measurement failure — `.agent/scripts/tests/test_skill_size.sh:71-72`
+- [x] (suggestion) The evidence records one control run on the old file where plan step 8c names three; run the other two or record the reduced comparison as a plan deviation — `.agent/work-plans/issue-258/carve-design-discussion/runs/verdicts.md:3` (deferred: the control met every key item and the entry-file runs agreed 3 of 3; the pull request states the single control run as a deviation)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 13:21 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #772 at `952aee030`
+**Addressed**: Local Review at `5d4f986c3` (2026-12-17 13:12 -05:00); and the one open box of the Integrated Review at `a78acc351` (2026-12-17 13:10 -05:00)
+**Commits**: `afa577695`, `3132fd8c9`, `15ff8fe6e`, `8aacfb68a`, `ccac37e93`, `952aee030`
+
+### Actions
+- [x] (must-fix) The writes.md pointer now fires "Before each tracked write, at every ending, and when the user first says something is decided" (`afa577695`) — `.claude/skills/design-discussion/SKILL.md:259`
+- [x] (must-fix) The record.md pointer now fires "Before the record is first mentioned or read, at every ending, mid-session whenever the user asks for it, before the next long research step when a session may be cut off mid-round, after the branch's first push, and when a draft PR opens, the branch merges or the folder moves" (`afa577695`) — `.claude/skills/design-discussion/SKILL.md:260`
+- [x] (suggestion) No frontmatter is stripped from a reference file; `reference_problems` fails one whose first line is `---`, with a fixture case (`15ff8fe6e`) — `.agent/scripts/tests/test_skill_paths.sh:122-128,201`
+- [x] (suggestion) A size that is not a number above 0 fails with an "unmeasured" message; a case with an empty SKILL.md proves it, in the suite's own mk_skill form (`3132fd8c9`) — `.agent/scripts/tests/test_skill_size.sh:71-78`
+- [x] (suggestion, Integrated Review at `a78acc351`) The comment now says the filler is DD_CUT_BYTES zeros and a newline (`8aacfb68a`) — `.agent/scripts/tests/test_skill_paths.sh:1177`
+- [x] (suggestion) The pointer check accepting a command after "it holds" — `.agent/scripts/skill_carve_check.sh:152-159` (deferred: the additions list is short, committed, and read row by row in each carve's review (rounds 1 to 3 read every row here); a pattern check for what looks like a command would be a guess)
+- [x] (suggestion) One control run where the plan said three — `.agent/work-plans/issue-258/carve-design-discussion/runs/verdicts.md:3` (deferred: the control met every key item and the entry-file runs agreed 3 of 3; the pull request states it as a deviation)
+- [x] Fresh-agent check of the new triggers: `questions-2.md` and `answer-key-2.md` committed at `ccac37e93` before the runs (first line says they were written after the carve and the cold read); three runs on the entry file at `afa577695` alone; D1 to D6 each named the right file in 3 of 3; no blocking condition; verdicts appended (`952aee030`) — `.agent/work-plans/issue-258/carve-design-discussion/runs/verdicts.md`
+
+### Trigger audit
+Each reference file read rule by rule, against its pointer's trigger and the order-of-work list.
+
+| File | Rule's timing (line) | Trigger before | Trigger after, or covered by |
+|---|---|---|---|
+| writes.md | "Before the first commit or comment" (3); "Each comment the skill posts" (18); "The first time the user says something is decided" (32); "Each later decision" (35) | Before each tracked write, and when the user first says something is decided | covered by the same words |
+| writes.md | "After each draft commit" (41) | same | covered by "Before each tracked write" (the commit is read for) |
+| writes.md | "at every ending" (41) | same | gap: "Before each tracked write, at every ending, and when the user first says something is decided" |
+| record.md | "one entry per decision" (15); "When two discussions ... both add entries" (18); "When the decision is a rule" (24); "A decision that is reversed" (22) | Before the record is first mentioned or read | covered by the writes.md pointer "Before each tracked write" (a decision's draft and its `reasons.md` entry are one commit; writes.md:36 names record.md) |
+| record.md | "Offer it at every ending, mid-session whenever the user asks, and before the next long research step when a session may be cut off mid-round" (32-33) | same | gap: adds "at every ending, mid-session whenever the user asks for it, before the next long research step when a session may be cut off mid-round" |
+| record.md | "When the discussion ends" (33) | same | covered by the new "at every ending" |
+| record.md | "after the branch's first push" (42) | same | gap: adds "after the branch's first push" |
+| record.md | "When that changes (a draft PR opens, the branch merges, the folder moves)" (46) | same | gap: adds "and when a draft PR opens, the branch merges or the folder moves" |
+| record.md | "When the state file is first written" (55) | same | covered by the state file's moments above |
+| record.md | "read only when Step 1 finds `none`" (60) | same | covered by the resume pointer; resume.md:25 names record.md at `none` |
+| record.md | "On a prune or shelve landing" (69) | same | covered by the new "at every ending" (Step 6: "Any of these is a valid ending: continue, prune, shelve, ...") |
+| resume.md | "On resuming (the user comes back ..., or its branch ... exists)" (3) and every answer after it | When the user comes back to a discussion, or its branch `feature/issue-<N>` exists | covered by the same words |
+| anchor-checks.md | "before anything asks `gh`" (19); "stop before any tracked write" (throughout); "Only now offer the anchor issue" (134); the drafts' worktree after it (136-145) | For a level of a project or a part of one, before the anchor issue is asked about or offered | covered: every check runs before the offer, and the worktree follows it in the same sequence |
+| anchor-checks.md | "Every write for this anchor runs there" (148) | same | covered by the writes.md pointer (writes.md:6-8 and 48 say `<drafts>`) |
+| documents.md | "When the user names or confirms a place that is not recorded" (33) | To find the level's documents | covered: it happens while the documents are found |
+| carve.md | each step, the landing check after the commits (25) | On entering Carve | covered; Step 6 "run the landing check in `references/carve.md`" |
+| create.md | "While the anchor question is asked" (10); "Once the anchor issue exists" (14); "A resumed Create" (28); "If Create is abandoned" (32); "before the session ends" (47) | On entering Create | covered: Step 0 names the use before the anchor question, and at each session's start (order of work items 1 and 5); inside Create, the re-read sentence |
+| needs-register.md | each step | When a design has outgrown one reading (Step 5) | covered by the same words |
+
+Gaps found: writes.md 1, record.md 3 (four moments); none in the other six files.
+
+### Bytes
+Found in this change's own additions only. Re-read sentence: "Reference files are in `references/`, beside this file: read one when its step is reached, and again when its text is no longer in context." Order of work: item 1 "Step 0 first, though written last: ...", item 2 "Step 1: prepare quietly; on resuming, `references/resume.md` first." (the resume pointer six lines down keeps the full trigger), item 3 "Steps 2-6: ...", item 5 "once Step 0 names it". Their `additions.txt` rows and the two pointer rows updated. Measured: writes.md pointer line ends at 16,979, record.md at 17,498 (`DD_CUT_BYTES` 17,500 unchanged, 2 bytes to spare). Entry file 22,588 bytes, under its budget of 23,000.
+
+### Checks run
+- `bash .agent/scripts/tests/test_skill_paths.sh`: "test_skill_paths: 417 passed, 0 failed"
+- `bash .agent/scripts/tests/test_skill_size.sh`: "test_skill_size: 12 passed, 0 failed"
+- `bash .agent/scripts/tests/test_skill_carve_check.sh`: "test_skill_carve_check: 24 passed, 0 failed"
+- `skill_carve_check.sh --old origin/main --skill design-discussion --rewrites rewrites.tsv --additions additions.txt`: "skill_carve_check: every line accounted for", exit 0 (24 additions rows, 8 pointers)
+- `shellcheck -S warning` on both changed suites: clean
