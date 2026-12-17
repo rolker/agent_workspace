@@ -2039,3 +2039,30 @@ Results: test_design_record.sh 168 passed, 0 failed; test_skill_paths.sh 385 pas
 - [ ] (suggestion) Case c: "say the discussion ended or was cut off before a state file" can be false when the branch's commits are other work under the same number (an implementation branch); name that third possibility, and make the yes explicit ("offer a state file"): the "ask" asks which, so "only on a yes" has no question of its own — `.claude/skills/design-discussion/SKILL.md:342-345`
 - [ ] (suggestion) Case d: a record folder moved mid-discussion with no pointer reads as ended or cut off at the old folder, and a yes would start a second state file there; no step of the skill moves a folder (only the pointer rule mentions it), so it is a suggestion: list "or the folder moved: ask where" among the causes — `.claude/skills/design-discussion/SKILL.md:338-345`
 - [ ] (suggestion) The shallow rule names only `behind=`; the script header says a shallow clone may also shorten `branch_commits=`, which the none rule relies on — `.claude/skills/design-discussion/SKILL.md:328-329`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-17 10:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #771 at `35f7517b0`
+**Sources**: 2 (Local Review @ `35f7517b0`, CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pull request has no reviews, no inline comments, no conversation comments and no check-runs (`ci_wait` is `never`; the fetch printed no check-run warning). The one source with findings is the Local Review at the head (approved, 0 must-fix, 3 suggestions, all in Step 1 of `.claude/skills/design-discussion/SKILL.md`). The stale Local Review (Pre-Push) @ `671b03d` was ruled on by the Integrated Review @ `8d3c25c31` and stays closed.
+
+Checked: `design_record.sh --issue 370 --dir docs/design_record --doc docs/design.md --doc docs/ROADMAP.md --no-fetch` at this branch prints `status=none`, `reasons_exists=no`, `branch_commits=4`. For this issue the old-way check runs first and issue 370 holds signed comments not headed `## Brainstorm:` or `## Design draft:` (reviews, trial notes); whether an agent takes them as "from this skill" is not settled by the text, so this branch may or may not reach the sentence. A flow that does reach it: an open `feature/issue-<N>` implementation branch that touched the level's design (ADR-0017 asks implementation to update it in the same change), on an issue that later anchors a discussion: no pointer, no old-way comments, no entries, `branch_commits=` above 0, and the text says the discussion ended or was cut off, which is false. A merged branch gives no count (the script reads the base).
+
+Fix plan (Step 1, no net growth; the skill stays at 886 lines or fewer):
+1. Lines 328-329 become: "  - `fetch=failed`: say origin could not be checked. `shallow=yes`: say `behind=` and" / "    `branch_commits=` may be short in this clone."
+2. Lines 341-345 become: "    way (Step 7), `## Design draft:` comments. With none, `reasons.md` entries for issue" / "    <N> at `ref=`, or `branch_commits=` above 0 (name the branch and that count), say no" / "    state file was found: ended, cut off, folder moved (ask where), or other work on the" / "    issue; say which when the entries or the user make it plain, else ask. Then offer a" / "    state file, started only on a yes. Else it is new."
+
+### Findings
+- [ ] (low, Local Review @ `35f7517b0`) The `none` rule says "the discussion ended or was cut off" when `branch_commits=` is above 0 with no entries; an open implementation branch of the same issue that touched the design produces that case, so the statement is false there, and "Start a state file only on a yes" follows a question about which cause, not an offer. Replace lines 341-345 with fix plan item 2 (names other work, makes the offer explicit) — `.claude/skills/design-discussion/SKILL.md`
+- [ ] (suggestion, Local Review @ `35f7517b0`) A record folder moved with no new pointer reads `none` at the old folder. No step of the skill moves a folder (only the pointer rule mentions a move, line 669), so this is a suggestion; taken because it costs no line inside item 2's rewrite ("folder moved (ask where)") — `.claude/skills/design-discussion/SKILL.md`
+- [ ] (suggestion, Local Review @ `35f7517b0`) The `shallow=yes` rule names only `behind=`; the script header says a shallow clone may also shorten `branch_commits=`, and a count cut to 0 makes the `none` rule say "it is new". The workspace makes no shallow clones itself but supports them (`check_branch_updates.sh`, `_worktree_helpers.sh`); taken because it costs no line (fix plan item 1) — `.claude/skills/design-discussion/SKILL.md`
+
+### False positives
+None.
