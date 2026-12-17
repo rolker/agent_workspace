@@ -642,12 +642,10 @@ yes (#370, 2026-11-23).*
     When the decision is a rule, offer an ADR draft as well. `check_design_anchors.sh`
     does not read the record, so a section an entry cites that is renamed later breaks
     no check.
-  - `state-<N>.md`, one per discussion, N the anchor issue's number (named
-    `state-<owner>-<repo>-<N>.md` when committed in another repository than the
-    issue's), replaced in place at each write: where the discussion stands (the one-liner
-    of Step 1 first), the open questions and the options still in play, what was parked
-    and why (with the lists of things to remember below each level, Step 5), and where
-    the drafts are: the branch and the draft PR if there is one. For an anchor in a
+  - `state-<N>.md`, one per discussion, N the anchor issue's number, replaced in place
+    at each write: where the discussion stands (the one-liner of Step 1 first), the open
+    questions and the options still in play, what was parked and why (with the lists of
+    things to remember below each level, Step 5), and where the drafts are: the branch and the draft PR if there is one. For an anchor in a
     package repository it also names the base branch: a resume after the worktree was
     removed passes it as `--base` (Step 0). It holds nothing git says better, such as
     whether a commit is pushed. Offer it at every ending, mid-session whenever the user

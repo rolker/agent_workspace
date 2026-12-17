@@ -962,7 +962,8 @@ if [[ -f "$DD" ]]; then
     dd_flat="$(tr '\n' ' ' < "$DD" | tr -s ' ')"
     for dd_old in 'as a signed comment on the anchor issue (the decision, its reason' \
             'offer a state comment on the anchor issue' 'the next state comment offered' \
-            'Undecided state' '"The why"' 'the drafts are on this machine only'; do
+            'Undecided state' '"The why"' 'the drafts are on this machine only' \
+            'state-<owner>-<repo>-<N>.md'; do
         if grep -qF -- "$dd_old" <<< "$dd_flat"; then
             fail "design-discussion still keeps the record in issue comments: '$dd_old'"
         else
