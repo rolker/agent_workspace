@@ -1419,3 +1419,11 @@ Directions for the revision (host decisions, listed for the owner's veto):
 - Must-change 3: keep Step 0's "No anchor issue, no record" rule as it is and carry only the pointer change. A write route with no anchor issue belongs to issue 544 (GitHub-optional backends; open) and issue 393 (where a project's records live; open).
 - Part D item 5 (a start question on where unsettled notes go): not built. Its only source is another session's unchecked report; none of the owner's recorded words asks for it. The record is tracked from the first session, as his answer says. The plan keeps it as an open question.
 - Part D is the last part: its pull request carries `Closes #370`.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-17 08:21 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-370/plan.md` at `93bccaf4f`
+
+Revision of the plan for the one part left, Part D. Parts A, B and C are marked delivered (pull request 769, merged). The owner, asked "should the skill's record move to tracked files beside the design?", answered on 2026-12-17: "yes, move the record to tracked files". Part D plans one pull request with `Closes #370`: a `design_record/` folder beside the design with `reasons.md` and `state.md`, written on the anchor issue's branch at each stop; the anchor issue holds only a `## Design record: <level>` pointer comment, posted after the first push; a resume reads the pointer, then the files, then the design; an in-flight discussion with comments is read the old way and moved on a yes without editing old comments. Host decisions kept for his veto: Step 0's "No anchor issue, no record" stays (the write route belongs to #544 and #393, both checked open); the start question is not built; the state check on resume is restated for a file (untested). Expected skill change +4 to +10 lines. The planner's mechanism choices (folder and file names, pointer heading, one yes for a decision and its reason, reversed decisions as new entries) are listed in Open Questions.
