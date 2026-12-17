@@ -89,3 +89,11 @@ The owner's direction of 2026-12-17 is on the issue as a comment he approved wor
 - The carve is a text move with no rule changed. Moving Step 0's lookup into a script is not part of it; that needs its own issue, which is the owner's to open.
 - The plan settles: the entry file's order and byte positions, the reference files, the pointer rule, how the pins follow moved text, the size test and its budget file, and a before-and-after check that runs without a live design session.
 - The three empty boxes in the review's Actions list are a formatting slip in that entry, not actions.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-17 11:39 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-258/plan.md` at `a43142d04`
+
+Part 1 only: carve design-discussion (63,225 bytes) into an entry file of about 22,700 bytes plus eight reference files (about 44,200 bytes), with Steps 2 to 6 and Step 0's stop conditions in the first 17,150 bytes, a lower-only size budget test, a line-presence carve check script, and a fresh-agent before-and-after run. Open: accept the entry's tail past the 5,000-token cut, or move Revise-only text to a ninth file; confirm the reordered step positions.
