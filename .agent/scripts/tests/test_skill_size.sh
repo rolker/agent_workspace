@@ -68,8 +68,14 @@ check_budgets() {
             rc=1
             continue
         fi
-        size=$(wc -c < "$root/.claude/skills/$skill/SKILL.md")
-        size=$((size + 0))
+        # A failed wc -c prints nothing; read as 0 it would pass any budget.
+        size="$(wc -c < "$root/.claude/skills/$skill/SKILL.md" 2>/dev/null)" || size=""
+        size="${size//[[:space:]]/}"
+        if [[ ! "$size" =~ ^[0-9]+$ ]] || (( size == 0 )); then
+            echo "unmeasured $skill SKILL.md has no size above 0 bytes (wc -c gave '$size')"
+            rc=1
+            continue
+        fi
         if (( size > budget )); then
             echo "over $skill SKILL.md is $size bytes, over its budget of $budget"
             rc=1
@@ -172,6 +178,9 @@ expect "an unsorted budget file fails" 1 "$T" "unsorted alpha comes after beta"
 
 mk_tree; mk_skill "$T" carved 10; budget "$T" "carved 5OO"
 expect "a malformed budget line fails" 1 "$T" "malformed line"
+
+mk_tree; mk_skill "$T" carved 0; budget "$T" "carved 500"
+expect "an entry file with no size above 0 bytes fails" 1 "$T" "unmeasured carved SKILL.md has no size above 0 bytes"
 
 # --- Selection: a change to any of the three kinds of file selects this
 # suite, and never as part of a full run.
