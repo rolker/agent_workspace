@@ -1,6 +1,6 @@
 ---
 name: design-discussion
-description: A two-way conversation that works out the goals, design and roadmap of one level (the workspace, a project, or a part of either). Revises a level that has them, creates a project's design and roadmap where it has none, or carves a part out as a sub-design of its parent. Finds blind spots on both sides, and saves every decision, open question and reason in tracked documents and in record files beside the design (the discussion's issue holds only a pointer), so later sessions resume from them. Never implements.
+description: A two-way conversation that works out the goals, design and roadmap of one level (the workspace, a project, or a part of either). Revises a level that has them, creates a project's design and roadmap where it has none, or carves a part out as a sub-design of its parent. Finds blind spots on both sides, and saves every decision, open question and reason in tracked documents and in record files beside the design (a pointer to them is offered on the discussion's issue), so later sessions resume from them. Never implements.
 session_scope: both
 ---
 
