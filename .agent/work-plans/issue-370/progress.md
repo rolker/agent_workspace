@@ -1427,3 +1427,63 @@ Directions for the revision (host decisions, listed for the owner's veto):
 **Plan**: `.agent/work-plans/issue-370/plan.md` at `93bccaf4f`
 
 Revision of the plan for the one part left, Part D. Parts A, B and C are marked delivered (pull request 769, merged). The owner, asked "should the skill's record move to tracked files beside the design?", answered on 2026-12-17: "yes, move the record to tracked files". Part D plans one pull request with `Closes #370`: a `design_record/` folder beside the design with `reasons.md` and `state.md`, written on the anchor issue's branch at each stop; the anchor issue holds only a `## Design record: <level>` pointer comment, posted after the first push; a resume reads the pointer, then the files, then the design; an in-flight discussion with comments is read the old way and moved on a yes without editing old comments. Host decisions kept for his veto: Step 0's "No anchor issue, no record" stays (the write route belongs to #544 and #393, both checked open); the start question is not built; the state check on resume is restated for a file (untested). Expected skill change +4 to +10 lines. The planner's mechanism choices (folder and file names, pointer heading, one yes for a decision and its reason, reversed decisions as new entries) are listed in Open Questions.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-17 08:24 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #370 — A skill for high-level design discussions: find the blind spots in an idea or a design, on both sides
+**Plan**: `.agent/work-plans/issue-370/plan.md` at `93bccaf4f`
+**Branch**: `feature/issue-370`
+
+Scope of this review: Part D only (the record in tracked files). Parts 1 and A to C are delivered (pull request 553, merged; pull request 769, merged as `0a3a1865a`). Read: the plan, the whole skill on this branch (809 lines), every comment on issue 370, `docs/design.md` (documentation layers, glossary), `check_design_anchors.sh` header and scope, `.pre-commit-config.yaml`, the design-discussion block of `test_skill_paths.sh`, the `skill_workflows.md` row. Issue states checked with `gh` on 2026-12-17: 544 (modular workflow, GitHub-optional backends) open, 393 (records lookup) open, 596 (design-discussion at a multi-repository root) open; 743 (drop the design's change log) merged.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One pull request, four files, three commits. |
+| Issue alignment | Needs work | Does what the owner's 2026-12-17 answer asks (record in tracked files beside the design, the issue a pointer), but the resume order starts with a `gh` read, against the 2026-11-24 note (finding 2). `Closes #370` conflicts with the banner's open trial (finding 6). Serves: "The long view and Trust, control and information (`README.md#workspace-goals`); `docs/design.md#documentation-layers` (the Decisions row) and `docs/design.md#instruction-layers` (skills)" — goals and both anchors exist. |
+| File targeting | Good | The four files are the right ones; grep of skills, knowledge and docs finds no other reader of the state or reason comments (brainstorm's own comments stay). |
+| Consequences | Needs work | Cross-references to the merged Step 7 bullets dangle (finding 4); one existing test pin quotes changed text (finding 5); a few skill sentences not on the D8 list (suggestion 1). |
+| Principle alignment | Needs work | "Capture decisions where they will be found": one record folder per level shared by every discussion of that level (finding 1); push state written into a file is stale by construction (finding 3). |
+| ADR compliance | Good | ADR-0017 (Decisions row in the same change), ADR-0013 (never in `progress.md`), ADR-0022 (a part's record beside its own design) addressed. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Principle alignment, D1/D5/D6]** The record folder is per level, but a discussion is per anchor issue. After one discussion merges, `docs/design_record/state.md` on the default branch describes that discussion; the next discussion at the same level (the workspace has had several) branches from it and finds another discussion's state, D5's "same paths on the default branch" fallback reads it, and D6's in-flight test ("no record folder on the branch or the default branch") never fires for an old-style discussion at that level. Two discussions in flight at one level both replace `state.md` and conflict at merge. Resolve: key the state to the anchor (for example `state-<N>.md`, or a `state.md` that names its anchor and is closed or removed at the landing that merges), and say what `state.md` is once the discussion has ended. `reasons.md`, an append log, can stay shared.
+2. **[Issue alignment, D5, and check 4]** The owner's record note of 2026-11-24, point 2: "Step 1's resume order starts from those files. The design branch is enough to resume from: no `gh` call needed." D5 makes the pointer comment the first read. The location is derivable without GitHub: the branch is the root's route's `feature/issue-<N>` in the anchor repository, and the folder is beside the design D1 places. Resolve: resume from the local branch or worktree, then `origin/feature/issue-<N>` after a fetch, then the default branch; read the pointer only when those find nothing or the location was moved. Say plainly that the skill works when the pointer was declined or could not be posted (today D6 would treat "no pointer" as part of the in-flight test).
+3. **[Principle alignment, D2/D3/D4]** `state.md` "says whether the latest commit is pushed" and, before the first push, "this machine only". The file is committed before the push it reports, so the line is wrong as soon as the push happens, and its own commit is the latest commit it cannot describe. Resolve: drop push status from `state.md`; the resuming session reads it from git (`git status -sb`, the remote branch), which is the one source that cannot go stale.
+4. **[Consequences, D7/D8 item 8]** Merging "The why", "Undecided state" and "No document" into one "The record" group leaves cross-references naming the old bullets: SKILL.md line 252 `(Step 7, "No document")`, line 268 `Step 7's "No document" applies to it`, line 745 `(Step 7, "No document")` (D7 says this one "stays as it is"), and line 317 (rewritten by D8 item 7). Resolve: keep "No document" as a named bullet, or list and reword each reference.
+5. **[Consequences, D10]** D10 says no existing pin quotes changed text. The pin at `.agent/scripts/tests/test_skill_paths.sh` line 900 quotes `it also names the base branch: a resume after the worktree was removed passes it as \`--base\``, which is the end of "Drafts leave the machine" ("The state comment (below) names ... it also names the base branch ..."), text D8 item 8 rewrites and D2 moves into `state.md`. Resolve: keep that clause word for word in the new text, or update the pin in the same commit.
+6. **[Issue alignment, host decision 3]** `Closes #370` conflicts with the skill's own banner: "From the workspace issue that introduced it (#370; open)", outcomes of each use go "in a comment on rolker/agent_workspace#370", and the revisit waits for a Carve use and a Create use or 2026-12-31. The issue review of 2026-12-16 recommended closing "when merged and the trial uses are recorded as the banner says". Closing on merge makes the banner's "(#370; open)" false and leaves the trial's record on a closed issue. Resolve one way: Part D carries `Part of #370` and the issue closes at the revisit, or the plan updates the banner (where trial outcomes go, and the revisit) in the same change. The host decision as written is not right without one of these.
+
+### Suggestions
+
+1. D8 misses two sentences that still make the issue the record: Step 0 "Anchor issue", "a resumed discussion is read from it (Step 1)"; Step 0's issues-enabled case, "since the discussion is saved on an anchor issue and the project has none yet". Create step 2 has two state-comment sentences, not one.
+2. D5 state check: make "does not mention the branch's latest commit's work" mechanical: commits on the branch after `state.md`'s last commit that touch the drafts mean the state is behind.
+3. D9 is internally inconsistent ("The skill must not grow", then +4 to +10, "the limit is 820" with no source; no hook sets one). D1 to D6 in the skill's style look nearer +25 to +40 lines. Either name what is cut to pay for it or state the growth honestly.
+4. Needs register: if its log is `reasons.md` (D2), an entry's "where the decided text now lives" does not exist yet under log-then-rewrite. Say the field is filled at the rewrite, or names the section it will go to.
+5. `docs/design.md`: besides the Decisions row, the paragraph at the top of `# The design` ("the ADRs in `docs/decisions/` hold the reasons and the history of each decision") and the glossary's "reference versus record" (the ADRs and the progress timeline are records) are the other places that say where reasons live; check both. `state.md` fits no role row; say it is a discussion's working state, not a documentation role.
+6. `check_design_anchors.sh` does not trip on the new files: its scope is README, onboarding, skills, knowledge files and `design.md`/`roadmap.md` (under `docs/` or named by the pointer table); the pre-commit `files:` filter matches neither `reasons.md` nor `state.md`. So citations in `reasons.md` are not checked, which suits dated history (a renamed section must not force a rewrite). One clause in the skill saying so keeps someone from "fixing" it.
+7. Host decisions 1 and 2 are sound: the 2026-11-24 note's point 3 ("the anchor then need not be a GitHub issue") is offered "to weigh", and a route without an issue needs a worktree route the workspace lacks (issues 544 and 393, both open); the start question about local notes has no recorded words of the owner behind it. Both are kept as open questions, which is right.
+
+### The reversed-decision tension
+
+The 2026-11-23 note: "Rigid ADRs \"have added friction in the past\", and \"decisions can be revised\". So the project now has `docs/decisions.md`, revised in place". Only "have added friction in the past" and "decisions can be revised" are quoted as his; "revised in place" is the session's description of what it built, which he accepted. His words say a decision must be easy to change and lean against ADR-style supersede-only records; they do not say whether the old reason is kept. The plan's ground for new entries, the Decisions row's "history, never rewritten", is the workspace's own text, which this same pull request rewrites, so it binds nothing here. His words leave it open, leaning to in place (git keeps the old text, as Step 7 says of the design). The plan should put both to him without a pre-chosen default resting on that row.
+
+### Summary
+
+The direction matches the owner's answer and his notes, and the in-flight rule (no old comment edited, no mixed record) is sound. Before implementation: key the state to the discussion, resume from the files without `gh`, drop push status from the file, fix the dangling references and the one pin, and reconcile `Closes #370` with the banner's open trial.
+
+### Recommended Actions
+
+- [ ] Finding 1: state keyed to the anchor issue, and its end at the landing.
+- [ ] Finding 2: resume order starts from the files (local, remote branch, default branch); pointer only as a fallback; the skill works with no pointer.
+- [ ] Finding 3: no push status in `state.md`.
+- [ ] Finding 4: keep "No document" or reword its three references.
+- [ ] Finding 5: the line-900 pin kept or updated.
+- [ ] Finding 6: `Part of #370`, or the banner and revisit updated with `Closes #370`.
