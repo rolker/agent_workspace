@@ -193,3 +193,11 @@ The Plan Review (`5b23ce7c5`) of the plan at `a43142d04`: needs-work, eleven mus
 - **The Wording bullet of Step 7 stays in the entry file with Step 7's opening**; "What this is not" stays last, as in the old file.
 - **The carve check compares counts of lines across all new files and reads a committed list of rewrites** (old line, new line) for each re-pointed cross-reference; moved text is not re-wrapped.
 - The read-when for the anchor checks is the review's: for a level of a project or a part of one, before the anchor issue is asked about or offered.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-17 11:52 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-258/plan.md` at `ef39a0209`
+
+Revision of the plan after the Plan Review (`5b23ce7c5`): all eleven must-change points are in the plan's steps, lists and numbers. The entry file puts Step 1, Steps 2 to 6 and Step 7's opening with its Wording bullet ahead of Step 0, so every rule needed mid-discussion ends by byte 16,967 of about 21,100; an order-of-work list opens the Steps. The carve check compares line counts with a committed rewrite list; the size test covers carved skills only, with `# scans:` selection; pins and generic guards read the reference files; `docs/design.md#instruction-layers` gets the budget.
