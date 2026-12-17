@@ -1487,3 +1487,23 @@ The direction matches the owner's answer and his notes, and the in-flight rule (
 - [ ] Finding 4: keep "No document" or reword its three references.
 - [ ] Finding 5: the line-900 pin kept or updated.
 - [ ] Finding 6: `Part of #370`, or the banner and revisit updated with `Closes #370`.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 08:26 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the Plan Review's six must-change items each have one clear fix; they are passed to the implementer as binding corrections, and the pre-push reviews check the text against them. A second revise in a row would send a mechanism question to the owner.)
+**After**: plan
+**Decision**: proceed
+
+The plan at `93bccaf4f` is implemented with these corrections, which override the plan where they differ. Each is a host decision listed for the owner's veto.
+
+1. Finding 1. The state file belongs to one discussion: `design_record/state-<N>.md`, where N is the anchor issue's number (where the file is committed in a repository other than the anchor issue's, the name carries the repository too, so it cannot be taken for another issue). `reasons.md` stays one file per level. When the discussion ends, its open and parked items are placed as Step 7 "Where each kind goes" says and the skill offers to remove `state-<N>.md` in the last commit; a state file is not history. A resuming session reads only the state file of its own anchor issue.
+2. Finding 2. The resume order starts from the files and needs no `gh` call: the local branch `feature/issue-<N>` (or its worktree), then origin's copy of that branch, then the default branch. The pointer comment is read only when none of those holds the record, and the old state and reason comments only after that (the in-flight rule, D6). The skill works when no pointer was ever posted. The owner's 2026-11-24 note: "The design branch is enough to resume from: no `gh` call needed."
+3. Finding 3. The state file holds no push status and no "this machine only" line; that is read from git.
+4. Finding 4. Every reference to a bullet that Part D renames or merges is reworded in the same change (the review names lines 252, 268, 317 and 745).
+5. Finding 5. The pin at `test_skill_paths.sh` line 900 is kept true: the clause stays word for word, or the pin changes with it.
+6. Finding 6. The pull request says `Part of #370`, not `Closes #370`: the skill's banner keeps issue 370 open as the place where each trial use is recorded, until a Carve use and a Create use are recorded or 2026-12-31. This corrects the host's earlier direction. The banner's own text is updated for what Part D changes and nothing else.
+7. A reversed decision: its entry in `reasons.md` is revised in place, and git history keeps what it said before. The owner's words in the 2026-11-23 note are "decisions can be revised" and that rigid records "have added friction in the past". The plan's "a new entry, never rewritten" rested on the Decisions row of `docs/design.md`, which this change rewrites.
+8. The review's suggestions are taken: the two Step 0 sentences and the second Create step 2 sentence it names go on the list of places; the stale-state check is mechanical (commits on the branch that touch the drafts after the state file's last commit mean the state is behind); `docs/design.md`'s intro paragraph and glossary entry "reference versus record" are checked and changed only if they say where reasons live; one clause says citations in `reasons.md` are not checked by `check_design_anchors.sh`; the needs register's log entry leaves "where the text now lives" empty until the design is written.
+9. Size: no line limit is set. The text is as short as it can be while complete; the implementer reports the count.
