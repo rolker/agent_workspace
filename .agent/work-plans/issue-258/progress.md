@@ -891,3 +891,13 @@ Finding 5, traced from the entry file only, one moment at a time:
 - (Local Review @ `36ae415c7`, finding 5, record half) The record pointer names no mid-session decision write — reached by `SKILL.md:259`, `writes.md:36` and `SKILL.md:59`, traced above; no change to the record pointer, which has 3 bytes of room.
 
 The description matches the head (319 lines, 22,656 bytes; references 45,309 bytes in 8 files; pointers end at 16,978 and 17,497, the roadmap limit at 17,499-17,565; 50 rewrites, 24 additions; 419/24/12 passed); its "found four times" paragraph and "none was found in the other six" become out of date once the must-fix lands.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 13:48 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (one must-fix, a rule not reached when it applies; a must-fix is not the host's to leave, and deferring it is the owner's `merge` answer only. This is a third host `address` at findings, past the limit the host set for itself at the second; that limit was meant for rounds of suggestions and did not tell a must-fix apart. The owner is told so with the merge question, which stays his)
+**After**: findings
+**Decision**: address
+
+The Integrated Review at `302f4f265` kept one must-fix: the Create pointer (`SKILL.md:309`) fires only on entering Create, so the rules for an abandoned Create (`references/create.md:6-7` and `:32-33`) are not reached when they apply. It is the fifth rule found unreachable after the move. Direction: widen the trigger to name the moment, and do the same for every rule in the three mode files (and any other reference file) whose only route at a later, nameable moment is the re-read sentence; the mode pointers sit past byte 22,000, so the two pinned pointers are not touched. One fresh-agent question on the abandoned Create.
