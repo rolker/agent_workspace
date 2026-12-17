@@ -901,3 +901,49 @@ The description matches the head (319 lines, 22,656 bytes; references 45,309 byt
 **Decision**: address
 
 The Integrated Review at `302f4f265` kept one must-fix: the Create pointer (`SKILL.md:309`) fires only on entering Create, so the rules for an abandoned Create (`references/create.md:6-7` and `:32-33`) are not reached when they apply. It is the fifth rule found unreachable after the move. Direction: widen the trigger to name the moment, and do the same for every rule in the three mode files (and any other reference file) whose only route at a later, nameable moment is the re-read sentence; the mode pointers sit past byte 22,000, so the two pinned pointers are not touched. One fresh-agent question on the abandoned Create.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 13:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #772 at `1ef70f72a`
+**Addressed**: Integrated Review at `302f4f265` (2026-12-17 13:46 -05:00)
+**Commits**: 57ddcfd5b (pointer triggers and additions rows, box checked), 2c09678c2 (set E questions and key), 1ef70f72a (set E runs and verdicts)
+
+### Actions
+- [x] The Create pointer now names the moment Create is abandoned, and its topics add what is undone when Create is abandoned — `.claude/skills/design-discussion/SKILL.md:309`, `carve-design-discussion/additions.txt:15`
+- [x] The class (a rule whose only route at a later moment was the re-read sentence): the Carve, needs-register and anchor-checks triggers were widened as well. Each changed pointer and its additions.txt row match — `SKILL.md:265,308,309,310`
+
+### Moments past each pointer's first trigger
+| File and line | Moment, in the moved text's words | Trigger before | Trigger after, or covered by |
+|---|---|---|---|
+| create.md:6-7, 31-33 | an uncommitted review draft "rejected or abandoned"; "If Create is abandoned before its drafts merge" | On entering Create | added: "when Create is abandoned" |
+| create.md:28-31 | "A resumed Create" | On entering Create | added: "when a Create is resumed" |
+| create.md:35-61 | step 4 Review (rounds, the notes read when the viewer exits), step 5 Landing check after "Commit the drafts" | On entering Create | added: "at each of its steps through the landing check" |
+| carve.md:86-133 | steps 2-3 (the part's files, the parent), step 4 Landing check after the commits | On entering Carve | added: "and at each of its steps through the landing check" (the landing was also reached from SKILL.md:232) |
+| needs-register.md:23-43 | step 4 agree the structure, step 5 walk each group, step 6 log, then rewrite, over later rounds | When a design has outgrown one reading (Step 5) | added: "and at each of its steps through the rewrite" |
+| anchor-checks.md:136-145 | "The drafts' worktree", made after the anchor issue is opened | before the anchor issue is asked about or offered | added: "and before the drafts' worktree is made" |
+| anchor-checks.md:146-160 | where the drafts are written; document paths in the drafts | (as above) | covered by the writes pointer's "Before each tracked write" (writes.md:67,73,83,109 name anchor-checks.md) |
+| anchor-checks.md:8-50 | the anchor issue offered again before the session ends (SKILL.md:307) | (as above) | covered by "before the anchor issue is asked about or offered" |
+| documents.md:33-50 | recording a place the user confirms, then `doc` again | To find the level's documents | covered by "To find the level's documents" (the same moment); in Create by create.md:23 |
+| resume.md | on resuming only | When the user comes back ... | covered by its own trigger; no later moment |
+| writes.md:93-118 | each later decision; after each draft commit the push offer | Before each tracked write, at every ending, ... | covered by "Before each tracked write" and "at every ending" |
+| record.md:172-182, 215 | state file at each write; at the discussion's end; second pass on a prune or shelve landing | Before the record is first mentioned or read, at every ending, ... | covered by "at every ending" (SKILL.md:212: prune and shelve are endings) and via writes.md:97 at each decision |
+
+### Changed pointer lines (SKILL.md)
+- `:265` For a level of a project or a part of one, before the anchor issue is asked about or offered and before the drafts' worktree is made, read `references/anchor-checks.md` ...
+- `:308` On entering Carve, and at each of its steps through the landing check, read `references/carve.md` ...
+- `:309` On entering Create, at each of its steps through the landing check, when a Create is resumed, and when Create is abandoned, read `references/create.md` ...; it holds the inventory, the branch, the recorded place, the review of drafts, the landing check, what is undone when Create is abandoned, and the limits at a root that is not a git repository.
+- `:310` When a design has outgrown one reading (Step 5), and at each of its steps through the rewrite, read `references/needs-register.md` ...
+
+### Bytes
+The entry file is 22,939 bytes and 319 lines, inside the 23,000 budget, so the budget is unchanged. The pinned pointer ends are unchanged at 16,978 (writes) and 17,497 (record).
+
+### Checks
+- `skill_carve_check.sh --old origin/main --skill design-discussion --rewrites rewrites.tsv --additions additions.txt`: `skill_carve_check: every line accounted for` (exit 0)
+- `test_skill_paths.sh`: `test_skill_paths: 419 passed, 0 failed`
+- `test_skill_size.sh`: `test_skill_size: 12 passed, 0 failed`
+
+### Fresh-agent check (set E, `runs/verdicts.md` fifth run)
+Questions E1-E6 and their key were committed at `2c09678c2` before the runs. Three fresh agents were given only the entry file at `57ddcfd5b`. Every question meets the key in 3 of 3 runs, so none blocks. Two findings are reported and do not block: in E1 run 1 lists the drafts' worktree among what is undone; in E6 no run names the package-worktree command from the entry file alone.
