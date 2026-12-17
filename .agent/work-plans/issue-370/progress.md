@@ -2078,3 +2078,21 @@ None.
 The triage (`cd89d8196`) found no reviews, comments or check-runs on pull request 771 and kept the three suggestions of the approving review (`781a93568`): the `none` rule states a false cause when a branch's commits are other work under the same issue number, and its yes answers no offer; a moved record folder is not among the causes; the shallow-clone line names only `behind=`. All three are addressed in one pass, in the same number of lines.
 
 Recorded here because no checkpoint carried it: the fix pass at `35f7517b0` removed the script's ended and moved inference on the host's direction (a host decision, for the owner's veto), after the review at `f2d01110c` found it wrong for the fourth round in a row. The owner was told in the session; undoing it means bringing the history walk back.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 10:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #771 at `2459e46e7`
+**Addressed**: Integrated Review at `35f7517b0` (2026-12-17 10:52 -05:00)
+**Commits**: 2459e46e7
+
+### Actions
+- [x] `none` rule names other work on the issue and makes the state-file offer explicit; "With neither, it is new" attaches to no entries and `branch_commits=` 0 — `.claude/skills/design-discussion/SKILL.md:341`
+- [x] A moved record folder named among the causes ("folder moved (ask where)") — `.claude/skills/design-discussion/SKILL.md:343`
+- [x] `shallow=yes` rule names `branch_commits=` as well as `behind=` — `.claude/skills/design-discussion/SKILL.md:328`
+
+Pins in `.agent/scripts/tests/test_skill_paths.sh` follow the new text; two negative pins added for the replaced wording. The skill stays at 886 lines.
+
+Suite run: `bash .agent/scripts/tests/test_skill_paths.sh` — `test_skill_paths: 387 passed, 0 failed`
