@@ -493,3 +493,13 @@ Scope: round 2's findings and the fix diff `f17306738..304c70a3b` (commits `e1c3
 
 ### Findings
 - [ ] (suggestion) The second run's preamble says "three pointers' wording" changed since `cb4a2e10d`; net, only the resume pointer's words changed (two were shortened and restored, and two were reordered). Say so, or say "changed and restored" — `.agent/work-plans/issue-258/carve-design-discussion/runs/verdicts.md:50`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 12:51 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (round 3 of the pre-push review approved with no must-fix; one wording suggestion on an evidence file is open)
+**After**: publish
+**Decision**: publish
+
+Round 3 (`ef8a96822`) approved: round 2's two must-fix findings fixed, no new one, ready to publish. The host ran `test_skill_size.sh` (11 passed), `test_skill_carve_check.sh` (24 passed) and `test_skill_paths.sh` (412 passed) at the head. The branch is up to date with main. The one open suggestion (`runs/verdicts.md:50` says three pointers' wording changed since the first run, where net only the resume pointer's did) goes to triage with the pull request.
