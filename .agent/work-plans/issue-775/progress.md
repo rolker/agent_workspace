@@ -323,3 +323,27 @@ Suites run:
 Tests seen to fail with the behaviour broken, each put back: mapper skipping a trigger's hits and scans under `--no-full` (fails (i) and (iii)); mapper answering ALL for an unmapped file under `--no-full` (fails (ii)); runner without the tracked-file acceptance (fails (w5)); runner exiting 0 instead of 3 (fails all three (w3)); runner without the absolute/`..` refusal (fails both (w4) path cases); handoff and `run-issue-light` without `--no-full` (fail the `test_dispatch_phase.sh` hook-rule pin and the `test_skill_paths.sh` pin); hook entry given `--no-full` and the old recipe written into `docs/design.md` (fail the drift check, 7 cases).
 
 Not done: nothing pushed and no pull request (host's). The issue's counts (8 and 15, the plan says 10 and 18) are not corrected here; that is the host's.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-18 09:44 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-775 at `9bec76625`
+**Base**: origin/main
+**Depth**: Deep (reason: 13 files, +897 -104, enforcement files: .pre-commit-config.yaml, the test runner and mapper, three skills)
+**Must-fix**: 3 | **Suggestions**: 5
+**Round**: 1 | **Ship**: continue — round 1: 3 must-fix; first round always re-reviews after fixes
+
+Verified: the mapper without `--no-full` answers as origin/main's on 9 inputs (a helper, a suite file, a skill, a deleted path, an unmapped script, README.md, docs/design.md, a `./` path, dispatch_phase.sh); the runner's refusals and exit 3 with no files run as described; shellcheck --severity=warning clean on the 7 changed shell files; `run_script_tests.sh -j 4 --no-full --files <the 11 branch files>`: scoped run, 34 of 83 suites, `all 34 suites passed in 248s`. Cross-model: Codex completed (EXIT=0), Gemini completed (EXIT=0). Claude adversarial subagent completed.
+
+### Findings
+- [ ] (must-fix) `--no-full` still runs every suite when the mapper names all of them: the exit-3 guard checks only `selection == full`; `--files .agent/scripts/tests/test_*.sh` makes the mapper list 83 of 83 and the runner does a "scoped" run of all 83. Compare the scoped set with the full set and exit 3; add a test (Codex) — `.agent/scripts/tests/run_script_tests.sh:551`
+- [ ] (must-fix) The `--no-full` path check lets through arguments that narrow the run and still exit 0: an empty argument and a folder (`-e` is true; `.agent/scripts` selects only the 4 scanning/required suites) and a git pathspec glob (`ls-files --error-unmatch` matches `dispatch_phas?.sh`, the mapper then selects no test_dispatch_phase.sh). Refuse empty and directory arguments, use literal pathspecs; add tests (Codex, Gemini, Claude adversarial) — `.agent/scripts/tests/run_script_tests.sh:404-410`
+- [ ] (must-fix) The drift check's `git grep` reads every tracked file outside work-plans, but the suite declares (and the mapper selects it for) only `.agent/project_types .agent/scripts .pre-commit-config.yaml .claude/skills/` and three skills: writing the old recipe into docs/ or .agent/knowledge/ is not caught by a scoped or `--no-full` run, the same failure class as this issue. Scope the grep to the declared paths (or declare what it reads); also `2>/dev/null` plus `-z` output treats a git error as a pass, so require exit 1 for "no match" (Gemini, Codex, lead) — `.agent/scripts/tests/test_dispatch_phase.sh:1220-1224`
+- [ ] (suggestion) When the deletion check failed or there is no default branch, a branch-deleted path is refused as "a typo?" with exit 1 instead of reaching the exit-3 NOT RUN line (Gemini) — `.agent/scripts/tests/run_script_tests.sh:397-414`
+- [ ] (suggestion) A `./` prefix is accepted for an existing file but refused for a branch-deleted one (`deleted_paths` are compared unnormalised); normalise or refuse `./` consistently (Gemini) — `.agent/scripts/tests/run_script_tests.sh:405-408`
+- [ ] (suggestion) No test sends a staged or committed `git rm` path through the `deleted_paths` acceptance; (w5) covers only an unstaged `rm` (Gemini) — `.agent/scripts/tests/test_run_script_tests.sh:1231-1244`
+- [ ] (suggestion) The refusal of a `-` argument after `--files` applies without `--no-full` too, so the hook no longer maps a path starting with `-` (none is tracked today); limit it to `--no-full` or state the hook change in the header and PR, since the owner's bound is that the hook is unchanged (Claude adversarial) — `.agent/scripts/tests/run_script_tests.sh:300-307`
+- [ ] (suggestion) `.agent/knowledge/host_standing_rules.md:32` still says passes "run only the suites that test what they changed, and name them in their entry"; the entry now names the one command with count, time and result line (the plan left it as still true; worth one clause pointing at the command) (lead) — `.agent/knowledge/host_standing_rules.md:32`
