@@ -596,3 +596,18 @@ The fix is right. Line 950 is a text pin that has to read the real file, and `TE
 **Decision**: proceed
 
 The review's three suggestions are handled without another plan round: suggestion 1 (also run the hook's own selection for the changed file, `run_script_tests.sh -j 4 --files .agent/scripts/tests/test_records_sandbox.sh`, which is not a whole-suite pass) goes into the implement handoff as a required check; suggestions 2 (an old principle name in the self-check) and 3 (cite CI run 50148051476 beside the nightly run) are wording in the plan and change nothing that is built, so they are left as they are.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 22:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-596 at `363b1dd3a`
+
+Part 2 of the plan only (parts 3 and 4 not touched).
+
+- `.agent/scripts/tests/test_records_sandbox.sh`: added `"test_skill_paths.sh:project_integration_audit.sh"` to `TEXT_READS`, with a comment that issue 596 part 1 pins the audit's evidence phrase through the real file. Nothing else changed.
+- Suites run, each on its own:
+  - `bash .agent/scripts/tests/run_script_tests.sh -j 4 --files .agent/scripts/tests/test_records_sandbox.sh`: `run_script_tests: all 5 suites passed in 27s (scoped run, 5 of 83)` (test_records_sandbox, test_records_write_gate, test_script_tests_hook_scope, test_skill_paths, test_checkpoint_269)
+  - `bash .agent/scripts/tests/test_records_sandbox.sh`: `test_records_sandbox: 151 passed, 0 failed`
+  - `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 419 passed, 0 failed` (the plan expected 346; main has moved since that count)
+- No script changed, so no script without a suite to name.
