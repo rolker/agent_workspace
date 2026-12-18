@@ -633,3 +633,19 @@ None.
 Both are fixed as the triage states them: case (vi) pairs the deleted suite with a file the tests-folder scanners do not reach and asserts the selection is strictly larger than that file's own; the "maps to no suite" note prints only when no other reason was given, and cases (v) and (vi) check it is absent. Neither finding can make a run skip suites today.
 
 This is the third host `address` at the findings checkpoint in a row. The repeat rule names `address` at `rounds` only; in its spirit, the host answers this checkpoint no further: if the next triage leaves anything open, the answer is the owner's, with the merge question.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-18 11:35 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #776 at `3c6c1a6`
+**Addressed**: Integrated Review at `112ad58` (2026-12-18 11:26 -05:00)
+**Commits**: 58f3334, 3c6c1a6
+
+### Actions
+- [x] The "maps to no suite" note prints only when no other reason was given (`why_all` unset); cases (v) and (vi) check it is absent. Direct mapper calls before and after (deleted suite, three full-run triggers, a helper, an unmapped script, a suite file, each with and without `--no-full`: 14 calls) print identical stdout selections. With the note put back, (vi) fails; (v) still passes, because every full-run trigger in today's tree is reached by some suite, so (v) guards the case only if a trigger stops being reached — `.agent/scripts/tests/suites_for_files.sh:745`
+- [x] Case (vi) pairs the deleted suite with a mapped `.agent/scripts/*.sh` chosen at runtime from `--dump` that a scanner of the deleted path does not reach (today `agent_status.sh`; the deleted suite adds `test_script_tests_hook_scope.sh`), and checks the selection is strictly larger than that script's own. With the mapper dropping a deleted path's scanners, both (vi) selection checks fail — `.agent/scripts/tests/test_script_tests_hook_scope.sh:1029`
+
+### Tests
+- `bash .agent/scripts/tests/run_script_tests.sh -j 4 --no-full --files .agent/scripts/tests/suites_for_files.sh .agent/scripts/tests/test_script_tests_hook_scope.sh`: `run_script_tests: all 14 suites passed in 254s (scoped run, 14 of 83)`
