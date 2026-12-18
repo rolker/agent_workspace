@@ -404,9 +404,13 @@ fi
 # and is not a tracked file (a file removed with plain `rm` is still
 # tracked), so a typo cannot widen or narrow the run. git is asked about the
 # path literally: a glob such as `dispatch_phas?.sh` matches nothing, and a
-# folder's tracked files do not make the folder a tracked file.
+# folder's tracked files do not make the folder a tracked file. So is a
+# path whose folder is reached through a link (the tracked `scripts` link
+# names .agent/scripts, and the mapper matches paths as written, so it
+# would select less).
 if (( no_full )); then
     repo_top=$(git rev-parse --show-toplevel 2>/dev/null) || repo_top="."
+    repo_top_real=$(cd "$repo_top" && pwd -P)
     for f in "${changed_files[@]}"; do
         if [[ -z "$f" ]]; then
             echo "error: --no-full: an empty argument after --files is not a path ($USAGE)" >&2
@@ -414,6 +418,37 @@ if (( no_full )); then
         fi
         if [[ "$f" == /* || "/$f/" == */../* ]]; then
             echo "error: --no-full: '$f' is not a path inside the repository; pass paths relative to its top folder ($USAGE)" >&2
+            exit 1
+        fi
+        # The path as git and the mapper write it: no `./` part and no
+        # doubled slash, so `./a.sh` is treated the same whether a.sh exists
+        # or was deleted.
+        n="/$f/"
+        while [[ "$n" == *//* ]]; do n="${n//\/\//\/}"; done
+        while [[ "$n" == */./* ]]; do n="${n//\/.\//\/}"; done
+        n="${n#/}"
+        n="${n%/}"
+        # Each folder on the way to the path, from the top: the first that
+        # is a link refuses it, naming the real path when the link resolves
+        # inside the repository.
+        link_at=""
+        acc=""
+        IFS=/ read -r -a n_parts <<<"$n"
+        for ((i = 0; i < ${#n_parts[@]} - 1; i++)); do
+            acc="${acc:+$acc/}${n_parts[i]}"
+            if [[ -L "$repo_top/$acc" ]]; then
+                link_at="$acc"
+                break
+            fi
+            [[ -d "$repo_top/$acc" ]] || break
+        done
+        if [[ -n "$link_at" ]]; then
+            link_real=$(cd "$repo_top/$link_at" 2>/dev/null && pwd -P) || link_real=""
+            link_hint=""
+            if [[ "$link_real" == "$repo_top_real"/* ]]; then
+                link_hint="; pass the real path, '${link_real#"$repo_top_real"/}${n#"$link_at"}'"
+            fi
+            echo "error: --no-full: '$f' reaches its folder through the link '$link_at'$link_hint ($USAGE)" >&2
             exit 1
         fi
         if [[ "$f" == */ ]] || [[ -d "$repo_top/$f" && ! -L "$repo_top/$f" ]]; then
@@ -428,14 +463,6 @@ if (( no_full )); then
         if [[ -n "$deletion_check_error" ]] || (( no_default_branch )); then
             continue
         fi
-        # The path as git and the mapper write it: no `./` part and no
-        # doubled slash, so `./a.sh` is treated the same whether a.sh exists
-        # or was deleted.
-        n="/$f/"
-        while [[ "$n" == *//* ]]; do n="${n//\/\//\/}"; done
-        while [[ "$n" == */./* ]]; do n="${n//\/.\//\/}"; done
-        n="${n#/}"
-        n="${n%/}"
         is_deleted=0
         for d in "${deleted_paths[@]}"; do
             [[ "$d" == "$n" ]] && { is_deleted=1; break; }

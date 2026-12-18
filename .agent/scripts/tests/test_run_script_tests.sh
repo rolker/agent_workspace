@@ -1247,6 +1247,11 @@ nf_refused "--no-full with a folder" "'.agent/scripts' is a folder" \
     -j 1 --no-full "$NF_T" --files .agent/scripts
 nf_refused "--no-full with a glob" "'.agent/scripts/bet?.sh' does not exist" \
     -j 1 --no-full "$NF_T" --files '.agent/scripts/bet?.sh'
+# A path whose folder is reached through a link (linkdir -> .agent/docs):
+# the mapper matches paths as written, so it would select less.
+nf_refused "--no-full with a path through a linked folder" \
+    "'linkdir/scanned.md' reaches its folder through the link 'linkdir'; pass the real path, '.agent/docs/scanned.md'" \
+    -j 1 --no-full "$NF_T" --files linkdir/scanned.md
 
 # --- Case (w5): a file removed with plain rm, not staged, is still tracked:
 #     --no-full takes it and runs the suites that name it. ---
