@@ -7,6 +7,9 @@
 # sandboxes and --progress fixture files only; no `gh` involved (`next`
 # never calls it).
 # Run: bash .agent/scripts/tests/test_dispatch_phase.sh
+#
+# Issue 775's drift check reads these through a path built at runtime:
+# covers: .claude/skills/run-issue/SKILL.md .claude/skills/address-findings/SKILL.md .claude/skills/run-issue-light/SKILL.md
 
 set -u
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -1181,6 +1184,44 @@ for sk in implement address-findings; do
         && pass "handoff: $sk (workspace) conventions= carries the hook rule (SKIP on every commit, the one --no-full command, exit 3 not rerun, no host full pass, issue 696), no pre-commit command, and the existing conventions" \
         || fail "handoff $sk hook rule (conv=$conv)"
 done
+
+# Issue 775, drift: the command an agent is told to run is the commit hook's
+# own entry with `-j 4 --no-full` before --files, so the agent selects what
+# the hook selects. Read from the real .pre-commit-config.yaml and the real
+# skills (run-issue, address-findings, run-issue-light), with the handoff as
+# the dispatcher prints it. The hook's entry has no --no-full: the hook's
+# selection is not narrowed. And no tracked file outside .agent/work-plans/
+# (which keep the history) spells the old file-name recipe; the needle is
+# built at runtime so this text does not spell it.
+drift_entry="$(awk '
+    /- id: validate-script-tests/ { flag = 1 }
+    flag && /- id:/ && !/validate-script-tests/ { exit }
+    flag && /^[[:space:]]*entry:/ { sub(/^[[:space:]]*entry:[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); print; exit }
+' "$RS_REAL_ROOT/.pre-commit-config.yaml")"
+if [[ "$drift_entry" == *" --files" && "$drift_entry" != *"--no-full"* ]]; then
+    pass "drift: the hook's entry ends in --files and has no --no-full ($drift_entry)"
+else
+    fail "drift: the hook's entry should end in --files with no --no-full (got: $drift_entry)"
+fi
+drift_cmd="${drift_entry% --files} -j 4 --no-full --files <the files you changed>"
+drift_cmd_wt="${drift_cmd/bash /bash <worktree>/}"
+for sk in implement address-findings; do
+    out=$(run_handoff --issue 9 --skill "$sk")
+    [[ "$out" == *"\`$drift_cmd\`"* ]] \
+        && pass "drift: the $sk handoff's command is the hook's entry plus -j 4 --no-full ($drift_cmd)" \
+        || fail "drift: the $sk handoff should give \`$drift_cmd\` (the hook's entry plus -j 4 --no-full) (out=$out)"
+done
+for drift_skill in run-issue address-findings run-issue-light; do
+    drift_flat="$(tr '\n' ' ' < "$RS_REAL_ROOT/.claude/skills/$drift_skill/SKILL.md" | tr -s ' ')"
+    [[ "$drift_flat" == *"\`$drift_cmd\`"* || "$drift_flat" == *"\`$drift_cmd_wt\`"* ]] \
+        && pass "drift: .claude/skills/$drift_skill/SKILL.md gives the same command as the handoff" \
+        || fail "drift: .claude/skills/$drift_skill/SKILL.md should give \`$drift_cmd\` (or under <worktree>/), the hook's entry plus -j 4 --no-full"
+done
+drift_needle="test_<name>""_*.sh"
+drift_old="$(git -C "$RS_REAL_ROOT" grep -lF -e "$drift_needle" -- ':(exclude).agent/work-plans/' 2>/dev/null)"
+[[ -z "$drift_old" ]] \
+    && pass "drift: no tracked file outside .agent/work-plans/ spells the old file-name suite recipe" \
+    || fail "drift: these files still spell the old file-name suite recipe ($drift_needle): $(tr '\n' ' ' <<<"$drift_old")"
 
 for sk in review-issue plan-task review-plan review-code triage-reviews; do
     out=$(run_handoff --issue 9 --skill "$sk" --pr 42)
