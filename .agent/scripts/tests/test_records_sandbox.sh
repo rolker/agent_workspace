@@ -475,69 +475,90 @@ if [[ ${#SCANNED[@]} -lt 50 ]]; then
 fi
 # Text reads: a suite may read a records script's words through the real
 # folder (a pin on its text), never run it. Each entry is
-# <suite>:<script>:<read>, where <read> is the start of the one line that
-# reads the script, the script's path included. A hit in that suite is a
-# read only when the line, leading blanks aside, starts with <read>, names
-# the script's path once (so its one mention is the one inside <read>) and
-# no other records script, and has no bash, sh, source, exec or `.`
-# command. Any other line naming the script, a direct run or a second read
-# alike, is flagged. An entry that no longer matches a hit is stale and
-# fails.
+# <suite>:<line>, the whole line of that suite that reads the script, as
+# the file holds it. A hit is exempt only when its line, leading and
+# trailing blanks aside, is equal to an entry of its own suite; any other
+# line naming a records script is flagged. An entry that matches no line
+# is stale, and one that matches more than one line is doubled; both fail.
+# A line scan sees one line only: what a `for` list line feeds into the
+# loop body on the lines after it is not checked, so the dispatch_phase.sh
+# entry exempts its list line and nothing more.
 TEXT_READS=(
     # The nightly-check wording pin (issue 696) greps the real
     # dispatch_phase.sh with other documents in one `for f in` list.
-    'test_skill_paths.sh:dispatch_phase.sh:for f in "$RI" "$AF" "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "$WS_ROOT/docs/design.md" "$WS_ROOT/.agent/scripts/dispatch_phase.sh" '
+    'test_skill_paths.sh:for f in "$RI" "$AF" "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "$WS_ROOT/docs/design.md" "$WS_ROOT/.agent/scripts/dispatch_phase.sh" "$WS_ROOT/.agent/scripts/ci_wait.sh" "$SKILLS/onboard-project/SKILL.md"; do'
     # Issue 596 part 1 pins the audit's evidence phrase for a root that
     # is not a repository through the real project_integration_audit.sh.
-    'test_skill_paths.sh:project_integration_audit.sh:has "$WS_ROOT/.agent/scripts/project_integration_audit.sh" "project_integration_audit.sh: the github fact'
+    'test_skill_paths.sh:has "$WS_ROOT/.agent/scripts/project_integration_audit.sh" "project_integration_audit.sh: the github fact'"'"'s evidence for a root that is not a repository is the phrase design-discussion keys on" \'
 )
-RUN_RE='(^|[[:space:];&|(])(bash|sh|source|exec|[.])[[:space:]]'
-# text_read_of <suite> <line>: print the TEXT_READS entry that makes <line>
-# of <suite> a read, or fail when none does.
+# text_read_of <suite> <line>: print the TEXT_READS entry equal to <line>
+# of <suite>, leading and trailing blanks aside, or fail when none is.
+# <line> is the file's own line (scan_text prints $0, not its stripped
+# copy), so the comparison is on the text as written.
 text_read_of() {
-    local base="$1" text="$2" e rest s req n count
+    local base="$1" text="$2" e
+    text="${text#"${text%%[![:space:]]*}"}"
+    text="${text%"${text##*[![:space:]]}"}"
     for e in "${TEXT_READS[@]}"; do
-        [[ "${e%%:*}" == "$base" ]] || continue
-        rest="${e#*:}"
-        s="${rest%%:*}"
-        req="${rest#*:}"
-        [[ "${text#"${text%%[![:space:]]*}"}" == "$req"* ]] || continue
-        count="$(grep -oF "/$s" <<< "$text" | wc -l)"
-        [[ "$count" -eq 1 ]] || continue
-        for n in "${NAMES[@]}"; do
-            [[ "$n" != "$s" && "$text" == *"/$n"* ]] && continue 2
-        done
-        grep -qE "$RUN_RE" <<< "$text" && continue
-        printf '%s\n' "$e"
-        return 0
+        [[ "$e" == "$base:$text" ]] && { printf '%s\n' "$e"; return 0; }
     done
     return 1
 }
+# match_text_reads <suite> <hits>: count each exempt hit in TEXT_READ_USED
+# and leave the hits that are not exempt in TR_LEFT (globals, not output:
+# a command substitution would drop the counts with its subshell).
+match_text_reads() {
+    local base="$1" h e
+    TR_LEFT=""
+    while IFS= read -r h; do
+        [[ -z "$h" ]] && continue
+        if e="$(text_read_of "$base" "${h#*:*: }")"; then
+            TEXT_READ_USED[$e]=$(( ${TEXT_READ_USED[$e]:-0} + 1 ))
+        else
+            TR_LEFT+="$h"$'\n'
+        fi
+    done <<< "$2"
+}
+# text_read_problem <entry>: print why the entry's count is wrong (stale
+# or doubled), or fail when it matched exactly one line.
+text_read_problem() {
+    local c="${TEXT_READ_USED[$1]:-0}"
+    [[ "$c" -eq 0 ]] && { echo "matches no line any more: stale entry in TEXT_READS"; return 0; }
+    [[ "$c" -gt 1 ]] && { echo "matches $c lines: a doubled read, or another line equal to it"; return 0; }
+    return 1
+}
 
-# The exemption, on synthetic lines of a suite that has entries.
-TR_READ='    has "$WS_ROOT/.agent/scripts/project_integration_audit.sh" "project_integration_audit.sh: the github fact'"'"'s evidence" \'
-TR_FOR='for f in "$RI" "$AF" "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "$WS_ROOT/docs/design.md" "$WS_ROOT/.agent/scripts/dispatch_phase.sh" "$WS_ROOT/.agent/scripts/ci_wait.sh"; do'
-for t in "$TR_READ" "$TR_FOR"; do
-    text_read_of test_skill_paths.sh "$t" > /dev/null && pass "exemption: the genuine read is a read: ${t:0:60}" \
-        || fail "exemption: the genuine read was not exempt: $t"
+echo "TEST: the text-read exemption, on synthetic lines"
+TR_HAS="${TEXT_READS[1]#test_skill_paths.sh:}"
+TR_FOR="${TEXT_READS[0]#test_skill_paths.sh:}"
+for t in "    $TR_HAS" "$TR_FOR" "$TR_FOR   "; do
+    text_read_of test_skill_paths.sh "$t" > /dev/null && pass "exemption: the genuine line is a read: ${t:0:60}" \
+        || fail "exemption: the genuine line was not exempt: $t"
 done
 for t in \
+    "${TR_HAS% \\}"' && "$WS_ROOT/.agent/scripts/"project_integration_audit.sh --format text' \
+    "$TR_FOR"' "$f" --help; done' \
+    'has "$WS_ROOT/.agent/scripts/project_integration_audit.sh" "project_integration_audit.sh: the github fact is another message" \' \
     '"$WS_ROOT/.agent/scripts/project_integration_audit.sh" --format text' \
-    'out="$("$WS_ROOT/.agent/scripts/project_integration_audit.sh")"' \
-    'has "$WS_ROOT/.agent/scripts/project_integration_audit.sh" "other phrase"' \
-    'has "$WS_ROOT/.agent/scripts/project_integration_audit.sh" "project_integration_audit.sh: the github fact" && "$WS_ROOT/.agent/scripts/project_integration_audit.sh"' \
-    'x; has "$WS_ROOT/.agent/scripts/project_integration_audit.sh" "project_integration_audit.sh: the github fact"' \
-    'has "$WS_ROOT/.agent/scripts/project_integration_audit.sh" "project_integration_audit.sh: the github fact" "$WS_ROOT/.agent/scripts/dispatch_phase.sh"' \
-    'for f in "$WS_ROOT/.agent/scripts/dispatch_phase.sh"; do' \
-    'for f in "$RI" "$AF" "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "$WS_ROOT/docs/design.md" "$WS_ROOT/.agent/scripts/dispatch_phase.sh" x; do bash "$f"; done' \
-    'for f in "$RI" "$AF" "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "$WS_ROOT/docs/design.md" "$WS_ROOT/.agent/scripts/dispatch_phase.sh" x; do "$WS_ROOT/.agent/scripts/dispatch_phase.sh"; done'; do
-    text_read_of test_skill_paths.sh "$t" > /dev/null && fail "exemption: a run or another line passed as a read: $t" \
-        || pass "exemption: not a read: ${t:0:70}"
+    'out="$("$WS_ROOT/.agent/scripts/project_integration_audit.sh")"'; do
+    text_read_of test_skill_paths.sh "$t" > /dev/null && fail "exemption: a line other than the read passed: $t" \
+        || pass "exemption: not the read: ${t:0:70}"
 done
-text_read_of test_other.sh "$TR_READ" > /dev/null && fail "exemption: an entry exempted a line of another suite" \
-    || pass "exemption: an entry exempts only lines of its own suite"
-
+text_read_of test_other.sh "$TR_HAS" > /dev/null && fail "exemption: an entry exempted a line of another suite" \
+    || pass "exemption: an entry exempts only a line of its own suite"
 declare -A TEXT_READ_USED=()
+match_text_reads test_skill_paths.sh "x.sh:1: $TR_HAS"$'\n'"x.sh:2: $TR_HAS"$'\n'"x.sh:3: $TR_FOR"
+[[ -z "$TR_LEFT" ]] && msg="$(text_read_problem "${TEXT_READS[1]}")" && [[ "$msg" == *"matches 2 lines"* ]] \
+    && pass "exemption: an entry that matches two lines is reported doubled" \
+    || fail "exemption: a doubled line was not reported (left=$TR_LEFT msg=${msg:-})"
+text_read_problem "${TEXT_READS[0]}" > /dev/null && fail "exemption: an entry matching one line was reported" \
+    || pass "exemption: an entry that matches one line is not reported"
+TEXT_READ_USED=()
+msg="$(text_read_problem "${TEXT_READS[0]}")" && [[ "$msg" == *"stale entry"* ]] \
+    && pass "exemption: an entry that matches no line is reported stale" \
+    || fail "exemption: a stale entry was not reported (msg=${msg:-})"
+
+TEXT_READ_USED=()
 for f in "${SCANNED[@]}"; do
     base="$(basename "$f")"
     hits="$(scan_text "$NAMES_FILE" "$f" 2>&1)"; rc=$?
@@ -545,25 +566,19 @@ for f in "${SCANNED[@]}"; do
         fail "$base: the scan could not read it (rc=$rc): $hits"
         continue
     fi
-    left=""
-    while IFS= read -r h; do
-        [[ -z "$h" ]] && continue
-        text="${h#*:*: }"
-        if e="$(text_read_of "$base" "$text")"; then
-            TEXT_READ_USED[$e]=1
-        else
-            left+="$h"$'\n'
-        fi
-    done <<< "$hits"
-    if [[ -z "$left" ]]; then
+    match_text_reads "$base" "$hits"
+    if [[ -z "$TR_LEFT" ]]; then
         pass "$base"
     else
-        fail "$base names a records script through the real scripts folder (run it from an rs_make sandbox):"$'\n'"${left%$'\n'}"
+        fail "$base names a records script through the real scripts folder (run it from an rs_make sandbox):"$'\n'"${TR_LEFT%$'\n'}"
     fi
 done
 for e in "${TEXT_READS[@]}"; do
-    [[ -n "${TEXT_READ_USED[$e]+x}" ]] && pass "text read $e is still a read of the real script, not a run" \
-        || fail "text read $e matches no line any more: stale entry in TEXT_READS"
+    if msg="$(text_read_problem "$e")"; then
+        fail "text read ${e:0:80}... $msg"
+    else
+        pass "text read ${e:0:80}... matches its one line"
+    fi
 done
 
 echo "TEST: the suites moved onto the sandbox source the helper"
