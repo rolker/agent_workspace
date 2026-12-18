@@ -671,3 +671,20 @@ This is the third host `address` at the findings checkpoint in a row. The repeat
 - Claude adversarial subagent: completed; same (v) finding (it rated it must-fix by its reading; lead rates it a suggestion: the asserts are inert, the behaviour is right and guarded by (vi)); no other finding.
 - Cross-model: Gemini completed (EXIT=0), Codex completed (EXIT=0), both on the whole PR diff. Every item is on the settled list or predates the two commits: inherited GIT_DIR/GIT_WORK_TREE (Gemini 1, Codex 2), `-` refusal under `--no-full` only (Gemini 2, Codex 4), folder named test_*.sh, here with a dangling suite symlink as a variant nothing produces (Codex 1), file replaced by a folder and unmerged paths (Gemini 3b, Codex 3), drift check reading six files (Gemini 4). Dropped: Bash 4.4 for `mapfile -d ''` (already used on main at run_script_tests.sh:326), (w3) not matching each reason text and `sp`/`sn` not local in `want_no_full` (test-precision nits in code earlier rounds reviewed). Copilot not requested.
 - PR has no CI checks reported and no review comments (`fetch_pr_reviews.sh`).
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-18 11:46 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #776 at `5e1eaad`
+**Sources**: 2 (Local Review @ `6d85a2f` (covers 5e1eaad via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+- [ ] (suggestion, Local Review @ `6d85a2f`) The two case (v) checks "trigger gets no 'maps to no suite' note" cannot fail. Both triggers (`.agent/scripts/tests/run_script_tests.sh`, `.pre-commit-config.yaml`) are reached by suites, so the mapper before 58f3334b2 also printed no such note for them (checked: the old and new mapper both print 0 notes for each under `--no-full`). They only read as coverage that is not there; they cannot make a run skip suites or pass wrongly, since the note is stderr text and the selection checks in (v) still assert the exact suite set. What the change guards is covered for one route only: (vi)'s deleted-suite check fails against the old mapper (1 note) and passes on the new (0). The other routes the change affects, a new `_*.sh` helper and a non-suite file under the tests folder, have no check: the old mapper printed the note for each (1), the new prints none (0). Fix: replace the two (v) checks with one built at runtime as (vi) does, for `.agent/scripts/_zz_<pid>.sh` (or a non-suite file under the tests folder), asserting its "shared helper" note and no "maps to no suite" note; or drop them — `.agent/scripts/tests/test_script_tests_hook_scope.sh`
+
+### False positives
+None.
