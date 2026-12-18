@@ -84,3 +84,11 @@ issue: 775
 The issue review (8a360d863) finds the issue ready to plan as one pull request, inside the owner's decisions of issues 465 and 696, with no question for him. Its actions go to the plan as they stand: write the rule once; name one command in the handoff; on a selection of every suite keep today's behaviour (the changed files' own suites by file name, the rest left to CI on main and the nightly check) and do not tell an agent to run every suite; recount the selections and time the three changes the issue names; two tests; the host-reads-CI gap stays out. The review's recount (10 and 18 suites where the issue says 8 and 15) is for the plan to settle; the host corrects the issue's numbers from the plan's count.
 
 The owner's words that started this drive, 2026-12-18: "yes, open the issue for the suite-selection gap and drive it".
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-18 00:40 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-775/plan.md` at `e48c9aa34`
+
+Adds a `--no-full` option to `run_script_tests.sh` as the agent's one command (mapper's selection; on ALL only the changed files' own suites, never every suite), writes the rule once in the runner's header with the handoff, hook comment, `address-findings` and `run-issue` pointing at it, and adds a drift test plus a suite-file case. Recount: 10 suites for the test file alone, 18 for commit 6e40c17ff's two files (about 115 s), 5 for `pr_status.sh` (28 s), 12 for a skill-text change (70 s); the mapper and runner agree, the issue's 8 and 15 are not reproducible.
