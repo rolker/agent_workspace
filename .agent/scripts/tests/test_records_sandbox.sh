@@ -482,6 +482,9 @@ TEXT_READS=(
     # The nightly-check wording pin (issue 696) greps the real
     # dispatch_phase.sh with other documents in one `for f in` list.
     "test_skill_paths.sh:dispatch_phase.sh"
+    # Issue 596 part 1 pins the audit's evidence phrase for a root that
+    # is not a repository through the real project_integration_audit.sh.
+    "test_skill_paths.sh:project_integration_audit.sh"
 )
 RUN_RE='(^|[[:space:];&|(])(bash|sh|source|exec|[.])[[:space:]]'
 declare -A TEXT_READ_USED=()
