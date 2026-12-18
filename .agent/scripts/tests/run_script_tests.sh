@@ -99,7 +99,10 @@
 #                    exit 1: a run from anywhere but the top folder of the
 #                    repository the suites are in (paths and the branch's
 #                    deletions are read from there; another checkout's top
-#                    folder is refused too), an empty
+#                    folder is refused too), a run with GIT_DIR,
+#                    GIT_WORK_TREE or GIT_INDEX_FILE set (the checks and
+#                    the mapper would read different repositories or
+#                    indexes; unset it), an empty
 #                    argument, a folder, a path that is absolute or has a
 #                    `..` component, a path whose folder is reached
 #                    through a link (`scripts/x.sh` for
@@ -322,6 +325,23 @@ done
 if (( no_full && ! files_mode )); then
     echo "error: --no-full needs --files and the files you changed ($USAGE)" >&2
     exit 1
+fi
+# --no-full reads the top folder and the deletions with git before the
+# GIT_* unset below, and the mapper reads its repository after it. With
+# GIT_DIR or GIT_WORK_TREE set, the first reads could name another
+# repository than the mapper's: the top-folder check would pass and a
+# deletion would not reach the mapper, so the run would select less with
+# exit 0. GIT_INDEX_FILE is refused too: it changes what the staged-deletion
+# read sees, and it switches off the read of the branch's deletions (that
+# read is skipped when it is set, the commit's case). The hook never passes
+# --no-full, so its run with GIT_INDEX_FILE set is not affected.
+if (( no_full )); then
+    for v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE; do
+        if [[ -n "${!v+set}" ]]; then
+            echo "error: --no-full: $v is set; unset it and run again (the paths and the deletions are read from the repository the suites are in) ($USAGE)" >&2
+            exit 1
+        fi
+    done
 fi
 
 # --- Job count: -j, else RUN_SCRIPT_TESTS_JOBS, else the default ---

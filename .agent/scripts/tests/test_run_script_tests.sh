@@ -1293,6 +1293,22 @@ if [[ $rc -eq 1 && "$(nf_ran "$TMPD/w4_marks")" -eq 0 ]] && printf '%s' "$out" |
 else
     fail "(w4) --no-full run from another repository's top folder is refused with exit 1 (rc=$rc, ran=$(nf_ran "$TMPD/w4_marks"), out=$out)"
 fi
+# GIT_DIR, GIT_WORK_TREE or GIT_INDEX_FILE inherited: the top-folder check
+# and the deletion read would use it while the mapper runs without it, so
+# a pair aimed at another checkout would pass the check and drop that
+# checkout's deletions. Each is refused, even set to this repository's own
+# value (with the refusal gone, the GIT_WORK_TREE and GIT_INDEX_FILE runs
+# exit 0 and the GIT_DIR run is refused by the top-folder check instead).
+for nf_var in "GIT_DIR=$NF/.git" "GIT_WORK_TREE=$NF" "GIT_INDEX_FILE=$NF/.git/index"; do
+    rm -rf "$TMPD/w4_marks" && mkdir -p "$TMPD/w4_marks"
+    out=$(cd "$NF" && unset GIT_INDEX_FILE && GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 SYN_MARKS="$TMPD/w4_marks" env "$nf_var" \
+        "$RUNNER" -j 1 --no-full "$NF_T" --files .agent/scripts/beta.sh 2>&1); rc=$?
+    if [[ $rc -eq 1 && "$(nf_ran "$TMPD/w4_marks")" -eq 0 ]] && printf '%s' "$out" | grep -qF -- "--no-full: ${nf_var%%=*} is set; unset it"; then
+        pass "(w4) --no-full run with ${nf_var%%=*} set is refused with exit 1"
+    else
+        fail "(w4) --no-full run with ${nf_var%%=*} set is refused with exit 1 (rc=$rc, ran=$(nf_ran "$TMPD/w4_marks"), out=$out)"
+    fi
+done
 
 # --- Case (w5): a file removed with plain rm, not staged, is still tracked:
 #     --no-full takes it and runs the suites that name it. ---

@@ -717,5 +717,5 @@ Codex (`cross_model_review.sh --pr 776 --agents codex`) ran and completed (EXIT=
 - Codex 3 (suggestion, dropped): `IFS=/ read -r -a` (line 452) stops at a newline in a path. No tracked path holds a newline (0 of 711) and nothing produces one.
 
 ### Findings
-- [ ] (suggestion) `--no-full` top-folder check and deletion read use inherited `GIT_DIR`/`GIT_WORK_TREE`; the mapper runs without them, so the check can be bypassed and deletions read from another repository (no workflow sets them) — `.agent/scripts/tests/run_script_tests.sh:424`
+- [x] (suggestion) `--no-full` top-folder check and deletion read use inherited `GIT_DIR`/`GIT_WORK_TREE`; the mapper runs without them, so the check can be bypassed and deletions read from another repository (no workflow sets them) — `.agent/scripts/tests/run_script_tests.sh:424`
 - [ ] (suggestion) Plan step 3's refusal of any `-` argument after `--files` is implemented only under `--no-full`; record the divergence in the plan or PR description — `.agent/scripts/tests/run_script_tests.sh:316`
