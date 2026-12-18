@@ -502,3 +502,31 @@ Checks:
 - Triage trial repeated (scratch `git worktree add --detach` on main, the worktree's runner by full path, `-j 4 --no-full --files .agent/scripts/pr_status.sh`): before, per the triage, rc 0 with 5 of 83 suites; now rc 1, "error: --no-full: run it from the repository's top folder (<worktree>), not <scratch>: the paths and the branch's deletions are read from there". Scratch checkout removed.
 
 Left for the host: the PR description's "Known limit" paragraph.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-18 11:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #776 at `003a87235`
+**Depth**: Deep (reason: whole-PR diff of 1426 lines over 14 files, enforcement files; fix-round re-review keeps the whole-diff tier, effort on fe87b7968)
+**Must-fix**: 0 | **Suggestions**: 2
+
+### Findings
+- [ ] (suggestion) Under `--no-full`, refuse a run with `GIT_DIR`, `GIT_WORK_TREE` or `GIT_INDEX_FILE` inherited: the top-folder check and the deletion list are read before the `GIT_*` unset, the mapper after it, so `GIT_DIR`+`GIT_WORK_TREE` naming checkout B, run from B's top, passes the check and reads B's deletions (Claude adversarial, Gemini, Codex; not produced by a hook-free command: `git rebase --exec` exports none of them; `GIT_DIR` alone is refused, trial T11) — `.agent/scripts/tests/run_script_tests.sh:389-424`
+- [ ] (suggestion) No test drives the mapper's `--no-full` branches for a full-run trigger or for a deleted `test_*.sh` suite (the selection lines "is a full-run trigger; selects the suites that reach it" and "suite deleted or renamed away") (Gemini) — `.agent/scripts/tests/suites_for_files.sh:720-734`
+
+### Checks run on this head
+- The triage's trial refuses: scratch checkout of `origin/main` as the current folder, this worktree's runner by full path, `--no-full --files .agent/scripts/pr_status.sh`: exit 1, "run it from the repository's top folder (<worktree>)". The same from the main checkout (`/home/roland/agent_workspace`, a second top folder of the same repository): exit 1. Worktree as current folder with main's tests folder as argument: exit 1. A subfolder: exit 1. `GIT_DIR` exported alone: exit 1.
+- Accepted, and consistent: main's checkout with main's tests folder (one repository throughout); a current folder that is a symlink to the worktree top (`pwd -P`); a tests folder named through the tracked `scripts` link. A tests folder in no repository: exit 3, NOT RUN (the mapper or the deletion check fails), nothing narrowed.
+- Mutation: with line 424 put back to `git rev-parse --show-toplevel` in a scratch checkout, the new (w4) case fails (rc=0, 4 suites ran); restored code passes.
+- Hook form unchanged: the only code change is inside `if (( no_full ))`; the hook's `entry:` passes no `--no-full`.
+- `bash .agent/scripts/tests/test_run_script_tests.sh`: "test_run_script_tests: 243 passed, 0 failed" (57 s).
+- `run_script_tests.sh -j 4 --no-full --files .agent/scripts/tests/run_script_tests.sh .agent/scripts/tests/test_run_script_tests.sh`: "all 20 suites passed in 249s (scoped run, 20 of 83)".
+- shellcheck --severity=warning on both changed files: clean. The PR shows no CI checks.
+
+### Cross-model
+- Gemini: ran, complete. Must-fix 1 merged into suggestion 1 (its claim that the check falls back to "." under `GIT_DIR` is wrong: T11 refused). Its drift-scope finding dropped: the one-line `# scans:` is by design and `git grep` finds the old recipe nowhere (exit 1); the `-` refusal deviation and the unmerged path were settled in earlier rounds and are in the PR description.
+- Codex: ran, complete. `GIT_INDEX_FILE` finding merged into suggestion 1. A folder named `test_*.sh` in the tests folder dropped: nothing makes one, and it would break a normal run too. The `-` deviation is settled.
+- Claude adversarial (fresh subagent): ran, no must-fix; its one suggestion is suggestion 1.
