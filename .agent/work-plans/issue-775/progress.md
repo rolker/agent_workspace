@@ -92,3 +92,53 @@ The owner's words that started this drive, 2026-12-18: "yes, open the issue for 
 **Plan**: `.agent/work-plans/issue-775/plan.md` at `e48c9aa34`
 
 Adds a `--no-full` option to `run_script_tests.sh` as the agent's one command (mapper's selection; on ALL only the changed files' own suites, never every suite), writes the rule once in the runner's header with the handoff, hook comment, `address-findings` and `run-issue` pointing at it, and adds a drift test plus a suite-file case. Recount: 10 suites for the test file alone, 18 for commit 6e40c17ff's two files (about 115 s), 5 for `pr_status.sh` (28 s), 12 for a skill-text change (70 s); the mapper and runner agree, the issue's 8 and 15 are not reproducible.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-18 00:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #775 — Dispatched agents pick their suites by file name and miss the suites that scan other suites
+**Plan**: `.agent/work-plans/issue-775/plan.md` at `e48c9aa34`
+**Branch**: `feature/issue-775`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR, 8 files plus the two found below. |
+| Issue alignment | Needs work | Serves: "A safeguard has to earn its cost, and reviews that catch the real problems"; `docs/design.md#rules` (the hook rows), checked. The ALL fallback repeats the issue's own fault (finding 1). |
+| File targeting | Needs work | `run-issue-light/SKILL.md` line 80 and the `dispatch_phase.sh` header comment (lines 89-96) are missed (findings 3, 4). |
+| Consequences | Needs work | See findings 3 and 4. |
+| Principle alignment | Needs work | "Test what breaks": test (ii) hard-codes its suites and drops one the issue names (finding 5). |
+| ADR compliance | Good | ADR-0005, 0013, 0017 addressed; no design sentence names the recipe (grep confirms; `docs/design.md` line 1078 stays true). |
+| ROS conventions | N/A | Workspace plan. |
+
+### Findings
+
+1. **[Issue alignment, must-fix]** The `--no-full` fallback brings back the fault this issue is about. The mapper stops at the first ALL reason: `suites_for_files.sh -- .agent/scripts/_settings.sh .agent/scripts/tests/test_skill_paths.sh` prints only `ALL` (checked), so the subset the suite file alone selects (10 suites, `test_records_sandbox.sh`, `test_records_write_gate.sh`, `test_script_tests_hook_scope.sh` among them) is lost, and the own-suite rule runs only `test_skill_paths.sh`. This PR is that case itself: it changes the runner (an ALL trigger) together with four suite files, so its own scoped run would skip `test_records_sandbox.sh`, the suite that kept `main` red after PR 768. Resolution: on ALL, run the mapper again on the files that do not trigger ALL by themselves and take the union with the own suites of the trigger files only. That keeps the hand rule for the triggers alone and uses the tested selection for every other file.
+2. **[Principle alignment, must-fix]** A misplaced option runs every suite. `--files` takes every argument after it as a file, and `suites_for_files.sh -- --no-full` answers `ALL: '--no-full' maps to no suite` (checked), so `run_script_tests.sh -j 4 --files a.sh --no-full` runs all 83 suites, against the owner's rule (issues 465, 696). Resolution: the runner refuses a `--files` argument that starts with `--` (exit 1, with the usage), and a case in `test_run_script_tests.sh` tests it.
+3. **[File targeting, must-fix]** `.claude/skills/run-issue-light/SKILL.md` line 80 names `bash .agent/scripts/tests/run_script_tests.sh --files <changed files>`, with no job count and no `--no-full`: a helper change there runs every suite today. The plan's grep missed it, and so did its "written once" list. Resolution: point it at the same command (`-j 4 --no-full --files`), pin it in `test_skill_paths.sh`, and include it in the drift test.
+4. **[Consequences]** The `dispatch_phase.sh` header comment (lines 89-96) restates the rule ("only the suites that test what the pass changed ... indirect suites and other changed files are left to CI"). Once the mapper follows references, "indirect suites are left to CI" is no longer true. The same goes for `INDIRECT_RULE` in the skills (`test_skill_paths.sh` line 1511). Update both, or point them at the runner header.
+5. **[Test what breaks]** Test (ii) lists `test_records_sandbox.sh`, `test_records_write_gate.sh` and the suite itself, and leaves out `test_script_tests_hook_scope.sh`, which the issue names (it is selected today, checked). A hard-coded list also misses the next scanning suite. Derive the expected set from `--dump`'s `scans` rows that cover `.agent/scripts/tests/`, the way the existing document check at line 852 does.
+6. **[Test what breaks, suggestion]** Drift test (i) checks the handoff string and the hook comment. The hook's real selection is its `entry:` line (`bash .agent/scripts/tests/run_script_tests.sh --files`). Assert that the handoff's command is that entry plus `-j 4 --no-full`, read from `.pre-commit-config.yaml`, so the test fails if the hook switches runner or arguments. Read the handoff through `run_handoff` (as `test_dispatch_phase.sh` does), not through grep of the source.
+7. **[Suggestion]** Say what `--no-full` does when the fallback finds no own suite (for example a helper that no suite names): run the required suite only and print that, not exit 0 in silence. Also, the fallback for the runner itself is the 22 suites that name `run_script_tests.sh` (checked), so this PR's own scoped run will be among the longer ones. Time it and put the figure in the PR.
+8. **[Suggestion]** Commit order works with the hooks: every commit carries `SKIP`, and the `.pre-commit-config.yaml` edit comes last. Run the scoped suites once more after commit 4 with `.pre-commit-config.yaml` in the list (it is an ALL trigger, so `--no-full` takes the fallback), not only before it.
+
+Spot-check: 83 suites; `test_skill_paths.sh` alone selects 10; it and the `design-discussion` skill select 18; `pr_status.sh` selects 5. All match the plan.
+
+The new option is the right form. Asking the mapper first takes two commands and leaves the recipe in the handoff. Leaving ALL to the old recipe in prose keeps two rules. An option in the code that already owns selection is the one place the rule can be written once and tested. Findings 1 and 2 are about its correctness, not its existence.
+
+### Summary
+
+The approach is sound and stays within the owner's decisions. Two holes need fixing first: the ALL fallback drops the scanning suites for a change that mixes a trigger file and a suite file (this PR is such a change), and a misplaced `--no-full` runs every suite. The run-issue-light command and the dispatcher's header comment also need adding to the list.
+
+### Recommended Actions
+
+- [ ] On ALL with `--no-full`, run the mapper on the files that do not trigger ALL themselves, then add the own suites of the trigger files (finding 1).
+- [ ] The runner refuses a `--` argument after `--files`, with a test (finding 2).
+- [ ] Add `run-issue-light/SKILL.md` line 80 to the files that name the command, with its pin and the drift test (finding 3).
+- [ ] Update the `dispatch_phase.sh` header comment and `INDIRECT_RULE` (finding 4).
+- [ ] Test (ii) derives the expected scanning suites from `--dump` and includes `test_script_tests_hook_scope.sh` (finding 5).
+- [ ] Drift test reads the hook's `entry:` line and the handoff through `run_handoff` (finding 6).
