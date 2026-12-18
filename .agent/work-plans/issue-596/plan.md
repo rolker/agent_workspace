@@ -32,13 +32,13 @@ Add `"test_skill_paths.sh:project_integration_audit.sh"` to `TEXT_READS`, with a
 Why this and not changing line 950:
 
 - Line 950 is exactly what the entry exists for: a pin on the script's wording, read through the real file, with `dispatch_phase.sh` (issue 696) as the same case. The pin must read the real file, because its point is that a rewording of the audit breaks the test, as the comment above line 950 says. Pointing it at a sandbox copy would read a copy that `rs_make` made from the same file, adding a step and no protection.
-- The entry stays honest: it names the start of line 950 as written (`has "$WS_ROOT/.agent/scripts/project_integration_audit.sh" "project_integration_audit.sh: the github fact`), and the guard exempts only a line that starts with that text, names the script's path once and no other records script, and has no `bash`, `sh`, `source`, `exec` or `.` command; any other line naming the script, a direct run included, fails, and the entry fails as stale if line 950 ever stops being that read. A trial edit confirmed it matches: with the entry added (then reverted, nothing kept), `bash .agent/scripts/tests/test_records_sandbox.sh` ends `151 passed, 0 failed`.
+- The entry stays honest: it holds line 950 whole, as the file has it, and the guard exempts only a line of `test_skill_paths.sh` equal to it, leading and trailing blanks aside. Any other line naming a records script through the real folder is flagged, a direct run of the audit and a second `has` line starting like the read included (trials on the branch). The entry fails as stale if no line equals it any more, and as doubled if more than one does. The first trial edit, before the review rounds changed the entry's form, gave `151 passed, 0 failed`; the run's own count is reported in the progress entries.
 
 ### Files to change
 
 | File | Change |
 |------|--------|
-| `.agent/scripts/tests/test_records_sandbox.sh` | One entry and its comment in `TEXT_READS`; nothing else in the file |
+| `.agent/scripts/tests/test_records_sandbox.sh` | The new entry, and after the pre-push review the exact-line form for every `TEXT_READS` entry (`<suite>:<line>`), the check rewritten as small functions, a stale or doubled entry failing, the comment saying a `for` line's loop body is outside a line scan, and synthetic cases for the exemption |
 | `.agent/work-plans/issue-596/plan.md`, `progress.md` | This plan and its entries |
 
 Nothing else changes: not `test_skill_paths.sh`, not `project_integration_audit.sh`, not the skill, not CI configuration.
@@ -55,10 +55,10 @@ Nothing else changes: not `test_skill_paths.sh`, not `project_integration_audit.
 
 | If we change... | Also update... | Included in plan? |
 |---|---|---|
-| `TEXT_READS` in `test_records_sandbox.sh` | Nothing else reads the list; its header comment already describes text reads | Yes, nothing more |
+| `TEXT_READS` in `test_records_sandbox.sh` | Nothing else reads the list; its comment says what an entry is and what a line scan cannot see | Yes |
 | Any later part that adds a pin through the real scripts folder | Same guard trips again; use a `TEXT_READS` entry or a sandbox copy at that time | Noted for parts 3 and 4 |
 
-Prior art: the `dispatch_phase.sh` entry, same file. Nothing new is built.
+Prior art: the `dispatch_phase.sh` entry, same file, now in the same exact-line form.
 
 ## Later parts (3 and 4)
 
