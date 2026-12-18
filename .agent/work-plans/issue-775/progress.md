@@ -481,3 +481,24 @@ None.
 **Decision**: address
 
 The open finding: started from another checkout with the worktree's path to the runner, a `--no-full` run reads the branch's deletion list from the folder it was started in, so a deletion on the branch is not passed to the mapper and the run passes with fewer suites (5 where 18 were due, in the triage's trial). The host had written this into the pull request's description as a known limit whose only effect was a refusal; that was wrong. The fix is the triage's as stated: under `--no-full`, exit 1 when the current folder's repository is not the runner's own, with a test, and the description's "Known limit" paragraph corrected by the host after the fix.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-18 11:01 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #776 at `fe87b7968`
+**Addressed**: Integrated Review at `bff386a` (2026-12-18 10:51 -05:00)
+**Commits**: fe87b7968
+
+### Actions
+- [x] --no-full run from another checkout's top folder dropped the branch's deletions and passed with fewer suites: now refused with exit 1 — `.agent/scripts/tests/run_script_tests.sh:423-428`, test `.agent/scripts/tests/test_run_script_tests.sh:1278-1295`
+
+The stated fix compared the current folder with `git -C "$SCRIPT_DIR"`; that breaks the runner's own tests, which run the worktree's runner from a scratch repository with that repository's tests folder: with `$SCRIPT_DIR` in place, `bash .agent/scripts/tests/test_run_script_tests.sh` gave `222 passed, 21 failed`. The check compares with `git -C "$TESTS_DIR" rev-parse --show-toplevel` instead: the repository the mapper reads, and the runner's own unless a tests folder is passed. A tests folder an agent passes cannot bring the gap back: deletions, paths and suites then all come from the one repository. The existing subfolder check is the same comparison, so one check covers both; both (w4) tests stay. Header text updated. The hook's form (no --no-full) is unchanged.
+
+Checks:
+- `bash .agent/scripts/tests/test_run_script_tests.sh`: `243 passed, 0 failed`; with the fix taken out (cwd's top again) `242 passed, 1 failed`, the new (w4) case failing with rc=0, 4 suites run.
+- `bash .agent/scripts/tests/run_script_tests.sh -j 4 --no-full --files .agent/scripts/tests/run_script_tests.sh .agent/scripts/tests/test_run_script_tests.sh`: `all 20 suites passed in 249s (scoped run, 20 of 83)`.
+- Triage trial repeated (scratch `git worktree add --detach` on main, the worktree's runner by full path, `-j 4 --no-full --files .agent/scripts/pr_status.sh`): before, per the triage, rc 0 with 5 of 83 suites; now rc 1, "error: --no-full: run it from the repository's top folder (<worktree>), not <scratch>: the paths and the branch's deletions are read from there". Scratch checkout removed.
+
+Left for the host: the PR description's "Known limit" paragraph.
