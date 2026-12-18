@@ -576,3 +576,28 @@ The fix is the triage's as stated: cases (v) and (vi) in `test_script_tests_hook
 - Mutation (v): `if f in fixed_triggers:` changed to `if False and f in fixed_triggers:` in `suites_for_files.sh`; both (v) checks failed (633 passed, 2 failed) and no other check in the suite failed. File restored from a copy.
 - Mutation (vi): the deleted-suite `if` at line 725 prefixed with `False and`; (vi) failed on the note (634 passed, 1 failed). File restored; `git status --short` showed only the test file before the commit.
 - `bash .agent/scripts/tests/run_script_tests.sh -j 4 --no-full --files .agent/scripts/tests/test_script_tests_hook_scope.sh`: 5 of 83 suites, 39 s wall, "all 5 suites passed in 37s (scoped run, 5 of 83)". `test_script_tests_hook_scope.sh` on its own: 635 passed, 0 failed.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-18 11:24 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #776 at `105a091`
+**Depth**: Deep (reason: whole-PR diff over enforcement files; fix-round re-review keeps the whole-diff tier, effort on c706080c4)
+**Must-fix**: 0 | **Suggestions**: 2
+
+### Findings
+- [ ] (suggestion) (vi)'s selection check cannot tell the deleted suite's contribution apart: `test_skill_paths.sh` alone already selects the same 5 suites (the required suite plus the four that scan the tests folder), so dropping the deleted path entirely would be caught only by the note check; a companion file the tests-folder scanners do not reach would make the set show what the deleted suite adds (Claude adversarial) — `.agent/scripts/tests/test_script_tests_hook_scope.sh:1028-1036`
+- [ ] (suggestion) Under `--no-full` a deleted suite (and a trigger with no reach) prints a second note, "maps to no suite; selects only the suites that scan it", after "is a ... suite deleted or renamed away; selects the suites that reach it": the route that ran reads like one that fell through. Print the "maps to no suite" note only when `why_all` is unset. Predates c706080c4 (Claude adversarial, confirmed by a direct mapper call) — `.agent/scripts/tests/suites_for_files.sh:745-746`
+
+### Checks run on this head
+- `bash .agent/scripts/tests/test_script_tests_hook_scope.sh`: "test_script_tests_hook_scope: 635 passed, 0 failed" (38 s); (v) 20 and 12 suites, (vi) 5 suites and the without-`--no-full` ALL check pass. `git status --short` empty before and after: the suite writes nothing into the tree.
+- Expected sets: `want_no_full` builds them from `--dump` rows (always, ref, covers, scans, suites with no row) plus the required suite; independent of the mapper's routing; never empty. The runtime name `test_gone_<pid>.sh` is in the tests folder, matches `test_*.sh`, is in the deleted list and not on disk, so it reaches the deleted-suite branch (line 725); `want_no_full` skips its basename through the `-f` guard, matching the mapper. Pattern checks quote every expansion.
+- Mutation spot-check in a scratch `git worktree` of HEAD: the deleted-suite `if` at `suites_for_files.sh:725` prefixed with `False and`; (vi) fails on the note ("is under .agent/scripts/tests/ but is not a test_*.sh suite..."), "634 passed, 1 failed". Scratch worktree removed.
+- shellcheck --severity=warning on the test file: clean. No whole-suite run.
+
+### Cross-model
+- Gemini: ran, complete. Nothing on c706080c4. Its must-fix (drift check scoped to the six `# scans:` files, not repo-wide) and its suggestions (the `-` refusal only under `--no-full`, multi-stage index entries, the `host_standing_rules.md` row, the `# covers:` comment, multi-line `# scans:`) re-raise points settled in earlier rounds or are on untouched code; dropped.
+- Codex: ran, complete. Nothing on c706080c4. Its two must-fix (a directory named `test_*.sh` in the tests folder; inherited `GIT_DIR`+`GIT_WORK_TREE`) were dropped in the previous Local Review and ruled false positive by the Integrated Review at 59825e6; its `-` and drift-scope suggestions are settled deviations. Dropped.
+- Claude adversarial (fresh subagent): ran, no must-fix; suggestions 1 and 2.
