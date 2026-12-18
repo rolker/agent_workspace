@@ -1253,6 +1253,39 @@ if [[ $rc -eq 0 ]] && printf '%s' "$out" | grep -q 'scoped run' \
 else
     fail "(w5) --no-full takes a tracked file removed with rm and not staged (rc=$rc, ran=$(ran "$TMPD/w5_marks"), out=$out)"
 fi
+# A path deleted on the branch, run where there is no default branch: the
+# deletions cannot be listed, so the path cannot be told from a typo; the
+# run ends at the NOT RUN line, not at a refusal.
+NFN="$TMPD/syn_nf_nomain"
+make_syn_repo "$NFN"
+sgit -C "$NFN" rm -q .agent/scripts/beta.sh && sgit -C "$NFN" commit -q -m 'drop beta' && sgit -C "$NFN" branch -q -D main
+nf_not_run "a path deleted on the branch, no default branch" "$NFN" -j 1 --no-full "$NFN/.agent/scripts/tests" --files .agent/scripts/beta.sh
+
+# --- Case (w6): a path removed with git rm, staged or committed on the
+#     branch, goes through the deleted-paths list: a scoped run of the
+#     suites that name it, also when passed with a `./` prefix. ---
+nf_deleted() {  # <label> <repo> <path>
+    local label="$1" repo="$2" path="$3" out rc
+    rm -rf "$TMPD/w6_marks" && mkdir -p "$TMPD/w6_marks"
+    out=$(cd "$repo" && unset GIT_INDEX_FILE && GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 SYN_MARKS="$TMPD/w6_marks" \
+        "$RUNNER" -j 1 --no-full "$repo/.agent/scripts/tests" --files "$path" 2>&1); rc=$?
+    if [[ $rc -eq 0 ]] && printf '%s' "$out" | grep -q 'scoped run' \
+            && grep -qx test_alpha.sh < <(ls "$TMPD/w6_marks"); then
+        pass "(w6) --no-full takes $label (a scoped run with the suite that names it)"
+    else
+        fail "(w6) --no-full takes $label (rc=$rc, ran=$(ran "$TMPD/w6_marks"), out=$out)"
+    fi
+}
+NFS="$TMPD/syn_nf_staged"
+make_syn_repo "$NFS"
+sgit -C "$NFS" rm -q .agent/scripts/beta.sh
+nf_deleted "a path removed with git rm and staged" "$NFS" .agent/scripts/beta.sh
+NFC="$TMPD/syn_nf_committed"
+make_syn_repo "$NFC"
+sgit -C "$NFC" rm -q .agent/scripts/beta.sh && sgit -C "$NFC" commit -q -m 'drop beta'
+nf_deleted "a path removed with git rm and committed on the branch" "$NFC" .agent/scripts/beta.sh
+nf_deleted "a committed deletion passed as ./<path>" "$NFC" ./.agent/scripts/beta.sh
+
 # A folder removed with rm, not staged, is still a folder: its tracked files
 # do not make it a tracked file.
 rm -f "$NFR"/.agent/scripts/pkg/*.py && rmdir "$NFR/.agent/scripts/pkg"

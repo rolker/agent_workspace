@@ -414,14 +414,29 @@ if (( no_full )); then
             exit 1
         fi
         [[ -e "$repo_top/$f" || -L "$repo_top/$f" ]] && continue
+        # Without the branch's full list of deletions (the deletion check
+        # failed, or there is no default branch), a path deleted on the
+        # branch cannot be told from a typo. The selection is every suite
+        # then, so the run ends at the NOT RUN line (exit 3) either way.
+        if [[ -n "$deletion_check_error" ]] || (( no_default_branch )); then
+            continue
+        fi
+        # The path as git and the mapper write it: no `./` part and no
+        # doubled slash, so `./a.sh` is treated the same whether a.sh exists
+        # or was deleted.
+        n="/$f/"
+        while [[ "$n" == *//* ]]; do n="${n//\/\//\/}"; done
+        while [[ "$n" == */./* ]]; do n="${n//\/.\//\/}"; done
+        n="${n#/}"
+        n="${n%/}"
         is_deleted=0
         for d in "${deleted_paths[@]}"; do
-            [[ "$d" == "$f" ]] && { is_deleted=1; break; }
+            [[ "$d" == "$n" ]] && { is_deleted=1; break; }
         done
         (( is_deleted )) && continue
         tracked=()
-        mapfile -d '' -t tracked < <(git -C "$repo_top" ls-files -z -- ":(literal)$f" 2>/dev/null)
-        [[ ${#tracked[@]} -eq 1 && "${tracked[0]}" == "$f" ]] && continue
+        mapfile -d '' -t tracked < <(git -C "$repo_top" ls-files -z -- ":(literal)$n" 2>/dev/null)
+        [[ ${#tracked[@]} -eq 1 && "${tracked[0]}" == "$n" ]] && continue
         echo "error: --no-full: '$f' does not exist, is not deleted on this branch and is not a tracked file (a typo?) ($USAGE)" >&2
         exit 1
     done
