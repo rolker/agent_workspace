@@ -764,3 +764,24 @@ Dropped:
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-18 15:07 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #776 at `e1c4d10`
+**Sources**: 2 (Local Review @ `ee5ee2a` (covers e1c4d10 via bookkeeping), CI rollup; no pull-request reviews or comments)
+**Cross-source confirmations**: 0
+**CI**: none
+
+`fetch_pr_reviews.sh --pr 776` at e1c4d10: 0 reviews, 0 conversation comments, 0 check-runs (no fetch warning; this root's `ci_wait` is `never`). `review_progress.sh sources`: no open local finding covers the head; three older Local Reviews (003a872, 105a091, 6d85a2f) are stale and their findings were closed by the Integrated Reviews at 112ad58 and 5e1eaad. The newest Local Review (ee5ee2a, commit e1c4d10b0) approved with no finding; its drops (GIT_COMMON_DIR and the other object-directory variables, which nothing sets and whose wrong value makes the deletion read fail loudly; points settled in earlier rounds; items on code outside the three fix commits) are carried forward, not re-raised.
+
+Open boxes in entries that cover the head: none. The Integrated Review at 5e1eaad (commit f298f29c6) has its one box ticked, and the reason holds: case (v) of `test_script_tests_hook_scope.sh` (lines 1022-1039) no longer checks the two reached triggers for the note; it checks `.agent/scripts/_zz_<pid>.sh` and `.agent/scripts/tests/zz_<pid>.sh`, built at runtime, for their own reason note and no "maps to no suite" note (the fix pass showed both fail against the mapper from 58f3334b2~1). Run here: `bash .agent/scripts/tests/test_script_tests_hook_scope.sh`: 641 passed, 0 failed, the four new (v) checks among them. The cold read's two boxes (commit d53bf63d6) are ticked: the `--no-full` refusal of GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE is at `run_script_tests.sh:338-345`, before the first git call of that path; plan.md step 3 carries the as-built line on the `-` refusal.
+
+### Findings
+None open.
+
+### False positives
+None.
