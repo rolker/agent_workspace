@@ -1232,6 +1232,12 @@ nf_refused "--no-full with an absolute path" "is not a path inside the repositor
     -j 1 --no-full "$NF_T" --files "$NF/.agent/scripts/beta.sh"
 nf_refused "--no-full with a '..' path" "is not a path inside the repository" \
     -j 1 --no-full "$NF_T" --files .agent/../.agent/scripts/beta.sh
+nf_refused "--no-full with an empty argument" "an empty argument after --files is not a path" \
+    -j 1 --no-full "$NF_T" --files .agent/scripts/beta.sh ""
+nf_refused "--no-full with a folder" "'.agent/scripts' is a folder" \
+    -j 1 --no-full "$NF_T" --files .agent/scripts
+nf_refused "--no-full with a glob" "'.agent/scripts/bet?.sh' does not exist" \
+    -j 1 --no-full "$NF_T" --files '.agent/scripts/bet?.sh'
 
 # --- Case (w5): a file removed with plain rm, not staged, is still tracked:
 #     --no-full takes it and runs the suites that name it. ---
@@ -1246,6 +1252,17 @@ if [[ $rc -eq 0 ]] && printf '%s' "$out" | grep -q 'scoped run' \
     pass "(w5) --no-full takes a tracked file removed with rm and not staged (a scoped run)"
 else
     fail "(w5) --no-full takes a tracked file removed with rm and not staged (rc=$rc, ran=$(ran "$TMPD/w5_marks"), out=$out)"
+fi
+# A folder removed with rm, not staged, is still a folder: its tracked files
+# do not make it a tracked file.
+rm -f "$NFR"/.agent/scripts/pkg/*.py && rmdir "$NFR/.agent/scripts/pkg"
+rm -rf "$TMPD/w5_marks" && mkdir -p "$TMPD/w5_marks"
+out=$(cd "$NFR" && unset GIT_INDEX_FILE && GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 SYN_MARKS="$TMPD/w5_marks" \
+    "$RUNNER" -j 1 --no-full "$NFR/.agent/scripts/tests" --files .agent/scripts/pkg 2>&1); rc=$?
+if [[ $rc -eq 1 && "$(nf_ran "$TMPD/w5_marks")" -eq 0 ]] && printf '%s' "$out" | grep -qF "'.agent/scripts/pkg' does not exist"; then
+    pass "(w5) --no-full refuses a folder removed with rm (its files are tracked, it is not)"
+else
+    fail "(w5) --no-full refuses a folder removed with rm (rc=$rc, ran=$(nf_ran "$TMPD/w5_marks"), out=$out)"
 fi
 
 # ===================================================================

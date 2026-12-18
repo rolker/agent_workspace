@@ -96,10 +96,11 @@
 #                    "run_script_tests: --no-full: selection is every suite
 #                    (<reason>); NOT RUN: all <n> suites; CI on main and the
 #                    nightly check cover them", and exits 3. Refused with
-#                    exit 1: a path that is absolute or has a `..`
-#                    component, and a path that does not exist, is not
-#                    deleted on the branch or in the index and is not
-#                    tracked.
+#                    exit 1: an empty argument, a folder, a path that is
+#                    absolute or has a `..` component, and a path that
+#                    does not exist, is not deleted on the branch or in
+#                    the index and is not a tracked file (asked of git
+#                    literally, so a glob matches nothing).
 #   tests-dir defaults to this script's own directory. The parameter exists
 #   so test_run_script_tests.sh can point the runner at a scratch copy of the
 #   tests directory without touching the real one.
@@ -391,14 +392,25 @@ if [[ $files_mode -eq 1 ]]; then
 fi
 # --no-full: a path that is not one of the repository's is a mistake in the
 # command, not a reason to give up on the selection. An absolute path or a
-# `..` component is refused, and so is a path that does not exist, is not
-# deleted on the branch or in the index, and is not tracked (a file removed
-# with plain `rm` is still tracked), so a typo cannot widen or narrow the run.
+# `..` component is refused, and so are an empty argument, a folder, and a
+# path that does not exist, is not deleted on the branch or in the index,
+# and is not a tracked file (a file removed with plain `rm` is still
+# tracked), so a typo cannot widen or narrow the run. git is asked about the
+# path literally: a glob such as `dispatch_phas?.sh` matches nothing, and a
+# folder's tracked files do not make the folder a tracked file.
 if (( no_full )); then
     repo_top=$(git rev-parse --show-toplevel 2>/dev/null) || repo_top="."
     for f in "${changed_files[@]}"; do
+        if [[ -z "$f" ]]; then
+            echo "error: --no-full: an empty argument after --files is not a path ($USAGE)" >&2
+            exit 1
+        fi
         if [[ "$f" == /* || "/$f/" == */../* ]]; then
             echo "error: --no-full: '$f' is not a path inside the repository; pass paths relative to its top folder ($USAGE)" >&2
+            exit 1
+        fi
+        if [[ "$f" == */ ]] || [[ -d "$repo_top/$f" && ! -L "$repo_top/$f" ]]; then
+            echo "error: --no-full: '$f' is a folder; pass the files you changed ($USAGE)" >&2
             exit 1
         fi
         [[ -e "$repo_top/$f" || -L "$repo_top/$f" ]] && continue
@@ -407,8 +419,10 @@ if (( no_full )); then
             [[ "$d" == "$f" ]] && { is_deleted=1; break; }
         done
         (( is_deleted )) && continue
-        git -C "$repo_top" ls-files --error-unmatch -- "$f" >/dev/null 2>&1 && continue
-        echo "error: --no-full: '$f' does not exist, is not deleted on this branch and is not tracked (a typo?) ($USAGE)" >&2
+        tracked=()
+        mapfile -d '' -t tracked < <(git -C "$repo_top" ls-files -z -- ":(literal)$f" 2>/dev/null)
+        [[ ${#tracked[@]} -eq 1 && "${tracked[0]}" == "$f" ]] && continue
+        echo "error: --no-full: '$f' does not exist, is not deleted on this branch and is not a tracked file (a typo?) ($USAGE)" >&2
         exit 1
     done
 fi
