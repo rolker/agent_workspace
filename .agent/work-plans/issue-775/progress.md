@@ -688,3 +688,13 @@ This is the third host `address` at the findings checkpoint in a row. The repeat
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-18 14:39 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+The owner's answer in the dialog, 2026-12-18: "Merge if the read is clean (Recommended)". The option read: "Run the outside read now. If it finds nothing, merge without asking again and park the two no-op checks in the inbox. If it finds anything, I come back to you." The answer is conditional: it covers a merge only when the cold read (run-issue step 9a) finds nothing. The open finding it defers is the one in the Integrated Review at f298f29c6: two checks in case (v) of `test_script_tests_hook_scope.sh` that cannot fail. The host parks it in the inbox on the merge.
