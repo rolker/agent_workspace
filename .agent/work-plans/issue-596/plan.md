@@ -32,7 +32,7 @@ Add `"test_skill_paths.sh:project_integration_audit.sh"` to `TEXT_READS`, with a
 Why this and not changing line 950:
 
 - Line 950 is exactly what the entry exists for: a pin on the script's wording, read through the real file, with `dispatch_phase.sh` (issue 696) as the same case. The pin must read the real file, because its point is that a rewording of the audit breaks the test, as the comment above line 950 says. Pointing it at a sandbox copy would read a copy that `rs_make` made from the same file, adding a step and no protection.
-- The entry stays honest: the guard checks that line 950 has no run command and names no other records script, and fails the entry as stale if line 950 ever stops being a read. A trial edit confirmed it matches: with the entry added (then reverted, nothing kept), `bash .agent/scripts/tests/test_records_sandbox.sh` ends `151 passed, 0 failed`.
+- The entry stays honest: it names the start of line 950 as written (`has "$WS_ROOT/.agent/scripts/project_integration_audit.sh" "project_integration_audit.sh: the github fact`), and the guard exempts only a line that starts with that text, names the script's path once and no other records script, and has no `bash`, `sh`, `source`, `exec` or `.` command; any other line naming the script, a direct run included, fails, and the entry fails as stale if line 950 ever stops being that read. A trial edit confirmed it matches: with the entry added (then reverted, nothing kept), `bash .agent/scripts/tests/test_records_sandbox.sh` ends `151 passed, 0 failed`.
 
 ### Files to change
 
