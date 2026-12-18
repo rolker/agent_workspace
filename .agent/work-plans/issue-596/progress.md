@@ -780,3 +780,22 @@ Codex ran (EXIT=0) on the title, URL and diff only. It raised one suggestion, dr
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-17 23:37 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #774 at `8c868a940`
+**Sources**: 3 (Local Review (Pre-Push) @ `ee4b808e5` (covers 8c868a940 via bookkeeping), Local Review @ `e6d9a1b32` (cold read, Codex; covers 8c868a940 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The cold read (8c868a940) approved with no must-fix; its one Codex suggestion, dropped by its lead, is judged again below and stays dismissed. `review_progress.sh sources` at 8c868a940 returns no open local finding and no dropped entry. The pull request still has no review, no conversation comment and no check-run.
+
+### Findings
+None open.
+
+### False positives
+- (Codex, cold read @ `e6d9a1b32`) `text_read_of` trims trailing blanks, so line 950 of `test_skill_paths.sh` ending in a backslash and a space would still be exempt — the extra character gets no run past the guard. Line 950 stays a `has` call with the audit's path as an argument (it gains a one-space argument); the only change is that the line after it no longer continues and runs as its own command, and that line is scanned on its own: a line naming the audit there is a hit that no entry exempts (trial C of round 3 shows it fails). A run that names no records script is outside a line scan for every line of the suite, not a hole this exemption opens. Separately, the pre-commit `trailing-whitespace` hook (excluded only for `.md`) strips the trailing space from `.sh` files, so the line cannot be committed in that form without `--no-verify`, which is forbidden. Line 1571 ends in `; do` and gains nothing from the same edit.
