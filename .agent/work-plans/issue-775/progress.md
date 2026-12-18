@@ -440,3 +440,13 @@ Each check was run on this branch. Must-fix 1 holds. The mapper selects 5 suites
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-18 10:45 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the round 3 pre-push review, 905d6c37c, approved with no finding open)
+**After**: publish
+**Decision**: publish
+
+Three pre-push review rounds: 3 must-fix, then 2, then 0. Codex and Gemini both ran in rounds 1 and 2; round 3 is the narrow check with no outside reviewers. The host ran no full suite pass (owner, 2026-12-04, issue 696). The branch's own scoped run, by the fix pass: 34 of 83 suites passed in 247 s.
