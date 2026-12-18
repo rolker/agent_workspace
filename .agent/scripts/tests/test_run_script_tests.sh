@@ -1211,6 +1211,20 @@ nf_not_run "no default branch" "$R" -j 1 --no-full "$R/.agent/scripts/tests" --f
 nf_every=()
 for s in "${nf_suites[@]}"; do nf_every+=(".agent/scripts/tests/$(basename "$s")"); done
 nf_not_run "every suite file passed" "$NF" -j 1 --no-full "$NF_T" --files "${nf_every[@]}"
+# The deletion check failed: a copy of the tests outside any git repository
+# (GIT_CEILING_DIRECTORIES stops git's search at the scratch folder).
+NFG="$TMPD/syn_nf_nogit"
+mkdir -p "$NFG/.agent/scripts/tests" && cp "$NF_T"/test_*.sh "$NFG/.agent/scripts/tests/"
+GIT_CEILING_DIRECTORIES="$TMPD" nf_not_run "the deletion check failed (not in a git repository)" \
+    "$NFG" -j 1 --no-full "$NFG/.agent/scripts/tests" --files .agent/scripts/beta.sh
+# The mapper answers ALL: here the hook's files: regex matches no tracked
+# file, so the mapper cannot trust its parse.
+NFA="$TMPD/syn_nf_all"
+make_syn_repo "$NFA"
+sed -i 's|^        files: .*|        files: ^nothing-matches/|' "$NFA/.pre-commit-config.yaml"
+sgit -C "$NFA" commit -q -a -m 'regex matches nothing'
+nf_not_run "the mapper answers ALL (the hook's regex matches no tracked file)" \
+    "$NFA" -j 1 --no-full "$NFA/.agent/scripts/tests" --files .agent/scripts/beta.sh
 
 # --- Case (w4): refusals, exit 1 with no suite run. ---
 nf_refused() {  # <label> <expected message part> <runner args>...
