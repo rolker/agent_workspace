@@ -72,3 +72,15 @@ issue: 775
 - [ ] In the plan, recount the selections and measure the scoped run for the three changes the issue names, and state the times in the PR for his veto.
 - [ ] Test: one case that fails when the handoff text and the hook comment name a different selection than `run_script_tests.sh --files`, and one case that a changed suite file selects the three suites that scan the tests folder.
 - [ ] Keep the host-reads-CI-on-`main` gap as a separate issue; offer it to the owner, do not fold it in.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-18 00:34 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the review's actions are directions for the plan and none changes the issue's scope)
+**After**: issue-actions
+**Decision**: proceed
+
+The issue review (8a360d863) finds the issue ready to plan as one pull request, inside the owner's decisions of issues 465 and 696, with no question for him. Its actions go to the plan as they stand: write the rule once; name one command in the handoff; on a selection of every suite keep today's behaviour (the changed files' own suites by file name, the rest left to CI on main and the nightly check) and do not tell an agent to run every suite; recount the selections and time the three changes the issue names; two tests; the host-reads-CI gap stays out. The review's recount (10 and 18 suites where the issue says 8 and 15) is for the plan to settle; the host corrects the issue's numbers from the plan's count.
+
+The owner's words that started this drive, 2026-12-18: "yes, open the issue for the suite-selection gap and drive it".
