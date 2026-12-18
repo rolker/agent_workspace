@@ -722,7 +722,10 @@ def main():
         elif os.path.dirname(f) == ".agent/scripts" and fnmatch.fnmatch(os.path.basename(f), "_*.sh"):
             why_all = "is a shared helper (.agent/scripts/_*.sh)"
         elif under(f, tests_rel) and f not in suite_paths and f not in exact_declared:
-            why_all = f"is under {tests_rel}/ but is not a test_*.sh suite or a declared '# covers:' file"
+            if f in deleted and os.path.dirname(f) == tests_rel and fnmatch.fnmatch(os.path.basename(f), "test_*.sh"):
+                why_all = f"is a {tests_rel}/ suite deleted or renamed away"
+            else:
+                why_all = f"is under {tests_rel}/ but is not a test_*.sh suite or a declared '# covers:' file"
         elif f in deleted and in_scope(f):
             why_all = "is deleted or renamed away and in the hook's scope"
         if why_all:

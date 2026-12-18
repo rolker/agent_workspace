@@ -8,7 +8,7 @@
 # cover the per-run TMPDIR leak guard and the absolute-/tmp mktemp lint
 # added for issue #304 — (h)–(i) one case per mktemp spelling that escapes
 # TMPDIR, (j) the anchoring that keeps a nested .../tmp/ path green, (k) the
-# recursive listing in the leak message. (w1)-(w5) cover --no-full (issue
+# recursive listing in the leak message. (w1)-(w6) cover --no-full (issue
 # 775). (l)–(r) cover the --files mode
 # added for issue #410: (l) suites_for_files.sh's selection rules, (m) a
 # scoped run, (n) the full runs (no --files, the runner in the list, no
