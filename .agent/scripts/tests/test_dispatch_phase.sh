@@ -10,9 +10,9 @@
 #
 # Issue 775's drift check reads these through a path built at runtime:
 # covers: .claude/skills/run-issue/SKILL.md .claude/skills/address-findings/SKILL.md .claude/skills/run-issue-light/SKILL.md
-# Its search for the old suite recipe reads every tracked file under these
-# (the line is read at runtime, so what it searches is what selects it):
-# scans: .agent/scripts/ .claude/skills/ .pre-commit-config.yaml
+# Its search for the old suite recipe reads the files the recipe was written
+# in (the line is read at runtime, so what it searches is what selects it):
+# scans: .agent/scripts/dispatch_phase.sh .agent/scripts/tests/run_script_tests.sh .claude/skills/address-findings/SKILL.md .claude/skills/run-issue/SKILL.md .claude/skills/run-issue-light/SKILL.md .pre-commit-config.yaml
 
 set -u
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -1193,10 +1193,11 @@ done
 # the hook selects. Read from the real .pre-commit-config.yaml and the real
 # skills (run-issue, address-findings, run-issue-light), with the handoff as
 # the dispatcher prints it. The hook's entry has no --no-full: the hook's
-# selection is not narrowed. And no tracked file under the paths of this
-# suite's `# scans:` line (where the recipe was written: the scripts, the
-# skills and the hook's configuration) spells the old file-name recipe; the
-# needle is built at runtime so this text does not spell it.
+# selection is not narrowed. And none of the files on this suite's
+# `# scans:` line (the files the recipe was written in: the dispatcher, the
+# runner, three skills and the hook's configuration) spells the old
+# file-name recipe; the needle is built at runtime so this text does not
+# spell it.
 drift_entry="$(awk '
     /- id: validate-script-tests/ { flag = 1 }
     flag && /- id:/ && !/validate-script-tests/ { exit }
@@ -1215,17 +1216,30 @@ for sk in implement address-findings; do
         && pass "drift: the $sk handoff's command is the hook's entry plus -j 4 --no-full ($drift_cmd)" \
         || fail "drift: the $sk handoff should give \`$drift_cmd\` (the hook's entry plus -j 4 --no-full) (out=$out)"
 done
-for drift_skill in run-issue address-findings run-issue-light; do
-    drift_flat="$(tr '\n' ' ' < "$RS_REAL_ROOT/.claude/skills/$drift_skill/SKILL.md" | tr -s ' ')"
+# The three paths are written out in full: a path built from a variable
+# would leave only its basename for the mapper, which matches every SKILL.md.
+for drift_skill in .claude/skills/run-issue/SKILL.md .claude/skills/address-findings/SKILL.md .claude/skills/run-issue-light/SKILL.md; do
+    drift_flat="$(tr '\n' ' ' < "$RS_REAL_ROOT/$drift_skill" | tr -s ' ')"
     [[ "$drift_flat" == *"\`$drift_cmd\`"* || "$drift_flat" == *"\`$drift_cmd_wt\`"* ]] \
-        && pass "drift: .claude/skills/$drift_skill/SKILL.md gives the same command as the handoff" \
-        || fail "drift: .claude/skills/$drift_skill/SKILL.md should give \`$drift_cmd\` (or under <worktree>/), the hook's entry plus -j 4 --no-full"
+        && pass "drift: $drift_skill gives the same command as the handoff" \
+        || fail "drift: $drift_skill should give \`$drift_cmd\` (or under <worktree>/), the hook's entry plus -j 4 --no-full"
 done
 drift_needle="test_<name>""_*.sh"
 # The search covers the paths of this suite's own `# scans:` line, so a
 # change there selects this suite; only git's exit 1 is "no match".
 drift_scope=()
 read -r -a drift_scope <<<"$(sed -n 's/^# scans:[[:space:]]*//p' "${BASH_SOURCE[0]}")"
+# Each is one file, never a folder: a folder would select this suite for
+# every change under it, and the suite takes about a minute.
+drift_wide=()
+for drift_p in "${drift_scope[@]}"; do
+    [[ -f "$RS_REAL_ROOT/$drift_p" && "$drift_p" != */ ]] || drift_wide+=("$drift_p")
+done
+if (( ${#drift_scope[@]} > 0 && ${#drift_wide[@]} == 0 )); then
+    pass "drift: each path on this suite's '# scans:' line is one file (${#drift_scope[@]} files)"
+else
+    fail "drift: this suite's '# scans:' line should name files only, not folders (not files: ${drift_wide[*]:-none listed})"
+fi
 if (( ${#drift_scope[@]} == 0 )); then
     fail "drift: this suite's '# scans:' line gives no path to search"
 else

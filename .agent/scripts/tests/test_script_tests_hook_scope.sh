@@ -240,7 +240,7 @@ declare -A ROOT_READERS=(
     # files:/exclude: regex could cover.
     [test_cross_model_review.sh]=""
     # Issue 775's drift check reads the hook's entry and three skills.
-    [test_dispatch_phase.sh]=".agent/project_types .agent/scripts .pre-commit-config.yaml .claude/skills/"
+    [test_dispatch_phase.sh]=".agent/project_types .agent/scripts .pre-commit-config.yaml .claude/skills/address-findings/SKILL.md .claude/skills/run-issue/SKILL.md .claude/skills/run-issue-light/SKILL.md"
     # Exports the committed tree (`git archive HEAD`) into a scratch copy and
     # runs make validate/setup/dashboard/sync and the registration and PR
     # scripts there (issue #295): the Makefile and these two prefixes.
@@ -407,6 +407,8 @@ LITERAL_FILE_PREFIXES=(
     "AGENTS.md" "Makefile" ".agent/user_tier_scripts.txt"
     ".github/PULL_REQUEST_TEMPLATE.md" ".agent/workspace_settings" ".agent/repos-manifest.version"
     ".pre-commit-config.yaml"
+    ".claude/skills/address-findings/SKILL.md" ".claude/skills/run-issue/SKILL.md"
+    ".claude/skills/run-issue-light/SKILL.md"
 )
 is_literal_file_prefix() {
     local p="$1" f
