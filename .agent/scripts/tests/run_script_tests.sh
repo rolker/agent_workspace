@@ -96,11 +96,15 @@
 #                    "run_script_tests: --no-full: selection is every suite
 #                    (<reason>); NOT RUN: all <n> suites; CI on main and the
 #                    nightly check cover them", and exits 3. Refused with
-#                    exit 1: an empty argument, a folder, a path that is
-#                    absolute or has a `..` component, and a path that
-#                    does not exist, is not deleted on the branch or in
-#                    the index and is not a tracked file (asked of git
-#                    literally, so a glob matches nothing).
+#                    exit 1: a run from anywhere but the repository's top
+#                    folder (paths are read from there), an empty
+#                    argument, a folder, a path that is absolute or has a
+#                    `..` component, a path whose folder is reached
+#                    through a link (`scripts/x.sh` for
+#                    `.agent/scripts/x.sh`), and a path that does not
+#                    exist, is not deleted on the branch or in the index
+#                    and is not a tracked file (asked of git literally, so
+#                    a glob matches nothing).
 #   tests-dir defaults to this script's own directory. The parameter exists
 #   so test_run_script_tests.sh can point the runner at a scratch copy of the
 #   tests directory without touching the real one.
