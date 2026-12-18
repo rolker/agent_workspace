@@ -649,3 +649,25 @@ This is the third host `address` at the findings checkpoint in a row. The repeat
 
 ### Tests
 - `bash .agent/scripts/tests/run_script_tests.sh -j 4 --no-full --files .agent/scripts/tests/suites_for_files.sh .agent/scripts/tests/test_script_tests_hook_scope.sh`: `run_script_tests: all 14 suites passed in 254s (scoped run, 14 of 83)`
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-18 11:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #776 at `6d85a2fd1`
+**Depth**: Deep (reason: whole-PR diff, 14 files, +1534 -107, the test runner and the hook's suite selection; effort on 58f3334b2 and 3c6c1a6e3 per handoff)
+**Must-fix**: 0 | **Suggestions**: 1
+
+### Findings
+- [ ] (suggestion) The two new (v) asserts "trigger gets no 'maps to no suite' note" cannot fail: `run_script_tests.sh` and `.pre-commit-config.yaml` are reached by suites, so the pre-change mapper (105a091d9) printed no such note for them either (also true of `Makefile`, `set_git_identity_env.sh`, `suites_for_files.sh`). Inputs that do tell old from new: a new helper `.agent/scripts/_zz_<pid>.sh` or a non-suite file under the tests folder, built at runtime as (vi) does (old mapper: 1 note, new: 0). Add one, or drop the two asserts; (vi)'s assert already guards the change — `.agent/scripts/tests/test_script_tests_hook_scope.sh:1022-1026`
+
+### Checks
+- Mapper stdout, 105a091d9 vs HEAD on this tree, with and without `--no-full`, byte-identical for: deleted suite plus suite file, deleted suite plus `worktree_create.sh`, trigger `run_script_tests.sh`, trigger `.pre-commit-config.yaml`, helper `_agy_review.sh`, unmapped script, suite file `test_skill_paths.sh`. The only stderr difference: the "maps to no suite" note for the deleted suite is gone; the unmapped script's note is still printed.
+- Readers of the note: `git grep 'maps to no suite'` finds test_run_script_tests.sh:892 (no `--no-full`, run_all text, unchanged), test_script_tests_hook_scope.sh:907 and 1083 (ALL routes) and 981 (unmapped script under `--no-full`, no reason, still printed). The runner, skills and knowledge docs do not parse mapper stderr. Nothing breaks.
+- New (vi): the pick walks `git ls-files` order and takes the first match, so it is repeatable (picked `.agent/scripts/agent_status.sh`; the deleted suite adds `test_script_tests_hook_scope.sh`). No match fails loudly with "the tree changed"; an empty scanner list gives a blank line that `grep -q .` ignores, so it fails too; an ALL answer fails the strictly-larger assert. The no-note assert fails against the old mapper (it printed the note), so it guards the change.
+- `bash .agent/scripts/tests/test_script_tests_hook_scope.sh`: `test_script_tests_hook_scope: 639 passed, 0 failed` (39 s). shellcheck --severity=warning clean on both changed files. No other suite run; `run_script_tests.sh` not run.
+- Claude adversarial subagent: completed; same (v) finding (it rated it must-fix by its reading; lead rates it a suggestion: the asserts are inert, the behaviour is right and guarded by (vi)); no other finding.
+- Cross-model: Gemini completed (EXIT=0), Codex completed (EXIT=0), both on the whole PR diff. Every item is on the settled list or predates the two commits: inherited GIT_DIR/GIT_WORK_TREE (Gemini 1, Codex 2), `-` refusal under `--no-full` only (Gemini 2, Codex 4), folder named test_*.sh, here with a dangling suite symlink as a variant nothing produces (Codex 1), file replaced by a folder and unmerged paths (Gemini 3b, Codex 3), drift check reading six files (Gemini 4). Dropped: Bash 4.4 for `mapfile -d ''` (already used on main at run_script_tests.sh:326), (w3) not matching each reason text and `sp`/`sn` not local in `want_no_full` (test-precision nits in code earlier rounds reviewed). Copilot not requested.
+- PR has no CI checks reported and no review comments (`fetch_pr_reviews.sh`).
