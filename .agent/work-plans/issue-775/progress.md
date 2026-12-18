@@ -698,3 +698,24 @@ None.
 **Decision**: merge
 
 The owner's answer in the dialog, 2026-12-18: "Merge if the read is clean (Recommended)". The option read: "Run the outside read now. If it finds nothing, merge without asking again and park the two no-op checks in the inbox. If it finds anything, I come back to you." The answer is conditional: it covers a merge only when the cold read (run-issue step 9a) finds nothing. The open finding it defers is the one in the Integrated Review at f298f29c6: two checks in case (v) of `test_script_tests_hook_scope.sh` that cannot fail. The host parks it in the inbox on the merge.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-18 14:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #776 at `26744bbd6`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 2
+
+Codex (`cross_model_review.sh --pr 776 --agents codex`) ran and completed (EXIT=0). It was given the title, URL and diff with `.agent/work-plans/**` left out; the script also appends the plan's `## Approach` section as Plan Context (its design, issue 320; only `--no-progress` drops it), so the read saw the plan's approach but no review entry or finding. Codex rated two findings must-fix; judged against the code as it stands, neither is reachable through any workflow, so both are recorded below as suggestions or dropped.
+
+- Codex 2 (must-fix, kept as suggestion): under `--no-full` the top-folder check (`git -C "$TESTS_DIR" rev-parse --show-toplevel`, line 424) and the deletion read (lines 390-404) run before the git-environment sanitization (line 496). Confirmed: with `GIT_DIR=<main .git> GIT_WORK_TREE=<main>` inherited, `git -C <worktree>/.agent/scripts/tests rev-parse --show-toplevel` returns the main checkout and `branch --show-current` returns `main`. A pair with `GIT_WORK_TREE` set to the worktree would pass the check and read the deletions from the other repository, while the mapper (env unset) reads the worktree, so a suite naming a deleted path could be missed with exit 0. Not reachable today: no skill or handoff sets these variables and the agent shell has none (`env` checked); the deletion read's ordering is the hook's, unchanged from main. A five-minute guard (refuse `--no-full` when `GIT_DIR`/`GIT_WORK_TREE` are set, or read the top folder with them unset) would make the header's "another checkout's top folder is refused" hold.
+- Codex 4 (suggestion, kept): plan step 3 says the runner refuses any `-` argument after `--files`; the code refuses one only under `--no-full` (plus `--no-full` itself), and documents that choice in the runner header, not in the plan. Without `--no-full`, `--files a.sh -j 4` still takes `-j`/`4` as files and runs every suite, as on main. The agent command always carries `--no-full`, so it is unaffected; record the divergence in the plan or the PR description.
+- Codex 1 (must-fix, dropped): the runner's `suites=("$TESTS_DIR"/test_*.sh)` (line 509) is unfiltered while the mapper lists regular files only, so a directory or dangling link named `test_*.sh` would keep `all_named` (line 631) false and let a selection of every real suite run. Real in logic, but no such entry exists (`find ... ! -type f` empty), nothing creates one, and one would already fail every hook run loudly (bash on a directory), so it cannot sit there unnoticed.
+- Codex 3 (suggestion, dropped): `IFS=/ read -r -a` (line 452) stops at a newline in a path. No tracked path holds a newline (0 of 711) and nothing produces one.
+
+### Findings
+- [ ] (suggestion) `--no-full` top-folder check and deletion read use inherited `GIT_DIR`/`GIT_WORK_TREE`; the mapper runs without them, so the check can be bypassed and deletions read from another repository (no workflow sets them) — `.agent/scripts/tests/run_script_tests.sh:424`
+- [ ] (suggestion) Plan step 3's refusal of any `-` argument after `--files` is implemented only under `--no-full`; record the divergence in the plan or PR description — `.agent/scripts/tests/run_script_tests.sh:316`
