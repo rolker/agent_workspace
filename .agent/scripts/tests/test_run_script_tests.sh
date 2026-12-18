@@ -1252,6 +1252,17 @@ nf_refused "--no-full with a glob" "'.agent/scripts/bet?.sh' does not exist" \
 nf_refused "--no-full with a path through a linked folder" \
     "'linkdir/scanned.md' reaches its folder through the link 'linkdir'; pass the real path, '.agent/docs/scanned.md'" \
     -j 1 --no-full "$NF_T" --files linkdir/scanned.md
+# Run from a subfolder: the paths are read from the top folder, so a
+# relative path there would name another file. `Makefile` from .agent/
+# would map the top folder's Makefile and run with exit 0.
+rm -rf "$TMPD/w4_marks" && mkdir -p "$TMPD/w4_marks"
+out=$(cd "$NF/.agent" && unset GIT_INDEX_FILE && GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 SYN_MARKS="$TMPD/w4_marks" \
+    "$RUNNER" -j 1 --no-full "$NF_T" --files Makefile 2>&1); rc=$?
+if [[ $rc -eq 1 && "$(nf_ran "$TMPD/w4_marks")" -eq 0 ]] && printf '%s' "$out" | grep -qF -- "--no-full: run it from the repository's top folder"; then
+    pass "(w4) --no-full run from a subfolder is refused with exit 1"
+else
+    fail "(w4) --no-full run from a subfolder is refused with exit 1 (rc=$rc, ran=$(nf_ran "$TMPD/w4_marks"), out=$out)"
+fi
 
 # --- Case (w5): a file removed with plain rm, not staged, is still tracked:
 #     --no-full takes it and runs the suites that name it. ---
