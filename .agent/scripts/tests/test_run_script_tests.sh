@@ -1206,6 +1206,11 @@ for _ in $(seq 1 201); do nf_many+=(".agent/scripts/beta.sh"); done
 nf_not_run "more than 200 files" "$NF" -j 1 --no-full "$NF_T" --files "${nf_many[@]}"
 nf_not_run "no files" "$NF" -j 1 --no-full "$NF_T" --files
 nf_not_run "no default branch" "$R" -j 1 --no-full "$R/.agent/scripts/tests" --files .agent/scripts/beta.sh
+# Every suite file passed: the mapper names every suite, which is every
+# suite however it was reached.
+nf_every=()
+for s in "${nf_suites[@]}"; do nf_every+=(".agent/scripts/tests/$(basename "$s")"); done
+nf_not_run "every suite file passed" "$NF" -j 1 --no-full "$NF_T" --files "${nf_every[@]}"
 
 # --- Case (w4): refusals, exit 1 with no suite run. ---
 nf_refused() {  # <label> <expected message part> <runner args>...

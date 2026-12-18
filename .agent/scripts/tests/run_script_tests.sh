@@ -91,8 +91,8 @@
 #                    instead: suites_for_files.sh --no-full (see its
 #                    header). Where the answer is still every suite (more
 #                    than $FILES_MAX files, the deletion check failed, no
-#                    default branch, or the mapper failed, chose nothing or
-#                    chose ALL), no suite runs; the run prints one line,
+#                    default branch, or the mapper failed, chose nothing,
+#                    chose ALL or named every suite), no suite runs; the run prints one line,
 #                    "run_script_tests: --no-full: selection is every suite
 #                    (<reason>); NOT RUN: all <n> suites; CI on main and the
 #                    nightly check cover them", and exits 3. Refused with
@@ -543,8 +543,23 @@ else
                 [[ "$(basename "$s")" == "$REQUIRED_SUITE" ]] && have_required=1
             done
             [[ $have_required -eq 1 ]] || scoped+=("$TESTS_DIR/$REQUIRED_SUITE")
-            run_suites=("${scoped[@]}")
-            selection="scoped"
+            # --no-full: a selection that names every suite is every suite,
+            # however it was reached (`--files <every suite file>`).
+            all_named=0
+            if (( no_full )); then
+                declare -A in_scoped=()
+                for s in "${scoped[@]}"; do in_scoped["$(basename "$s")"]=1; done
+                all_named=1
+                for s in "${suites[@]}"; do
+                    [[ -n "${in_scoped["$(basename "$s")"]:-}" ]] || { all_named=0; break; }
+                done
+            fi
+            if (( all_named )); then
+                full_reason="suites_for_files.sh named every suite"
+            else
+                run_suites=("${scoped[@]}")
+                selection="scoped"
+            fi
         fi
     fi
 fi
