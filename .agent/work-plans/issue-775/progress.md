@@ -347,3 +347,25 @@ Verified: the mapper without `--no-full` answers as origin/main's on 9 inputs (a
 - [x] (suggestion) No test sends a staged or committed `git rm` path through the `deleted_paths` acceptance; (w5) covers only an unstaged `rm` (Gemini) — `.agent/scripts/tests/test_run_script_tests.sh:1231-1244`
 - [x] (suggestion) The refusal of a `-` argument after `--files` applies without `--no-full` too, so the hook no longer maps a path starting with `-` (none is tracked today); limit it to `--no-full` or state the hook change in the header and PR, since the owner's bound is that the hook is unchanged (Claude adversarial) — `.agent/scripts/tests/run_script_tests.sh:300-307`
 - [x] (suggestion) `.agent/knowledge/host_standing_rules.md:32` still says passes "run only the suites that test what they changed, and name them in their entry"; the entry now names the one command with count, time and result line (the plan left it as still true; worth one clause pointing at the command) (lead) — `.agent/knowledge/host_standing_rules.md:32`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-18 10:03 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-775 at `61ff752b6`
+**Addressed**: Local Review (Pre-Push) at `9bec76625` (2026-12-18 09:44 -05:00)
+**Commits**: 3ceececc4, d5963aa0d, f96cde1fc, 2bf4f0a2a, 7b10c96d9, 61ff752b6
+
+### Actions
+- [x] (must-fix) `--no-full` with a selection that names every suite now takes the exit-3 NOT RUN route (reason "suites_for_files.sh named every suite"); test (w3) passes every suite file. With the fix taken out the test fails (rc=0, ran=22) — `.agent/scripts/tests/run_script_tests.sh` (3ceececc4)
+- [x] (must-fix) The `--no-full` path check refuses an empty argument and a folder (including `x/`), and asks git with a `:(literal)` pathspec, accepted only when `ls-files -z` lists exactly that path, so a glob matches nothing and a folder removed with `rm` is refused too. Tests in (w4) (empty, folder, `bet?.sh`) and (w5) (removed folder); against the previous check all four fail (rc=0, 3 or 4 suites ran) — `.agent/scripts/tests/run_script_tests.sh` (d5963aa0d)
+- [x] (must-fix) The drift check now searches only the paths of the suite's own `# scans: .agent/scripts/ .claude/skills/ .pre-commit-config.yaml` line (read at runtime; where the old recipe lived on `main`), so the mapper selects the suite for what it searches (`test_skill_size.sh` and `check_agents_md_budget.sh` now select it; before, 0). Only exit 1 is "no match"; any other exit fails, and git's stderr is kept. Shown by hand: the old form with `git -C /nonexistent` passes, the new form gets rc=128 and fails — `.agent/scripts/tests/test_dispatch_phase.sh` (7b10c96d9)
+- [x] (suggestion) Where the deletion check failed or there is no default branch, a path that does not exist is no longer refused as a typo; the run reaches the exit-3 NOT RUN line. Test (w3) with a branch deletion and no `main`; fails against the earlier runner (rc=1) — `.agent/scripts/tests/run_script_tests.sh` (f96cde1fc)
+- [x] (suggestion) A path is compared with the deleted paths and asked of git with `./` parts and doubled slashes removed; test (w6) passes a committed deletion as `./<path>` (fails against the earlier runner, rc=1) — `.agent/scripts/tests/run_script_tests.sh` (f96cde1fc)
+- [x] (suggestion) Tests (w6) send a staged `git rm` and a committed `git rm` path through the deleted-paths list (scoped run with the suite that names it) — `.agent/scripts/tests/test_run_script_tests.sh` (f96cde1fc)
+- [x] (suggestion) The refusal of a `-` argument after `--files` applies only under `--no-full`; the hook's form takes it as a file as on `main`, kept by a (w4) test (`-j 4` after `--files`, full run). One exception kept on purpose: `--no-full` itself after `--files` is refused in either form, since there it would turn an agent's run into the hook's selection (every suite for a helper); the hook cannot pass it, as its `files:` regex matches no path starting with `-` — `.agent/scripts/tests/run_script_tests.sh` (2bf4f0a2a)
+- [x] (suggestion) The row was no longer true ("name them in their entry"); smallest edit to the rule column: the one `--no-full` command, named in the entry with its suite count, time and result line. Quoted owner words unchanged — `.agent/knowledge/host_standing_rules.md:32` (61ff752b6)
+
+### Suites run
+`bash .agent/scripts/tests/run_script_tests.sh -j 4 --no-full --files <the 12 files this branch changes outside .agent/work-plans/>`: 34 of 83 suites, 247 s, exit 0, result line `run_script_tests: all 34 suites passed in 246s (scoped run, 34 of 83)`. Also run on their own while fixing: `test_run_script_tests.sh` (238 passed, 0 failed) and `test_dispatch_phase.sh` (301 passed, 0 failed).
