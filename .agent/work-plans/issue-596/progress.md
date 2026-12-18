@@ -713,3 +713,27 @@ Synthetic cases (replacing the prefix-form ones): the two genuine lines pass (wi
 - `bash .agent/scripts/tests/run_script_tests.sh -j 4 --files .agent/scripts/tests/test_records_sandbox.sh`: `run_script_tests: all 5 suites passed in 27s (scoped run, 5 of 83)`
 - shellcheck: clean at `-S warning`; info-level only (SC2015, SC2016, SC1003, SC1091), kinds the file already had.
 - No script under `.agent/scripts/` changed. Size against main: `88 insertions(+), 29 deletions(-)` in `test_records_sandbox.sh`.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-17 23:34 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-596 at `ee4b808e5`
+**Base**: origin/main
+**Depth**: Standard (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings
+
+Scope: round 2's four findings and the fix diff since it (61c6f9caa, cbdcf7208). Cross-model: skipped (round-3 convergence check, per handoff). No Copilot request.
+
+Trials on `test_skill_paths.sh`, each restored by copying the saved file back (cmp clean, tree clean after): (A) line 1571 followed by ` "$f" --help; done` fails, 162/1; (G) line 950 followed by `&& "$WS_ROOT/.agent/scripts/"project_integration_audit.sh --format text` fails, 162/1; (D) a second `has` line with the same start and another message fails, 162/1; (R) a single-quoted word `'x'` inserted in line 950, which `strip_sq` would drop, fails and the entry is reported stale, 161/2, so the comparison is on the raw line (`scan_text` prints `$0`); (C) the continuation line after 950 replaced by a direct path to the audit fails, 162/1; unchanged tree 163/0, so lines 950 and 1571 pass. shellcheck -S warning clean on `test_records_sandbox.sh`.
+
+The fix diff adds nothing new: `text_read_of` is one string equality after trimming, `match_text_reads` keeps counts in globals (the comment says why), and the doubled and stale cases have synthetic tests. The Implementation entry's claims match what I saw, including its correction of the earlier `for`-line claim and the plan lines it names.
+
+### Findings
+- [x] Round 2 must-fix 1 (split-quote run passed the audit entry): closed, trial G and R.
+- [x] Round 2 must-fix 2 (`dispatch_phase.sh` entry accepted anything after its prefix): closed, trial A; the comment now says a loop body on later lines is outside a line scan.
+- [x] Round 2 suggestion 1 (one entry exempting many lines): closed, trial D and the doubled synthetic case.
+- [x] Round 2 suggestion 2 (plan wording): closed in cbdcf7208, plan lines 35, 41, 58 and 61.
