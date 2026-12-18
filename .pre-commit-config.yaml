@@ -127,9 +127,10 @@ repos:
       # all; a documentation file no suite reads does not, issue #419).
       # Dispatched workspace implement and address-findings passes
       # (owner-decided 2026-11-13, issue #465) set SKIP=validate-script-tests
-      # on every commit, their progress entry's included, and run only the
-      # suites that test what they changed. The host runs no full pass of
-      # its own (owner, 2026-12-04, issue #696).
+      # on every commit, their progress entry's included, and run the
+      # suites for what they changed with the runner's --no-full command
+      # (issue 775; the rule is in run_script_tests.sh's header). The host
+      # runs no full pass of its own (owner, 2026-12-04, issue #696).
       # CI (`make lint`) runs it on all files on main after the merge and
       # daily, not on pull requests (issue 550); that file list includes the
       # runner, so CI runs every suite. require_serial keeps the

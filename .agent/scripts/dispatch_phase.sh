@@ -89,13 +89,14 @@
 #     For `implement` and `address-findings` in a workspace handoff,
 #     conventions also carries the hook rule (owner-decided 2026-11-13,
 #     issue #465, and 2026-12-04, issue 696, "Drop it now"): SKIP=validate-script-tests on every commit, the entry's
-#     included, never --no-verify; no full pre-commit pass, only the suites
-#     that test what the pass changed, named in its entry; the
-#     host runs no full pass (owner, 2026-12-04, issue 696): indirect
-#     suites and other changed files are left to CI on `main` after the
-#     merge (issue 550: the workspace's CI runs on no pull request) and the
-#     nightly check where it is switched on. Other phases and project
-#     handoffs carry none.
+#     included, never --no-verify; no full pre-commit pass; the suites for
+#     what the pass changed come from one command,
+#     `run_script_tests.sh -j 4 --no-full --files <files>` (issue 775; the
+#     rule is in that runner's header), named in its entry with its result
+#     line; the host runs no full pass (owner, 2026-12-04, issue 696), and
+#     CI on `main` after the merge (issue 550: the workspace's CI runs on no
+#     pull request) and the nightly check where it is switched on run every
+#     suite. Other phases and project handoffs carry none.
 #     --skill-prefix (default empty) namespaces every slash command in the
 #     task line, e.g. `agent-workspace:` gives `/agent-workspace:review-code`
 #     -- for a host whose workspace skills came from the plugin (ADR-0018).
@@ -720,7 +721,7 @@ cmd_handoff() {
     wt_q=$(printf '%q' "$wt")
     case "$skill" in
         implement|address-findings)
-            [[ "$type" == workspace ]] && pass_rule=" Hook rule for this dispatched pass (owner-decided 2026-11-13, issue #465; no host pass since 2026-12-04, issue 696: \"Drop it now\"): set \`SKIP=validate-script-tests\` on every commit you make, your progress entry's commit included; every other hook still runs, and \`--no-verify\` is never allowed. Do not run the full pre-commit pass over the branch and do not run every suite: the host runs no full pass either (owner, 2026-12-04, issue 696), and CI checks \`main\` after the merge, with the nightly check where it is switched on. Run only the suites that test what you changed, each on its own with \`bash .agent/scripts/tests/<suite>\` from the worktree: for each script under \`.agent/scripts/\` you changed, its \`test_<name>.sh\` and any \`test_<name>_*.sh\` (\`<name>\` is the script's file name without a leading \`_\` and without \`.sh\` or \`.py\`), and every suite that names the script's file, which one grep lists: \`grep -lwF <file name> <worktree>/.agent/scripts/tests/test_*.sh\`; \`test_skill_paths.sh\` when you changed text under \`.claude/skills/\` or \`.agent/knowledge/\`; and each suite file you changed. A suite that reaches a script only through another script or an import is left to CI on \`main\` after the merge and the nightly check where it is switched on. A changed script with no such suite gets none: name it in your entry. Any other changed file (documentation, configuration) gets none either; CI on \`main\` covers both after the merge. If a suite fails, fix the cause and run that suite again until it passes. In your entry, name each suite you ran with its result line."
+            [[ "$type" == workspace ]] && pass_rule=" Hook rule for this dispatched pass (owner-decided 2026-11-13, issue #465; no host pass since 2026-12-04, issue 696: \"Drop it now\"): set \`SKIP=validate-script-tests\` on every commit you make, your progress entry's commit included; every other hook still runs, and \`--no-verify\` is never allowed. Do not run the full pre-commit pass over the branch and do not run every suite: the host runs no full pass either (owner, 2026-12-04, issue 696), and CI checks \`main\` after the merge, with the nightly check where it is switched on. Run the suites for what you changed with one command from the worktree: \`bash .agent/scripts/tests/run_script_tests.sh -j 4 --no-full --files <the files you changed>\`. It selects the suites the commit hook would, the suites that scan other suites included, and never runs every suite; the rule is in that runner's header. Exit 3 means the selection was every suite and nothing ran: it is not a failure to fix and not a reason to run again without \`--no-full\`; quote its NOT RUN line in your entry as not run, covered by CI on \`main\` and the nightly check. If a suite fails, fix the cause and run the command again until it passes. In your entry, name the command you ran with the suite count, the time and the result line it printed."
             ;;
     esac
     # A dispatched sub-agent's shell returns to the session's start folder on

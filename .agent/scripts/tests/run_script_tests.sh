@@ -84,6 +84,32 @@
 #                    so a failing order can be repeated. At one job the run
 #                    still stops at its first failure in the shuffled order.
 #   --show-passed    in a parallel run, print the passing suites' output too.
+#   --no-full        an agent's own run of the suites for what it changed
+#                    (issue 775), with --files only. A file that alone
+#                    would mean every suite (a helper, a full-run trigger, a
+#                    file no suite maps) selects the suites that reach it
+#                    instead: suites_for_files.sh --no-full (see its
+#                    header). Where the answer is still every suite (more
+#                    than $FILES_MAX files, the deletion check failed, no
+#                    default branch, or the mapper failed, chose nothing,
+#                    chose ALL or named every suite), no suite runs; the run prints one line,
+#                    "run_script_tests: --no-full: selection is every suite
+#                    (<reason>); NOT RUN: all <n> suites; CI on main and the
+#                    nightly check cover them", and exits 3. Refused with
+#                    exit 1: a run from anywhere but the top folder of the
+#                    repository the suites are in (paths and the branch's
+#                    deletions are read from there; another checkout's top
+#                    folder is refused too), a run with GIT_DIR,
+#                    GIT_WORK_TREE or GIT_INDEX_FILE set (the checks and
+#                    the mapper would read different repositories or
+#                    indexes; unset it), an empty
+#                    argument, a folder, a path that is absolute or has a
+#                    `..` component, a path whose folder is reached
+#                    through a link (`scripts/x.sh` for
+#                    `.agent/scripts/x.sh`), and a path that does not
+#                    exist, is not deleted on the branch or in the index
+#                    and is not a tracked file (asked of git literally, so
+#                    a glob matches nothing).
 #   tests-dir defaults to this script's own directory. The parameter exists
 #   so test_run_script_tests.sh can point the runner at a scratch copy of the
 #   tests directory without touching the real one.
@@ -95,7 +121,22 @@
 #   full-run trigger such as this runner or a .agent/scripts/_*.sh helper,
 #   a file no suite maps other than a Markdown document, which
 #   only adds its scanning suites, a deleted in-scope path, or any error).
-#   The run prints which suites it chose and why.
+#   The run prints which suites it chose and why. Under --no-full an
+#   argument after --files that starts with `-` is refused (options go
+#   before --files); without it only `--no-full` there is refused, and any
+#   other such argument is taken as a file, as the hook always did.
+#
+# Which suites an agent runs (issue 775): the one command
+#   bash .agent/scripts/tests/run_script_tests.sh -j 4 --no-full --files <the files you changed>
+# run from the repository's top folder, with every file the branch changes
+# (work plans may be left out). It selects what the hook selects, the
+# suites that scan other suites included, and where the hook would run
+# every suite it runs the suites that reach the files instead. Exit 3 is
+# not a failure to fix and not a reason to run again without --no-full:
+# quote the NOT RUN line; CI on main and the nightly check run every suite.
+# What it still leaves to CI: a helper's suites are those within the
+# mapper's reach (distance 2), and a file no suite maps and no `# scans:`
+# prefix covers runs only the suites that join every scoped run.
 #
 # Deletions and renames (issue #410): pre-commit passes only files that
 # still exist, so a deleted file or a rename's source never reaches
@@ -132,6 +173,8 @@
 #   2  a suite left files behind in its TMPDIR after it ran, or a process it
 #      left running wrote there before the run ended (leak detected; the
 #      message names the suite that leaked and the leftover paths)
+#   3  --no-full only: the selection was every suite, and none was run
+#      (the NOT RUN line says why)
 #   130, 143, 129  the run was interrupted by SIGINT, SIGTERM or SIGHUP
 #
 # Wired into .pre-commit-config.yaml as the `validate-script-tests` local
@@ -156,7 +199,8 @@
 # commits (same SKIP= mechanism this repo's other local hooks already
 # support). A dispatched workspace implement or address-findings pass sets
 # it on every commit, its progress entry's included, and runs only the
-# suites that test what it changed (owner-decided 2026-11-13, issue #465);
+# suites for what it changed, with the command under "Which suites an agent
+# runs" above (owner-decided 2026-11-13, issue #465);
 # the host runs no full pass of its own (owner, 2026-12-04, issue #696), and
 # CI checks `main` after the merge (issue 550: the workspace's CI runs on no
 # pull request), and the nightly check where it is switched on. Since issue #410 each commit
@@ -218,7 +262,7 @@ if (( bash_too_old )); then
 fi
 
 # --- Arguments: [options] [tests-dir] [--files <file>...] ---
-USAGE="usage: run_script_tests.sh [-j N] [--shuffle[=SEED]] [--show-passed] [tests-dir] [--files <file>...]"
+USAGE="usage: run_script_tests.sh [-j N] [--shuffle[=SEED]] [--show-passed] [--no-full] [tests-dir] [--files <file>...]"
 TESTS_DIR="$SCRIPT_DIR"
 files_mode=0
 changed_files=()
@@ -228,6 +272,7 @@ show_passed=0
 shuffle=0
 shuffle_seed=""
 shuffle_seed_given=0
+no_full=0
 while [[ $# -gt 0 && "$1" == -* && "$1" != "--files" ]]; do
     case "$1" in
         -j | --jobs)
@@ -242,6 +287,7 @@ while [[ $# -gt 0 && "$1" == -* && "$1" != "--files" ]]; do
         -j?*) jobs_opt="${1#-j}"; jobs_opt_given=1; shift ;;
         --jobs=*) jobs_opt="${1#--jobs=}"; jobs_opt_given=1; shift ;;
         --show-passed) show_passed=1; shift ;;
+        --no-full) no_full=1; shift ;;
         --shuffle) shuffle=1; shift ;;
         --shuffle=*) shuffle=1; shuffle_seed="${1#--shuffle=}"; shuffle_seed_given=1; shift ;;
         *)
@@ -262,6 +308,40 @@ if [[ $# -gt 0 ]]; then
     files_mode=1
     shift
     changed_files=("$@")
+fi
+# --files takes every later argument as a file, so in a --no-full run an
+# argument there that starts with `-` is a misplaced option, not a file
+# (`--files a.sh -j 4` would take `4` as one). Without --no-full (the hook's
+# form) such an argument is still taken as a file, as before; the one
+# exception is `--no-full` itself, which there would turn an agent's run
+# into the hook's selection (every suite for a helper). The hook passes
+# only paths its files: regex matches, and none of those starts with `-`.
+for f in "${changed_files[@]}"; do
+    if [[ "$f" == -* ]] && { (( no_full )) || [[ "$f" == --no-full ]]; }; then
+        echo "error: '$f' after --files: options go before --files, which takes every later argument as a file ($USAGE)" >&2
+        exit 1
+    fi
+done
+if (( no_full && ! files_mode )); then
+    echo "error: --no-full needs --files and the files you changed ($USAGE)" >&2
+    exit 1
+fi
+# --no-full reads the top folder and the deletions with git before the
+# GIT_* unset below, and the mapper reads its repository after it. With
+# GIT_DIR or GIT_WORK_TREE set, the first reads could name another
+# repository than the mapper's: the top-folder check would pass and a
+# deletion would not reach the mapper, so the run would select less with
+# exit 0. GIT_INDEX_FILE is refused too: it changes what the staged-deletion
+# read sees, and it switches off the read of the branch's deletions (that
+# read is skipped when it is set, the commit's case). The hook never passes
+# --no-full, so its run with GIT_INDEX_FILE set is not affected.
+if (( no_full )); then
+    for v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE; do
+        if [[ -n "${!v+set}" ]]; then
+            echo "error: --no-full: $v is set; unset it and run again (the paths and the deletions are read from the repository the suites are in) ($USAGE)" >&2
+            exit 1
+        fi
+    done
 fi
 
 # --- Job count: -j, else RUN_SCRIPT_TESTS_JOBS, else the default ---
@@ -342,6 +422,94 @@ if [[ $files_mode -eq 1 ]]; then
             deletion_check_error="git diff $default_ref...HEAD failed"
         fi
     fi
+fi
+# --no-full: a path that is not one of the repository's is a mistake in the
+# command, not a reason to give up on the selection. An absolute path or a
+# `..` component is refused, and so are an empty argument, a folder, and a
+# path that does not exist, is not deleted on the branch or in the index,
+# and is not a tracked file (a file removed with plain `rm` is still
+# tracked), so a typo cannot widen or narrow the run. git is asked about the
+# path literally: a glob such as `dispatch_phas?.sh` matches nothing, and a
+# folder's tracked files do not make the folder a tracked file. The paths
+# are read from the top folder of the repository the suites are in (the one
+# the mapper reads), so a run from anywhere else is refused: from one of its
+# subfolders a relative path would name another file, and from another
+# checkout (the worktree's runner started by its full path) the branch's
+# deletions above were read from that checkout, so a deletion would not
+# reach the mapper and the run would select less with exit 0. So is a path
+# whose folder is reached through a link (the tracked `scripts` link names
+# .agent/scripts, and the mapper matches paths as written, so it would
+# select less).
+if (( no_full )); then
+    repo_top=$(git -C "$TESTS_DIR" rev-parse --show-toplevel 2>/dev/null) || repo_top="."
+    repo_top_real=$(cd "$repo_top" && pwd -P)
+    if [[ "$repo_top_real" != "$(pwd -P)" ]]; then
+        echo "error: --no-full: run it from the repository's top folder ($repo_top), not $(pwd): the paths and the branch's deletions are read from there ($USAGE)" >&2
+        exit 1
+    fi
+    for f in "${changed_files[@]}"; do
+        if [[ -z "$f" ]]; then
+            echo "error: --no-full: an empty argument after --files is not a path ($USAGE)" >&2
+            exit 1
+        fi
+        if [[ "$f" == /* || "/$f/" == */../* ]]; then
+            echo "error: --no-full: '$f' is not a path inside the repository; pass paths relative to its top folder ($USAGE)" >&2
+            exit 1
+        fi
+        # The path as git and the mapper write it: no `./` part and no
+        # doubled slash, so `./a.sh` is treated the same whether a.sh exists
+        # or was deleted.
+        n="/$f/"
+        while [[ "$n" == *//* ]]; do n="${n//\/\//\/}"; done
+        while [[ "$n" == */./* ]]; do n="${n//\/.\//\/}"; done
+        n="${n#/}"
+        n="${n%/}"
+        # Each folder on the way to the path, from the top: the first that
+        # is a link refuses it, naming the real path when the link resolves
+        # inside the repository.
+        link_at=""
+        acc=""
+        IFS=/ read -r -a n_parts <<<"$n"
+        for ((i = 0; i < ${#n_parts[@]} - 1; i++)); do
+            acc="${acc:+$acc/}${n_parts[i]}"
+            if [[ -L "$repo_top/$acc" ]]; then
+                link_at="$acc"
+                break
+            fi
+            [[ -d "$repo_top/$acc" ]] || break
+        done
+        if [[ -n "$link_at" ]]; then
+            link_real=$(cd "$repo_top/$link_at" 2>/dev/null && pwd -P) || link_real=""
+            link_hint=""
+            if [[ "$link_real" == "$repo_top_real"/* ]]; then
+                link_hint="; pass the real path, '${link_real#"$repo_top_real"/}${n#"$link_at"}'"
+            fi
+            echo "error: --no-full: '$f' reaches its folder through the link '$link_at'$link_hint ($USAGE)" >&2
+            exit 1
+        fi
+        if [[ "$f" == */ ]] || [[ -d "$repo_top/$f" && ! -L "$repo_top/$f" ]]; then
+            echo "error: --no-full: '$f' is a folder; pass the files you changed ($USAGE)" >&2
+            exit 1
+        fi
+        [[ -e "$repo_top/$f" || -L "$repo_top/$f" ]] && continue
+        # Without the branch's full list of deletions (the deletion check
+        # failed, or there is no default branch), a path deleted on the
+        # branch cannot be told from a typo. The selection is every suite
+        # then, so the run ends at the NOT RUN line (exit 3) either way.
+        if [[ -n "$deletion_check_error" ]] || (( no_default_branch )); then
+            continue
+        fi
+        is_deleted=0
+        for d in "${deleted_paths[@]}"; do
+            [[ "$d" == "$n" ]] && { is_deleted=1; break; }
+        done
+        (( is_deleted )) && continue
+        tracked=()
+        mapfile -d '' -t tracked < <(git -C "$repo_top" ls-files -z -- ":(literal)$n" 2>/dev/null)
+        [[ ${#tracked[@]} -eq 1 && "${tracked[0]}" == "$n" ]] && continue
+        echo "error: --no-full: '$f' does not exist, is not deleted on this branch and is not a tracked file (a typo?) ($USAGE)" >&2
+        exit 1
+    done
 fi
 
 # See "Git-hook environment sanitization" above.
@@ -443,6 +611,7 @@ elif [[ ${#changed_files[@]} -gt $FILES_MAX ]]; then
     full_reason="${#changed_files[@]} changed files (more than $FILES_MAX)"
 else
     mapper_args=(--tests-dir "$TESTS_DIR")
+    (( no_full )) && mapper_args+=(--no-full)
     for d in "${deleted_paths[@]}"; do
         [[ -n "$d" ]] && mapper_args+=(--deleted "$d")
     done
@@ -473,10 +642,30 @@ else
                 [[ "$(basename "$s")" == "$REQUIRED_SUITE" ]] && have_required=1
             done
             [[ $have_required -eq 1 ]] || scoped+=("$TESTS_DIR/$REQUIRED_SUITE")
-            run_suites=("${scoped[@]}")
-            selection="scoped"
+            # --no-full: a selection that names every suite is every suite,
+            # however it was reached (`--files <every suite file>`).
+            all_named=0
+            if (( no_full )); then
+                declare -A in_scoped=()
+                for s in "${scoped[@]}"; do in_scoped["$(basename "$s")"]=1; done
+                all_named=1
+                for s in "${suites[@]}"; do
+                    [[ -n "${in_scoped["$(basename "$s")"]:-}" ]] || { all_named=0; break; }
+                done
+            fi
+            if (( all_named )); then
+                full_reason="suites_for_files.sh named every suite"
+            else
+                run_suites=("${scoped[@]}")
+                selection="scoped"
+            fi
         fi
     fi
+fi
+if [[ "$selection" == "full" ]] && (( no_full )); then
+    # --no-full: an agent's run never runs every suite (see Usage above).
+    echo "run_script_tests: --no-full: selection is every suite ($full_reason); NOT RUN: all ${#suites[@]} suites; CI on main and the nightly check cover them"
+    exit 3
 fi
 if [[ "$selection" == "full" ]]; then
     echo "run_script_tests: full run, all ${#suites[@]} suites: $full_reason"

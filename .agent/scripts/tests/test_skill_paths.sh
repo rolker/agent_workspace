@@ -1491,13 +1491,27 @@ fi
 has "$RI" "run-issue step 10: a push starts CI only where the root's pull requests run CI" \
     'and CI checks it where the root'"'"'s pull requests run CI, step 9)' \
     'because each push can start CI runs (the workspace'"'"'s start none now; a root whose pull requests run CI still pays for each)'
-# Which suites a dispatched pass runs: the suites named after each changed
-# script and every suite that names its file, one grep. The dispatcher
-# text, run-issue step 4 and address-findings step 4 carry the same words;
-# test_dispatch_phase.sh pins the dispatcher's copy of this fragment.
-SUITE_RULE='its `test_<name>.sh` and any `test_<name>_*.sh` (`<name>` is the script'"'"'s file name without a leading `_` and without `.sh` or `.py`), and every suite that names the script'"'"'s file, which one grep lists: `grep -lwF <file name> <worktree>/.agent/scripts/tests/test_*.sh`'
-has "$RI" "run-issue step 4: a pass runs the suites named after each changed script and every suite that names its file" "$SUITE_RULE"
-has "$AF" "address-findings step 4: a pass runs the suites named after each changed script and every suite that names its file" "$SUITE_RULE"
+# Which suites a pass runs (issue 775): one command, the runner's --no-full
+# mode, and a pointer to the runner's header, which holds the rule. The
+# dispatcher text, run-issue step 4, address-findings step 4 and
+# run-issue-light step 2 carry the same command; test_dispatch_phase.sh pins
+# the dispatcher's copy. The old file-name recipe, which missed the suites
+# that scan other suites, is gone from all three skills.
+# (run-issue and address-findings run in project sessions too, so they
+# name the runner under <worktree>/.)
+SUITE_CMD='/scripts/tests/run_script_tests.sh -j 4 --no-full --files <the files you changed>`'
+SUITE_POINTER='what its exit 3 means, is in that runner'"'"'s header'
+RIL="$SKILLS/run-issue-light/SKILL.md"
+has "$RI" "run-issue step 4: a pass runs the one --no-full command and the runner's header holds the rule" "$SUITE_CMD" "$SUITE_POINTER"
+has "$AF" "address-findings step 4: a pass runs the one --no-full command and the runner's header holds the rule" "$SUITE_CMD" "$SUITE_POINTER"
+has "$RIL" "run-issue-light step 2: the one --no-full command and the runner's header holds the rule" "$SUITE_CMD" "$SUITE_POINTER"
+for f in "$RI" "$AF" "$RIL"; do
+    if grep -qF -e 'test_<name>' -e 'grep -lwF' -e 'reaches a script only through' "$f"; then
+        fail "${f#"$WS_ROOT"/}: still spells the old file-name suite recipe (issue 775)"
+    else
+        pass "${f#"$WS_ROOT"/}: no old file-name suite recipe (issue 775)"
+    fi
+done
 # Issue 675: the manifest tool's suite step went with the tool's copy in
 # this repository (its own repository runs that suite on every pull
 # request), so neither skill names the removed path.
@@ -1508,9 +1522,6 @@ for f in "$RI" "$AF"; do
         pass "${f#"$WS_ROOT"/}: names no tools/repos-manifest step (issue 675)"
     fi
 done
-INDIRECT_RULE='A suite that reaches a script only through another script or an import is left to CI on `main` after the merge and the nightly check where it is switched on.'
-has "$RI" "run-issue step 4: a suite reaching a script only indirectly is left to CI on main and the nightly check" "$INDIRECT_RULE"
-has "$AF" "address-findings step 4: a suite reaching a script only indirectly is left to CI on main and the nightly check" "$INDIRECT_RULE"
 has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the hook rule row with the owner's 2026-12-04 words, what still holds apart from what was dropped" \
     'The host runs no full pre-commit pass of its own, neither before the push nor before the merge question nor on the owner'"'"'s merge answer.' \
     'under `never` (the workspace'"'"'s setting) no CI wait and no local pass hold the merge (a review check-run still in progress and the owner'"'"'s answer still do)' \
