@@ -534,3 +534,11 @@ The next part of this issue is therefore that fix alone, as its own small pull r
 **Plan**: `.agent/work-plans/issue-596/plan.md` at `e2d108992`
 
 Revision: part 1 is marked delivered (pull request 768) and the next part is the fix for the failing records-sandbox guard on main: one more `TEXT_READS` entry (`test_skill_paths.sh:project_integration_audit.sh`) in `test_records_sandbox.sh`, because line 950 of `test_skill_paths.sh` pins the audit's wording through the real file and never runs it. A trial of the entry gave 151 passed, 0 failed in that suite (reverted). Checks, the whole-suite run before the merge question, and the no-closing-keyword rule are in the plan; the later parts stay as they were.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-17 23:20 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-596/plan.md` at `0db3ab3f7`
+
+Changed from the entry before it: the whole-suite run on the branch is gone and the nightly result (1 of 83 suites failed) is the evidence instead, because the host's instruction contradicted the owner's rule of 2026-12-04 (issue 696); the optional CI-on-pull-requests question is also removed (decided in issue 550).
