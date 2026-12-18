@@ -601,3 +601,23 @@ The fix is the triage's as stated: cases (v) and (vi) in `test_script_tests_hook
 - Gemini: ran, complete. Nothing on c706080c4. Its must-fix (drift check scoped to the six `# scans:` files, not repo-wide) and its suggestions (the `-` refusal only under `--no-full`, multi-stage index entries, the `host_standing_rules.md` row, the `# covers:` comment, multi-line `# scans:`) re-raise points settled in earlier rounds or are on untouched code; dropped.
 - Codex: ran, complete. Nothing on c706080c4. Its two must-fix (a directory named `test_*.sh` in the tests folder; inherited `GIT_DIR`+`GIT_WORK_TREE`) were dropped in the previous Local Review and ruled false positive by the Integrated Review at 59825e6; its `-` and drift-scope suggestions are settled deviations. Dropped.
 - Claude adversarial (fresh subagent): ran, no must-fix; suggestions 1 and 2.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-18 11:26 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #776 at `112ad58`
+**Sources**: 1 (Local Review @ `105a091` (covers `112ad58` via bookkeeping); no pull-request reviews or comments; no CI check-runs on the head)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The second Integrated Review's open finding (two untested `--no-full` routes) is closed by c706080c4: cases (v) and (vi) now test the trigger and deleted-suite routes. Neither finding below can make a run skip suites or pass wrongly today; one weakens a test, one misleads the reader of a run's output.
+
+### Findings
+- [ ] (suggestion, Local Review @ `105a091`) Case (vi)'s selection check cannot show what the deleted suite adds: `test_skill_paths.sh` alone selects the same 5 suites (checked: `--no-full -- test_skill_paths.sh` and `--no-full --deleted test_gone_x.sh -- test_skill_paths.sh` both print the same 5). A future change that kept the note but stopped adding the deleted suite's scanners would still pass. Test-only: the selection is right today. Fix: pair the deleted suite with a file that the tests-folder scanners do not reach, and assert that the wanted set is strictly larger than the companion's own `want_no_full` set. Checked with `.agent/scripts/worktree_create.sh`: the deleted suite adds `test_script_tests_hook_scope.sh` to it. Pick the companion from `--dump` at runtime, as case (iii) does, not by name — `.agent/scripts/tests/test_script_tests_hook_scope.sh:1028-1036`
+- [ ] (suggestion, Local Review @ `105a091`) Under `--no-full` a deleted suite prints "is a ... suite deleted or renamed away; selects the suites that reach it" and then "maps to no suite; selects only the suites that scan it", so a route that worked reads like one that fell through. A direct mapper call (`--no-full --deleted .agent/scripts/tests/test_gone_x.sh -- .agent/scripts/tests/test_skill_paths.sh`) shows the selection is right: the required suite plus the four that scan the tests folder. Only the message is wrong. The same double note follows a full-run trigger that no suite reaches. A misleading message in a run's output is a real defect, if a small one. Fix: print the "maps to no suite" note only when `why_all` is unset, and have (v)/(vi) assert that it is absent — `.agent/scripts/tests/suites_for_files.sh:745-746`
+
+### False positives
+None.
