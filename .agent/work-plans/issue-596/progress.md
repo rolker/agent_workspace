@@ -586,3 +586,13 @@ The fix is right. Line 950 is a text pin that has to read the real file, and `TE
 
 - [ ] (suggestion) Run the `--files` selection for the changed file, with `-j 4`, alongside checks 1 and 2.
 - [ ] (suggestion) Rename the self-check principle to its current heading.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 22:54 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan review at 0ea0a93f6 is "ready" with no must-fix finding, and the plan is unchanged since it: 0db3ab3f7)
+**After**: plan
+**Decision**: proceed
+
+The review's three suggestions are handled without another plan round: suggestion 1 (also run the hook's own selection for the changed file, `run_script_tests.sh -j 4 --files .agent/scripts/tests/test_records_sandbox.sh`, which is not a whole-suite pass) goes into the implement handoff as a required check; suggestions 2 (an old principle name in the self-check) and 3 (cite CI run 50148051476 beside the nightly run) are wording in the plan and change nothing that is built, so they are left as they are.
