@@ -1026,26 +1026,52 @@ for nf_trigger in "$REL_TESTS/run_script_tests.sh" .pre-commit-config.yaml; do
         || fail "(v) --no-full: trigger $nf_trigger should get no 'maps to no suite' note; got: $map_err"
 done
 
-# (vi) a deleted suite file plus a suite file: what reaches each, and the
-#      note says the suite was deleted. A deleted suite is gone from disk,
-#      so the name is built at runtime (as above, this suite does not name
-#      it) and is no file in the tests directory.
+# (vi) a deleted suite file plus a changed script: what reaches each, and
+#      the note says the suite was deleted. A deleted suite is gone from
+#      disk, so the name is built at runtime (as above, this suite does not
+#      name it) and is no file in the tests directory. The script is chosen
+#      at runtime from --dump: a mapped .agent/scripts/*.sh that at least one
+#      scanner of the deleted path does not reach, so the selection with the
+#      deleted suite must be strictly larger than the script's own.
 nf_gone="$REL_TESTS/test_gone_${$}.sh"
-map_no_full --deleted "$nf_gone" -- "$nf_suite"
-nf_want="$(want_no_full "$nf_gone" "$nf_suite")"
-if [[ "$map_out" != "ALL" && "$(sort -u <<<"$map_out")" == "$nf_want" \
-        && "$map_err" == *"--no-full: '$nf_gone' is a $REL_TESTS/ suite deleted or renamed away"* ]]; then
-    pass "(vi) --no-full: $nf_suite plus deleted suite $nf_gone selects their $(wc -l <<<"$nf_want") suites from --dump, not ALL"
+nf_gone_scan="$(scanners_of "$nf_gone")"
+nf_comp=""
+for f in "${all_in_scope[@]}"; do
+    if [[ "$f" == .agent/scripts/[a-z]*.sh && "$(dirname "$f")" == .agent/scripts ]] \
+            && awk -F'\t' -v f="$f" '$2 == "ref" && $3 == f { found = 1 } END { exit !found }' <<<"$DUMP" \
+            && comm -23 <(printf '%s\n' "$nf_gone_scan") <(want_no_full "$f") | grep -q .; then
+        nf_comp="$f"
+        break
+    fi
+done
+if [[ -z "$nf_comp" ]]; then
+    fail "(vi) no mapped .agent/scripts/*.sh outside the reach of $nf_gone's scanners ($(tr '\n' ' ' <<<"$nf_gone_scan")) was found -- the tree changed"
 else
-    fail "(vi) --no-full: $nf_suite plus deleted suite $nf_gone should select exactly $(tr '\n' ' ' <<<"$nf_want"); got: $(tr '\n' ' ' <<<"$map_out") / $map_err"
+    map_no_full -- "$nf_comp"
+    nf_comp_out="$(sort -u <<<"$map_out")"
+    map_no_full --deleted "$nf_gone" -- "$nf_comp"
+    nf_want="$(want_no_full "$nf_gone" "$nf_comp")"
+    if [[ "$map_out" != "ALL" && "$(sort -u <<<"$map_out")" == "$nf_want" \
+            && "$map_err" == *"--no-full: '$nf_gone' is a $REL_TESTS/ suite deleted or renamed away"* ]]; then
+        pass "(vi) --no-full: $nf_comp plus deleted suite $nf_gone selects their $(wc -l <<<"$nf_want") suites from --dump, not ALL"
+    else
+        fail "(vi) --no-full: $nf_comp plus deleted suite $nf_gone should select exactly $(tr '\n' ' ' <<<"$nf_want"); got: $(tr '\n' ' ' <<<"$map_out") / $map_err"
+    fi
+    nf_added="$(comm -13 <(printf '%s\n' "$nf_comp_out") <(sort -u <<<"$map_out"))"
+    if [[ "$nf_comp_out" != "ALL" && -n "$nf_added" ]] \
+            && ! comm -23 <(printf '%s\n' "$nf_comp_out") <(sort -u <<<"$map_out") | grep -q .; then
+        pass "(vi) --no-full: deleted suite $nf_gone adds $(tr '\n' ' ' <<<"$nf_added" | sed 's/ $//') to $nf_comp's own selection"
+    else
+        fail "(vi) --no-full: with deleted suite $nf_gone the selection should be strictly larger than $nf_comp's own ($(tr '\n' ' ' <<<"$nf_comp_out")); got: $(tr '\n' ' ' <<<"$map_out")"
+    fi
+    [[ "$map_err" != *"'$nf_gone' maps to no suite"* ]] \
+        && pass "(vi) --no-full: deleted suite $nf_gone gets no 'maps to no suite' note" \
+        || fail "(vi) --no-full: deleted suite $nf_gone should get no 'maps to no suite' note; got: $map_err"
+    both="$(bash "$MAPPER" --deleted "$nf_gone" -- "$nf_comp" 2>&1)"
+    [[ "$(grep -v '^suites_for_files: ' <<<"$both")" == "ALL" && "$both" == *"'$nf_gone' is deleted or renamed away and in the hook's scope"* ]] \
+        && pass "(vi) without --no-full: a deleted suite file still selects ALL" \
+        || fail "(vi) without --no-full: a deleted suite file should select ALL; got: $(tr '\n' ' ' <<<"$both")"
 fi
-[[ "$map_err" != *"'$nf_gone' maps to no suite"* ]] \
-    && pass "(vi) --no-full: deleted suite $nf_gone gets no 'maps to no suite' note" \
-    || fail "(vi) --no-full: deleted suite $nf_gone should get no 'maps to no suite' note; got: $map_err"
-both="$(bash "$MAPPER" --deleted "$nf_gone" -- "$nf_suite" 2>&1)"
-[[ "$(grep -v '^suites_for_files: ' <<<"$both")" == "ALL" && "$both" == *"'$nf_gone' is deleted or renamed away and in the hook's scope"* ]] \
-    && pass "(vi) without --no-full: a deleted suite file still selects ALL" \
-    || fail "(vi) without --no-full: a deleted suite file should select ALL; got: $(tr '\n' ' ' <<<"$both")"
 
 # (iv) without --no-full, each of the three still answers ALL: the hook's
 #      selection is unchanged.
