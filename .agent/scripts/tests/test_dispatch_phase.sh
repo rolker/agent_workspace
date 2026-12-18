@@ -10,6 +10,9 @@
 #
 # Issue 775's drift check reads these through a path built at runtime:
 # covers: .claude/skills/run-issue/SKILL.md .claude/skills/address-findings/SKILL.md .claude/skills/run-issue-light/SKILL.md
+# Its search for the old suite recipe reads every tracked file under these
+# (the line is read at runtime, so what it searches is what selects it):
+# scans: .agent/scripts/ .claude/skills/ .pre-commit-config.yaml
 
 set -u
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -1190,9 +1193,10 @@ done
 # the hook selects. Read from the real .pre-commit-config.yaml and the real
 # skills (run-issue, address-findings, run-issue-light), with the handoff as
 # the dispatcher prints it. The hook's entry has no --no-full: the hook's
-# selection is not narrowed. And no tracked file outside .agent/work-plans/
-# (which keep the history) spells the old file-name recipe; the needle is
-# built at runtime so this text does not spell it.
+# selection is not narrowed. And no tracked file under the paths of this
+# suite's `# scans:` line (where the recipe was written: the scripts, the
+# skills and the hook's configuration) spells the old file-name recipe; the
+# needle is built at runtime so this text does not spell it.
 drift_entry="$(awk '
     /- id: validate-script-tests/ { flag = 1 }
     flag && /- id:/ && !/validate-script-tests/ { exit }
@@ -1218,10 +1222,23 @@ for drift_skill in run-issue address-findings run-issue-light; do
         || fail "drift: .claude/skills/$drift_skill/SKILL.md should give \`$drift_cmd\` (or under <worktree>/), the hook's entry plus -j 4 --no-full"
 done
 drift_needle="test_<name>""_*.sh"
-drift_old="$(git -C "$RS_REAL_ROOT" grep -lF -e "$drift_needle" -- ':(exclude).agent/work-plans/' 2>/dev/null)"
-[[ -z "$drift_old" ]] \
-    && pass "drift: no tracked file outside .agent/work-plans/ spells the old file-name suite recipe" \
-    || fail "drift: these files still spell the old file-name suite recipe ($drift_needle): $(tr '\n' ' ' <<<"$drift_old")"
+# The search covers the paths of this suite's own `# scans:` line, so a
+# change there selects this suite; only git's exit 1 is "no match".
+drift_scope=()
+read -r -a drift_scope <<<"$(sed -n 's/^# scans:[[:space:]]*//p' "${BASH_SOURCE[0]}")"
+if (( ${#drift_scope[@]} == 0 )); then
+    fail "drift: this suite's '# scans:' line gives no path to search"
+else
+    drift_old="$(git -C "$RS_REAL_ROOT" grep -lF -e "$drift_needle" -- "${drift_scope[@]}")"
+    drift_rc=$?
+    if (( drift_rc == 1 )); then
+        pass "drift: no tracked file under ${drift_scope[*]} spells the old file-name suite recipe"
+    elif (( drift_rc == 0 )); then
+        fail "drift: these files still spell the old file-name suite recipe ($drift_needle): $(tr '\n' ' ' <<<"$drift_old")"
+    else
+        fail "drift: git grep for the old suite recipe failed (exit $drift_rc)"
+    fi
+fi
 
 for sk in review-issue plan-task review-plan review-code triage-reviews; do
     out=$(run_handoff --issue 9 --skill "$sk" --pr 42)
