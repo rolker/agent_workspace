@@ -421,3 +421,22 @@ For the pull request's description: the plan refused every argument starting wit
 - `bash .agent/scripts/tests/run_script_tests.sh -j 4 --no-full --files <the 12 files this branch changes outside .agent/work-plans/>`: scoped run, 34 of 83 suites, 247 s; `run_script_tests: all 34 suites passed in 246s (scoped run, 34 of 83)`.
 - Timings, `-j 4 --no-full --files <path>`, once each: `.agent/scripts/pr_status.sh` 5 suites in 27 s; `.claude/skills/design-discussion/SKILL.md` 12 suites in 67 s; `test_skill_paths.sh` with that skill 14 suites in 70 s; `.agent/scripts/_settings.sh` selects 20 suites (mapper only).
 - Every commit used `SKIP=validate-script-tests`; no full pre-commit pass, no full suite run.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-18 10:44 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-775 at `655c3302b`
+**Base**: main
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings (prev 2)
+
+Scope: the round 2 entry at `6a0bb5e7f` and `git diff 6a0bb5e7f..HEAD -- . ':!.agent/work-plans'` (d8ef66947, 45f4bf2f4, 448924649, 8a0794ffd, 865ed1a79, 7ab93d7fe). Cross-model: skipped (round-3 convergence check, per handoff).
+
+Each check was run on this branch. Must-fix 1 holds. The mapper selects 5 suites for `.agent/scripts/pr_status.sh`. `design-discussion/SKILL.md` gives 12 suites and none is `test_dispatch_phase.sh`. `dispatch_phase.sh` and the three named SKILL.md files select it; `run_script_tests.sh` and `.pre-commit-config.yaml` are full-run triggers, so their answer is ALL, which includes it. Comparing the `--dump` at 6a0bb5e7f with the one at HEAD gives two changes: the 22 per-skill `ref` rows and the two folder `scans` rows are gone, and `test_script_tests_hook_scope.sh` gains `ref` rows for the three skill files. That suite reads them (ROOT_READERS), so the mapping is right; it adds a 32 s suite to a change of those three skills, which already selects the 50 s `test_dispatch_phase.sh`. The `LITERAL_FILE_PREFIXES` entries are right: they are files, and only `test_dispatch_phase.sh`'s ROOT_READERS names them. Must-fix 2 holds. `--no-full --files scripts/_settings.sh` and `scripts/tests/test_pr_status.sh` exit 1 and name the real `.agent/scripts/...` path. The refusal is inside `if (( no_full ))`, and the hook's entry has no `--no-full`, so the hook is unchanged; this was checked by reading the code, not by a run without `--no-full`. Subfolder refusal: runs from `.agent/` and `.agent/scripts/` exit 1. The two new (w3) exit-3 tests pass in the suite. The three answers without a code change are sound. For a file replaced by a folder, the runner always passes `--deleted` from `git diff --diff-filter=D` (`run_script_tests.sh:589`). The unmerged-path refusal is loud and lasts only until the conflict is resolved. `git grep` finds no caller that passes a tests folder outside `test_run_script_tests.sh`. Suites, each run on its own: `test_dispatch_phase: 302 passed, 0 failed` (50 s); `test_run_script_tests: 242 passed, 0 failed` (53 s); `test_script_tests_hook_scope: 631 passed, 0 failed` (32 s). shellcheck --severity=warning is clean on the four changed shell files. No full suite run.
+
+### Findings
+- [ ] No issues found. LGTM.
