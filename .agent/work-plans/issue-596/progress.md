@@ -512,3 +512,17 @@ None open.
 The host asked, after the decision summary for pull request 768: "Should I merge pull request 768 into main, and should I post that comment on issue 370?" The owner answered: "Yes".
 
 Reviews re-fetched before the merge: 0 reviews, 0 comments, 0 check-runs on the pull request.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 22:48 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the reviewed plan names no part for this fix, so `proceed` is not open; `revise` is the token the table allows)
+**After**: plan
+**Decision**: revise
+
+Pull request 768 (part 1) merged on 2026-12-16; the issue is open for its later parts. Since that merge the Workspace Validation run on main fails (run 50148051476 on commit 0d4d059, and every run since the merge of 768): `test_records_sandbox.sh` fails with "test_skill_paths.sh names a records script through the real scripts folder", at `test_skill_paths.sh:950`, a line commit 6e40c17ff (part of pull request 768) added. The nightly test run on this machine fails the same way.
+
+The host asked the owner, in the sit-rep of 2026-12-17: "Want me to fix the failing test on main under issue 596?" The owner answered: "Yes, and fix the ci".
+
+The next part of this issue is therefore that fix alone, as its own small pull request (`Part of #596`), ahead of the later parts the plan already names. The plan is revised to say so.
