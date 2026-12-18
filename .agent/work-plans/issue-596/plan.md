@@ -45,10 +45,10 @@ Nothing else changes: not `test_skill_paths.sh`, not `project_integration_audit.
 
 ### Checks
 
-1. `bash .agent/scripts/tests/test_records_sandbox.sh`: passes, 151 passed, 0 failed (the count the trial gave; report the run's own).
+1. `bash .agent/scripts/tests/test_records_sandbox.sh` on the branch: passes, 151 passed, 0 failed (the count the trial gave; report the run's own).
 2. `bash .agent/scripts/tests/test_skill_paths.sh`: passes, 346 passed, 0 failed (the count at the head of part 1; report the run's own).
-3. The whole script suite on the branch before the merge question: `bash .agent/scripts/tests/run_script_tests.sh -j 4` with no `--files` list (the runner CI reaches through `make lint` on main); name it in the hand-back with its pass and fail counts. The workspace's CI runs only on main, nightly and on dispatch, not on pull requests, so this run is the only check before main sees the change. (The 2026-12-04 rule that the host runs no full pass is for ordinary parts; the host asked for it here because the part exists to repair a failure that got past it.)
-4. After the merge, the next Workspace Validation run on main is green (check with `gh run list`, name the run).
+3. Evidence that this suite is the only failure: the nightly test check ran the whole suite (`run_script_tests.sh -j 4`, all 83 suites, no `--files`) on main at commit 0d4d059e1, the commit this branch starts from, and reported "1 of 83 suites failed: test_records_sandbox.sh". The host runs no full pass of its own (owner, 2026-12-04, issue 696), so suites beyond the two above run only after the merge.
+4. After the merge, read the next Workspace Validation run on main and the next nightly test check, and report both results to the owner (name the runs).
 5. Commit messages and the pull request body say `Part of #596` and carry no closing keyword for it.
 
 ### Consequences
@@ -78,7 +78,6 @@ No change to the design picture (a test-list entry). ADR-0017 was checked: parts
 |---|---|
 | Enforcement over documentation | The guard stays on and does its job; the entry keeps checking that line 950 is a read. |
 | Only what's needed | One list entry; no script, skill or CI change. |
-| Improve the process | The failure reached main because CI does not run on pull requests; the whole-suite run before the merge question covers that gap for this part. Making CI run on pull requests is a CI configuration change, left to the owner (ask first). |
 
 ## ADR Compliance
 
@@ -86,7 +85,7 @@ None triggered: ADR-0013 applies to the progress entries only.
 
 ## Open Questions
 
-None for the owner. Optional, not part of this fix: whether CI should run on pull requests, so a failing suite is seen before main.
+None for the owner.
 
 ## Estimated Scope
 
