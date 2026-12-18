@@ -81,6 +81,9 @@
 # every .agent/scripts/_*.sh helper runs everything, a script no code names
 # runs everything, and a Markdown document no code names (issue #419) runs
 # only the required, '# covers: ALL', scanning and unreferenced suites).
+# Issue 775 adds the mapper's --no-full checks: a helper, an unmapped
+# script and a deleted in-scope path each select the suites that reach
+# them (derived from --dump), and without --no-full each still selects ALL.
 #
 # Hermetic: reads only the real .pre-commit-config.yaml, the real
 # .agent/scripts/tests/ directory, .agent/user_tier_scripts.txt and the
@@ -903,6 +906,131 @@ if [[ "$n_out" == "ALL" && "$n_err" == *"maps to no suite"* ]]; then
 else
     fail "an unmapped in-scope script ($uncovered) should select ALL as unmapped; got: $(tr '\n' ' ' <<<"$n_out") / $n_err"
 fi
+
+# --- Issue 775: --no-full, the selection for an agent's own run. ---
+# A file that alone would mean every suite selects the suites that reach it:
+# its closure suites (`ref` and `covers` rows of --dump), the suite itself
+# for a suite file, and the suites whose `# scans:` prefix covers it. Every
+# expected set is derived from --dump, so no suite is named here.
+
+# map_no_full [--deleted <path>]... -- <file>...: as map_once, with --no-full.
+map_no_full() {
+    local both
+    both="$(bash "$MAPPER" --no-full "$@" 2>&1)"
+    map_out="$(grep -v '^suites_for_files: ' <<<"$both")"
+    map_err="$(grep '^suites_for_files: ' <<<"$both")"
+}
+# want_no_full <path>...: the suites --no-full should select for those paths,
+# sorted: what reaches each path, plus the suites that join every scoped run.
+want_no_full() {
+    local f
+    {
+        printf 'test_checkpoint_269.sh\n'
+        awk -F'\t' '$2 == "always" { print $1 }' <<<"$DUMP"
+        for sp in "${ALL_SUITES[@]}"; do
+            sn="$(basename "$sp")"
+            grep -qP "^\Q$sn\E\t" <<<"$DUMP" || printf '%s\n' "$sn"
+        done
+        for f in "$@"; do
+            [[ "$f" == "$REL_TESTS"/test_*.sh && -f "$REAL_ROOT/$f" ]] && basename "$f"
+            awk -F'\t' -v f="$f" '
+                ($2 == "ref" || $2 == "covers") && $3 == f { print $1 }
+                $2 == "scans" && (f == $3 || index(f, $3 "/") == 1) { print $1 }
+            ' <<<"$DUMP"
+        done
+    } | sort -u
+}
+# scanners_of <path>: the suites whose '# scans:' prefix covers it.
+scanners_of() {
+    awk -F'\t' -v f="$1" '$2 == "scans" && (f == $3 || index(f, $3 "/") == 1) { print $1 }' <<<"$DUMP" | sort -u
+}
+
+nf_suite="$REL_TESTS/test_skill_paths.sh"
+nf_helper=".agent/scripts/$(basename "${helpers[0]:-_none.sh}")"
+
+# (i) a helper plus a suite file: the helper's closure suites, the suite,
+#     and the suites that scan either.
+map_no_full -- "$nf_helper" "$nf_suite"
+nf_want="$(want_no_full "$nf_helper" "$nf_suite")"
+if [[ "$map_out" != "ALL" && "$(sort -u <<<"$map_out")" == "$nf_want" \
+        && "$map_err" == *"--no-full: '$nf_helper' is a shared helper"* ]]; then
+    pass "(i) --no-full: helper $nf_helper plus $nf_suite selects their $(wc -l <<<"$nf_want") suites from --dump, not ALL"
+else
+    fail "(i) --no-full: helper $nf_helper plus $nf_suite should select exactly $(tr '\n' ' ' <<<"$nf_want"); got: $(tr '\n' ' ' <<<"$map_out") / $map_err"
+fi
+nf_scan="$(scanners_of "$nf_helper")"
+if [[ -n "$nf_scan" ]] && ! comm -23 <(printf '%s\n' "$nf_scan") <(sort -u <<<"$map_out") | grep -q .; then
+    pass "(i) --no-full: the suites that scan $nf_helper are selected ($(tr '\n' ' ' <<<"$nf_scan" | sed 's/ $//'))"
+else
+    fail "(i) --no-full: the suites that scan $nf_helper ($(tr '\n' ' ' <<<"$nf_scan")) should all be selected; got: $(tr '\n' ' ' <<<"$map_out")"
+fi
+
+# (ii) a new script no suite maps: exactly the suites whose '# scans:'
+#      prefix covers it, plus those that join every run. Built at runtime,
+#      as above, so this suite does not name it.
+map_no_full -- "$uncovered"
+nf_want="$(want_no_full "$uncovered")"
+nf_scan="$(scanners_of "$uncovered")"
+if [[ -z "$nf_scan" ]]; then
+    fail "(ii) no '# scans:' prefix covers $uncovered -- the check would not show a scanning suite joining"
+fi
+if [[ "$map_out" != "ALL" && "$(sort -u <<<"$map_out")" == "$nf_want" \
+        && "$map_err" == *"--no-full: '$uncovered' maps to no suite"* ]]; then
+    pass "(ii) --no-full: an unmapped new script selects its scanning suites ($(tr '\n' ' ' <<<"$nf_want" | sed 's/ $//')), not ALL"
+else
+    fail "(ii) --no-full: an unmapped new script ($uncovered) should select exactly $(tr '\n' ' ' <<<"$nf_want"); got: $(tr '\n' ' ' <<<"$map_out") / $map_err"
+fi
+
+# (iii) a suite file plus a deleted path in the hook's scope: the suite and
+#       its scanners, and the suites that name the deleted path or scan it.
+#       The path is a tracked script chosen at runtime (not named here).
+nf_deleted=""
+for f in "${all_in_scope[@]}"; do
+    if [[ "$f" == .agent/scripts/[a-z]*.sh && "$(dirname "$f")" == .agent/scripts ]] \
+            && awk -F'\t' -v f="$f" '$2 == "ref" && $3 == f { found = 1 } END { exit !found }' <<<"$DUMP"; then
+        nf_deleted="$f"
+        break
+    fi
+done
+if [[ -z "$nf_deleted" ]]; then
+    fail "(iii) no tracked .agent/scripts/*.sh that a suite maps was found -- the tree changed"
+else
+    map_no_full --deleted "$nf_deleted" -- "$nf_suite"
+    nf_want="$(want_no_full "$nf_deleted" "$nf_suite")"
+    if [[ "$map_out" != "ALL" && "$(sort -u <<<"$map_out")" == "$nf_want" \
+            && "$map_err" == *"--no-full: '$nf_deleted' is deleted or renamed away and in the hook's scope"* ]]; then
+        pass "(iii) --no-full: $nf_suite plus deleted $nf_deleted selects their $(wc -l <<<"$nf_want") suites from --dump, not ALL"
+    else
+        fail "(iii) --no-full: $nf_suite plus deleted $nf_deleted should select exactly $(tr '\n' ' ' <<<"$nf_want"); got: $(tr '\n' ' ' <<<"$map_out") / $map_err"
+    fi
+fi
+
+# (iv) without --no-full, each of the three still answers ALL: the hook's
+#      selection is unchanged.
+map_once "$nf_helper" "$nf_suite"
+[[ "$map_out" == "ALL" && "$map_err" == *"shared helper"* ]] \
+    && pass "(iv) without --no-full: helper plus suite file still selects ALL" \
+    || fail "(iv) without --no-full: helper plus suite file should select ALL; got: $(tr '\n' ' ' <<<"$map_out") / $map_err"
+map_once "$uncovered"
+[[ "$map_out" == "ALL" && "$map_err" == *"maps to no suite"* ]] \
+    && pass "(iv) without --no-full: an unmapped new script still selects ALL" \
+    || fail "(iv) without --no-full: an unmapped new script should select ALL; got: $(tr '\n' ' ' <<<"$map_out") / $map_err"
+if [[ -n "$nf_deleted" ]]; then
+    both="$(bash "$MAPPER" --deleted "$nf_deleted" -- "$nf_suite" 2>&1)"
+    [[ "$(grep -v '^suites_for_files: ' <<<"$both")" == "ALL" && "$both" == *"in the hook's scope"* ]] \
+        && pass "(iv) without --no-full: a deleted in-scope path still selects ALL" \
+        || fail "(iv) without --no-full: a deleted in-scope path should select ALL; got: $(tr '\n' ' ' <<<"$both")"
+fi
+
+# The whole-run reasons stay ALL under --no-full.
+map_no_full --
+[[ "$map_out" == "ALL" && "$map_err" == *"no files were passed"* ]] \
+    && pass "--no-full with no files still selects ALL" \
+    || fail "--no-full with no files should select ALL; got: $(tr '\n' ' ' <<<"$map_out") / $map_err"
+map_no_full -- "/abs/$uncovered"
+[[ "$map_out" == "ALL" && "$map_err" == *"not a path inside the repository"* ]] \
+    && pass "--no-full with a path outside the repository still selects ALL" \
+    || fail "--no-full with a path outside the repository should select ALL; got: $(tr '\n' ' ' <<<"$map_out") / $map_err"
 
 echo ""
 echo "test_script_tests_hook_scope: ${PASS} passed, ${FAIL} failed"

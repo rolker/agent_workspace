@@ -8,7 +8,7 @@
 # only the suites its files reach instead of all of them.
 #
 # Usage:
-#   suites_for_files.sh [--tests-dir <dir>] [--deleted <path>]... [--] <file>...
+#   suites_for_files.sh [--tests-dir <dir>] [--no-full] [--deleted <path>]... [--] <file>...
 #   suites_for_files.sh [--tests-dir <dir>] --dump
 #
 #   <file>     repo-relative paths (as pre-commit passes them). Any path of
@@ -19,6 +19,16 @@
 #              computes these, since pre-commit never passes them. One in
 #              the hook's scope runs every suite; any other is mapped like
 #              a passed file, so the suites that still name it run.
+#   --no-full  for an agent's own run (run_script_tests.sh --no-full, issue
+#              775): a file that alone would mean every suite (a full-run
+#              trigger, a helper, a non-suite under the tests directory, a
+#              file that maps to no suite, a deleted path in the hook's
+#              scope) selects only the suites that reach it, its closure
+#              suites and the suites whose `# scans:` prefix covers it, and
+#              says so on stderr. The reasons that belong to the whole run
+#              still answer ALL: no files, a path outside the repository,
+#              the hook's regexes not parsed, an error. Without it the
+#              answer is the hook's, unchanged.
 #   --dump     print the derived map instead, one `<suite>\t<kind>\t<path>`
 #              line per entry; kinds: `ref` (the closure, bounded as
 #              described under "Distance" below), `covers`
@@ -212,7 +222,7 @@ def run_all(reason):
 def parse_args(argv):
     script_dir = argv[0]
     tests_dir = script_dir
-    deleted, files, dump = [], [], False
+    deleted, files, dump, no_full = [], [], False, False
     args = argv[1:]
     i = 0
     while i < len(args):
@@ -226,6 +236,9 @@ def parse_args(argv):
         elif a == "--dump":
             dump = True
             i += 1
+        elif a == "--no-full":
+            no_full = True
+            i += 1
         elif a == "--":
             files.extend(args[i + 1:])
             break
@@ -234,7 +247,7 @@ def parse_args(argv):
         else:
             files.append(a)
             i += 1
-    return tests_dir, deleted, files, dump
+    return tests_dir, deleted, files, dump, no_full
 
 
 def hook_regexes(root):
@@ -570,7 +583,7 @@ def split_names(names):
 
 
 def main():
-    tests_dir, deleted, files, dump = parse_args(sys.argv[1:])
+    tests_dir, deleted, files, dump, no_full = parse_args(sys.argv[1:])
     tests_dir = os.path.abspath(tests_dir)
     try:
         root = subprocess.run(
@@ -678,7 +691,7 @@ def main():
         run_all("no files were passed")
 
     for d in deleted:
-        if in_scope(d):
+        if in_scope(d) and not no_full:
             run_all(f"'{d}' is deleted or renamed away and in the hook's scope (pre-commit never passes it, and suites may still name it)")
 
     exact_declared = set().union(*covers.values())
@@ -703,12 +716,19 @@ def main():
         if excluded(f):
             note(f"'{f}' is excluded by the hook's exclude: regex and selects nothing")
             continue
+        why_all = None
         if f in fixed_triggers:
-            run_all(f"'{f}' is a full-run trigger")
-        if os.path.dirname(f) == ".agent/scripts" and fnmatch.fnmatch(os.path.basename(f), "_*.sh"):
-            run_all(f"'{f}' is a shared helper (.agent/scripts/_*.sh)")
-        if under(f, tests_rel) and f not in suite_paths and f not in exact_declared:
-            run_all(f"'{f}' is under {tests_rel}/ but is not a test_*.sh suite or a declared '# covers:' file")
+            why_all = "is a full-run trigger"
+        elif os.path.dirname(f) == ".agent/scripts" and fnmatch.fnmatch(os.path.basename(f), "_*.sh"):
+            why_all = "is a shared helper (.agent/scripts/_*.sh)"
+        elif under(f, tests_rel) and f not in suite_paths and f not in exact_declared:
+            why_all = f"is under {tests_rel}/ but is not a test_*.sh suite or a declared '# covers:' file"
+        elif f in deleted and in_scope(f):
+            why_all = "is deleted or renamed away and in the hook's scope"
+        if why_all:
+            if not no_full:
+                run_all(f"'{f}' {why_all}")
+            note(f"--no-full: '{f}' {why_all}; selects the suites that reach it, not every suite")
         hits = set()
         if f in suite_paths:
             hits.add(suite_paths[f])
@@ -719,6 +739,8 @@ def main():
                 # documentation: it adds only its `# scans:` suites below
                 # (issue #419). Code and config still fail safe to ALL.
                 note(f"'{f}' is documentation and reaches no suite")
+            elif no_full:
+                note(f"--no-full: '{f}' maps to no suite; selects only the suites that scan it")
             else:
                 run_all(f"'{f}' maps to no suite")
         why = f"{f} (deleted or renamed away)" if f in deleted else f
