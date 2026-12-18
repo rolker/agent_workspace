@@ -659,3 +659,25 @@ Outside reviewers: Claude adversarial (fresh subagent) ran, found the direct-run
 - `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 419 passed, 0 failed`
 - `bash .agent/scripts/tests/run_script_tests.sh -j 4 --files .agent/scripts/tests/test_records_sandbox.sh`: `run_script_tests: all 5 suites passed in 27s (scoped run, 5 of 83)`
 - shellcheck: clean at `-S warning`; only info-level notes (SC2015, SC2016, SC1003, SC1091) of the kinds the file already had. No script under `.agent/scripts/` changed, so there is no changed script without a suite to name.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-17 23:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-596 at `a030605fa`
+**Base**: origin/main
+**Depth**: Standard (reason: whole-diff fix-round classification, 3 files and about 260 changed lines with the work-plan files; the code is 82 lines in one test file)
+**Must-fix**: 2 | **Suggestions**: 2
+**Round**: 2 | **Ship**: continue — round 2: must-fix rising (1 -> 2)
+
+Scope: part 2 only. Round 1's must-fix is not closed. Trials on `test_skill_paths.sh`, each restored by copying the saved file back (tree clean after): (A) `for f in <genuine for prefix> "x"; do "$f" --help; done` PASSES, 163/0; (B) `p=".../project_integration_audit.sh"; "$p"` fails, 162/1; (C) `timeout 30 ".../project_integration_audit.sh"` fails, 162/1; (D) a second `has` line with the genuine audit prefix and another message PASSES, 163/0; (G) `<genuine has prefix>" && "$WS_ROOT/.agent/scripts/"project_integration_audit.sh --format text` PASSES, 163/0; line 950 reworded fails as stale and flags the line, 161/2; unchanged tree 163/0. shellcheck -S warning clean.
+
+Outside reviewers: Claude adversarial (fresh subagent) ran, found the quote-split path, the loop-tail run and the unenforced "one line", and recommended exact whole-line entries. Gemini ran, found the loop-tail run and duplicate reads (both must-fix) plus entry-format, key-safety and pipefail suggestions (key safety checked: the lookups work, dropped). Codex ran, found the loop-tail run (verified by its own trial) and duplicate reads. No Copilot request.
+
+### Findings
+- [ ] (must-fix) The audit entry this branch adds still lets a direct run pass: the path count and the other-names check read the raw line, while `scan_text` strips quotes, so `<genuine has prefix>" && "$WS_ROOT/.agent/scripts/"project_integration_audit.sh` is exempt (trial G); the same split hides another records script on the line. Make each entry `<suite>:<exact line>` and exempt only a line equal to it (leading blanks aside); that drops the script field, the count, the names loop and `RUN_RE` from `text_read_of` — `.agent/scripts/tests/test_records_sandbox.sh:494-510`
+- [ ] (must-fix) The `dispatch_phase.sh` entry accepts anything after its prefix: `...; do "$f" --help; done` passes (trial A; reviewers add `eval "$f"`, `[[ ... ]] && "$f"`), so the Implementation entry's "a `for` line that runs the file in its body (direct) fails" is not true. The exact-line form closes it; say in the comment that a loop body on later lines is outside what a line scan can see — `.agent/scripts/tests/test_records_sandbox.sh:487,524-533`
+- [ ] (suggestion) The comment says a second read is flagged, but one entry exempts any number of lines (trial D); fail an entry that matches more than one line and add that synthetic case — `.agent/scripts/tests/test_records_sandbox.sh:480-486,552`
+- [ ] (suggestion) The plan still says the file gets "one entry and its comment; nothing else" and that a direct run of the audit fails; restate both after the fix — `.agent/work-plans/issue-596/plan.md:54,63`
