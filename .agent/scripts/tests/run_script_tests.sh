@@ -112,8 +112,10 @@
 #   full-run trigger such as this runner or a .agent/scripts/_*.sh helper,
 #   a file no suite maps other than a Markdown document, which
 #   only adds its scanning suites, a deleted in-scope path, or any error).
-#   The run prints which suites it chose and why. An argument after
-#   --files that starts with `-` is refused (options go before --files).
+#   The run prints which suites it chose and why. Under --no-full an
+#   argument after --files that starts with `-` is refused (options go
+#   before --files); without it only `--no-full` there is refused, and any
+#   other such argument is taken as a file, as the hook always did.
 #
 # Which suites an agent runs (issue 775): the one command
 #   bash .agent/scripts/tests/run_script_tests.sh -j 4 --no-full --files <the files you changed>
@@ -298,10 +300,15 @@ if [[ $# -gt 0 ]]; then
     shift
     changed_files=("$@")
 fi
-# --files takes every later argument as a file, so an option there is a
-# misplaced option, not a file (`--files a.sh -j 4` would take `4` as one).
+# --files takes every later argument as a file, so in a --no-full run an
+# argument there that starts with `-` is a misplaced option, not a file
+# (`--files a.sh -j 4` would take `4` as one). Without --no-full (the hook's
+# form) such an argument is still taken as a file, as before; the one
+# exception is `--no-full` itself, which there would turn an agent's run
+# into the hook's selection (every suite for a helper). The hook passes
+# only paths its files: regex matches, and none of those starts with `-`.
 for f in "${changed_files[@]}"; do
-    if [[ "$f" == -* ]]; then
+    if [[ "$f" == -* ]] && { (( no_full )) || [[ "$f" == --no-full ]]; }; then
         echo "error: '$f' after --files: options go before --files, which takes every later argument as a file ($USAGE)" >&2
         exit 1
     fi

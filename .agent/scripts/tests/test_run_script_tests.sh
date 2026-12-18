@@ -1223,7 +1223,16 @@ nf_refused() {  # <label> <expected message part> <runner args>...
         fail "(w4) $label is refused with exit 1, naming '$want' (rc=$rc, ran=$(nf_ran "$TMPD/w4_marks"), out=$out)"
     fi
 }
-nf_refused "'-j 4' after --files" "'-j' after --files" "$NF_T" --files .agent/scripts/beta.sh -j 4
+nf_refused "'-j 4' after --files under --no-full" "'-j' after --files" --no-full "$NF_T" --files .agent/scripts/beta.sh -j 4
+# The hook's form (no --no-full) takes such an argument as a file, as it
+# always did: here `-j` maps to no suite, so every suite runs.
+out=$(nf_run "$TMPD/w4_marks" -j 1 "$NF_T" --files .agent/scripts/beta.sh -j 4); rc=$?
+if [[ $rc -eq 0 && "$(nf_ran "$TMPD/w4_marks")" -eq $NF_N ]] && ! printf '%s' "$out" | grep -q 'after --files' \
+        && printf '%s' "$out" | grep -q "full run, all $NF_N suites"; then
+    pass "(w4) without --no-full, '-j 4' after --files is still taken as files (the hook's behaviour)"
+else
+    fail "(w4) without --no-full, '-j 4' after --files is still taken as files (rc=$rc, ran=$(nf_ran "$TMPD/w4_marks"), out=$out)"
+fi
 nf_refused "'--no-full' after --files" "'--no-full' after --files" -j 1 "$NF_T" --files .agent/scripts/beta.sh --no-full
 nf_refused "--no-full without --files" "--no-full needs --files" -j 1 --no-full "$NF_T"
 nf_refused "--no-full with a path that does not exist" "'.agent/scripts/betta.sh' does not exist" \
