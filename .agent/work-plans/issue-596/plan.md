@@ -4,84 +4,89 @@
 
 https://github.com/rolker/agent_workspace/issues/596
 
-This plan is Part A of three. The pull request says `Part of #596`, not `Closes #596`.
+The issue is worked in parts. Every part's pull request body says `Part of #596`; no commit message and no pull request body of a part carries a closing keyword for it (`Closes`, `Fixes`, `Resolves`). The issue stays open until the last part lands.
 
-## Context
+## Status of the parts
 
-`design-discussion` Step 0 ("A project that uses no issues is not supported yet") reads the `github` and `issues` facts of `project_integration_audit.sh --facts` at the session's root. For a multi-repository project the root is a plain folder holding clones, so the facts say `github: no` and the skill stops before any tracked write. The anchor-issue bullet also assumes the issue is the root's: drafts go in "a worktree made by the root's own route for issues", and the later steps run `gh` against one `<owner/repo>`.
+| Part | What | State |
+|---|---|---|
+| 1 | `design-discussion` Step 0: the anchor names its repository, the home repository comes from `home_repo`, the stop rule has two cases (was "Part A") | Delivered: pull request 768, merged 2026-12-16 |
+| 2 | Fix the failing records-sandbox guard on main (below) | Next |
+| 3 | Document lookup (goals, design, roadmap) for a root with no repository, following a setting's path to the repository that owns it (was "Part B") | Not started, unchanged |
+| 4 | `sitrep` and `audit-project` reading such a root, with pull requests and CI across its package repositories; names its design section then (ADR-0017) (was "Part C") | Not started, unchanged |
 
-Already in place and reused as they are:
+Part 1's approach is in the history of this file (commit 6e40c17ff and the plan commits before it).
 
-- `run-issue` and `worktree_create.sh` take a qualified issue `owner/repo#N` with `--layer` and `--package-repos` (ADR-0012) and make a package worktree; the owning repository's checkout inside it holds the issue's records.
-- `records_home_root` (`_resolve_work_plans_dir.sh`, issue 726) names the home repository from the `home_repo` setting; `project_setting.sh list <name>` prints its result as the `# home_repo:` line, or the refusal with the `project_setting.sh set <name> home_repo=<repo>` hint.
+## Part 2: fix the guard that fails on main
 
-The owner decided where records go (issue 727, 2026-12-09, kept when that discussion was shelved: "Issues live with the repository"; "Each repository keeps its own records branch, close to its code; the home repository keeps project-wide records only"; issue 393, 2026-12-08: a default repository, with targeted work landing in the appropriate one). So this plan does not ask him again.
+### Context
 
-## Approach
+Since pull request 768 merged, the Workspace Validation run on main fails (run 50148051476 on commit 0d4d059 and every run after the merge), and so does the nightly test run on this machine. One suite fails: `.agent/scripts/tests/test_records_sandbox.sh`, with "test_skill_paths.sh names a records script through the real scripts folder", pointing at `test_skill_paths.sh:950`. Commit 6e40c17ff (part 1) added that line: a `has "$WS_ROOT/.agent/scripts/project_integration_audit.sh" ...` call. `has` flattens the file with `tr` and greps it; it never runs the script. The workspace's CI does not run on pull requests, which is how the failure reached main.
 
-All changes are in `.claude/skills/design-discussion/SKILL.md`, Step 0, plus the skill's test. Wording follows `writing_guide.md`, and examples use made-up names (`acme_stack`, `acme_core`, `acme_nav`), never a real project.
+The guard's rule (header of `test_records_sandbox.sh`, and its `TEXT_READS` block near line 480): a suite may not name a records script through the real scripts folder, except to copy it, or when `TEXT_READS` lists `<suite>:<script>` for a read of its words, never a run. A listed entry matches a hit that names that script and no other, on a line with no `bash`, `sh`, `source`, `exec` or `.` command; an entry that matches no hit fails as stale.
 
-1. **Anchor repository rule** (Step 0, "Anchor issue"). Rewrite the bullet so the anchor names its repository. A part that lives inside one package repository anchors on an issue of that repository, given as `owner/repo#N` with its layer and that repository (`--layer`, `--package-repos`), as `run-issue` takes them. A level that spans the project (the project's own goals, design or roadmap) anchors on an issue of the home repository. Drafts go on that issue's branch in a package worktree made by `/start-task --issue <owner/repo#N> --type project --layer <l> --package-repos <repo>`, so they land on that repository's records branch, not the root's. The home repository is one of the repositories `adapter repos` lists, so it goes through the same route; Step 7's `gh` calls and the draft PR use the anchor's repository (`-R github.com/<owner/repo>`, `gh_create_pr.sh` already refuses a repository that is not the workspace's or a registered project's).
-2. **Home repository, found with the existing lookup.** For a project-wide level on a root with no repository, read the `# home_repo:` line of `project_setting.sh list <project>`. When it prints a path, the home repository's name is that checkout's folder name and its `owner/repo` comes from that checkout's `origin`. When it prints `not resolved`, say so plainly, show the refusal, name `project_setting.sh set <project> home_repo=<repo>` (a write on its own yes, from a workspace session since the setting file lives there), and stop before any tracked write. Never fall back to the root and never guess a repository. When the level is one package repository's, the owner names that repository and `home_repo` is not needed.
-3. **Step 0's stop rule becomes two cases.** Keep the rule for a root that has its own repository, unchanged. When the root is not the top of a git repository (the audit's `github: no` for that reason), the skill does not stop on the root's `github` and `issues` facts: it runs the existing `gh repo view github.com/<owner/repo> --json hasIssuesEnabled` test on the anchor's repository from item 1 or 2, with the same three outcomes (disabled or unreadable: stop; enabled with no issue yet: offer the first issue as the anchor; enabled: proceed). The root's facts stay as the audit prints them: nothing here makes the audit say the root has a remote. A root whose `github` fact is `no` or `unknown` for another reason (`gh` could not read it, or the folder is a repository `gh` cannot resolve) still stops. Telling the two apart uses a check the skill can run in the text (`git -C <root> rev-parse --show-toplevel` against the root); the implementer confirms against `project_integration_audit.sh` whether its evidence line already separates them, and uses that if it does (no new lookup).
-4. **Resume.** Step 1 and Step 7 already read "the anchor issue"; add one sentence in Step 1 that a resumed discussion's anchor may be in a package repository, so the state comment and drafts are read from that repository's issue and branch.
-5. **Test** (`.agent/scripts/tests/test_skill_paths.sh`, next to the existing design-discussion block): `has` checks for the new phrases (the qualified anchor with `--layer` and `--package-repos`, the home repository for a project-wide level, the `home_repo=<repo>` hint, the two-case stop rule) and a check that the unconditional "`github` is `no` or `unknown` ... stop" text is gone for a root with no repository. `bash_blocks_parse` already covers new code blocks.
-6. **Verify the route, not only the text.** Before finishing, run `worktree_create.sh --issue owner/repo#N --type project --layer <l> --package-repos <home repo>` against the fixture in `test_worktree_create.sh` (a root that is not a git repository with a manifest and `home_repo` set) to confirm the home repository goes through the package route. If it does not, record what refuses, state it in the skill as a limit, and add a test case to `test_worktree_create.sh` only if a script change is needed; the plan makes no script change otherwise.
+### Fix chosen: a second `TEXT_READS` entry
 
-Later parts of #596, not planned here: Part B, the document lookup (goals, design, roadmap) for a root with no repository, following a setting's path to the repository that owns it; Part C, `sitrep` and `audit-project` reading such a root, with pull requests and CI across its package repositories. Part A's text says only that the document lookup below it is the root's.
+Add `"test_skill_paths.sh:project_integration_audit.sh"` to `TEXT_READS`, with a comment saying issue 596 part 1 pins the audit's evidence phrase through the real file.
 
-## Files to Change
+Why this and not changing line 950:
+
+- Line 950 is exactly what the entry exists for: a pin on the script's wording, read through the real file, with `dispatch_phase.sh` (issue 696) as the same case. The pin must read the real file, because its point is that a rewording of the audit breaks the test, as the comment above line 950 says. Pointing it at a sandbox copy would read a copy that `rs_make` made from the same file, adding a step and no protection.
+- The entry stays honest: it holds line 950 whole, as the file has it, and the guard exempts only a line of `test_skill_paths.sh` equal to it, leading and trailing blanks aside. Any other line naming a records script through the real folder is flagged, a direct run of the audit and a second `has` line starting like the read included (trials on the branch). The entry fails as stale if no line equals it any more, and as doubled if more than one does. The first trial edit, before the review rounds changed the entry's form, gave `151 passed, 0 failed`; the run's own count is reported in the progress entries.
+
+### Files to change
 
 | File | Change |
 |------|--------|
-| `.claude/skills/design-discussion/SKILL.md` | Step 0 anchor-repository rule, home-repository lookup and unset message, two-case stop rule; one sentence in Step 1 on resuming |
-| `.agent/scripts/tests/test_skill_paths.sh` | `has` checks for the new text; check the old unconditional stop is gone |
-| `.agent/work-plans/issue-596/plan.md`, `progress.md` | Plan and its entry |
+| `.agent/scripts/tests/test_records_sandbox.sh` | The new entry, and after the pre-push review the exact-line form for every `TEXT_READS` entry (`<suite>:<line>`), the check rewritten as small functions, a stale or doubled entry failing, the comment saying a `for` line's loop body is outside a line scan, and synthetic cases for the exemption |
+| `.agent/work-plans/issue-596/plan.md`, `progress.md` | This plan and its entries |
 
-## Prior Art
+Nothing else changes: not `test_skill_paths.sh`, not `project_integration_audit.sh`, not the skill, not CI configuration.
 
-`run-issue` and `worktree_create.sh` already take qualified package issues, and `records_home_root` and the `home_repo` hint already do the home lookup (`research` uses it for its worktree); both are reused whole. Considered and rejected: a new `design_anchor.sh` lookup script (the review says add no new lookup), and per-package-repository `github` and `issues` facts in the audit (only Part C might need them).
+### Checks
+
+1. `bash .agent/scripts/tests/test_records_sandbox.sh` on the branch: passes, 151 passed, 0 failed (the count the trial gave; report the run's own).
+2. `bash .agent/scripts/tests/test_skill_paths.sh`: passes, 346 passed, 0 failed (the count at the head of part 1; report the run's own).
+3. Evidence that this suite is the only failure: the nightly test check ran the whole suite (`run_script_tests.sh -j 4`, all 83 suites, no `--files`) on main at commit 0d4d059e1, the commit this branch starts from, and reported "1 of 83 suites failed: test_records_sandbox.sh". The host runs no full pass of its own (owner, 2026-12-04, issue 696), so suites beyond the two above run only after the merge.
+4. After the merge, read the next Workspace Validation run on main and the next nightly test check, and report both results to the owner (name the runs).
+5. Commit messages and the pull request body say `Part of #596` and carry no closing keyword for it.
+
+### Consequences
+
+| If we change... | Also update... | Included in plan? |
+|---|---|---|
+| `TEXT_READS` in `test_records_sandbox.sh` | Nothing else reads the list; its comment says what an entry is and what a line scan cannot see | Yes |
+| Any later part that adds a pin through the real scripts folder | Same guard trips again; use a `TEXT_READS` entry or a sandbox copy at that time | Noted for parts 3 and 4 |
+
+Prior art: the `dispatch_phase.sh` entry, same file, now in the same exact-line form.
+
+## Later parts (3 and 4)
+
+Unchanged in substance, not planned in detail here. Part 3: the document lookup (goals, design, roadmap) for a root with no repository, following a setting's path to the repository that owns it. Part 4: `sitrep` and `audit-project` reading a root with no repository, with pull requests and CI across its package repositories. Each gets its own pull request, `Part of #596`.
 
 ## Serves
 
-README goal "Light touch on projects" (a project keeps its own repositories; the workspace works across them without a footprint on the root) and "Modular" (project-agnostic skills); both read in `README.md` under `## Workspace goals`, checked today. Design: `docs/design.md#worktrees` (the home repository paragraph under its Target: project-wide records go to the home repository, a record about one repository may go to that one) and `docs/design.md#sessions-and-roots`.
+README goal "Light touch on projects" and "Modular" (both under `## Workspace goals` in `README.md`); design `docs/design.md#worktrees` and `docs/design.md#sessions-and-roots`. Part 2 serves the guard that keeps suites off the real records scripts (the test-isolation work of issue 393), nothing new.
 
 ## Design Picture
 
-No change to the design picture. `docs/design.md#worktrees` already says project-wide records go to the home repository and a record about one repository may go to that one (issue 726); Part A makes `design-discussion` follow it, which is skill text. The design's only mention of the skill is the Decisions row in `docs/design.md#documentation-layers`, which stays true. Part C changes how sit-rep and audit-project read a root with no repository and will need the design section named then (ADR-0017); Part B may.
+No change to the design picture (a test-list entry). ADR-0017 was checked: parts 3 and 4 decide their design sections when planned.
 
 ## Principles Self-Check
 
 | Principle | Consideration |
 |---|---|
-| Put each thing at the level it applies to | The root's facts stay root-level and honest; the anchor and its records belong to the repository that owns the level. |
-| Only what's needed | Reuses the package route, `records_home_root` through `project_setting.sh list`, and the existing `gh repo view` test; adds no script. |
-| Enforcement over documentation | The change is skill text, so `test_skill_paths.sh` pins it; step 6 checks the route in a script fixture rather than trusting the text. |
-| Keep one current design | No design section changes (see Design Picture). |
-| Ask about what matters | No owner question: records placement is decided (727, 393). |
+| Enforcement over documentation | The guard stays on and does its job; the entry keeps checking that line 950 is a read. |
+| Only what's needed | One list entry; no script, skill or CI change. |
 
 ## ADR Compliance
 
-| ADR | Triggered | How addressed |
-|---|---|---|
-| ADR-0012 (package worktrees) | Yes | Anchor in a package repository uses its worktree route and qualified issue. |
-| ADR-0013 (progress timeline) | Watch | Records land in the anchor repository's work-plans via the records lookup; the skill still writes no `progress.md` entry for a design discussion. |
-| ADR-0011 (adapter contract) | Yes | The home repository comes from `adapter repos` through `records_home_root`, not a shell lookup. |
-| ADR-0022 (parts with their own design) | Yes | A part in a package repository keeps its design in that repository; the root's design changes only at the boundary. |
-| ADR-0017 | Checked | No design change in Part A. |
-
-## Consequences
-
-| If we change... | Also update... | Included in plan? |
-|---|---|---|
-| design-discussion SKILL.md Step 0 | `test_skill_paths.sh` design-discussion block | Yes |
-| The skill's anchor rule | Trial comment on #370 (separate work, the stores lessons) | No, out of scope by the owner's direction |
-| Root-with-no-repository reading | `sitrep`, `audit-project`, document lookup | No, Parts B and C |
+None triggered: ADR-0013 applies to the progress entries only.
 
 ## Open Questions
 
-None for the owner. Mechanism item for the implementer: whether the audit's `github` evidence separates "not a repository" from "`gh` could not read" (Approach 3), and whether the home repository passes the package route (Approach 6).
+None for the owner.
 
 ## Estimated Scope
 
-Single PR for Part A (one skill file, one test file). Parts B and C are later pull requests under #596.
+Part 2: single small pull request, one test file. Parts 3 and 4: later pull requests under #596.

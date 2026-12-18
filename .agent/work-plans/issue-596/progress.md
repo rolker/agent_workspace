@@ -512,3 +512,302 @@ None open.
 The host asked, after the decision summary for pull request 768: "Should I merge pull request 768 into main, and should I post that comment on issue 370?" The owner answered: "Yes".
 
 Reviews re-fetched before the merge: 0 reviews, 0 comments, 0 check-runs on the pull request.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 22:48 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the reviewed plan names no part for this fix, so `proceed` is not open; `revise` is the token the table allows)
+**After**: plan
+**Decision**: revise
+
+Pull request 768 (part 1) merged on 2026-12-16; the issue is open for its later parts. Since that merge the Workspace Validation run on main fails (run 50148051476 on commit 0d4d059, and every run since the merge of 768): `test_records_sandbox.sh` fails with "test_skill_paths.sh names a records script through the real scripts folder", at `test_skill_paths.sh:950`, a line commit 6e40c17ff (part of pull request 768) added. The nightly test run on this machine fails the same way.
+
+The host asked the owner, in the sit-rep of 2026-12-17: "Want me to fix the failing test on main under issue 596?" The owner answered: "Yes, and fix the ci".
+
+The next part of this issue is therefore that fix alone, as its own small pull request (`Part of #596`), ahead of the later parts the plan already names. The plan is revised to say so.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-17 23:05 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-596/plan.md` at `e2d108992`
+
+Revision: part 1 is marked delivered (pull request 768) and the next part is the fix for the failing records-sandbox guard on main: one more `TEXT_READS` entry (`test_skill_paths.sh:project_integration_audit.sh`) in `test_records_sandbox.sh`, because line 950 of `test_skill_paths.sh` pins the audit's wording through the real file and never runs it. A trial of the entry gave 151 passed, 0 failed in that suite (reverted). Checks, the whole-suite run before the merge question, and the no-closing-keyword rule are in the plan; the later parts stay as they were.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-17 23:20 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-596/plan.md` at `0db3ab3f7`
+
+Changed from the entry before it: the whole-suite run on the branch is gone and the nightly result (1 of 83 suites failed) is the evidence instead, because the host's instruction contradicted the owner's rule of 2026-12-04 (issue 696); the optional CI-on-pull-requests question is also removed (decided in issue 550).
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-17 22:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #596 — design-discussion stops for a multi-repository project: the root has no repository, its package repositories do
+**Plan**: `.agent/work-plans/issue-596/plan.md` at `0db3ab3f7`
+**Branch**: `feature/issue-596`
+
+Repository: rolker/agent_workspace. Scope of this review: part 2 in full; parts 3 and 4 only for drift from the plan reviewed before.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One array entry and its comment in one test file. |
+| Issue alignment | Good | Serves: README goal "Light touch on projects" and "Modular" (both under `## Workspace goals` in `README.md`); design `docs/design.md#worktrees` and `docs/design.md#sessions-and-roots`. Checked: both goal headings (README 71, 80) and both anchors (design.md 221, 723) exist. Part 2 repairs a guard that part 1 broke, which the owner asked for ("Yes, and fix the ci"). Parts 3 and 4 deliver what the earlier plan's Parts B and C did (compared with the plan at c097e19a0, line 31); only their labels changed. |
+| File targeting | Good | `test_records_sandbox.sh` only; `test_skill_paths.sh:950` stays a read of the real file, which is its purpose. |
+| Consequences | Good | Nothing else reads `TEXT_READS`. The plan notes the guard trips again for any later pin through the real folder. |
+| Principle alignment | Good | The fix keeps the guard intact, and the stale-entry check fails if line 950 ever becomes a run. One stale principle name (finding 2). |
+| ADR compliance | Good | None triggered beyond ADR-0013 for the entries. |
+| ROS conventions | N/A | Workspace plan. |
+
+Verified independently:
+- `bash .agent/scripts/tests/test_records_sandbox.sh` at the branch head: `149 passed, 1 failed`. The one failure is "test_skill_paths.sh names a records script through the real scripts folder". With the entry, that becomes a pass and the stale-entry check adds one, which matches the plan's 151/0.
+- `test_skill_paths.sh:950` is a `has` call. `has` (line 406) flattens the file with `tr` and greps it, so it never runs the script. The line names only `project_integration_audit.sh` and has no `bash`, `sh`, `source`, `exec` or `.` word, so it matches `RUN_RE` and the one-name rule of the entry. Lines 688, 745, 805 and 858 name the same script in single-quoted words, which the scan drops.
+- CI: Workspace Validation on main fails only in `validate-script-tests`, with `1 of 83 suites failed: test_records_sandbox.sh`, in run 50148051476 at 0d4d059e1. The runs at b6e88fc, 60c4798 and 0a3a186 give the same single failure. Adapter Contract and Documentation pass. The branch is 0d4d059e1 plus plan and progress commits only.
+
+### Findings
+
+1. **[Consequences / checks]** (suggestion) Part 1 reached main because the suites run by hand were picked by hand (`test_skill_paths.sh` only). `test_records_sandbox.sh` declares `scans: .agent/scripts/`, so the hook's own `--files` selection would have chosen it. For this part and for parts 3 and 4, also run the selection for the changed files: `bash .agent/scripts/tests/run_script_tests.sh -j 4 --files <changed files>`. For this part that includes `test_script_tests_hook_scope.sh` and `test_records_write_gate.sh`, which also scan this folder. This is no whole-suite pass, so it stays within the owner's rule of 2026-12-04.
+2. **[Principle alignment]** (suggestion) The Principles Self-Check names "Enforcement over documentation", which is no longer a heading in `docs/principles.md`. The current name is "Enforce what matters, as simply as possible". "Test what breaks" could also be named: the entry's own test is the stale-entry check.
+3. **[Checks]** (suggestion) Check 3 could cite CI run 50148051476 (same 1 of 83 result at 0d4d059e1) next to the nightly, so the evidence can be read on GitHub.
+
+### Summary
+
+The fix is right. Line 950 is a text pin that has to read the real file, and `TEXT_READS` exists for that case (the `dispatch_phase.sh` entry is the same kind of pin). The guard keeps checking that the line stays a read. Checks 1 and 4 prove the fix and its effect on CI. Parts 3 and 4 are unchanged. Ready to implement.
+
+### Recommended Actions
+
+- [ ] (suggestion) Run the `--files` selection for the changed file, with `-j 4`, alongside checks 1 and 2.
+- [ ] (suggestion) Rename the self-check principle to its current heading.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 22:54 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan review at 0ea0a93f6 is "ready" with no must-fix finding, and the plan is unchanged since it: 0db3ab3f7)
+**After**: plan
+**Decision**: proceed
+
+The review's three suggestions are handled without another plan round: suggestion 1 (also run the hook's own selection for the changed file, `run_script_tests.sh -j 4 --files .agent/scripts/tests/test_records_sandbox.sh`, which is not a whole-suite pass) goes into the implement handoff as a required check; suggestions 2 (an old principle name in the self-check) and 3 (cite CI run 50148051476 beside the nightly run) are wording in the plan and change nothing that is built, so they are left as they are.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 22:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-596 at `363b1dd3a`
+
+Part 2 of the plan only (parts 3 and 4 not touched).
+
+- `.agent/scripts/tests/test_records_sandbox.sh`: added `"test_skill_paths.sh:project_integration_audit.sh"` to `TEXT_READS`, with a comment that issue 596 part 1 pins the audit's evidence phrase through the real file. Nothing else changed.
+- Suites run, each on its own:
+  - `bash .agent/scripts/tests/run_script_tests.sh -j 4 --files .agent/scripts/tests/test_records_sandbox.sh`: `run_script_tests: all 5 suites passed in 27s (scoped run, 5 of 83)` (test_records_sandbox, test_records_write_gate, test_script_tests_hook_scope, test_skill_paths, test_checkpoint_269)
+  - `bash .agent/scripts/tests/test_records_sandbox.sh`: `test_records_sandbox: 151 passed, 0 failed`
+  - `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 419 passed, 0 failed` (the plan expected 346; main has moved since that count)
+- No script changed, so no script without a suite to name.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-17 23:14 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-596 at `5b5d96f74`
+**Base**: origin/main
+**Depth**: Standard (reason: 199 changed lines over 3 files, work-plan files included; the code change itself is 3 lines in one test file)
+**Must-fix**: 1 | **Suggestions**: 2
+**Round**: 1 | **Ship**: continue — round 1: 1 must-fix; first round always re-reviews after fixes
+
+Scope: part 2 only (the `TEXT_READS` entry for `test_skill_paths.sh:project_integration_audit.sh`).
+
+Verified by trial edits, each reverted (tree clean after): without the entry the suite fails on `test_skill_paths.sh` (main's failure reproduced, 149/1); with line 950 removed the stale-entry check fails (150/1); an added `bash "$WS_ROOT/.agent/scripts/project_integration_audit.sh" ...` line fails (150/1); an added direct run, `"$WS_ROOT/.agent/scripts/project_integration_audit.sh" --format text` or `out="$("$WS_ROOT/.../project_integration_audit.sh" ...)"`, PASSES (151/0). Without the entry a direct run is caught. Unchanged branch: `bash .agent/scripts/tests/test_records_sandbox.sh` 151 passed, 0 failed; shellcheck clean.
+
+Outside reviewers: Claude adversarial (fresh subagent) ran, found the direct-run hole (must-fix) and the unbounded entry (suggestion). Gemini ran and completed, raised the direct-run hole (suggestion) and asked whether line 950 exists on main (it does; refuted by the trial above). Codex ran, found the direct-run hole (must-fix). No Copilot request.
+
+### Findings
+- [x] (must-fix) The entry lets a direct run of the executable `project_integration_audit.sh` through the real folder pass: `RUN_RE` only knows `bash`/`sh`/`source`/`exec`/`.`, so a later `"$WS_ROOT/.agent/scripts/project_integration_audit.sh" --format text` line in `test_skill_paths.sh` passes and keeps the entry "used". The `dispatch_phase.sh` entry has the same hole; this change extends it to a script the suite quotes in command form. Tie each entry to the form of its read (for example `has "` for this one, `for f in` for `dispatch_phase.sh`) or treat a path in command position (line start, after `$(`, `;`, `&&`, `|`, `timeout`, `env`) as a run, and add a direct-run line to the synthetic scan set. Plan part 2's claim that the entry fails "if line 950 ever stops being a read" is only true after this fix — `.agent/scripts/tests/test_records_sandbox.sh:487`
+- [x] (suggestion) An entry covers any number of hits in its suite, so a second line naming the script is absorbed silently; bound it (a count, or the expected read text) — `.agent/scripts/tests/test_records_sandbox.sh:497`
+- [x] (suggestion) Plan part 2 line 35 says the guard checks line 950 "has no run command"; restate it to match what the guard checks once the must-fix lands — `.agent/work-plans/issue-596/plan.md:35`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 23:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-596 at `c57868763`
+**Addressed**: Local Review (Pre-Push) at `5b5d96f74` (2026-12-17 23:14 -05:00)
+**Commits**: ebaae4cf4, c57868763
+
+### Actions
+- [x] (must-fix) Direct run passed the text-read exemption: each `TEXT_READS` entry is now `<suite>:<script>:<read>`, where `<read>` is the start of the one line that reads the script, its path included (`has "$WS_ROOT/.agent/scripts/project_integration_audit.sh" "project_integration_audit.sh: the github fact` for line 950; `for f in "$RI" "$AF" ... "$WS_ROOT/.agent/scripts/dispatch_phase.sh" ` for line 1571). A hit is exempt only when the line, leading blanks aside, starts with `<read>`, names the script's path exactly once, names no other records script and has no run word. Logic moved to `text_read_of`; 12 synthetic cases added (2 genuine reads pass; direct run, `$(...)` run, a `has` with another phrase, a run appended with `&&`, a read after `;`, a second records script, a short `for f in` list, a `for` line that runs the file in its body (`bash` and direct), and another suite's line all fail). `test_skill_paths.sh` unchanged — `.agent/scripts/tests/test_records_sandbox.sh:476` (ebaae4cf4)
+- [x] (suggestion) One entry absorbing any number of lines: answered by the same change. The required text includes the start of the pin's message, so a second, different line naming the script is not exempt (synthetic case `has ... "other phrase"` fails). Only a byte-identical copy of the read's start would also pass — `.agent/scripts/tests/test_records_sandbox.sh:476` (ebaae4cf4)
+- [x] (suggestion) Plan claim reworded to say what the guard checks after the change — `.agent/work-plans/issue-596/plan.md:35` (c57868763)
+
+### Trials (each restored by copying the saved file back; tree clean after)
+- (a) direct run and `out="$(...)"` run of the audit appended to `test_skill_paths.sh`: `test_records_sandbox: 162 passed, 1 failed`, the failure listing both added lines (2145, 2146)
+- (b) line 950 replaced: `test_records_sandbox: 162 passed, 1 failed`, "text read test_skill_paths.sh:project_integration_audit.sh:... matches no line any more: stale entry in TEXT_READS"
+- (c) unchanged tree: `test_records_sandbox: 163 passed, 0 failed`
+
+### Suites
+- `bash .agent/scripts/tests/test_records_sandbox.sh`: `test_records_sandbox: 163 passed, 0 failed`
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 419 passed, 0 failed`
+- `bash .agent/scripts/tests/run_script_tests.sh -j 4 --files .agent/scripts/tests/test_records_sandbox.sh`: `run_script_tests: all 5 suites passed in 27s (scoped run, 5 of 83)`
+- shellcheck: clean at `-S warning`; only info-level notes (SC2015, SC2016, SC1003, SC1091) of the kinds the file already had. No script under `.agent/scripts/` changed, so there is no changed script without a suite to name.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-17 23:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-596 at `a030605fa`
+**Base**: origin/main
+**Depth**: Standard (reason: whole-diff fix-round classification, 3 files and about 260 changed lines with the work-plan files; the code is 82 lines in one test file)
+**Must-fix**: 2 | **Suggestions**: 2
+**Round**: 2 | **Ship**: continue — round 2: must-fix rising (1 -> 2)
+
+Scope: part 2 only. Round 1's must-fix is not closed. Trials on `test_skill_paths.sh`, each restored by copying the saved file back (tree clean after): (A) `for f in <genuine for prefix> "x"; do "$f" --help; done` PASSES, 163/0; (B) `p=".../project_integration_audit.sh"; "$p"` fails, 162/1; (C) `timeout 30 ".../project_integration_audit.sh"` fails, 162/1; (D) a second `has` line with the genuine audit prefix and another message PASSES, 163/0; (G) `<genuine has prefix>" && "$WS_ROOT/.agent/scripts/"project_integration_audit.sh --format text` PASSES, 163/0; line 950 reworded fails as stale and flags the line, 161/2; unchanged tree 163/0. shellcheck -S warning clean.
+
+Outside reviewers: Claude adversarial (fresh subagent) ran, found the quote-split path, the loop-tail run and the unenforced "one line", and recommended exact whole-line entries. Gemini ran, found the loop-tail run and duplicate reads (both must-fix) plus entry-format, key-safety and pipefail suggestions (key safety checked: the lookups work, dropped). Codex ran, found the loop-tail run (verified by its own trial) and duplicate reads. No Copilot request.
+
+### Findings
+- [x] (must-fix) The audit entry this branch adds still lets a direct run pass: the path count and the other-names check read the raw line, while `scan_text` strips quotes, so `<genuine has prefix>" && "$WS_ROOT/.agent/scripts/"project_integration_audit.sh` is exempt (trial G); the same split hides another records script on the line. Make each entry `<suite>:<exact line>` and exempt only a line equal to it (leading blanks aside); that drops the script field, the count, the names loop and `RUN_RE` from `text_read_of` — `.agent/scripts/tests/test_records_sandbox.sh:494-510`
+- [x] (must-fix) The `dispatch_phase.sh` entry accepts anything after its prefix: `...; do "$f" --help; done` passes (trial A; reviewers add `eval "$f"`, `[[ ... ]] && "$f"`), so the Implementation entry's "a `for` line that runs the file in its body (direct) fails" is not true. The exact-line form closes it; say in the comment that a loop body on later lines is outside what a line scan can see — `.agent/scripts/tests/test_records_sandbox.sh:487,524-533`
+- [x] (suggestion) The comment says a second read is flagged, but one entry exempts any number of lines (trial D); fail an entry that matches more than one line and add that synthetic case — `.agent/scripts/tests/test_records_sandbox.sh:480-486,552`
+- [x] (suggestion) The plan still says the file gets "one entry and its comment; nothing else" and that a direct run of the audit fails; restate both after the fix — `.agent/work-plans/issue-596/plan.md:54,63`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 23:28 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-596 at `cbdcf7208`
+**Addressed**: Local Review (Pre-Push) at `a030605fa` (2026-12-17 23:20 -05:00)
+**Commits**: 61c6f9caa, cbdcf7208
+
+### Actions
+- [x] (must-fix) Split-quote run passed the prefix form: each `TEXT_READS` entry is now `<suite>:<line>`, the whole line as the file holds it, and a hit is exempt only when its line, leading and trailing blanks aside, is equal to an entry of its own suite. The comparison is on the raw line: `scan_text` prints `$0`, not its quote-stripped copy, so the text compared is the file's own text and equality leaves nothing on the line unchecked. The script field, the path count, the other-names loop and `RUN_RE` are gone from the check (`text_read_of`, `match_text_reads`, `text_read_problem`) — `.agent/scripts/tests/test_records_sandbox.sh:476` (61c6f9caa)
+- [x] (must-fix) `dispatch_phase.sh` entry accepted anything after its prefix: closed by the same exact-line form (trial a2). The comment now says a `for` line's loop body on later lines is outside what a line scan sees, so that entry exempts the list line only. Correction to the previous Implementation entry: its claim that a `for` line running the file directly in its body failed was not shown by any trial for the `"$f"` form; the synthetic case it named repeated the script's path, which is a different line — `.agent/scripts/tests/test_records_sandbox.sh:476` (61c6f9caa)
+- [x] (suggestion) One entry exempting any number of lines: an entry that matches more than one line now fails as doubled (synthetic case, and trial d) — `.agent/scripts/tests/test_records_sandbox.sh` (61c6f9caa)
+- [x] (suggestion) Plan restated: lines 35, 41, 58 and 61 now say what was built (the exact-line form, the functions, stale and doubled failures, the comment on loop bodies) and claim a failing direct run only as the trials show it — `.agent/work-plans/issue-596/plan.md` (cbdcf7208)
+
+Synthetic cases (replacing the prefix-form ones): the two genuine lines pass (with indentation, and with trailing blanks); the audit read followed by `&& "$WS_ROOT/.agent/scripts/"project_integration_audit.sh --format text`, the list line followed by ` "$f" --help; done`, a `has` line starting like the read with another message, a direct run, and an `out="$(...)"` run all fail; the read under another suite's name fails; an entry counted twice is reported doubled, one counted once is not, one counted zero times is reported stale.
+
+### Trials on the real `test_skill_paths.sh` (file copied back after each; tree clean after)
+- (a1) audit read + split-quote `&&` run appended: `test_records_sandbox: 162 passed, 1 failed`, naming line 2145
+- (a2) list line + ` "$f" --help; done` appended: `test_records_sandbox: 162 passed, 1 failed`, naming line 2145
+- (a3) second `has` line, same start, another message: `test_records_sandbox: 162 passed, 1 failed`, naming line 2145
+- (b) line 950 reworded (`github` to `GitHub`): `test_records_sandbox: 161 passed, 2 failed` (line 950 flagged, and the entry stale)
+- (c) unchanged tree: `test_records_sandbox: 163 passed, 0 failed`, with `PASS: test_records_sandbox.sh` (the suite's own lines are not a hit of its scan)
+- (d) line 950 doubled: `test_records_sandbox: 162 passed, 1 failed`, "matches 2 lines: a doubled read, or another line equal to it"
+
+### Suites
+- `bash .agent/scripts/tests/test_records_sandbox.sh`: `test_records_sandbox: 163 passed, 0 failed`
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 419 passed, 0 failed`
+- `bash .agent/scripts/tests/run_script_tests.sh -j 4 --files .agent/scripts/tests/test_records_sandbox.sh`: `run_script_tests: all 5 suites passed in 27s (scoped run, 5 of 83)`
+- shellcheck: clean at `-S warning`; info-level only (SC2015, SC2016, SC1003, SC1091), kinds the file already had.
+- No script under `.agent/scripts/` changed. Size against main: `88 insertions(+), 29 deletions(-)` in `test_records_sandbox.sh`.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-17 23:34 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-596 at `ee4b808e5`
+**Base**: origin/main
+**Depth**: Standard (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings
+
+Scope: round 2's four findings and the fix diff since it (61c6f9caa, cbdcf7208). Cross-model: skipped (round-3 convergence check, per handoff). No Copilot request.
+
+Trials on `test_skill_paths.sh`, each restored by copying the saved file back (cmp clean, tree clean after): (A) line 1571 followed by ` "$f" --help; done` fails, 162/1; (G) line 950 followed by `&& "$WS_ROOT/.agent/scripts/"project_integration_audit.sh --format text` fails, 162/1; (D) a second `has` line with the same start and another message fails, 162/1; (R) a single-quoted word `'x'` inserted in line 950, which `strip_sq` would drop, fails and the entry is reported stale, 161/2, so the comparison is on the raw line (`scan_text` prints `$0`); (C) the continuation line after 950 replaced by a direct path to the audit fails, 162/1; unchanged tree 163/0, so lines 950 and 1571 pass. shellcheck -S warning clean on `test_records_sandbox.sh`.
+
+The fix diff adds nothing new: `text_read_of` is one string equality after trimming, `match_text_reads` keeps counts in globals (the comment says why), and the doubled and stale cases have synthetic tests. The Implementation entry's claims match what I saw, including its correction of the earlier `for`-line claim and the plan lines it names.
+
+### Findings
+- [x] Round 2 must-fix 1 (split-quote run passed the audit entry): closed, trial G and R.
+- [x] Round 2 must-fix 2 (`dispatch_phase.sh` entry accepted anything after its prefix): closed, trial A; the comment now says a loop body on later lines is outside a line scan.
+- [x] Round 2 suggestion 1 (one entry exempting many lines): closed, trial D and the doubled synthetic case.
+- [x] Round 2 suggestion 2 (plan wording): closed in cbdcf7208, plan lines 35, 41, 58 and 61.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 23:34 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (round 3 of the pre-push review, 4aef3254a, is approved with no must-fix and no suggestion, and the round 2 findings are closed)
+**After**: publish
+**Decision**: publish
+
+The branch is not behind main. The host ran `bash .agent/scripts/tests/test_records_sandbox.sh` at ee4b808e5: 163 passed, 0 failed. No full pass is run before the push (owner, 2026-12-04, issue 696).
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-17 23:35 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #774 at `5059b843c`
+**Sources**: 2 (Local Review (Pre-Push) @ `ee4b808e5` (covers 5059b843c via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+Part 2's three pre-push rounds (5b5d96f74, a030605fa, ee4b808e5): every must-fix and suggestion of rounds 1 and 2 is ticked in its Implementation entry, and round 3 (4aef3254a) approved with no finding. `review_progress.sh sources` at the head returns no open local finding and no dropped entry. The pull request has no review, no conversation comment and no check-run; this repository's pull requests start no CI run.
+
+### Findings
+None open.
+
+### False positives
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-17 23:36 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #774 at `e6d9a1b`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Codex ran (EXIT=0) on the title, URL and diff only. It raised one suggestion, dropped by the lead: trimming trailing blanks in `text_read_of` would exempt a line ending in a backslash plus a space, which no longer continues the command. Dropped because the pre-commit `trailing-whitespace` hook strips trailing blanks from the suite, so such a line cannot land, and the exempt line names the audit script only as an argument to `has`; the line after it is scanned on its own.
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-17 23:37 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #774 at `8c868a940`
+**Sources**: 3 (Local Review (Pre-Push) @ `ee4b808e5` (covers 8c868a940 via bookkeeping), Local Review @ `e6d9a1b32` (cold read, Codex; covers 8c868a940 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The cold read (8c868a940) approved with no must-fix; its one Codex suggestion, dropped by its lead, is judged again below and stays dismissed. `review_progress.sh sources` at 8c868a940 returns no open local finding and no dropped entry. The pull request still has no review, no conversation comment and no check-run.
+
+### Findings
+None open.
+
+### False positives
+- (Codex, cold read @ `e6d9a1b32`) `text_read_of` trims trailing blanks, so line 950 of `test_skill_paths.sh` ending in a backslash and a space would still be exempt — the extra character gets no run past the guard. Line 950 stays a `has` call with the audit's path as an argument (it gains a one-space argument); the only change is that the line after it no longer continues and runs as its own command, and that line is scanned on its own: a line naming the audit there is a hit that no entry exempts (trial C of round 3 shows it fails). A run that names no records script is outside a line scan for every line of the suite, not a hole this exemption opens. Separately, the pre-commit `trailing-whitespace` hook (excluded only for `.md`) strips the trailing space from `.sh` files, so the line cannot be committed in that form without `--no-verify`, which is forbidden. Line 1571 ends in `; do` and gains nothing from the same edit.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 23:51 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+The host asked, in a dialog giving what pull request 774 changes, what was checked, the reviews and what is not verified (the whole suite was not run on the branch): "Merge pull request 774 into main?" The owner answered: "Merge (Recommended)".
+
+Reviews re-fetched before the merge: 0 reviews, 0 comments, 0 check-runs on the pull request. The cold read ran once (8c868a940, Codex, approved).
