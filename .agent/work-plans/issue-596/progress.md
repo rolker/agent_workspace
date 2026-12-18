@@ -681,3 +681,35 @@ Outside reviewers: Claude adversarial (fresh subagent) ran, found the quote-spli
 - [x] (must-fix) The `dispatch_phase.sh` entry accepts anything after its prefix: `...; do "$f" --help; done` passes (trial A; reviewers add `eval "$f"`, `[[ ... ]] && "$f"`), so the Implementation entry's "a `for` line that runs the file in its body (direct) fails" is not true. The exact-line form closes it; say in the comment that a loop body on later lines is outside what a line scan can see — `.agent/scripts/tests/test_records_sandbox.sh:487,524-533`
 - [x] (suggestion) The comment says a second read is flagged, but one entry exempts any number of lines (trial D); fail an entry that matches more than one line and add that synthetic case — `.agent/scripts/tests/test_records_sandbox.sh:480-486,552`
 - [x] (suggestion) The plan still says the file gets "one entry and its comment; nothing else" and that a direct run of the audit fails; restate both after the fix — `.agent/work-plans/issue-596/plan.md:54,63`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 23:28 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-596 at `cbdcf7208`
+**Addressed**: Local Review (Pre-Push) at `a030605fa` (2026-12-17 23:20 -05:00)
+**Commits**: 61c6f9caa, cbdcf7208
+
+### Actions
+- [x] (must-fix) Split-quote run passed the prefix form: each `TEXT_READS` entry is now `<suite>:<line>`, the whole line as the file holds it, and a hit is exempt only when its line, leading and trailing blanks aside, is equal to an entry of its own suite. The comparison is on the raw line: `scan_text` prints `$0`, not its quote-stripped copy, so the text compared is the file's own text and equality leaves nothing on the line unchecked. The script field, the path count, the other-names loop and `RUN_RE` are gone from the check (`text_read_of`, `match_text_reads`, `text_read_problem`) — `.agent/scripts/tests/test_records_sandbox.sh:476` (61c6f9caa)
+- [x] (must-fix) `dispatch_phase.sh` entry accepted anything after its prefix: closed by the same exact-line form (trial a2). The comment now says a `for` line's loop body on later lines is outside what a line scan sees, so that entry exempts the list line only. Correction to the previous Implementation entry: its claim that a `for` line running the file directly in its body failed was not shown by any trial for the `"$f"` form; the synthetic case it named repeated the script's path, which is a different line — `.agent/scripts/tests/test_records_sandbox.sh:476` (61c6f9caa)
+- [x] (suggestion) One entry exempting any number of lines: an entry that matches more than one line now fails as doubled (synthetic case, and trial d) — `.agent/scripts/tests/test_records_sandbox.sh` (61c6f9caa)
+- [x] (suggestion) Plan restated: lines 35, 41, 58 and 61 now say what was built (the exact-line form, the functions, stale and doubled failures, the comment on loop bodies) and claim a failing direct run only as the trials show it — `.agent/work-plans/issue-596/plan.md` (cbdcf7208)
+
+Synthetic cases (replacing the prefix-form ones): the two genuine lines pass (with indentation, and with trailing blanks); the audit read followed by `&& "$WS_ROOT/.agent/scripts/"project_integration_audit.sh --format text`, the list line followed by ` "$f" --help; done`, a `has` line starting like the read with another message, a direct run, and an `out="$(...)"` run all fail; the read under another suite's name fails; an entry counted twice is reported doubled, one counted once is not, one counted zero times is reported stale.
+
+### Trials on the real `test_skill_paths.sh` (file copied back after each; tree clean after)
+- (a1) audit read + split-quote `&&` run appended: `test_records_sandbox: 162 passed, 1 failed`, naming line 2145
+- (a2) list line + ` "$f" --help; done` appended: `test_records_sandbox: 162 passed, 1 failed`, naming line 2145
+- (a3) second `has` line, same start, another message: `test_records_sandbox: 162 passed, 1 failed`, naming line 2145
+- (b) line 950 reworded (`github` to `GitHub`): `test_records_sandbox: 161 passed, 2 failed` (line 950 flagged, and the entry stale)
+- (c) unchanged tree: `test_records_sandbox: 163 passed, 0 failed`, with `PASS: test_records_sandbox.sh` (the suite's own lines are not a hit of its scan)
+- (d) line 950 doubled: `test_records_sandbox: 162 passed, 1 failed`, "matches 2 lines: a doubled read, or another line equal to it"
+
+### Suites
+- `bash .agent/scripts/tests/test_records_sandbox.sh`: `test_records_sandbox: 163 passed, 0 failed`
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 419 passed, 0 failed`
+- `bash .agent/scripts/tests/run_script_tests.sh -j 4 --files .agent/scripts/tests/test_records_sandbox.sh`: `run_script_tests: all 5 suites passed in 27s (scoped run, 5 of 83)`
+- shellcheck: clean at `-S warning`; info-level only (SC2015, SC2016, SC1003, SC1091), kinds the file already had.
+- No script under `.agent/scripts/` changed. Size against main: `88 insertions(+), 29 deletions(-)` in `test_records_sandbox.sh`.
