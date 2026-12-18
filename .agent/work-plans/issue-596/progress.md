@@ -799,3 +799,15 @@ None open.
 
 ### False positives
 - (Codex, cold read @ `e6d9a1b32`) `text_read_of` trims trailing blanks, so line 950 of `test_skill_paths.sh` ending in a backslash and a space would still be exempt — the extra character gets no run past the guard. Line 950 stays a `has` call with the audit's path as an argument (it gains a one-space argument); the only change is that the line after it no longer continues and runs as its own command, and that line is scanned on its own: a line naming the audit there is a hit that no entry exempts (trial C of round 3 shows it fails). A run that names no records script is outside a line scan for every line of the suite, not a hole this exemption opens. Separately, the pre-commit `trailing-whitespace` hook (excluded only for `.md`) strips the trailing space from `.sh` files, so the line cannot be committed in that form without `--no-verify`, which is forbidden. Line 1571 ends in `; do` and gains nothing from the same edit.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 23:51 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+The host asked, in a dialog giving what pull request 774 changes, what was checked, the reviews and what is not verified (the whole suite was not run on the branch): "Merge pull request 774 into main?" The owner answered: "Merge (Recommended)".
+
+Reviews re-fetched before the merge: 0 reviews, 0 comments, 0 check-runs on the pull request. The cold read ran once (8c868a940, Codex, approved).
