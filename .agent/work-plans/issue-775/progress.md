@@ -471,3 +471,13 @@ Rounds 1 and 2, checked on this head: every suite named exits 3 ("named every su
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-18 10:51 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the triage, 62e902d7a, has one valid must-fix open; fixing it is inside the reviewed design)
+**After**: findings
+**Decision**: address
+
+The open finding: started from another checkout with the worktree's path to the runner, a `--no-full` run reads the branch's deletion list from the folder it was started in, so a deletion on the branch is not passed to the mapper and the run passes with fewer suites (5 where 18 were due, in the triage's trial). The host had written this into the pull request's description as a known limit whose only effect was a refusal; that was wrong. The fix is the triage's as stated: under `--no-full`, exit 1 when the current folder's repository is not the runner's own, with a test, and the description's "Known limit" paragraph corrected by the host after the fix.
