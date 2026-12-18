@@ -621,3 +621,15 @@ The second Integrated Review's open finding (two untested `--no-full` routes) is
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-18 11:26 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the third triage, 6c120bc33, leaves two valid suggestions open and no must-fix; both fixes are a few lines inside the reviewed design)
+**After**: findings
+**Decision**: address
+
+Both are fixed as the triage states them: case (vi) pairs the deleted suite with a file the tests-folder scanners do not reach and asserts the selection is strictly larger than that file's own; the "maps to no suite" note prints only when no other reason was given, and cases (v) and (vi) check it is absent. Neither finding can make a run skip suites today.
+
+This is the third host `address` at the findings checkpoint in a row. The repeat rule names `address` at `rounds` only; in its spirit, the host answers this checkpoint no further: if the next triage leaves anything open, the answer is the owner's, with the merge question.
