@@ -1008,6 +1008,37 @@ else
     fi
 fi
 
+# (v) a full-run trigger file: the suites that reach it, not every suite,
+#     and the note names it as a trigger.
+for nf_trigger in "$REL_TESTS/run_script_tests.sh" .pre-commit-config.yaml; do
+    map_no_full -- "$nf_trigger"
+    nf_want="$(want_no_full "$nf_trigger")"
+    if [[ "$map_out" != "ALL" && "$(sort -u <<<"$map_out")" == "$nf_want" \
+            && "$map_err" == *"--no-full: '$nf_trigger' is a full-run trigger"* ]]; then
+        pass "(v) --no-full: trigger $nf_trigger selects its $(wc -l <<<"$nf_want") suites from --dump, not ALL"
+    else
+        fail "(v) --no-full: trigger $nf_trigger should select exactly $(tr '\n' ' ' <<<"$nf_want"); got: $(tr '\n' ' ' <<<"$map_out") / $map_err"
+    fi
+done
+
+# (vi) a deleted suite file plus a suite file: what reaches each, and the
+#      note says the suite was deleted. A deleted suite is gone from disk,
+#      so the name is built at runtime (as above, this suite does not name
+#      it) and is no file in the tests directory.
+nf_gone="$REL_TESTS/test_gone_${$}.sh"
+map_no_full --deleted "$nf_gone" -- "$nf_suite"
+nf_want="$(want_no_full "$nf_gone" "$nf_suite")"
+if [[ "$map_out" != "ALL" && "$(sort -u <<<"$map_out")" == "$nf_want" \
+        && "$map_err" == *"--no-full: '$nf_gone' is a $REL_TESTS/ suite deleted or renamed away"* ]]; then
+    pass "(vi) --no-full: $nf_suite plus deleted suite $nf_gone selects their $(wc -l <<<"$nf_want") suites from --dump, not ALL"
+else
+    fail "(vi) --no-full: $nf_suite plus deleted suite $nf_gone should select exactly $(tr '\n' ' ' <<<"$nf_want"); got: $(tr '\n' ' ' <<<"$map_out") / $map_err"
+fi
+both="$(bash "$MAPPER" --deleted "$nf_gone" -- "$nf_suite" 2>&1)"
+[[ "$(grep -v '^suites_for_files: ' <<<"$both")" == "ALL" && "$both" == *"'$nf_gone' is deleted or renamed away and in the hook's scope"* ]] \
+    && pass "(vi) without --no-full: a deleted suite file still selects ALL" \
+    || fail "(vi) without --no-full: a deleted suite file should select ALL; got: $(tr '\n' ' ' <<<"$both")"
+
 # (iv) without --no-full, each of the three still answers ALL: the hook's
 #      selection is unchanged.
 map_once "$nf_helper" "$nf_suite"
