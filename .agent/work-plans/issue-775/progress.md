@@ -785,3 +785,13 @@ None open.
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-18 15:34 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+The owner's answer in the dialog, 2026-12-18: "Merge (Recommended)". The option read: "Merge pull request 776 into main, which closes issue 775. I then read the CI run on main and report it." His earlier conditional answer (After findings) was not used: the cold read kept two suggestions, so a fix round followed and he was asked again. At this answer: the last `## Local Review` (e1c4d10b0) and `## Integrated Review` (39180de95) leave nothing open; the cold read ran (d53bf63d6); the re-fetch found no review, comment or check on the pull request. The host ran no full suite pass (owner, 2026-12-04, issue 696); 49 of 83 suites were not run on the branch and run in CI on main after the merge.
