@@ -549,3 +549,13 @@ The fetch found no pull-request reviews, no conversation comments and no check-r
 
 ### False positives
 - (Local Review @ `003a872`) Under `--no-full`, an inherited `GIT_DIR`+`GIT_WORK_TREE` (or `GIT_INDEX_FILE`) naming another checkout would make the top-folder check and the deletion list read it (`run_script_tests.sh:389-424`) — nothing in this workspace produces that environment for an agent's run: no workspace script, hook or Makefile exports any of the three (grep over `.agent/scripts`, `.claude/settings*.json`, `.pre-commit-config.yaml`, `Makefile`; the scripts that touch them only unset them); the session shell has none set; `git rebase --exec` exports none (checked on git 2.53); the one place git sets them is a commit hook, and the hook's runner entry never passes `--no-full` and no hook starts an agent; `GIT_DIR` alone is already refused (trial T11). Reaching it takes a person setting both variables by hand to another checkout and running from that checkout's top. No guard is asked for.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-18 11:13 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the second triage, 1e04602f3, leaves one valid finding open: two routes this pull request adds have no test; closing it adds tests only)
+**After**: findings
+**Decision**: address
+
+The fix is the triage's as stated: cases (v) and (vi) in `test_script_tests_hook_scope.sh` for the `--no-full` selection of a full-run trigger file and of a deleted suite file, and a check that without `--no-full` the deleted suite still selects every suite. The triage dismissed the inherited `GIT_DIR` case as one nothing in the workspace produces; the host agrees and asks for no guard.
