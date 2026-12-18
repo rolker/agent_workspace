@@ -234,3 +234,55 @@ The plan is revised to the form the reviewer recommends (its suggestion 3), whic
 **Plan**: `.agent/work-plans/issue-775/plan.md` at `666e52093`
 
 Third authoring, after the second plan review (4e36f5c98) and the host's checkpoint. The `--no-full` behaviour moves into the mapper: a per-file ALL reason (fixed trigger, helper, non-suite under tests, unmapped file) becomes a trigger and the file still gets its hits and scans; an in-scope deleted path is mapped like a passed file; whole-run reasons stay ALL. The runner keeps no file-name rule. Whole-run ALL under `--no-full`: the runner runs nothing, prints one `NOT RUN ... CI on main and the nightly check cover them` line and exits 3. Refusals: any `-` argument after `--files`, a missing path under `--no-full`. Drift test states its exclusions. Recount: `_settings.sh` 17 by closure (20 with scans and required), `run_script_tests.sh` 15 (17); this PR's own run about 34 of 83 suites, 3 to 4 minutes.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-18 00:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #775 — Dispatched agents pick their suites by file name and miss the suites that scan other suites
+**Plan**: `.agent/work-plans/issue-775/plan.md` at `666e52093`
+**Branch**: `feature/issue-775`
+
+Third review, of the plan revised to the mapper-side form (666e52093). Ready to implement, with three conditions an implementer can take as written; none changes the design.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR, 11 files; the tests are one per code path. Nothing is more machinery than the issue needs. |
+| Issue alignment | Good | Serves: "A safeguard has to earn its cost, and reviews that catch the real problems"; `docs/design.md#rules` (the hook rows), checked. Every route that failed before now selects the scanning suites (checked below). |
+| File targeting | Good | Grep of every `run_script_tests` caller: only the hook (`entry:` ends in `--files`) and `run-issue-light` line 81 pass `--files`; both are in the plan. `.agent/background_checks/test_suite` runs without `--files` and reads only the summary line. |
+| Consequences | Good | Header comment, `INDIRECT_RULE`, pins, the config comment last. The runner header's exit-code list gains 3 (implicit in step 4; condition 3). |
+| Principle alignment | Good | One rule, in the code that owns selection; the hook path is unchanged byte for byte. |
+| ADR compliance | Good | ADR-0005, 0013, 0017 addressed. |
+| ROS conventions | N/A | Workspace plan. |
+
+### Second review's findings
+
+1. Own-suite rule drops the scanning suites: resolved by design. Checked against `suites_for_files.sh` main loop (lines 700-731): the scans loop already runs for every file that is not excluded, so turning the four per-file `run_all` calls into notes leaves hits and scans computed. Simulated from `--dump` (83 suites): a new unmapped script selects 4 (required, `test_records_sandbox.sh`, `test_records_write_gate.sh`, `test_skill_paths.sh`); `_settings.sh` plus `test_skill_paths.sh` selects 25, the three scanning suites and `test_script_tests_hook_scope.sh` among them; an in-scope deletion plus `test_skill_paths.sh` selects 10, `test_records_write_gate.sh` and `test_script_tests_hook_scope.sh` among them (the deleted path is in the vocabulary through `gone`, so suites still naming it are found). This PR's 11 files select 34, as the plan says.
+2. `-j 4` after `--files`: resolved (step 3, test vii).
+3. Mapper-side form: adopted.
+4. Drift test exclusions: resolved (`.agent/work-plans/` and its own text).
+5. Missing-path refusal: adopted, with condition 1.
+
+### Findings
+
+1. **[Condition]** The missing-path refusal earns its keep (a typo silently narrows the run, and a bare token like `4` widens it to 76 suites), but as written it refuses a file removed with plain `rm` and not yet staged: the runner's deletion list holds only staged and branch deletions, and the plan does not fix whether the agent runs the suites before or after committing. The mapper handles that path correctly today (it is still in `git ls-files`). Accept a path that exists, is in the deletion list, or is still tracked (`git ls-files --error-unmatch -- <path>`); refuse only the rest. One case in test (vii) for an unstaged `rm`.
+2. **[Condition]** Under `--no-full`, an absolute or `..` path (the mapper's "not a path inside the repository" ALL) is an argument error, not a whole-run reason: refuse it in the runner with exit 1 beside the missing-path check, so an agent that passes `$PWD/...` fixes its command instead of quoting "NOT RUN, covered by CI". Test (vi)'s second exit-3 case then uses another whole-run reason (a mapper that fails, through the fake tests folder, or no default branch).
+3. **[Condition]** The runner header's "Exit codes" list gains `3` (`--no-full` only, every suite selected, none run), and step 4's handoff sentence says exit 3 is not a failure to fix and not a reason to rerun without `--no-full`.
+4. **[Suggestion]** The PR description says what `--no-full` still leaves to CI: a helper's suites are its closure within the mapper's distance 2, so a suite that reaches the helper only further away is not run; that is why the hook keeps ALL for helpers. A file that maps to nothing and lies under no scan prefix (for example `.github/` text) runs the required suite only.
+
+Exit 3 checked against the callers: nothing passes `--no-full` today, the hook does not, and the background check and CI run without `--files`; no caller reads a code above 2. Exit 3 with one NOT RUN line is the smallest behaviour that neither runs every suite nor passes as tested.
+
+### Summary
+
+The mapper-side form is exact on every route that failed before, and the hook's path is unchanged. The plan is ready to implement under conditions 1-3, none of which changes the design.
+
+### Recommended Actions
+
+- [ ] Missing-path refusal accepts tracked paths; test an unstaged `rm` (condition 1).
+- [ ] Out-of-repository path under `--no-full` exits 1; exit-3 test uses another whole-run reason (condition 2).
+- [ ] Exit 3 in the runner header and the handoff's "do not rerun" sentence (condition 3).
+- [ ] PR description names what `--no-full` leaves to CI (suggestion 4).
