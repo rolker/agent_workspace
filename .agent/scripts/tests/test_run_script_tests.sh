@@ -1277,6 +1277,22 @@ if [[ $rc -eq 1 && "$(nf_ran "$TMPD/w4_marks")" -eq 0 ]] && printf '%s' "$out" |
 else
     fail "(w4) --no-full run from a subfolder is refused with exit 1 (rc=$rc, ran=$(nf_ran "$TMPD/w4_marks"), out=$out)"
 fi
+# Run from another repository's top folder (the worktree's runner started
+# by its full path from another checkout): the branch's deletions would be
+# read from that checkout, not the one whose suites the mapper reads, so a
+# deletion would be dropped and the run would select less with exit 0.
+NFO="$TMPD/syn_nf_other"
+mkdir -p "$NFO/.agent/scripts"
+printf '#!/usr/bin/env bash\necho beta\n' > "$NFO/.agent/scripts/beta.sh"
+sgit -C "$NFO" init -q && sgit -C "$NFO" add -A && sgit -C "$NFO" commit -q -m other
+rm -rf "$TMPD/w4_marks" && mkdir -p "$TMPD/w4_marks"
+out=$(cd "$NFO" && unset GIT_INDEX_FILE && GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 SYN_MARKS="$TMPD/w4_marks" \
+    "$RUNNER" -j 1 --no-full "$NF_T" --files .agent/scripts/beta.sh 2>&1); rc=$?
+if [[ $rc -eq 1 && "$(nf_ran "$TMPD/w4_marks")" -eq 0 ]] && printf '%s' "$out" | grep -qE -- "--no-full: run it from the repository's top folder \([^)]*/syn_nf\), not "; then
+    pass "(w4) --no-full run from another repository's top folder is refused with exit 1"
+else
+    fail "(w4) --no-full run from another repository's top folder is refused with exit 1 (rc=$rc, ran=$(nf_ran "$TMPD/w4_marks"), out=$out)"
+fi
 
 # --- Case (w5): a file removed with plain rm, not staged, is still tracked:
 #     --no-full takes it and runs the suites that name it. ---

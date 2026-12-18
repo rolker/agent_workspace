@@ -96,8 +96,10 @@
 #                    "run_script_tests: --no-full: selection is every suite
 #                    (<reason>); NOT RUN: all <n> suites; CI on main and the
 #                    nightly check cover them", and exits 3. Refused with
-#                    exit 1: a run from anywhere but the repository's top
-#                    folder (paths are read from there), an empty
+#                    exit 1: a run from anywhere but the top folder of the
+#                    repository the suites are in (paths and the branch's
+#                    deletions are read from there; another checkout's top
+#                    folder is refused too), an empty
 #                    argument, a folder, a path that is absolute or has a
 #                    `..` component, a path whose folder is reached
 #                    through a link (`scripts/x.sh` for
@@ -409,16 +411,20 @@ fi
 # tracked), so a typo cannot widen or narrow the run. git is asked about the
 # path literally: a glob such as `dispatch_phas?.sh` matches nothing, and a
 # folder's tracked files do not make the folder a tracked file. The paths
-# are read from the top folder, so a run from anywhere else is refused (a
-# relative path there would name another file), and so is a path whose
-# folder is reached through a link (the tracked `scripts` link names
+# are read from the top folder of the repository the suites are in (the one
+# the mapper reads), so a run from anywhere else is refused: from one of its
+# subfolders a relative path would name another file, and from another
+# checkout (the worktree's runner started by its full path) the branch's
+# deletions above were read from that checkout, so a deletion would not
+# reach the mapper and the run would select less with exit 0. So is a path
+# whose folder is reached through a link (the tracked `scripts` link names
 # .agent/scripts, and the mapper matches paths as written, so it would
 # select less).
 if (( no_full )); then
-    repo_top=$(git rev-parse --show-toplevel 2>/dev/null) || repo_top="."
+    repo_top=$(git -C "$TESTS_DIR" rev-parse --show-toplevel 2>/dev/null) || repo_top="."
     repo_top_real=$(cd "$repo_top" && pwd -P)
     if [[ "$repo_top_real" != "$(pwd -P)" ]]; then
-        echo "error: --no-full: run it from the repository's top folder ($repo_top), not $(pwd): the paths are read from there ($USAGE)" >&2
+        echo "error: --no-full: run it from the repository's top folder ($repo_top), not $(pwd): the paths and the branch's deletions are read from there ($USAGE)" >&2
         exit 1
     fi
     for f in "${changed_files[@]}"; do
