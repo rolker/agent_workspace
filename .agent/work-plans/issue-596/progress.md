@@ -542,3 +542,47 @@ Revision: part 1 is marked delivered (pull request 768) and the next part is the
 **Plan**: `.agent/work-plans/issue-596/plan.md` at `0db3ab3f7`
 
 Changed from the entry before it: the whole-suite run on the branch is gone and the nightly result (1 of 83 suites failed) is the evidence instead, because the host's instruction contradicted the owner's rule of 2026-12-04 (issue 696); the optional CI-on-pull-requests question is also removed (decided in issue 550).
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-17 22:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #596 — design-discussion stops for a multi-repository project: the root has no repository, its package repositories do
+**Plan**: `.agent/work-plans/issue-596/plan.md` at `0db3ab3f7`
+**Branch**: `feature/issue-596`
+
+Repository: rolker/agent_workspace. Scope of this review: part 2 in full; parts 3 and 4 only for drift from the plan reviewed before.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One array entry and its comment in one test file. |
+| Issue alignment | Good | Serves: README goal "Light touch on projects" and "Modular" (both under `## Workspace goals` in `README.md`); design `docs/design.md#worktrees` and `docs/design.md#sessions-and-roots`. Checked: both goal headings (README 71, 80) and both anchors (design.md 221, 723) exist. Part 2 repairs a guard that part 1 broke, which the owner asked for ("Yes, and fix the ci"). Parts 3 and 4 deliver what the earlier plan's Parts B and C did (compared with the plan at c097e19a0, line 31); only their labels changed. |
+| File targeting | Good | `test_records_sandbox.sh` only; `test_skill_paths.sh:950` stays a read of the real file, which is its purpose. |
+| Consequences | Good | Nothing else reads `TEXT_READS`. The plan notes the guard trips again for any later pin through the real folder. |
+| Principle alignment | Good | The fix keeps the guard intact, and the stale-entry check fails if line 950 ever becomes a run. One stale principle name (finding 2). |
+| ADR compliance | Good | None triggered beyond ADR-0013 for the entries. |
+| ROS conventions | N/A | Workspace plan. |
+
+Verified independently:
+- `bash .agent/scripts/tests/test_records_sandbox.sh` at the branch head: `149 passed, 1 failed`. The one failure is "test_skill_paths.sh names a records script through the real scripts folder". With the entry, that becomes a pass and the stale-entry check adds one, which matches the plan's 151/0.
+- `test_skill_paths.sh:950` is a `has` call. `has` (line 406) flattens the file with `tr` and greps it, so it never runs the script. The line names only `project_integration_audit.sh` and has no `bash`, `sh`, `source`, `exec` or `.` word, so it matches `RUN_RE` and the one-name rule of the entry. Lines 688, 745, 805 and 858 name the same script in single-quoted words, which the scan drops.
+- CI: Workspace Validation on main fails only in `validate-script-tests`, with `1 of 83 suites failed: test_records_sandbox.sh`, in run 50148051476 at 0d4d059e1. The runs at b6e88fc, 60c4798 and 0a3a186 give the same single failure. Adapter Contract and Documentation pass. The branch is 0d4d059e1 plus plan and progress commits only.
+
+### Findings
+
+1. **[Consequences / checks]** (suggestion) Part 1 reached main because the suites run by hand were picked by hand (`test_skill_paths.sh` only). `test_records_sandbox.sh` declares `scans: .agent/scripts/`, so the hook's own `--files` selection would have chosen it. For this part and for parts 3 and 4, also run the selection for the changed files: `bash .agent/scripts/tests/run_script_tests.sh -j 4 --files <changed files>`. For this part that includes `test_script_tests_hook_scope.sh` and `test_records_write_gate.sh`, which also scan this folder. This is no whole-suite pass, so it stays within the owner's rule of 2026-12-04.
+2. **[Principle alignment]** (suggestion) The Principles Self-Check names "Enforcement over documentation", which is no longer a heading in `docs/principles.md`. The current name is "Enforce what matters, as simply as possible". "Test what breaks" could also be named: the entry's own test is the stale-entry check.
+3. **[Checks]** (suggestion) Check 3 could cite CI run 50148051476 (same 1 of 83 result at 0d4d059e1) next to the nightly, so the evidence can be read on GitHub.
+
+### Summary
+
+The fix is right. Line 950 is a text pin that has to read the real file, and `TEXT_READS` exists for that case (the `dispatch_phase.sh` entry is the same kind of pin). The guard keeps checking that the line stays a read. Checks 1 and 4 prove the fix and its effect on CI. Parts 3 and 4 are unchanged. Ready to implement.
+
+### Recommended Actions
+
+- [ ] (suggestion) Run the `--files` selection for the changed file, with `-j 4`, alongside checks 1 and 2.
+- [ ] (suggestion) Rename the self-check principle to its current heading.
