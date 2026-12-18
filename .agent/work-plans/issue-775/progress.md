@@ -286,3 +286,13 @@ The mapper-side form is exact on every route that failed before, and the hook's 
 - [ ] Out-of-repository path under `--no-full` exits 1; exit-3 test uses another whole-run reason (condition 2).
 - [ ] Exit 3 in the runner header and the handoff's "do not rerun" sentence (condition 3).
 - [ ] PR description names what `--no-full` leaves to CI (suggestion 4).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-18 09:07 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: plan
+**Decision**: proceed
+
+The owner's answer in the dialog, 2026-12-18: "Implement (Recommended)". The option read: "Go ahead with the plan and the reviewer's three conditions. The measured costs go in the pull request, where you can still say no." The plan is the one at 666e52093, reviewed ready to implement at b3d1a149d. The implementation takes the review's three conditions as written: the missing-path refusal accepts a path git still tracks, with a test for a file removed and not yet staged; under `--no-full` an absolute or `..` path is refused with exit 1, and the exit-3 test uses another whole-run reason; exit 3 joins the runner header's exit-code list and the handoff says it is neither a failure to fix nor a reason to rerun without the option.
