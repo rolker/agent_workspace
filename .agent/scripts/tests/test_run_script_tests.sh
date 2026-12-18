@@ -8,7 +8,8 @@
 # cover the per-run TMPDIR leak guard and the absolute-/tmp mktemp lint
 # added for issue #304 — (h)–(i) one case per mktemp spelling that escapes
 # TMPDIR, (j) the anchoring that keeps a nested .../tmp/ path green, (k) the
-# recursive listing in the leak message. (l)–(r) cover the --files mode
+# recursive listing in the leak message. (w1)-(w5) cover --no-full (issue
+# 775). (l)–(r) cover the --files mode
 # added for issue #410: (l) suites_for_files.sh's selection rules, (m) a
 # scoped run, (n) the full runs (no --files, the runner in the list, no
 # files, over 200 files), (o) deletions and renames through a real git
@@ -1137,6 +1138,109 @@ if [[ $rc -eq 0 && "$r_ran" -eq $SYN_N ]] && printf '%s' "$out" | grep -q 'full 
     pass "(r) no default branch: a branch run runs all $SYN_N suites, with a plain reason line"
 else
     fail "(r) no default branch: a branch run runs all $SYN_N suites, with a plain reason line (rc=$rc, ran=$r_ran, out=$out)"
+fi
+
+# ===================================================================
+# Issue 775: --no-full, an agent's own run. A file that alone would mean
+# every suite selects the suites that reach it; where the answer is still
+# every suite, nothing runs and the run exits 3 with one NOT RUN line.
+# ===================================================================
+NF="$TMPD/syn_nf"
+make_syn_repo "$NF"
+write_syn_suite "$NF/.agent/scripts/tests" test_usehelper.sh 'source "$(dirname "${BASH_SOURCE[0]}")/../_helper.sh"'
+sgit -C "$NF" add -A && sgit -C "$NF" commit -q -m usehelper
+NF_T="$NF/.agent/scripts/tests"
+shopt -s nullglob
+nf_suites=("$NF_T"/test_*.sh)
+shopt -u nullglob
+NF_N=${#nf_suites[@]}
+# nf_run <marks-dir> <runner args>...: run_syn for the --no-full repository.
+nf_run() {
+    local marks="$1"
+    shift
+    rm -rf "$marks" && mkdir -p "$marks"
+    (cd "$NF" && unset GIT_INDEX_FILE && GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 SYN_MARKS="$marks" "$RUNNER" "$@" 2>&1)
+}
+nf_ran() { find "$1" -mindepth 1 | wc -l | tr -d ' '; }
+
+# --- Case (w1): --no-full with a helper runs the suites that reach it (the
+#     suite that sources it, and those that join every scoped run). ---
+out=$(nf_run "$TMPD/w1_marks" -j 1 --no-full "$NF_T" --files .agent/scripts/_helper.sh); rc=$?
+if [[ $rc -eq 0 && "$(ran "$TMPD/w1_marks")" == "test_always.sh test_checkpoint_269.sh test_noref.sh test_usehelper.sh" ]] \
+        && printf '%s' "$out" | grep -q "scoped run, 4 of $NF_N suites" \
+        && printf '%s' "$out" | grep -q "all 4 suites passed"; then
+    pass "(w1) --no-full: a helper runs the 4 suites that reach it, a scoped run"
+else
+    fail "(w1) --no-full: a helper runs the 4 suites that reach it (rc=$rc, ran=$(ran "$TMPD/w1_marks"), out=$out)"
+fi
+
+# --- Case (w2): the hook's behaviour is unchanged: without --no-full the
+#     same helper still runs every suite. ---
+out=$(nf_run "$TMPD/w2_marks" -j 1 "$NF_T" --files .agent/scripts/_helper.sh); rc=$?
+if [[ $rc -eq 0 && "$(nf_ran "$TMPD/w2_marks")" -eq $NF_N ]] \
+        && printf '%s' "$out" | grep -q "full run, all $NF_N suites"; then
+    pass "(w2) without --no-full a helper still gives 'full run, all $NF_N suites'"
+else
+    fail "(w2) without --no-full a helper still gives 'full run, all $NF_N suites' (rc=$rc, ran=$(nf_ran "$TMPD/w2_marks"), out=$out)"
+fi
+
+# --- Case (w3): a whole-run answer under --no-full runs nothing, prints the
+#     NOT RUN line and exits 3: over the limit, no files, no default branch. ---
+nf_not_run() {  # <label> <dir to run in> <runner args>...
+    local label="$1" dir="$2" out rc
+    shift 2
+    rm -rf "$TMPD/w3_marks" && mkdir -p "$TMPD/w3_marks"
+    out=$(cd "$dir" && unset GIT_INDEX_FILE && GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 SYN_MARKS="$TMPD/w3_marks" "$RUNNER" "$@" 2>&1); rc=$?
+    local n_suites
+    n_suites=$(find "$dir/.agent/scripts/tests" -maxdepth 1 -name 'test_*.sh' | wc -l | tr -d ' ')
+    if [[ $rc -eq 3 && "$(nf_ran "$TMPD/w3_marks")" -eq 0 ]] \
+            && printf '%s\n' "$out" | grep -qE "^run_script_tests: --no-full: selection is every suite \(.+\); NOT RUN: all $n_suites suites; CI on main and the nightly check cover them$" \
+            && ! printf '%s' "$out" | grep -q 'full run'; then
+        pass "(w3) --no-full, $label: exit 3, no suite run, the NOT RUN line"
+    else
+        fail "(w3) --no-full, $label: exit 3, no suite run, the NOT RUN line (rc=$rc, ran=$(nf_ran "$TMPD/w3_marks"), out=$out)"
+    fi
+}
+nf_many=()
+for _ in $(seq 1 201); do nf_many+=(".agent/scripts/beta.sh"); done
+nf_not_run "more than 200 files" "$NF" -j 1 --no-full "$NF_T" --files "${nf_many[@]}"
+nf_not_run "no files" "$NF" -j 1 --no-full "$NF_T" --files
+nf_not_run "no default branch" "$R" -j 1 --no-full "$R/.agent/scripts/tests" --files .agent/scripts/beta.sh
+
+# --- Case (w4): refusals, exit 1 with no suite run. ---
+nf_refused() {  # <label> <expected message part> <runner args>...
+    local label="$1" want="$2" out rc
+    shift 2
+    out=$(nf_run "$TMPD/w4_marks" "$@"); rc=$?
+    if [[ $rc -eq 1 && "$(nf_ran "$TMPD/w4_marks")" -eq 0 ]] && printf '%s' "$out" | grep -qF -- "$want"; then
+        pass "(w4) $label is refused with exit 1"
+    else
+        fail "(w4) $label is refused with exit 1, naming '$want' (rc=$rc, ran=$(nf_ran "$TMPD/w4_marks"), out=$out)"
+    fi
+}
+nf_refused "'-j 4' after --files" "'-j' after --files" "$NF_T" --files .agent/scripts/beta.sh -j 4
+nf_refused "'--no-full' after --files" "'--no-full' after --files" -j 1 "$NF_T" --files .agent/scripts/beta.sh --no-full
+nf_refused "--no-full without --files" "--no-full needs --files" -j 1 --no-full "$NF_T"
+nf_refused "--no-full with a path that does not exist" "'.agent/scripts/betta.sh' does not exist" \
+    -j 1 --no-full "$NF_T" --files .agent/scripts/betta.sh
+nf_refused "--no-full with an absolute path" "is not a path inside the repository" \
+    -j 1 --no-full "$NF_T" --files "$NF/.agent/scripts/beta.sh"
+nf_refused "--no-full with a '..' path" "is not a path inside the repository" \
+    -j 1 --no-full "$NF_T" --files .agent/../.agent/scripts/beta.sh
+
+# --- Case (w5): a file removed with plain rm, not staged, is still tracked:
+#     --no-full takes it and runs the suites that name it. ---
+NFR="$TMPD/syn_nf_rm"
+make_syn_repo "$NFR"
+rm -f "$NFR/.agent/scripts/beta.sh"
+rm -rf "$TMPD/w5_marks" && mkdir -p "$TMPD/w5_marks"
+out=$(cd "$NFR" && unset GIT_INDEX_FILE && GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 SYN_MARKS="$TMPD/w5_marks" \
+    "$RUNNER" -j 1 --no-full "$NFR/.agent/scripts/tests" --files .agent/scripts/beta.sh 2>&1); rc=$?
+if [[ $rc -eq 0 ]] && printf '%s' "$out" | grep -q 'scoped run' \
+        && grep -qx test_alpha.sh < <(ls "$TMPD/w5_marks"); then
+    pass "(w5) --no-full takes a tracked file removed with rm and not staged (a scoped run)"
+else
+    fail "(w5) --no-full takes a tracked file removed with rm and not staged (rc=$rc, ran=$(ran "$TMPD/w5_marks"), out=$out)"
 fi
 
 # ===================================================================

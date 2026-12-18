@@ -84,6 +84,22 @@
 #                    so a failing order can be repeated. At one job the run
 #                    still stops at its first failure in the shuffled order.
 #   --show-passed    in a parallel run, print the passing suites' output too.
+#   --no-full        an agent's own run of the suites for what it changed
+#                    (issue 775), with --files only. A file that alone
+#                    would mean every suite (a helper, a full-run trigger, a
+#                    file no suite maps) selects the suites that reach it
+#                    instead: suites_for_files.sh --no-full (see its
+#                    header). Where the answer is still every suite (more
+#                    than $FILES_MAX files, the deletion check failed, no
+#                    default branch, or the mapper failed, chose nothing or
+#                    chose ALL), no suite runs; the run prints one line,
+#                    "run_script_tests: --no-full: selection is every suite
+#                    (<reason>); NOT RUN: all <n> suites; CI on main and the
+#                    nightly check cover them", and exits 3. Refused with
+#                    exit 1: a path that is absolute or has a `..`
+#                    component, and a path that does not exist, is not
+#                    deleted on the branch or in the index and is not
+#                    tracked.
 #   tests-dir defaults to this script's own directory. The parameter exists
 #   so test_run_script_tests.sh can point the runner at a scratch copy of the
 #   tests directory without touching the real one.
@@ -95,7 +111,20 @@
 #   full-run trigger such as this runner or a .agent/scripts/_*.sh helper,
 #   a file no suite maps other than a Markdown document, which
 #   only adds its scanning suites, a deleted in-scope path, or any error).
-#   The run prints which suites it chose and why.
+#   The run prints which suites it chose and why. An argument after
+#   --files that starts with `-` is refused (options go before --files).
+#
+# Which suites an agent runs (issue 775): the one command
+#   bash .agent/scripts/tests/run_script_tests.sh -j 4 --no-full --files <the files you changed>
+# run from the repository's top folder, with every file the branch changes
+# (work plans may be left out). It selects what the hook selects, the
+# suites that scan other suites included, and where the hook would run
+# every suite it runs the suites that reach the files instead. Exit 3 is
+# not a failure to fix and not a reason to run again without --no-full:
+# quote the NOT RUN line; CI on main and the nightly check run every suite.
+# What it still leaves to CI: a helper's suites are those within the
+# mapper's reach (distance 2), and a file no suite maps and no `# scans:`
+# prefix covers runs only the suites that join every scoped run.
 #
 # Deletions and renames (issue #410): pre-commit passes only files that
 # still exist, so a deleted file or a rename's source never reaches
@@ -132,6 +161,8 @@
 #   2  a suite left files behind in its TMPDIR after it ran, or a process it
 #      left running wrote there before the run ended (leak detected; the
 #      message names the suite that leaked and the leftover paths)
+#   3  --no-full only: the selection was every suite, and none was run
+#      (the NOT RUN line says why)
 #   130, 143, 129  the run was interrupted by SIGINT, SIGTERM or SIGHUP
 #
 # Wired into .pre-commit-config.yaml as the `validate-script-tests` local
@@ -156,7 +187,8 @@
 # commits (same SKIP= mechanism this repo's other local hooks already
 # support). A dispatched workspace implement or address-findings pass sets
 # it on every commit, its progress entry's included, and runs only the
-# suites that test what it changed (owner-decided 2026-11-13, issue #465);
+# suites for what it changed, with the command under "Which suites an agent
+# runs" above (owner-decided 2026-11-13, issue #465);
 # the host runs no full pass of its own (owner, 2026-12-04, issue #696), and
 # CI checks `main` after the merge (issue 550: the workspace's CI runs on no
 # pull request), and the nightly check where it is switched on. Since issue #410 each commit
@@ -218,7 +250,7 @@ if (( bash_too_old )); then
 fi
 
 # --- Arguments: [options] [tests-dir] [--files <file>...] ---
-USAGE="usage: run_script_tests.sh [-j N] [--shuffle[=SEED]] [--show-passed] [tests-dir] [--files <file>...]"
+USAGE="usage: run_script_tests.sh [-j N] [--shuffle[=SEED]] [--show-passed] [--no-full] [tests-dir] [--files <file>...]"
 TESTS_DIR="$SCRIPT_DIR"
 files_mode=0
 changed_files=()
@@ -228,6 +260,7 @@ show_passed=0
 shuffle=0
 shuffle_seed=""
 shuffle_seed_given=0
+no_full=0
 while [[ $# -gt 0 && "$1" == -* && "$1" != "--files" ]]; do
     case "$1" in
         -j | --jobs)
@@ -242,6 +275,7 @@ while [[ $# -gt 0 && "$1" == -* && "$1" != "--files" ]]; do
         -j?*) jobs_opt="${1#-j}"; jobs_opt_given=1; shift ;;
         --jobs=*) jobs_opt="${1#--jobs=}"; jobs_opt_given=1; shift ;;
         --show-passed) show_passed=1; shift ;;
+        --no-full) no_full=1; shift ;;
         --shuffle) shuffle=1; shift ;;
         --shuffle=*) shuffle=1; shuffle_seed="${1#--shuffle=}"; shuffle_seed_given=1; shift ;;
         *)
@@ -262,6 +296,18 @@ if [[ $# -gt 0 ]]; then
     files_mode=1
     shift
     changed_files=("$@")
+fi
+# --files takes every later argument as a file, so an option there is a
+# misplaced option, not a file (`--files a.sh -j 4` would take `4` as one).
+for f in "${changed_files[@]}"; do
+    if [[ "$f" == -* ]]; then
+        echo "error: '$f' after --files: options go before --files, which takes every later argument as a file ($USAGE)" >&2
+        exit 1
+    fi
+done
+if (( no_full && ! files_mode )); then
+    echo "error: --no-full needs --files and the files you changed ($USAGE)" >&2
+    exit 1
 fi
 
 # --- Job count: -j, else RUN_SCRIPT_TESTS_JOBS, else the default ---
@@ -342,6 +388,29 @@ if [[ $files_mode -eq 1 ]]; then
             deletion_check_error="git diff $default_ref...HEAD failed"
         fi
     fi
+fi
+# --no-full: a path that is not one of the repository's is a mistake in the
+# command, not a reason to give up on the selection. An absolute path or a
+# `..` component is refused, and so is a path that does not exist, is not
+# deleted on the branch or in the index, and is not tracked (a file removed
+# with plain `rm` is still tracked), so a typo cannot widen or narrow the run.
+if (( no_full )); then
+    repo_top=$(git rev-parse --show-toplevel 2>/dev/null) || repo_top="."
+    for f in "${changed_files[@]}"; do
+        if [[ "$f" == /* || "/$f/" == */../* ]]; then
+            echo "error: --no-full: '$f' is not a path inside the repository; pass paths relative to its top folder ($USAGE)" >&2
+            exit 1
+        fi
+        [[ -e "$repo_top/$f" || -L "$repo_top/$f" ]] && continue
+        is_deleted=0
+        for d in "${deleted_paths[@]}"; do
+            [[ "$d" == "$f" ]] && { is_deleted=1; break; }
+        done
+        (( is_deleted )) && continue
+        git -C "$repo_top" ls-files --error-unmatch -- "$f" >/dev/null 2>&1 && continue
+        echo "error: --no-full: '$f' does not exist, is not deleted on this branch and is not tracked (a typo?) ($USAGE)" >&2
+        exit 1
+    done
 fi
 
 # See "Git-hook environment sanitization" above.
@@ -443,6 +512,7 @@ elif [[ ${#changed_files[@]} -gt $FILES_MAX ]]; then
     full_reason="${#changed_files[@]} changed files (more than $FILES_MAX)"
 else
     mapper_args=(--tests-dir "$TESTS_DIR")
+    (( no_full )) && mapper_args+=(--no-full)
     for d in "${deleted_paths[@]}"; do
         [[ -n "$d" ]] && mapper_args+=(--deleted "$d")
     done
@@ -477,6 +547,11 @@ else
             selection="scoped"
         fi
     fi
+fi
+if [[ "$selection" == "full" ]] && (( no_full )); then
+    # --no-full: an agent's run never runs every suite (see Usage above).
+    echo "run_script_tests: --no-full: selection is every suite ($full_reason); NOT RUN: all ${#suites[@]} suites; CI on main and the nightly check cover them"
+    exit 3
 fi
 if [[ "$selection" == "full" ]]; then
     echo "run_script_tests: full run, all ${#suites[@]} suites: $full_reason"
