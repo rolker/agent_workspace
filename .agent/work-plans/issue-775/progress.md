@@ -559,3 +559,20 @@ The fetch found no pull-request reviews, no conversation comments and no check-r
 **Decision**: address
 
 The fix is the triage's as stated: cases (v) and (vi) in `test_script_tests_hook_scope.sh` for the `--no-full` selection of a full-run trigger file and of a deleted suite file, and a check that without `--no-full` the deleted suite still selects every suite. The triage dismissed the inherited `GIT_DIR` case as one nothing in the workspace produces; the host agrees and asks for no guard.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-18 11:17 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #776 at `c706080`
+**Addressed**: Integrated Review at `59825e6` (2026-12-18 11:12 -05:00)
+**Commits**: c706080
+
+### Actions
+- [x] Tests for the two untested `--no-full` routes — `.agent/scripts/tests/test_script_tests_hook_scope.sh`, after case (iii). (v): `map_no_full -- .agent/scripts/tests/run_script_tests.sh` and `-- .pre-commit-config.yaml` select exactly `want_no_full` of the path (20 and 12 suites) and the note says "is a full-run trigger". (vi): `map_no_full --deleted .agent/scripts/tests/test_gone_<pid>.sh -- test_skill_paths.sh` selects exactly `want_no_full` (5 suites) and the note says "is a .agent/scripts/tests/ suite deleted or renamed away"; without `--no-full` the same call still selects ALL. The deleted suite is a name built at runtime, not an existing suite as the finding wrote: the mapper lists suites from disk, so a suite still on disk is in `suite_paths` and never reaches the deleted-suite route (it took the "deleted ... in the hook's scope" note when tried with `test_run_script_tests.sh`). No change to `suites_for_files.sh` or the runner.
+
+### Checks
+- Mutation (v): `if f in fixed_triggers:` changed to `if False and f in fixed_triggers:` in `suites_for_files.sh`; both (v) checks failed (633 passed, 2 failed) and no other check in the suite failed. File restored from a copy.
+- Mutation (vi): the deleted-suite `if` at line 725 prefixed with `False and`; (vi) failed on the note (634 passed, 1 failed). File restored; `git status --short` showed only the test file before the commit.
+- `bash .agent/scripts/tests/run_script_tests.sh -j 4 --no-full --files .agent/scripts/tests/test_script_tests_hook_scope.sh`: 5 of 83 suites, 39 s wall, "all 5 suites passed in 37s (scoped run, 5 of 83)". `test_script_tests_hook_scope.sh` on its own: 635 passed, 0 failed.
