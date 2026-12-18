@@ -737,3 +737,13 @@ The fix diff adds nothing new: `text_read_of` is one string equality after trimm
 - [x] Round 2 must-fix 2 (`dispatch_phase.sh` entry accepted anything after its prefix): closed, trial A; the comment now says a loop body on later lines is outside a line scan.
 - [x] Round 2 suggestion 1 (one entry exempting many lines): closed, trial D and the doubled synthetic case.
 - [x] Round 2 suggestion 2 (plan wording): closed in cbdcf7208, plan lines 35, 41, 58 and 61.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-17 23:34 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (round 3 of the pre-push review, 4aef3254a, is approved with no must-fix and no suggestion, and the round 2 findings are closed)
+**After**: publish
+**Decision**: publish
+
+The branch is not behind main. The host ran `bash .agent/scripts/tests/test_records_sandbox.sh` at ee4b808e5: 163 passed, 0 failed. No full pass is run before the push (owner, 2026-12-04, issue 696).
