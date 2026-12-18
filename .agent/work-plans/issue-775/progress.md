@@ -160,3 +160,57 @@ The plan is revised to take the review's findings as the reviewer states them, w
 **Plan**: `.agent/work-plans/issue-775/plan.md` at `dccad55ef`
 
 Revision after the plan review (d95c80d7a). Each finding was checked against the code and taken as stated. (1) On an every-suite answer `--no-full` makes one mapper call per file; files that answer ALL alone get their own suites, the others go to one more mapper call; over 200 files or an environment failure, all files get the own-suite rule; the run prints the trigger files. (2) The runner refuses `--` arguments after `--files`, with a test; the hook never passes one. (3) `run-issue-light/SKILL.md` line 81 joins the command, pins and drift test; the grep list with what happens to each place is in step 3. (4) `dispatch_phase.sh` header and `INDIRECT_RULE` updated. (5) The scanning-suite test reads `--dump`; the drift test reads the hook `entry:` and the handoff via `run_handoff`. Suggestions: no own suite prints a notice and runs the required suite; the PR carries this pull request's own scoped-run time; a final scoped run includes `.pre-commit-config.yaml`. No finding was wrong.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-18 00:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #775 — Dispatched agents pick their suites by file name and miss the suites that scan other suites
+**Plan**: `.agent/work-plans/issue-775/plan.md` at `dccad55ef`
+**Branch**: `feature/issue-775`
+
+Second review, of the plan as revised after the first review (d95c80d7a).
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR, 10 files. |
+| Issue alignment | Needs work | Serves: "A safeguard has to earn its cost, and reviews that catch the real problems"; `docs/design.md#rules` (the hook rows), checked. The own-suite rule still drops the scanning suites on two routes (finding 1). |
+| File targeting | Good | Every place that names the command or the recipe is listed (grep over `.agent/`, `.claude/`, `docs/`, `.pre-commit-config.yaml`); `run-issue-light` line 81 now included. `docs/design.md` 1404 names the runner only and can stay. |
+| Consequences | Good | Header comment, `INDIRECT_RULE`, pins and the config comment are all covered. |
+| Principle alignment | Needs work | "Enforce what matters, as simply as possible": the refusal misses `-j 4` (finding 2); a simpler exact form exists (finding 3). |
+| ADR compliance | Good | ADR-0005, 0013, 0017 addressed. |
+| ROS conventions | N/A | Workspace plan. |
+
+### First review's findings
+
+1. ALL fallback drops the subset: resolved for the case named (helper plus suite file: the per-file split keeps the suite file on the mapper). Not resolved on the routes where every file gets the own-suite rule (finding 1 below).
+2. Misplaced option runs every suite: resolved for `--` options only; `-j 4` after `--files` still runs 76 suites (finding 2).
+3. `run-issue-light`: resolved (step 3, pin, drift test).
+4. Header comment and `INDIRECT_RULE`: resolved.
+5. Test (ii) hard-codes suites: resolved (now (vi), derived from `--dump`).
+6. Drift test reads `entry:` and the handoff through `run_handoff`: resolved.
+7. No own suite: resolved (required suite only, printed); PR timing: resolved (step 6).
+8. Second scoped run after commit 4: resolved.
+
+### Findings
+
+1. **[Issue alignment, must-fix]** The own-suite rule leaves out `# scans:` suites, so two routes still skip `test_records_sandbox.sh`-type suites. (a) A new script: `suites_for_files.sh -- .agent/scripts/brand_new_tool.sh` answers `ALL: ... maps to no suite` (checked), because a scan does not count as a mapping. Under `--no-full` it is a trigger; its own-suite rule finds no `test_<name>.sh` and no suite naming it, so the run is the required suite plus "no own suite", and `test_records_sandbox.sh`, `test_records_write_gate.sh` (scan `.agent/scripts`) and `test_skill_paths.sh` (scans `.agent`) do not run. Those are the suites that check every script. (b) An in-scope deletion or rename (9 in-scope deletions on `main`'s recent history): `--deleted .agent/scripts/old_name.sh -- .agent/scripts/tests/test_skill_paths.sh` is ALL (checked), every per-file answer is ALL, every file gets the own-suite rule, and the suite file keeps only the 4 suites `grep -lwF` finds, losing `test_records_write_gate.sh` (selected by scan only). The deleted path itself is not in the agent's file list unless the agent puts it there, so the suites that still name it are not looked for either. Resolution: the own-suite rule adds every suite whose `# scans:` prefix covers the file (the `--dump` `scans` rows); an in-scope deleted path the runner lists is itself a trigger (suites naming it), and the other files go to the mapper without that `--deleted`. A `test_run_script_tests.sh` case for each route (new unmapped script; suite file with an in-scope deletion) asserts the scanning suite runs.
+2. **[Principle alignment, must-fix]** Refuse every argument starting with `-` after `--files`, not only `--`. `run_script_tests.sh -j 4 --no-full --files a.sh -j 4` passes `-j` and `4` as files; `suites_for_files.sh -- -j 4` selects 76 of 83 suites (checked: the passed name `4` joins the vocabulary and matches every token `4`), so the run is nearly a full one and is not an ALL, so `--no-full` does not stop it. No caller or test passes a `-` argument after `--files` (grep of every `run_script_tests.sh` call; the hook's `entry:` ends in `--files` and pre-commit appends tracked names). The refusal test covers `-j` as well as `--no-full`.
+3. **[Simplicity, suggestion; owner or host may choose]** A simpler exact form exists: give the mapper the `--no-full` behaviour instead of the runner. In the mapper's loop, a per-file ALL reason (fixed trigger, helper, non-suite under tests, unmapped file) records the file as a trigger and falls through to the hits and scans the mapper already computes; the global reasons (no files, parse wrong, error) stay ALL; an in-scope deleted path is mapped like a passed file. That is one mapper call over one vocabulary (the per-file calls see a different vocabulary per call, a theoretical difference only for untracked files), no `$FILES_MAX` loop of N calls, and no hand recipe in the runner at all: the trigger's suites come from the tested closure (`_settings.sh`: 17 suites by closure against 8 by grep; `run_script_tests.sh`: 15 against 22, the grep counting comment mentions). It removes finding 1's gap by construction. If the planner keeps the runner-side form, finding 1 must still be fixed.
+4. **[Test what breaks, suggestion]** Drift test (v)'s "no place outside the runner spells `test_<name>_*.sh`" needs its scope stated: exclude `.agent/work-plans/` (this plan spells it) and the drift test's own text, or it fails on day one.
+5. **[Suggestion]** Under `--no-full`, a passed path that neither exists nor is in the runner's deletion list is a typo; refusing it (exit 1, names it) keeps a typo from widening the run the way `4` does in finding 2. Optional; nothing in the hook produces one.
+
+### Summary
+
+The revision fixes six of the first review's eight findings fully and the other two in part. Two must-fix remain: the own-suite rule drops the scanning suites for a new script and for any change with an in-scope deletion, which is the issue's own fault, and a trailing `-j 4` still runs 76 suites. A mapper-side form would be smaller and exact; the planner should weigh it before revising.
+
+### Recommended Actions
+
+- [ ] Own-suite rule adds the `# scans:` suites covering each trigger; in-scope deleted paths become triggers and the rest are mapped without them; one test per route (finding 1).
+- [ ] Refuse any `-`-prefixed argument after `--files`, tested with `-j` and `--no-full` (finding 2).
+- [ ] Decide between the runner-side split and a mapper-side `--no-full` (finding 3).
+- [ ] State the drift test's exclusions (finding 4).
