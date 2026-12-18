@@ -214,3 +214,15 @@ The revision fixes six of the first review's eight findings fully and the other 
 - [ ] Refuse any `-`-prefixed argument after `--files`, tested with `-j` and `--no-full` (finding 2).
 - [ ] Decide between the runner-side split and a mapper-side `--no-full` (finding 3).
 - [ ] State the drift test's exclusions (finding 4).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-18 00:48 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the second plan review, 4e36f5c98, says needs-work with two must-fix findings and names a simpler exact form; all of it stays inside the owner's decisions of issues 465 and 696)
+**After**: plan
+**Decision**: revise
+
+This is the second host `revise` at the plan checkpoint in a row; the next answer at this checkpoint is the owner's.
+
+The plan is revised to the form the reviewer recommends (its suggestion 3), which closes its must-fix 1 by design: the `--no-full` behaviour moves into the mapper, `suites_for_files.sh`. Where one file alone would make the answer every suite, the mapper records that file as a trigger and goes on to the matches and scans it already computes for it; an in-scope deleted path is mapped like a passed file; the reasons that belong to the whole run stay as they are. The runner keeps no file-name rule of its own. Must-fix 2 is taken as stated: the runner refuses any argument that starts with `-` after `--files`, tested with `-j` and with `--no-full`. Suggestions 4 (the drift test says what it leaves out) and 5 (a passed path that neither exists nor is a listed deletion) are taken up or answered in the plan. Host decision, listed for the owner's veto: the mapper-side form over the runner-side one, because it is one call with one rule and the reviewer found it exact where the runner-side form was not.
