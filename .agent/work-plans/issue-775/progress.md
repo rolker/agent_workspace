@@ -737,3 +737,30 @@ Codex (`cross_model_review.sh --pr 776 --agents codex`) ran and completed (EXIT=
 ### Checks
 - `bash .agent/scripts/tests/run_script_tests.sh -j 4 --no-full --files .agent/scripts/tests/run_script_tests.sh .agent/scripts/tests/test_run_script_tests.sh .agent/scripts/tests/test_script_tests_hook_scope.sh`: `run_script_tests: all 20 suites passed in 250s (scoped run, 20 of 83)`
 - Each changed suite on its own before that: `test_run_script_tests: 246 passed, 0 failed`, `test_script_tests_hook_scope: 641 passed, 0 failed`
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-18 15:06 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #776 at `ee5ee2ac4`
+**Depth**: Deep (reason: whole-PR diff, 14 files, +1671 -107, the test runner and the hook's suite selection; fix-round re-review keeps the whole-diff tier, effort on 97f02104b, 2a9548e6d and ce3af6e57 per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Round: by the skill's count this is PR-mode round 5 (four complete `## Local Review` entries since the pull request's start, the cold read among them; no restart checkpoint). The handoff's task line (`/review-code 776`) carries no "no cross-model reviewers" words, so the round-3 convergence check does not apply and the fix-round rule does: whole-diff tier, cross-model run. `cross_model_review.sh --pr 776 --agents gemini,codex`: both EXIT=0. Claude adversarial (fresh subagent) ran on the three commits. shellcheck --severity=warning on the three changed scripts: clean.
+
+Checked:
+- The refusal (`run_script_tests.sh:338-345`) runs before the first git call of the `--no-full` path (deletion read at 410, top-folder check at 444); only argument parsing precedes it. It runs only under `--no-full`. The hook's form with `GIT_INDEX_FILE` set (`GIT_INDEX_FILE=<worktree index> run_script_tests.sh -j 4 --files .agent/scripts/tests/test_review_viewer.sh`) was not refused: it selected and ran 11 suites, 10 passed; `test_repos_manifest_install.sh` failed 3 checks that fetch github.com (pip install and clone of repos-manifest), and `git ls-remote https://github.com/rolker/repos-manifest` fails to connect from this session, so the failure is the session's network, not this change.
+- Callers: no hook, skill or script passes `--no-full` with these variables set (`grep -rn -- --no-full`); the runner unsets GIT_* before starting suites, so the suites' own `--no-full` runs are unaffected.
+- Mutation: with the refusal disabled (scratch worktree at HEAD), `test_run_script_tests.sh` gave 243 passed, 3 failed: all three new (w4) checks (GIT_WORK_TREE and GIT_INDEX_FILE ran 4 suites with exit 0; GIT_DIR was refused by the top-folder check with the other message).
+- (v): the mapper from `58f3334b2~1` prints the "maps to no suite" note for both runtime names (`.agent/scripts/_zz_<pid>.sh`, `.agent/scripts/tests/zz_<pid>.sh`); the current mapper prints only the reason note. The new checks fail against the old mapper.
+- Suites on their own: `test_run_script_tests: 246 passed, 0 failed` (56 s); `test_script_tests_hook_scope: 641 passed, 0 failed` (41 s).
+
+Dropped:
+- GIT_COMMON_DIR / GIT_OBJECT_DIRECTORY / GIT_ALTERNATE_OBJECT_DIRECTORIES not in the refusal (Codex 3, suggestion; Claude adversarial, suggestion): nothing sets them; a wrong value makes the deletion read fail, which the runner reports (`deletion_check_error`, line 606) rather than narrowing silently; and from a worktree the right GIT_COMMON_DIR is the one git already uses.
+- Codex 1 (directory named `test_*.sh`) and Codex 2 (file replaced by a folder): settled in earlier rounds; the three commits do not change the facts.
+- Gemini 1-6 (one `# scans:` line read by `read -a`; drift-check scope; a header comment in `test_dispatch_phase.sh`; `./` normalization; bash 4.4 for `mapfile -d`; `nf_not_run` reason): all on code outside the three commits; the drift scope is settled; the mapper normalizes `./` (`suites_for_files.sh:614`, checked with `./.agent/scripts/_resolve_default_branch.sh`); the rest name nothing that occurs.
+
+### Findings
+- [ ] No issues found. LGTM.
