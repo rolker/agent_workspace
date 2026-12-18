@@ -393,3 +393,31 @@ Round 1 fixes, each run on this branch: every suite file passed exits 3 with the
 - [x] (suggestion) Plan step 3 refuses any `-` argument after `--files`. The code refuses only under `--no-full`, plus a literal `--no-full` in either form. That is round 1's suggestion and sound: the hook's entry passes pre-commit's repo-relative names, no tracked path starts with `-`, and (w4) tests both forms. Say so in the PR description as a deliberate deviation (Codex, Gemini) — `.agent/scripts/tests/run_script_tests.sh:310` (deferred: for the pull request's description, sentence in the Implementation entry below)
 - [x] (suggestion) A tests-folder argument still works under `--no-full`, and a copy of the folder with fewer suites would run less with exit 0. Refuse it unless it resolves to the runner's own folder (Claude adversarial) — `.agent/scripts/tests/run_script_tests.sh:290-293` (deferred: nothing passes it: git grep shows no handoff, skill, hook or background check giving run_script_tests.sh a tests folder; only test_run_script_tests.sh does, to point the runner at scratch copies, so no guard is added)
 - [x] (suggestion) Small text fixes: the header says `(w1)-(w5)` but (w6) exists (`test_run_script_tests.sh:11`). For a deleted suite file under `--no-full`, the note says "not a test_*.sh suite" when it should say deleted (`suites_for_files.sh:725`) (Gemini) — `.agent/scripts/tests/test_run_script_tests.sh:11`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-18 10:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-775 at `7ab93d7fe`
+**Addressed**: Local Review (Pre-Push) at `f417c6b9b` (2026-12-18 10:24 -05:00)
+**Commits**: d8ef66947, 45f4bf2f4, 448924649, 8a0794ffd, 865ed1a79, 7ab93d7fe
+
+### Actions
+- [x] (must-fix) The drift check's `# scans:` line now names the six files the recipe was written in (`dispatch_phase.sh`, `run_script_tests.sh`, the three SKILL.md files, `.pre-commit-config.yaml`); the skill loop writes the three paths out in full; a new check fails if the line names a folder; `ROOT_READERS` lists the three skill files, which also had to join `LITERAL_FILE_PREFIXES` (as directory prefixes they failed "no tracked files found under", shown by `test_script_tests_hook_scope.sh`: 631 passed, 3 failed before that). Mapper: `pr_status.sh` selects 5 suites; `design-discussion/SKILL.md` no longer selects `test_dispatch_phase.sh`; each of the six named files does — `.agent/scripts/tests/test_dispatch_phase.sh:15,1218-1250`, `.agent/scripts/tests/test_script_tests_hook_scope.sh:243,406`
+- [x] (must-fix) Under `--no-full` a path with a link among its folders is refused with exit 1 and the real path when the link resolves inside the repository (`scripts/_settings.sh` -> "pass the real path, '.agent/scripts/_settings.sh'"); (w4) test through the synthetic repo's `linkdir` link — `.agent/scripts/tests/run_script_tests.sh:436-459`
+- [x] (suggestion) Under `--no-full` a run whose `pwd -P` is not the top folder's is refused with exit 1; (w4) test runs `--files Makefile` from `.agent/` — `.agent/scripts/tests/run_script_tests.sh:415-419`
+- [x] (suggestion) Two (w3) cases: the deletion check failing (suites copied outside any git repository, `GIT_CEILING_DIRECTORIES`) and the mapper answering ALL (the hook's `files:` regex matching no tracked file); both exit 3 with the NOT RUN line — `.agent/scripts/tests/test_run_script_tests.sh:1212-1226`
+- [x] (suggestion) File replaced by a folder, unmerged path — `.agent/scripts/tests/run_script_tests.sh:461,481` (deferred: both refusals are loud and lose nothing: the old file is in the runner's own deletion list, `git diff --diff-filter=D` lists it, checked in a scratch repository, and reaches the mapper as `--deleted` whatever the agent passes; an unmerged path exists only mid-conflict, where no commit can be made)
+- [x] (suggestion) The `-` deviation — `.agent/scripts/tests/run_script_tests.sh:310` (deferred: for the pull request's description, sentence below)
+- [x] (suggestion) Tests-folder argument under `--no-full` — `.agent/scripts/tests/run_script_tests.sh:290-293` (deferred: `git grep` finds no handoff, skill, hook or background check passing a tests folder; only `test_run_script_tests.sh` does, for its scratch copies; no guard added)
+- [x] (suggestion) The header says (w1)-(w6); a deleted suite file under `--no-full` is noted as "a .agent/scripts/tests/ suite deleted or renamed away" (the hook's own message for it is unchanged) — `.agent/scripts/tests/test_run_script_tests.sh:11`, `.agent/scripts/tests/suites_for_files.sh:725`
+- [x] The runner's usage text names the two new refusals — `.agent/scripts/tests/run_script_tests.sh:98-107`
+
+For the pull request's description: the plan refused every argument starting with `-` after `--files`; the code refuses one only under `--no-full`, plus a literal `--no-full` in either form, because the hook passes pre-commit's repo-relative names, no tracked path starts with `-`, and the hook's behaviour stays unchanged.
+
+### Checks
+- Each new test failed with its fix taken out, tried by hand once: the files-only check failed with the old wide `# scans:` line (`test_dispatch_phase: 301 passed, 1 failed`); the link test failed with the link refusal disabled (rc=0, 3 suites run); the subfolder test failed with the top-folder refusal disabled (rc=0, 3 suites run).
+- `bash .agent/scripts/tests/run_script_tests.sh -j 4 --no-full --files <the 12 files this branch changes outside .agent/work-plans/>`: scoped run, 34 of 83 suites, 247 s; `run_script_tests: all 34 suites passed in 246s (scoped run, 34 of 83)`.
+- Timings, `-j 4 --no-full --files <path>`, once each: `.agent/scripts/pr_status.sh` 5 suites in 27 s; `.claude/skills/design-discussion/SKILL.md` 12 suites in 67 s; `test_skill_paths.sh` with that skill 14 suites in 70 s; `.agent/scripts/_settings.sh` selects 20 suites (mapper only).
+- Every commit used `SKIP=validate-script-tests`; no full pre-commit pass, no full suite run.
