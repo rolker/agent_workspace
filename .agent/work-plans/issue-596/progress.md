@@ -634,3 +634,28 @@ Outside reviewers: Claude adversarial (fresh subagent) ran, found the direct-run
 - [x] (must-fix) The entry lets a direct run of the executable `project_integration_audit.sh` through the real folder pass: `RUN_RE` only knows `bash`/`sh`/`source`/`exec`/`.`, so a later `"$WS_ROOT/.agent/scripts/project_integration_audit.sh" --format text` line in `test_skill_paths.sh` passes and keeps the entry "used". The `dispatch_phase.sh` entry has the same hole; this change extends it to a script the suite quotes in command form. Tie each entry to the form of its read (for example `has "` for this one, `for f in` for `dispatch_phase.sh`) or treat a path in command position (line start, after `$(`, `;`, `&&`, `|`, `timeout`, `env`) as a run, and add a direct-run line to the synthetic scan set. Plan part 2's claim that the entry fails "if line 950 ever stops being a read" is only true after this fix — `.agent/scripts/tests/test_records_sandbox.sh:487`
 - [x] (suggestion) An entry covers any number of hits in its suite, so a second line naming the script is absorbed silently; bound it (a count, or the expected read text) — `.agent/scripts/tests/test_records_sandbox.sh:497`
 - [x] (suggestion) Plan part 2 line 35 says the guard checks line 950 "has no run command"; restate it to match what the guard checks once the must-fix lands — `.agent/work-plans/issue-596/plan.md:35`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-17 23:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-596 at `c57868763`
+**Addressed**: Local Review (Pre-Push) at `5b5d96f74` (2026-12-17 23:14 -05:00)
+**Commits**: ebaae4cf4, c57868763
+
+### Actions
+- [x] (must-fix) Direct run passed the text-read exemption: each `TEXT_READS` entry is now `<suite>:<script>:<read>`, where `<read>` is the start of the one line that reads the script, its path included (`has "$WS_ROOT/.agent/scripts/project_integration_audit.sh" "project_integration_audit.sh: the github fact` for line 950; `for f in "$RI" "$AF" ... "$WS_ROOT/.agent/scripts/dispatch_phase.sh" ` for line 1571). A hit is exempt only when the line, leading blanks aside, starts with `<read>`, names the script's path exactly once, names no other records script and has no run word. Logic moved to `text_read_of`; 12 synthetic cases added (2 genuine reads pass; direct run, `$(...)` run, a `has` with another phrase, a run appended with `&&`, a read after `;`, a second records script, a short `for f in` list, a `for` line that runs the file in its body (`bash` and direct), and another suite's line all fail). `test_skill_paths.sh` unchanged — `.agent/scripts/tests/test_records_sandbox.sh:476` (ebaae4cf4)
+- [x] (suggestion) One entry absorbing any number of lines: answered by the same change. The required text includes the start of the pin's message, so a second, different line naming the script is not exempt (synthetic case `has ... "other phrase"` fails). Only a byte-identical copy of the read's start would also pass — `.agent/scripts/tests/test_records_sandbox.sh:476` (ebaae4cf4)
+- [x] (suggestion) Plan claim reworded to say what the guard checks after the change — `.agent/work-plans/issue-596/plan.md:35` (c57868763)
+
+### Trials (each restored by copying the saved file back; tree clean after)
+- (a) direct run and `out="$(...)"` run of the audit appended to `test_skill_paths.sh`: `test_records_sandbox: 162 passed, 1 failed`, the failure listing both added lines (2145, 2146)
+- (b) line 950 replaced: `test_records_sandbox: 162 passed, 1 failed`, "text read test_skill_paths.sh:project_integration_audit.sh:... matches no line any more: stale entry in TEXT_READS"
+- (c) unchanged tree: `test_records_sandbox: 163 passed, 0 failed`
+
+### Suites
+- `bash .agent/scripts/tests/test_records_sandbox.sh`: `test_records_sandbox: 163 passed, 0 failed`
+- `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 419 passed, 0 failed`
+- `bash .agent/scripts/tests/run_script_tests.sh -j 4 --files .agent/scripts/tests/test_records_sandbox.sh`: `run_script_tests: all 5 suites passed in 27s (scoped run, 5 of 83)`
+- shellcheck: clean at `-S warning`; only info-level notes (SC2015, SC2016, SC1003, SC1091) of the kinds the file already had. No script under `.agent/scripts/` changed, so there is no changed script without a suite to name.
