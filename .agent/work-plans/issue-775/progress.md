@@ -718,4 +718,4 @@ Codex (`cross_model_review.sh --pr 776 --agents codex`) ran and completed (EXIT=
 
 ### Findings
 - [x] (suggestion) `--no-full` top-folder check and deletion read use inherited `GIT_DIR`/`GIT_WORK_TREE`; the mapper runs without them, so the check can be bypassed and deletions read from another repository (no workflow sets them) — `.agent/scripts/tests/run_script_tests.sh:424`
-- [ ] (suggestion) Plan step 3's refusal of any `-` argument after `--files` is implemented only under `--no-full`; record the divergence in the plan or PR description — `.agent/scripts/tests/run_script_tests.sh:316`
+- [x] (suggestion) Plan step 3's refusal of any `-` argument after `--files` is implemented only under `--no-full`; record the divergence in the plan or PR description — `.agent/scripts/tests/run_script_tests.sh:316` (deferred: no code change: the narrowing keeps the hook's behaviour as on main; the PR description's 'Departures from the plan' states it (checked with gh pr view 776), and plan.md step 3 now carries an as-built line)
