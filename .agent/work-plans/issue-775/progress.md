@@ -530,3 +530,22 @@ Left for the host: the PR description's "Known limit" paragraph.
 - Gemini: ran, complete. Must-fix 1 merged into suggestion 1 (its claim that the check falls back to "." under `GIT_DIR` is wrong: T11 refused). Its drift-scope finding dropped: the one-line `# scans:` is by design and `git grep` finds the old recipe nowhere (exit 1); the `-` refusal deviation and the unmerged path were settled in earlier rounds and are in the PR description.
 - Codex: ran, complete. `GIT_INDEX_FILE` finding merged into suggestion 1. A folder named `test_*.sh` in the tests folder dropped: nothing makes one, and it would break a normal run too. The `-` deviation is settled.
 - Claude adversarial (fresh subagent): ran, no must-fix; its one suggestion is suggestion 1.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-18 11:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #776 at `59825e6`
+**Sources**: 2 (Local Review @ `003a872` (covers 59825e6 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The fetch found no pull-request reviews, no conversation comments and no check-runs on the head (no fetch warning; this root's `ci_wait` is `never` and validation does not run on pull requests). The first Integrated Review's must-fix was fixed in fe87b7968; the Local Review at 003a872 approved with two suggestions, ruled on here.
+
+### Findings
+- [ ] (should-fix, Local Review @ `003a872` (covers 59825e6 via bookkeeping)) No test drives the mapper's two `--no-full` branches this pull request adds: a full-run trigger (`is a full-run trigger; selects the suites that reach it`) and a deleted `test_*.sh` suite (`suite deleted or renamed away`). Cases (i) to (iv) in `test_script_tests_hook_scope.sh` cover a helper, an unmapped script and a deleted in-scope script; `test_run_script_tests.sh` (w1)-(w6) and line 902 test triggers only without `--no-full`. A regression in either branch (the trigger or deleted suite falling through to "maps to no suite") would select only the scanning suites with exit 0, so suites would be skipped silently. Fix: add cases (v) and (vi) after (iii): `map_no_full -- .agent/scripts/tests/run_script_tests.sh` and `map_no_full -- .pre-commit-config.yaml`, each asserting the selection equals `want_no_full` for that path and the stderr note names the trigger; `map_no_full --deleted .agent/scripts/tests/test_<an existing suite>.sh --` asserting the selection equals `want_no_full` of the deleted path and the note "suite deleted or renamed away"; and the matching (iv)-style checks that without `--no-full` the deleted suite still selects ALL — `.agent/scripts/tests/test_script_tests_hook_scope.sh`, `.agent/scripts/tests/suites_for_files.sh`
+
+### False positives
+- (Local Review @ `003a872`) Under `--no-full`, an inherited `GIT_DIR`+`GIT_WORK_TREE` (or `GIT_INDEX_FILE`) naming another checkout would make the top-folder check and the deletion list read it (`run_script_tests.sh:389-424`) — nothing in this workspace produces that environment for an agent's run: no workspace script, hook or Makefile exports any of the three (grep over `.agent/scripts`, `.claude/settings*.json`, `.pre-commit-config.yaml`, `Makefile`; the scripts that touch them only unset them); the session shell has none set; `git rebase --exec` exports none (checked on git 2.53); the one place git sets them is a commit hook, and the hook's runner entry never passes `--no-full` and no hook starts an agent; `GIT_DIR` alone is already refused (trial T11). Reaching it takes a person setting both variables by hand to another checkout and running from that checkout's top. No guard is asked for.
