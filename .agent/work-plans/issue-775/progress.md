@@ -450,3 +450,24 @@ Each check was run on this branch. Must-fix 1 holds. The mapper selects 5 suites
 **Decision**: publish
 
 Three pre-push review rounds: 3 must-fix, then 2, then 0. Codex and Gemini both ran in rounds 1 and 2; round 3 is the narrow check with no outside reviewers. The host ran no full suite pass (owner, 2026-12-04, issue 696). The branch's own scoped run, by the fix pass: 34 of 83 suites passed in 247 s.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-18 10:51 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #776 at `bff386a`
+**Sources**: 4 (Local Review (Pre-Push) rounds 1-3 @ `9bec76625`, `f417c6b9b`, `655c3302b`; the round 3 reviewer's out-of-scope note; CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The fetch at `bff386a` found no review, no conversation comment and no check-run (no warning on the check-run fetch; this root's `ci_wait` is `never`). `review_progress.sh sources` returns no open local finding at the head.
+
+Rounds 1 and 2, checked on this head: every suite named exits 3 ("named every suite", `run_script_tests.sh:631`); under `--no-full` an empty argument, `.agent/scripts`, `dispatch_phas?.sh` (quoted), `.agent/scripts/dispatch_phas?.sh`, `scripts/_settings.sh`, `/etc/passwd`, `../x`, `nosuch.sh` and a run from `.agent/` all exit 1; the drift check's `# scans:` names the six files (`test_dispatch_phase.sh:15`) and only exit 1 counts as no match (`:1248-1253`). The round 2 answers without a code change hold: a file replaced by a folder and an unmerged path are refused loudly (exit 1) and lose nothing; no caller passes a tests folder; the `-` deviation is in the PR description.
+
+### Findings
+- [ ] (must-fix, round 3 reviewer's note, confirmed by a run) Started from another checkout's top folder, as the skills' `bash <worktree>/.agent/scripts/tests/run_script_tests.sh` form allows (a dispatched shell returns to its start folder on each call), `--no-full` reads the branch's deletion list from that other checkout (`git diff --cached` and `<default>...HEAD` run in the cwd, `run_script_tests.sh:389-400`), while the mapper reads the worktree (`git -C <tests dir>`). A deletion on the branch is then never passed as `--deleted`, and the run narrows with exit 0. Shown: in the worktree `git rm --cached .agent/scripts/ci_wait.sh` (restored afterwards), then from a scratch repository on `main` holding `.agent/scripts/pr_status.sh`, `bash <worktree>/.agent/scripts/tests/run_script_tests.sh -j 4 --no-full --files .agent/scripts/pr_status.sh` gave `all 5 suites passed in 27s (scoped run, 5 of 83)`, rc 0; the worktree's mapper with `--deleted .agent/scripts/ci_wait.sh` selects 18 (test_ci_wait_setting.sh, test_backport.sh, test_merge_pr*.sh among the 13 dropped). The PR description's "Known limit" says only that a new file is refused; that claim is incomplete. Fix: under `--no-full`, refuse (exit 1) when the cwd's top folder is not the runner's own repository's (`git -C "$SCRIPT_DIR" rev-parse --show-toplevel`), with a (w4) test run from another repository; then drop or correct the known-limit paragraph — `.agent/scripts/tests/run_script_tests.sh:417-422`
+
+### False positives
+None.
