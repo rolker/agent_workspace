@@ -611,3 +611,26 @@ Part 2 of the plan only (parts 3 and 4 not touched).
   - `bash .agent/scripts/tests/test_records_sandbox.sh`: `test_records_sandbox: 151 passed, 0 failed`
   - `bash .agent/scripts/tests/test_skill_paths.sh`: `test_skill_paths: 419 passed, 0 failed` (the plan expected 346; main has moved since that count)
 - No script changed, so no script without a suite to name.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-17 23:14 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-596 at `5b5d96f74`
+**Base**: origin/main
+**Depth**: Standard (reason: 199 changed lines over 3 files, work-plan files included; the code change itself is 3 lines in one test file)
+**Must-fix**: 1 | **Suggestions**: 2
+**Round**: 1 | **Ship**: continue — round 1: 1 must-fix; first round always re-reviews after fixes
+
+Scope: part 2 only (the `TEXT_READS` entry for `test_skill_paths.sh:project_integration_audit.sh`).
+
+Verified by trial edits, each reverted (tree clean after): without the entry the suite fails on `test_skill_paths.sh` (main's failure reproduced, 149/1); with line 950 removed the stale-entry check fails (150/1); an added `bash "$WS_ROOT/.agent/scripts/project_integration_audit.sh" ...` line fails (150/1); an added direct run, `"$WS_ROOT/.agent/scripts/project_integration_audit.sh" --format text` or `out="$("$WS_ROOT/.../project_integration_audit.sh" ...)"`, PASSES (151/0). Without the entry a direct run is caught. Unchanged branch: `bash .agent/scripts/tests/test_records_sandbox.sh` 151 passed, 0 failed; shellcheck clean.
+
+Outside reviewers: Claude adversarial (fresh subagent) ran, found the direct-run hole (must-fix) and the unbounded entry (suggestion). Gemini ran and completed, raised the direct-run hole (suggestion) and asked whether line 950 exists on main (it does; refuted by the trial above). Codex ran, found the direct-run hole (must-fix). No Copilot request.
+
+### Findings
+- [ ] (must-fix) The entry lets a direct run of the executable `project_integration_audit.sh` through the real folder pass: `RUN_RE` only knows `bash`/`sh`/`source`/`exec`/`.`, so a later `"$WS_ROOT/.agent/scripts/project_integration_audit.sh" --format text` line in `test_skill_paths.sh` passes and keeps the entry "used". The `dispatch_phase.sh` entry has the same hole; this change extends it to a script the suite quotes in command form. Tie each entry to the form of its read (for example `has "` for this one, `for f in` for `dispatch_phase.sh`) or treat a path in command position (line start, after `$(`, `;`, `&&`, `|`, `timeout`, `env`) as a run, and add a direct-run line to the synthetic scan set. Plan part 2's claim that the entry fails "if line 950 ever stops being a read" is only true after this fix — `.agent/scripts/tests/test_records_sandbox.sh:487`
+- [ ] (suggestion) An entry covers any number of hits in its suite, so a second line naming the script is absorbed silently; bound it (a count, or the expected read text) — `.agent/scripts/tests/test_records_sandbox.sh:497`
+- [ ] (suggestion) Plan part 2 line 35 says the guard checks line 950 "has no run command"; restate it to match what the guard checks once the must-fix lands — `.agent/work-plans/issue-596/plan.md:35`
