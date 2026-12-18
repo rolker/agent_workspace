@@ -582,17 +582,12 @@ pr" had set). A workspace `implement` or `address-findings`
 handoff's `conventions=` carries it; paste it verbatim. The pass sets
 `SKIP=validate-script-tests` on every commit, its progress entry's commit
 included; every other hook still runs, and `--no-verify` is never allowed.
-It runs no full pre-commit pass. It runs the suites that test what it
-changed, each on its own with `bash`: for each script it changed, its
-`test_<name>.sh` and any `test_<name>_*.sh` (`<name>` is the script's file
-name without a leading `_` and without `.sh` or `.py`), and every suite that
-names the script's file, which one grep lists: `grep -lwF <file name>
-<worktree>/.agent/scripts/tests/test_*.sh`;
-`test_skill_paths.sh` when it changed skill or knowledge text; and any
-suite file it changed. A suite that reaches a script only through another script
-or an import is left to CI on `main` after the merge and the nightly
-check where it is switched on. Its entry names each suite with its result line and names a
-changed script that has no suite of its own. The host runs no full
+It runs no full pre-commit pass. It runs the suites for what it changed
+with one command run from the worktree,
+`bash <worktree>/.agent/scripts/tests/run_script_tests.sh -j 4 --no-full --files <the files you changed>`;
+which suites that selects, and what its exit 3 means, is in that runner's
+header. Its entry names the command with the suite count, the time and
+the result line it printed. The host runs no full
 pre-commit pass of its own, before the push or before the merge
 (owner, 2026-12-04: "This is the kind of test I don't want to have to
 wait on, especially if we run it nightly"; his choice, "Drop it now",

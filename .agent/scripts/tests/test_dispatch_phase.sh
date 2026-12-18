@@ -1147,67 +1147,40 @@ out=$(run_handoff --issue 9 --skill implement)
 # conventions=, only for the committing passes of a workspace handoff: a
 # review phase is never told to skip a hook. SKIP covers every commit, the
 # progress entry's included; --no-verify stays forbidden. The agent runs the
-# suites that test what it changed, each on its own, and names them in its
-# entry. No one runs a full pre-commit pass before the merge: the host's
-# was dropped (owner, 2026-12-04, issue 696), and CI on main and the
-# nightly check come after it. So the agent's text prints no pre-commit
-# command and names no runner (a full run per pass is what the rule
-# removed). The manifest tool's pytest step went with the tool's copy in
-# this repository (#675): the tool's own repository runs that suite. The
-# old rule's scope word
-# ("intermediate" commits) must not come back either (plan review note 7).
+# suites for what it changed with one command, the runner's --no-full mode
+# (issue 775), and names its count, time and result line in its entry. No
+# one runs a full pre-commit pass before the merge: the host's was dropped
+# (owner, 2026-12-04, issue 696), and CI on main and the nightly check come
+# after it. So the agent's text prints no pre-commit command. The old
+# file-name recipe, which missed the suites that scan other suites (issue
+# 775), must not come back. The manifest tool's pytest step went with the
+# tool's copy in this repository (#675): the tool's own repository runs
+# that suite. The old rule's scope word ("intermediate" commits) must not
+# come back either (plan review note 7).
 for sk in implement address-findings; do
     out=$(run_handoff --issue 9 --skill "$sk")
     conv=$(printf '%s\n' "$out" | grep '^conventions=')
     [[ "$conv" == *"owner-decided 2026-11-13, issue #465; no host pass since 2026-12-04, issue 696: \"Drop it now\")"* \
         && "$conv" == *"\`SKIP=validate-script-tests\` on every commit you make, your progress entry's commit included"* \
         && "$conv" == *"\`--no-verify\` is never allowed"* \
-        && "$conv" == *"Run only the suites that test what you changed, each on its own with \`bash .agent/scripts/tests/<suite>\`"* \
-        && "$conv" == *"its \`test_<name>.sh\` and any \`test_<name>_*.sh\` (\`<name>\` is the script's file name without a leading \`_\` and without \`.sh\` or \`.py\`), and every suite that names the script's file, which one grep lists: \`grep -lwF <file name> <worktree>/.agent/scripts/tests/test_*.sh\`"* \
-        && "$conv" == *"\`test_skill_paths.sh\` when you changed text under \`.claude/skills/\` or \`.agent/knowledge/\`"* \
+        && "$conv" == *"Run the suites for what you changed with one command from the worktree: \`bash .agent/scripts/tests/run_script_tests.sh -j 4 --no-full --files <the files you changed>\`."* \
+        && "$conv" == *"the rule is in that runner's header."* \
+        && "$conv" == *"Exit 3 means the selection was every suite and nothing ran: it is not a failure to fix and not a reason to run again without \`--no-full\`"* \
+        && "$conv" == *"quote its NOT RUN line in your entry as not run, covered by CI on \`main\` and the nightly check."* \
+        && "$conv" == *"In your entry, name the command you ran with the suite count, the time and the result line it printed."* \
+        && "$conv" != *"test_<name>"* && "$conv" != *"grep -lwF"* && "$conv" != *"each on its own"* \
         && "$conv" != *"tools/repos-manifest"* && "$conv" != *"pytest"* && "$conv" != *"manifest suite"* \
-        && "$conv" == *"A suite that reaches a script only through another script or an import is left to CI on \`main\` after the merge and the nightly check where it is switched on."* \
-        && "$conv" == *"A changed script with no such suite gets none: name it in your entry. Any other changed file (documentation, configuration) gets none either; CI on \`main\` covers both after the merge."* \
-        && "$conv" == *"In your entry, name each suite you ran with its result line."* \
         && "$conv" == *"the host runs no full pass either (owner, 2026-12-04, issue 696), and CI checks \`main\` after the merge, with the nightly check where it is switched on."* \
         && "$conv" != *"host's full pass"* && "$conv" != *"host runs the full pass"* \
         && "$conv" != *"left to the host"* && "$conv" != *"host's pass"* \
         && "$conv" != *"CI checks every push"* \
         && "$conv" != *"full pass once before the push"* \
         && "$conv" != *"pre-commit run --files"* && "$conv" != *".venv/bin/pre-commit"* \
-        && "$conv" != *"run_script_tests.sh"* && "$conv" != *"suites_for_files.sh"* \
         && "$conv" != *"intermediate"* \
         && "$conv" == *"local time with offset"*"scratchpad"* ]] \
-        && pass "handoff: $sk (workspace) conventions= carries the 2026-11-13 hook rule (SKIP on every commit, own suites only, no host full pass, issue 696), no pre-commit command, and the existing conventions" \
+        && pass "handoff: $sk (workspace) conventions= carries the hook rule (SKIP on every commit, the one --no-full command, exit 3 not rerun, no host full pass, issue 696), no pre-commit command, and the existing conventions" \
         || fail "handoff $sk hook rule (conv=$conv)"
 done
-
-# The grep the hook rule prints, run as printed from this checkout: for
-# dispatch_phase.sh it lists the suite named after it, and the whole-word
-# match keeps a file name from matching inside a longer one.
-out=$(run_handoff --issue 9 --skill implement)
-conv=$(printf '%s\n' "$out" | grep '^conventions=')
-suite_grep="${conv#*which one grep lists: \`}"
-suite_grep="${suite_grep%%\`*}"
-if [[ "$suite_grep" == "grep -lwF <file name> <worktree>/.agent/scripts/tests/test_*.sh" ]]; then
-    # Unquoted on purpose: the printed command is split into words and its
-    # glob expands (no repository path has a space).
-    cmd="${suite_grep/<worktree>/$(cd "$SCRIPT_DIR/../../.." && pwd)}"
-    # shellcheck disable=SC2086
-    listed=$(${cmd/<file name>/dispatch_phase.sh} | xargs -n1 basename)
-    wtmp="$(mktemp -d -p "$SANDBOX")"
-    mkdir -p "$wtmp/.agent/scripts/tests"
-    printf 'bash scripts/x_phase.sh\n' > "$wtmp/.agent/scripts/tests/test_a.sh"
-    printf 'bash scripts/phase.sh\n' > "$wtmp/.agent/scripts/tests/test_b.sh"
-    cmd="${suite_grep/<worktree>/$wtmp}"
-    # shellcheck disable=SC2086
-    word=$(${cmd/<file name>/phase.sh} | xargs -n1 basename)
-    [[ $'\n'"$listed"$'\n' == *$'\ntest_dispatch_phase.sh\n'* && "$word" == "test_b.sh" ]] \
-        && pass "handoff: the printed suite grep lists test_dispatch_phase.sh for dispatch_phase.sh and matches whole file names only" \
-        || fail "handoff suite grep (listed=$listed word=$word)"
-else
-    fail "handoff: the hook rule prints no suite grep in the expected form (got: $suite_grep)"
-fi
 
 for sk in review-issue plan-task review-plan review-code triage-reviews; do
     out=$(run_handoff --issue 9 --skill "$sk" --pr 42)

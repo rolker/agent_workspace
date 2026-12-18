@@ -78,7 +78,9 @@ nothing else stops a failure.
    The change includes its consequences: docs, and the design document per
    ADR-0017. Commit with `SKIP=validate-script-tests` (never
    `--no-verify`), then run the suites your changes reach:
-   `bash .agent/scripts/tests/run_script_tests.sh --files <changed files>`.
+   `bash .agent/scripts/tests/run_script_tests.sh -j 4 --no-full --files <the files you changed>`
+   (which suites it selects, and what its exit 3 means, is in that
+   runner's header).
    Append an `## Implementation` entry with `.agent/scripts/progress_append.sh`:
    what was done, which suites ran and their result, and what was not
    checked.
