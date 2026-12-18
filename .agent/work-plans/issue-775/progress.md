@@ -152,3 +152,11 @@ The approach is sound and stays within the owner's decisions. Two holes need fix
 **Decision**: revise
 
 The plan is revised to take the review's findings as the reviewer states them, with no other design from the host: (1) on an "every suite" answer the run asks the mapper again for the files that do not trigger it by themselves and adds the own suites of only the files that do, so a helper changed together with a suite file still selects the suites that scan the tests folder; (2) the runner refuses an argument that starts with `--` after `--files`, with a test, so a misplaced option cannot start a run of every suite; (3) `.claude/skills/run-issue-light/SKILL.md` names the same command and joins the pins and the drift test; (4) the `dispatch_phase.sh` header comment and the pin on the "left to CI" sentence are updated; (5) the suite-file test derives its expected suites from the mapper's output. The four suggestions are taken up or answered in the plan.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-18 00:58 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-775/plan.md` at `dccad55ef`
+
+Revision after the plan review (d95c80d7a). Each finding was checked against the code and taken as stated. (1) On an every-suite answer `--no-full` makes one mapper call per file; files that answer ALL alone get their own suites, the others go to one more mapper call; over 200 files or an environment failure, all files get the own-suite rule; the run prints the trigger files. (2) The runner refuses `--` arguments after `--files`, with a test; the hook never passes one. (3) `run-issue-light/SKILL.md` line 81 joins the command, pins and drift test; the grep list with what happens to each place is in step 3. (4) `dispatch_phase.sh` header and `INDIRECT_RULE` updated. (5) The scanning-suite test reads `--dump`; the drift test reads the hook `entry:` and the handoff via `run_handoff`. Suggestions: no own suite prints a notice and runs the required suite; the PR carries this pull request's own scoped-run time; a final scoped run includes `.pre-commit-config.yaml`. No finding was wrong.
