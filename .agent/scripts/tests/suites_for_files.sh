@@ -743,7 +743,10 @@ def main():
                 # (issue #419). Code and config still fail safe to ALL.
                 note(f"'{f}' is documentation and reaches no suite")
             elif no_full:
-                note(f"--no-full: '{f}' maps to no suite; selects only the suites that scan it")
+                # A file with a reason above already has its note; this one
+                # is for a file that simply fell through to no suite.
+                if not why_all:
+                    note(f"--no-full: '{f}' maps to no suite; selects only the suites that scan it")
             else:
                 run_all(f"'{f}' maps to no suite")
         why = f"{f} (deleted or renamed away)" if f in deleted else f

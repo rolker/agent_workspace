@@ -1019,6 +1019,11 @@ for nf_trigger in "$REL_TESTS/run_script_tests.sh" .pre-commit-config.yaml; do
     else
         fail "(v) --no-full: trigger $nf_trigger should select exactly $(tr '\n' ' ' <<<"$nf_want"); got: $(tr '\n' ' ' <<<"$map_out") / $map_err"
     fi
+    # The trigger note is the one reason given: no second note says it
+    # fell through to no suite.
+    [[ "$map_err" != *"'$nf_trigger' maps to no suite"* ]] \
+        && pass "(v) --no-full: trigger $nf_trigger gets no 'maps to no suite' note" \
+        || fail "(v) --no-full: trigger $nf_trigger should get no 'maps to no suite' note; got: $map_err"
 done
 
 # (vi) a deleted suite file plus a suite file: what reaches each, and the
@@ -1034,6 +1039,9 @@ if [[ "$map_out" != "ALL" && "$(sort -u <<<"$map_out")" == "$nf_want" \
 else
     fail "(vi) --no-full: $nf_suite plus deleted suite $nf_gone should select exactly $(tr '\n' ' ' <<<"$nf_want"); got: $(tr '\n' ' ' <<<"$map_out") / $map_err"
 fi
+[[ "$map_err" != *"'$nf_gone' maps to no suite"* ]] \
+    && pass "(vi) --no-full: deleted suite $nf_gone gets no 'maps to no suite' note" \
+    || fail "(vi) --no-full: deleted suite $nf_gone should get no 'maps to no suite' note; got: $map_err"
 both="$(bash "$MAPPER" --deleted "$nf_gone" -- "$nf_suite" 2>&1)"
 [[ "$(grep -v '^suites_for_files: ' <<<"$both")" == "ALL" && "$both" == *"'$nf_gone' is deleted or renamed away and in the hook's scope"* ]] \
     && pass "(vi) without --no-full: a deleted suite file still selects ALL" \
