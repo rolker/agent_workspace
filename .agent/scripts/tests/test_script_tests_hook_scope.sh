@@ -1019,11 +1019,22 @@ for nf_trigger in "$REL_TESTS/run_script_tests.sh" .pre-commit-config.yaml; do
     else
         fail "(v) --no-full: trigger $nf_trigger should select exactly $(tr '\n' ' ' <<<"$nf_want"); got: $(tr '\n' ' ' <<<"$map_out") / $map_err"
     fi
-    # The trigger note is the one reason given: no second note says it
-    # fell through to no suite.
-    [[ "$map_err" != *"'$nf_trigger' maps to no suite"* ]] \
-        && pass "(v) --no-full: trigger $nf_trigger gets no 'maps to no suite' note" \
-        || fail "(v) --no-full: trigger $nf_trigger should get no 'maps to no suite' note; got: $map_err"
+done
+# A file whose own reason is given (a new helper, a non-suite file under
+# the tests folder) gets that note alone: no second note says it fell
+# through to no suite. No suite maps either name, so before the mapper
+# kept them out of that list both got the second note too. The names are
+# built at runtime, as in (vi), and are no file in the tree.
+for nf_own in ".agent/scripts/_zz_${$}.sh|is a shared helper (.agent/scripts/_*.sh)" \
+        "$REL_TESTS/zz_${$}.sh|is under $REL_TESTS/ but is not a test_*.sh suite"; do
+    nf_path="${nf_own%%|*}"
+    map_no_full -- "$nf_path"
+    [[ "$map_err" == *"--no-full: '$nf_path' ${nf_own#*|}"* ]] \
+        && pass "(v) --no-full: $nf_path gets its own reason note" \
+        || fail "(v) --no-full: $nf_path should get the note '${nf_own#*|}'; got: $map_err"
+    [[ "$map_err" != *"'$nf_path' maps to no suite"* ]] \
+        && pass "(v) --no-full: $nf_path gets no 'maps to no suite' note" \
+        || fail "(v) --no-full: $nf_path should get no 'maps to no suite' note; got: $map_err"
 done
 
 # (vi) a deleted suite file plus a changed script: what reaches each, and
