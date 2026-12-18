@@ -226,3 +226,11 @@ The revision fixes six of the first review's eight findings fully and the other 
 This is the second host `revise` at the plan checkpoint in a row; the next answer at this checkpoint is the owner's.
 
 The plan is revised to the form the reviewer recommends (its suggestion 3), which closes its must-fix 1 by design: the `--no-full` behaviour moves into the mapper, `suites_for_files.sh`. Where one file alone would make the answer every suite, the mapper records that file as a trigger and goes on to the matches and scans it already computes for it; an in-scope deleted path is mapped like a passed file; the reasons that belong to the whole run stay as they are. The runner keeps no file-name rule of its own. Must-fix 2 is taken as stated: the runner refuses any argument that starts with `-` after `--files`, tested with `-j` and with `--no-full`. Suggestions 4 (the drift test says what it leaves out) and 5 (a passed path that neither exists nor is a listed deletion) are taken up or answered in the plan. Host decision, listed for the owner's veto: the mapper-side form over the runner-side one, because it is one call with one rule and the reviewer found it exact where the runner-side form was not.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-18 01:20 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-775/plan.md` at `666e52093`
+
+Third authoring, after the second plan review (4e36f5c98) and the host's checkpoint. The `--no-full` behaviour moves into the mapper: a per-file ALL reason (fixed trigger, helper, non-suite under tests, unmapped file) becomes a trigger and the file still gets its hits and scans; an in-scope deleted path is mapped like a passed file; whole-run reasons stay ALL. The runner keeps no file-name rule. Whole-run ALL under `--no-full`: the runner runs nothing, prints one `NOT RUN ... CI on main and the nightly check cover them` line and exits 3. Refusals: any `-` argument after `--files`, a missing path under `--no-full`. Drift test states its exclusions. Recount: `_settings.sh` 17 by closure (20 with scans and required), `run_script_tests.sh` 15 (17); this PR's own run about 34 of 83 suites, 3 to 4 minutes.
