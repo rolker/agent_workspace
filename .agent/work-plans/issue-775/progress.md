@@ -142,3 +142,13 @@ The approach is sound and stays within the owner's decisions. Two holes need fix
 - [ ] Update the `dispatch_phase.sh` header comment and `INDIRECT_RULE` (finding 4).
 - [ ] Test (ii) derives the expected scanning suites from `--dump` and includes `test_script_tests_hook_scope.sh` (finding 5).
 - [ ] Drift test reads the hook's `entry:` line and the handoff through `run_handoff` (finding 6).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-18 00:43 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan review, d95c80d7a, says needs-work with three must-fix findings; each fix stays inside the owner's decisions of issues 465 and 696)
+**After**: plan
+**Decision**: revise
+
+The plan is revised to take the review's findings as the reviewer states them, with no other design from the host: (1) on an "every suite" answer the run asks the mapper again for the files that do not trigger it by themselves and adds the own suites of only the files that do, so a helper changed together with a suite file still selects the suites that scan the tests folder; (2) the runner refuses an argument that starts with `--` after `--files`, with a test, so a misplaced option cannot start a run of every suite; (3) `.claude/skills/run-issue-light/SKILL.md` names the same command and joins the pins and the drift test; (4) the `dispatch_phase.sh` header comment and the pin on the "left to CI" sentence are updated; (5) the suite-file test derives its expected suites from the mapper's output. The four suggestions are taken up or answered in the plan.
