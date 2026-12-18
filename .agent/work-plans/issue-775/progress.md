@@ -719,3 +719,21 @@ Codex (`cross_model_review.sh --pr 776 --agents codex`) ran and completed (EXIT=
 ### Findings
 - [x] (suggestion) `--no-full` top-folder check and deletion read use inherited `GIT_DIR`/`GIT_WORK_TREE`; the mapper runs without them, so the check can be bypassed and deletions read from another repository (no workflow sets them) — `.agent/scripts/tests/run_script_tests.sh:424`
 - [x] (suggestion) Plan step 3's refusal of any `-` argument after `--files` is implemented only under `--no-full`; record the divergence in the plan or PR description — `.agent/scripts/tests/run_script_tests.sh:316` (deferred: no code change: the narrowing keeps the hook's behaviour as on main; the PR description's 'Departures from the plan' states it (checked with gh pr view 776), and plan.md step 3 now carries an as-built line)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-18 14:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #776 at `ce3af6e57`
+**Addressed**: Local Review at `26744bbd6` (2026-12-18 14:42 -05:00), and the open box of the Integrated Review at `5e1eaad` (2026-12-18 11:46 -05:00, commit f298f29c6)
+**Commits**: 97f02104b, 2a9548e6d, ce3af6e57
+
+### Actions
+- [x] `--no-full` refuses with exit 1 when `GIT_DIR`, `GIT_WORK_TREE` or `GIT_INDEX_FILE` is set, before its first git call, with a message to unset it; listed in the runner's usage text beside the other refusals. `GIT_INDEX_FILE` is in the refusal because the deletion read uses it for the staged deletions and skips the branch's deletions when it is set (the commit's case), so a run with it set would drop the branch's deletions while the mapper reads none of them. The hook never passes `--no-full`, so its run with `GIT_INDEX_FILE` set is unchanged. One (w4) check per variable in `test_run_script_tests.sh`; with the refusal taken out all three failed (GIT_WORK_TREE and GIT_INDEX_FILE ran 4 suites with exit 0; GIT_DIR was caught by the top-folder check instead, without the new message) — `.agent/scripts/tests/run_script_tests.sh:339`
+- [x] Plan step 3's `-` refusal is `--no-full` only — `.agent/scripts/tests/run_script_tests.sh:316` (deferred: no code change; the PR description's "Departures from the plan" states it, checked with `gh pr view 776`; `plan.md` step 3 now carries an as-built line)
+- [x] (Integrated Review) The two (v) checks that could not fail are replaced by names built at runtime: `.agent/scripts/_zz_<pid>.sh` and `.agent/scripts/tests/zz_<pid>.sh`, each checked for its own reason note and for no "maps to no suite" note. Both routes were reachable without creating a file. Against the mapper from `58f3334b2~1` both "no note" checks failed (with (vi)'s, 3 failed); the reason-note checks pass on both mappers, as they should — `.agent/scripts/tests/test_script_tests_hook_scope.sh:1028`
+
+### Checks
+- `bash .agent/scripts/tests/run_script_tests.sh -j 4 --no-full --files .agent/scripts/tests/run_script_tests.sh .agent/scripts/tests/test_run_script_tests.sh .agent/scripts/tests/test_script_tests_hook_scope.sh`: `run_script_tests: all 20 suites passed in 250s (scoped run, 20 of 83)`
+- Each changed suite on its own before that: `test_run_script_tests: 246 passed, 0 failed`, `test_script_tests_hook_scope: 641 passed, 0 failed`
