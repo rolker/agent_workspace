@@ -81,3 +81,51 @@ The Issue Review (712e06bc6) found the issue well scoped and its claims true aga
 **Plan**: `.agent/work-plans/issue-777/plan.md` at `68c984910`
 
 A review whose findings are all suggestions writes `approved` (existing publish and triage routes carry it, and the merge gate passes it); a triage whose open boxes are all `(suggestion)` goes to `checkpoint:merge` instead of `findings`. The plan answers the nine Issue Review Actions by name and sets out both answers to the owner's question (the steps that depend on it are 4, 5 and the `/orchestrator` edit).
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-19 18:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #777 — A review round that raises only suggestions goes to the merge question, not to another round
+**Plan**: `.agent/work-plans/issue-777/plan.md` at `68c984910`
+**Branch**: `feature/issue-777`
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One routing change, one writer rule and their texts; one PR. |
+| Issue alignment | Needs work | Serves: README goal "A safeguard has to earn its cost"; `docs/design.md#review-loop-and-timeline` (anchor exists, line 936). All nine Issue Review actions are answered by name. But the rule rests on the writer alone, and #775's own cold read (14:42, `changes-requested`, `**Must-fix**: 0`) is the case it leaves on today's route (finding 1); a cross-confirmed suggestion still reaches `findings` (finding 3). |
+| File targeting | Good | Files match the routes. `test_review_code_convergence.sh` already pins review-code SKILL.md text (lines 361-376), so its row need not be conditional (finding 4). |
+| Consequences | Needs work | `host_standing_rules.md`'s lighter level overlaps in three bullets, not one (finding 6); ADR-0013 has no finding-label section to hold the vocabulary (finding 5). |
+| Principle alignment | Needs work | "Enforce what matters, as simply as possible": the one rule that matters (a suggestion-only review does not start a round) has no check that fails when a reviewer breaks it; the guard is a few lines in `cmd_next` (finding 1). "Verify before claiming": the owner's-question section states two things the files contradict (finding 2). |
+| ADR compliance | Good | ADR-0013 (vocabulary) and ADR-0017 (design in the same change) named; see finding 5 on where the vocabulary goes. |
+| ROS conventions | N/A | Workspace plan. |
+
+Line references checked: `dispatch_phase.sh` 1388 (`findings`/`merge` block), 1453/1459 (pre-push), 1469/1471 (post-publish), 1479 (`checkpoint:findings`); `merge_pr.sh` 1601 (gate regex `^(must-fix|cross-confirmed)`), 1645 (Local Review verdict), 1653 (open must-fix); `review_progress.sh` 221 (`ship=recommended`), 651 (`cmd_findings`). All hold. `progress_read.py` parses `**Must-fix**: 0 | **Suggestions**: 2` into `fields["Must-fix"] = "0 | **Suggestions**: 2"`, so a leading integer is readable in `next`.
+
+### Findings
+
+1. **[Principle alignment]** The plan's residual-risk claim in step 1 (and the second Open Question) is untrue: a Local Review or pre-push review with `**Verdict**: changes-requested` and `**Must-fix**: 0` never reaches `merge_pr.sh`; `cmd_next` emits `address-findings` (dispatch_phase.sh 1459, 1471) and the host dispatches it with nobody asked. That is exactly #775's cold read at 14:42, one of the three measured extra rounds, so the plan repeats the fault it sets out to fix whenever a reviewer departs from the writer rule. Add the guard: in both Local Review branches, when the verdict and the `**Must-fix**` count disagree (not `approved` with 0, or `approved` with more than 0), emit a checkpoint rather than `address-findings`, `publish` or `triage-reviews`, with test rows for each disagreement.
+2. **[Issue alignment]** The owner's-question section does not state the "Yes" answer's cost truthfully. (i) "the host's repeat rule (after two host `address` answers in a row, the next is the owner's) is the only limit": `/orchestrator` lines 86-90 limit repeated `address` at `rounds` only, not at `findings` (the issue's Not-in-scope names that limit as missing), so under "Yes" there is no limit at all. (ii) "Steps 1-3 still remove the pre-push and post-publish rounds, which are the larger share": on #775 two of the three extra rounds were host `address` answers at `findings` (11:13, 11:26), which "Yes" keeps; steps 1-3 remove only the cold read's round, and the pre-push rounds there were must-fix. (iii) Under "Yes", listing the suggestions in the `findings` dialog reaches no one when the host answers it. Also state the "No" answer's cost in full: the host can no longer take a suggestion it judges worth a round (the issue grants some were, e.g. two untested routes) without the owner, except by triage raising it to must-fix with a reason (step 3).
+3. **[Issue alignment]** A suggestion two sources both raise is written `(cross-confirmed)` by `triage-reviews` (SKILL.md lines 446, 474), which drops its severity; the plan puts `cross-confirmed` on the blocking side, so a triage whose findings are all suggestions still raises `checkpoint:findings` and the host may answer `address`. Decide and state it: either the cross-confirmed label carries the severity (`(cross-confirmed, suggestion)`, read by step 4 and by the gate regex at merge_pr.sh 1601) or confirmation by two sources is a deliberate raise to blocking, written as such in the vocabulary and in step 3; and add the row.
+4. **[File targeting]** `test_review_code_convergence.sh` already reads review-code SKILL.md text (lines 361-376, the handoff-word pins); make its row a firm pin of the verdict rule (`approved` at `**Must-fix**: 0`) rather than conditional.
+5. **[Consequences]** ADR-0013 has no section on finding labels (its only mention is the example `(suggestion, Copilot R2)` at lines 114-118), and design.md lists it as superseded in practice. Put the label vocabulary in `docs/design.md#review-loop-and-timeline` or the `triage-reviews` format section and cite it from there, rather than amending the ADR.
+6. **[Consequences]** `host_standing_rules.md`'s lighter level overlaps in three bullets, not one: the pre-push "suggestions only" host-written `publish`, the `findings` bullet ("The host answers `address` only for a must-fix"), and the cold-read bullet ("with suggestions only, it is not dispatched"). Say what each becomes after the change.
+7. **[Consequences]** `should-fix` and unlabelled boxes are blocking in dispatch but pass the merge gate (regex `^(must-fix|cross-confirmed)`). Reaching the gate with one open takes an owner `merge` at `findings`, so no route skips a question; state the two sets in the vocabulary text so it does not claim `should-fix` blocks a merge.
+
+### Summary
+
+The approach (writer rule `approved` at must-fix 0, plus a triage route to `merge`) is sound and its line references hold, but it leaves the #775 cold-read case on today's route, the cross-confirmed label as a second route to a host-answered round, and the owner's-question section misstates the "Yes" cost. Revise before implementation.
+
+### Recommended Actions
+
+- [ ] (must-fix) Add a `cmd_next` guard for a Local Review / pre-push review whose verdict and `**Must-fix**` count disagree, emitting a checkpoint, with rows; correct the residual-risk sentence in step 1 and the Open Question.
+- [ ] (must-fix) Correct the owner's-question section: no repeat limit exists at `findings`; on #775 the "Yes" answer keeps two of three extra rounds; a host-answered `findings` dialog lists to no one; state the "No" answer's cost to the host's discretion.
+- [ ] (must-fix) Decide where a cross-confirmed suggestion falls, carry the severity in the label or name the raise, and add the row.
+- [ ] (suggestion) Make the `test_review_code_convergence.sh` row a firm pin of the verdict rule.
+- [ ] (suggestion) Put the label vocabulary in design.md or `triage-reviews`, not ADR-0013.
+- [ ] (suggestion) Cover all three overlapping lighter-level bullets in `host_standing_rules.md`.
+- [ ] (suggestion) State the dispatch and gate blocking sets separately in the vocabulary text.
