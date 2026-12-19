@@ -63,3 +63,13 @@ issue: 777
 - [ ] Decide what happens to unaddressed suggestions in the plan: list them at the merge checkpoint and defer them with the existing `findings` + `merge` path, so the owner can still say address.
 - [ ] Bring the question "may the host still answer `address` on suggestions alone" to the owner on its own, before the orchestrator table is edited.
 - [ ] Add the roadmap line's check in the same change.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-19 18:42 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the review's nine actions are directions for the plan and none changes the issue's scope; the one question it names for the owner, whether the host may still answer address on suggestions alone, is put to him alone at the plan checkpoint, before any file is edited)
+**After**: issue-actions
+**Decision**: proceed
+
+The Issue Review (712e06bc6) found the issue well scoped and its claims true against dispatch_phase.sh, review_progress.sh and the orchestrator's checkpoint table. Its open Actions ask the plan to name one verdict rule, a label vocabulary, how a real defect labelled a suggestion is still fixed, what happens to unaddressed suggestions, the tests and the texts. The plan-task handoff carries them, and asks the plan to state the cost of each answer to the owner's question.
