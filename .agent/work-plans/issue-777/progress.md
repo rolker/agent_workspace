@@ -147,3 +147,50 @@ The three must-fix findings: a guard in next for a review whose verdict and Must
 **Plan**: `.agent/work-plans/issue-777/plan.md` at `0f5576efc`
 
 Revision after the needs-work plan review. Step 1a adds a `cmd_next` guard that sends a Local Review whose verdict and `**Must-fix**` count disagree to `checkpoint:unexpected` (owner-answered, existing name), with rows; the owner's-question section now states the "Yes" cost truthfully (no limit at `findings`, two of #775's three extra rounds kept, a host-answered dialog lists to no one) and the "No" cost; step 2a decides that two sources agreeing on a suggestion keeps `(suggestion)` with an "also raised by" note. The four suggestions are taken. A routes-checked section lists each route that could reach a fix round unasked.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-19 18:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #777 — A review round that raises only suggestions goes to the merge question, not to another round
+**Plan**: `.agent/work-plans/issue-777/plan.md` at `0f5576efc`
+**Branch**: `feature/issue-777`
+
+Second review, of the revision after the first `## Plan Review` (plan `68c984910`, three must-fix). The owner has answered the plan's question "No, ask me" (2026-12-19); steps 4 and 5 and the `/orchestrator` sentence are written on that reading and match it: a suggestion-only triage raises `checkpoint:merge`, which `/orchestrator`'s table keeps for the owner (every answer), and the host's `address` at `findings` is left for a blocking box only.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR: two route changes in `cmd_next`, the writer rule, the label vocabulary and their texts. |
+| Issue alignment | Needs work | Serves: README goal "A safeguard has to earn its cost"; `docs/design.md#review-loop-and-timeline` (heading at line 936). All three first-review must-fix are answered: the guard (step 1a), the owner's-question section corrected (each point checked against `/orchestrator` 86-90 and the #775 rounds), and the cross-confirmed suggestion decided (step 2a). The guard's checkpoint has no way out (finding 1). |
+| File targeting | Good | Files match the steps; `test_review_code_convergence.sh` is now a firm pin. |
+| Consequences | Good | Three lighter-level bullets each say what they become; vocabulary in `triage-reviews`, ADR-0013 untouched; dispatch and gate sets stated apart. |
+| Principle alignment | Needs work | "Enforce what matters": the guard fails when the rule is broken, but its checkpoint, as planned, cannot be answered into any route (finding 1). |
+| ADR compliance | Good | ADR-0013, ADR-0017 as before. |
+| ROS conventions | N/A | Workspace plan. |
+
+Claims checked in the code:
+- (1) Guard input: `progress_read.py` puts `**Must-fix**: 0 | **Suggestions**: 2` in `fields["Must-fix"]`, and review-code writes that line (SKILL.md 813), so the leading integer is readable; with the field absent the guard does nothing and the branch's emits run as today. Holds.
+- (2) `triage-reviews` writes `(cross-confirmed)` and `(<severity>, <source>)` (SKILL.md 446-447, 474); keeping a two-source suggestion as `(suggestion) ... (also raised by <source>)` leaves its hint starting `suggestion`, so the gate regex (`merge_pr.sh` 1601) passes it and step 4 routes it to `merge`. Holds.
+- (3) `unexpected` is the owner's for this case: `/orchestrator` line 82 lets the host answer it only when the state is another checkpoint under a missed name, or a `restart` entry; neither fits. Holds. What he is shown: the generic self-contained dialog (run-issue, "Every dialog is self-contained") carrying the reason "verdict <v> disagrees with Must-fix <n>"; there is no `unexpected`-specific dialog, and the plan adds one sentence to it. What the loop accepts afterwards: nothing but `stop`. `cmd_next`'s `Checkpoint` block (1361-1414) has no `after == "unexpected"` branch, so a `## Checkpoint` with `**After**: unexpected` and any `**Decision**` falls through to row 28 and raises `checkpoint:unexpected` again (pinned today by `test_dispatch_phase.sh` 920-921 for `restart`); only `stop` (row 2, 1300) leaves, and it ends the drive. run-issue line 705 has the host write the `**After**` that `action=` named, so he cannot be recorded under `publish` either. A dead end (finding 1).
+
+Routes checked once more for the issue's fault. No route found by which a round whose findings are all suggestions reaches a fix round with nobody asked, once finding 1 is resolved: pre-push `approved` goes to `publish`; post-publish and cold read `approved` go to triage; a disagreeing verdict goes to the guard; a suggestion-only triage goes to `merge` (owner only); a two-source suggestion stays `(suggestion)`. No route found by which a must-fix reaches the merge question as a suggestion: a triage box with `must-fix`, `cross-confirmed`, `should-fix`, no label or an unknown label raises `findings`; an `approved` review at count 0 that still carries an open `(must-fix)` box is carried to triage by `sources` and blocks there, and the gate counts open must-fix boxes on a Local Review too (1653).
+
+### Findings
+
+1. **[Principle alignment]** The guard's `checkpoint:unexpected` (step 1a) cannot be answered into any route: `cmd_next` has no `**After**: unexpected` row (1361-1414), so whatever the owner answers ("fix it", "treat it as approved", "review again") is recorded as `**After**: unexpected` and routes to row 28, `checkpoint:unexpected`, again; only `stop` leaves, and it ends the drive. Implemented as written, the #775 cold-read case would stall the drive at a question with no usable answer. Name the answers this checkpoint offers and route them, with rows: for example `**After**: unexpected` with `address` -> `address-findings`, `publish` -> `publish` (PR none) or `triage-reviews` (PR open), and `review` -> `review-code`, accepted only when the entry before the checkpoint is a Local Review (pre-push or post-publish) whose verdict and `**Must-fix**` count disagree, so the general row-28 case stays as it is; or give the guard its own checkpoint name with those tokens and accept the vocabulary change. In either form, write the options into `run-issue`'s sentence for this case and keep it owner-only in `/orchestrator`.
+2. **[Issue alignment]** Step 2 says the non-blocking set is "exactly `suggestion`", but the hint `progress_read.py` gives is the whole parenthesis (`suggestion, Local Review`, from `triage-reviews`' `(<severity>, <source>)`), and step 4 reads it by prefix as the gate does. An implementer following step 2 literally would make every sourced suggestion blocking. Say once: non-blocking when the hint's severity word (before the first comma) is `suggestion`, and add a row with a sourced `(suggestion, <source>)` box.
+3. **[Issue alignment]** In the pre-push branch `checkpoint:rounds` (host may answer `address`) is emitted before `address-findings`; step 1a lists the emits the guard precedes without naming `rounds`. Say the guard precedes `checkpoint:rounds`, and add a row: `changes-requested` at `**Must-fix**: 0` at `MAX_ROUNDS` -> `checkpoint:unexpected`.
+
+### Summary
+
+The revision answers the first review's three must-fix items and matches the owner's "No, ask me" answer; claims (1)-(3) hold in the code. One must-fix remains: the guard's checkpoint has no answer the router accepts, so the case it was added for would stall the drive. Two suggestions tighten texts the implementer could otherwise misread.
+
+### Recommended Actions
+
+- [ ] (must-fix) Give the guard's checkpoint answers that `cmd_next` routes (`address`, `publish`, `review` or an equivalent set, limited to the disagreement case), with rows, the `run-issue` sentence and the owner-only `/orchestrator` entry.
+- [ ] (suggestion) State the non-blocking test as the hint's severity word `suggestion`, consistent with step 4's prefix read; add a sourced-suggestion row.
+- [ ] (suggestion) Place the guard before `checkpoint:rounds` in the pre-push branch and add the `MAX_ROUNDS` row.
