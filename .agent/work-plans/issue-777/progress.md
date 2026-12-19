@@ -129,3 +129,13 @@ The approach (writer rule `approved` at must-fix 0, plus a triage route to `merg
 - [ ] (suggestion) Put the label vocabulary in design.md or `triage-reviews`, not ADR-0013.
 - [ ] (suggestion) Cover all three overlapping lighter-level bullets in `host_standing_rules.md`.
 - [ ] (suggestion) State the dispatch and gate blocking sets separately in the vocabulary text.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-19 18:49 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the plan review, c75a51534, says needs-work with three must-fix findings; each fix stays inside the issue's scope and none decides the owner's question)
+**After**: plan
+**Decision**: revise
+
+The three must-fix findings: a guard in next for a review whose verdict and Must-fix count disagree (today a changes-requested review with 0 must-fix goes to a fix round with nobody asked, which is what the cold read on issue 775 did); a truthful section on the owner's question (no repeat limit exists at findings; the "yes" answer keeps two of the three extra rounds seen on issue 775; the "no" answer costs the host its discretion to send a worthwhile suggestion to a round); and where a suggestion that two sources raise falls, since triage labels it cross-confirmed and that label drops its severity. First host revise at this checkpoint. The owner's question is put to him while the plan is revised; his answer goes into the next plan checkpoint.
