@@ -73,3 +73,11 @@ issue: 777
 **Decision**: proceed
 
 The Issue Review (712e06bc6) found the issue well scoped and its claims true against dispatch_phase.sh, review_progress.sh and the orchestrator's checkpoint table. Its open Actions ask the plan to name one verdict rule, a label vocabulary, how a real defect labelled a suggestion is still fixed, what happens to unaddressed suggestions, the tests and the texts. The plan-task handoff carries them, and asks the plan to state the cost of each answer to the owner's question.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-19 18:50 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-777/plan.md` at `68c984910`
+
+A review whose findings are all suggestions writes `approved` (existing publish and triage routes carry it, and the merge gate passes it); a triage whose open boxes are all `(suggestion)` goes to `checkpoint:merge` instead of `findings`. The plan answers the nine Issue Review Actions by name and sets out both answers to the owner's question (the steps that depend on it are 4, 5 and the `/orchestrator` edit).
