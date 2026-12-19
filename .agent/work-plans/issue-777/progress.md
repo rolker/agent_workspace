@@ -139,3 +139,11 @@ The approach (writer rule `approved` at must-fix 0, plus a triage route to `merg
 **Decision**: revise
 
 The three must-fix findings: a guard in next for a review whose verdict and Must-fix count disagree (today a changes-requested review with 0 must-fix goes to a fix round with nobody asked, which is what the cold read on issue 775 did); a truthful section on the owner's question (no repeat limit exists at findings; the "yes" answer keeps two of the three extra rounds seen on issue 775; the "no" answer costs the host its discretion to send a worthwhile suggestion to a round); and where a suggestion that two sources raise falls, since triage labels it cross-confirmed and that label drops its severity. First host revise at this checkpoint. The owner's question is put to him while the plan is revised; his answer goes into the next plan checkpoint.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-19 18:50 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-777/plan.md` at `0f5576efc`
+
+Revision after the needs-work plan review. Step 1a adds a `cmd_next` guard that sends a Local Review whose verdict and `**Must-fix**` count disagree to `checkpoint:unexpected` (owner-answered, existing name), with rows; the owner's-question section now states the "Yes" cost truthfully (no limit at `findings`, two of #775's three extra rounds kept, a host-answered dialog lists to no one) and the "No" cost; step 2a decides that two sources agreeing on a suggestion keeps `(suggestion)` with an "also raised by" note. The four suggestions are taken. A routes-checked section lists each route that could reach a fix round unasked.
