@@ -194,3 +194,15 @@ The revision answers the first review's three must-fix items and matches the own
 - [ ] (must-fix) Give the guard's checkpoint answers that `cmd_next` routes (`address`, `publish`, `review` or an equivalent set, limited to the disagreement case), with rows, the `run-issue` sentence and the owner-only `/orchestrator` entry.
 - [ ] (suggestion) State the non-blocking test as the hint's severity word `suggestion`, consistent with step 4's prefix read; add a sourced-suggestion row.
 - [ ] (suggestion) Place the guard before `checkpoint:rounds` in the pre-push branch and add the `MAX_ROUNDS` row.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-19 18:55 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the second plan review, 5cd743fba, says needs-work with one must-fix: the guard's checkpoint has no answer that routes; the fix is a choice of an existing checkpoint and stays inside the issue's scope and the owner's answer below)
+**After**: plan
+**Decision**: revise
+
+The owner's answer to the plan's question, asked on 2026-12-19 as "When only suggestions are open after triage, may the host still send them to a fix round on its own?" with the options "No, ask me (Recommended)", "Yes, as today" and "Once, then me": "No, ask me (Recommended)". The plan is already written that way.
+
+The must-fix: a review whose verdict and Must-fix count disagree was sent to checkpoint unexpected, which cmd_next cannot route on any answer but stop. Host direction for the revision: send it to the phase-failed checkpoint with phase review-code instead, whose retry, takeover and stop answers already route (dispatch_phase.sh, the phase-failed rows), so no new answer and no new checkpoint name is needed and the review is run again, never a fix round. Second host revise in a row at this checkpoint; the next answer here is the owner's.
