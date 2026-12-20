@@ -513,3 +513,20 @@ Codex was given the pull request's title, URL and diff only (the issue's `plan.m
 - [x] (must-fix) The follow-up issue can lose suggestions the owner deferred: on a `findings` checkpoint answered `merge`, the deferral step closes the suggestion boxes of the latest `## Integrated Review`; step 9a's cold read then runs and its triage writes a newer `## Integrated Review` that supersedes the earlier one and does not re-list its boxes (triage-reviews, "superseded"), and the follow-up rule reads only the latest Integrated Review. Collect the open or deferred suggestion boxes across this pull request's Integrated Reviews, each once — `.agent/knowledge/host_standing_rules.md:59`
 - [x] (suggestion) `must_fix_count` calls `int()` on an unbounded `\d+`, which raises `ValueError` past Python's 4300-digit limit and stops `next` and `round` with a traceback; nothing writes such a count (review-code writes the count of its boxes) and the failure is loud, not a wrong route, so it is a suggestion: bound the match (e.g. `\d{1,6}`) or treat the conversion error as unreadable, with a test — `.agent/scripts/pr_start.py:256`
 - [x] (suggestion) The "Deferred suggestion-only boxes" text still says a retriage on the same still-open boxes makes row 19 re-raise `checkpoint:findings`; since this change, suggestion-only boxes raise `checkpoint:merge` and only a blocking box raises `findings`. Update the reason given there — `.claude/skills/run-issue/SKILL.md:771`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-19 21:01 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #778 at `164b594da`
+**Addressed**: Local Review at `37286f8` (2026-12-19 20:43 -05:00)
+**Commits**: da66352eb, 164b594da, 9b94b6022, 6c7d21fe8
+
+### Actions
+- [x] (must-fix) The manifest-work follow-up issue now takes the open or deferred suggestion boxes of every `## Integrated Review` of the pull request, each suggestion once, not only the latest entry's; the section's other words are kept, and run-issue's pointer sentence already agrees, so it is unchanged — `.agent/knowledge/host_standing_rules.md:59`; assertion updated in `.agent/scripts/tests/test_skill_paths.sh:1430`
+- [x] (suggestion) `must_fix_count` reads a count of more than six digits as unreadable (match bounded to `\d{1,6}`), which takes the route a missing count takes (`review_disagrees` False, today's verdict route, counted as a round as today); rows added to the pr_start table and the guard — `.agent/scripts/pr_start.py:245`
+- [x] (suggestion) The retriage reason in "Deferred suggestion-only boxes" now says suggestion-only boxes raise `checkpoint:merge` again and only a blocking box raises `checkpoint:findings`; the paragraph's other sentences checked against `dispatch_phase.sh` and left as they are — `.claude/skills/run-issue/SKILL.md:771`
+
+### Checks
+- `bash .agent/scripts/tests/run_script_tests.sh -j 4 --no-full --files .agent/scripts/pr_start.py .agent/scripts/tests/test_dispatch_phase.sh .agent/knowledge/host_standing_rules.md .claude/skills/run-issue/SKILL.md .agent/scripts/tests/test_skill_paths.sh` (37 of 83 suites, 20:57): "run_script_tests: all 37 suites passed in 278s (scoped run, 37 of 83)". An earlier run without the test update failed test_skill_paths.sh on the old wording, fixed in 164b594da.
