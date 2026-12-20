@@ -163,6 +163,19 @@
 #     answer is `action=backport phase=backport` and takeover the same
 #     with `mode=inline`: rerun backport.sh with the failed entry's
 #     Source-PR and base.
+#     Issue 777: a complete `## Local Review (Pre-Push)` or `## Local
+#     Review` whose **Verdict** and **Must-fix** count disagree (approved
+#     with a must-fix, approved with none and an open `(must-fix)` or
+#     `(cross-confirmed)` box, or not approved with none; the count is the
+#     field's leading integer; pr_start.review_disagrees)
+#     is `checkpoint:phase-failed phase=review-code`, before every verdict
+#     route of its row (`checkpoint:rounds` included); retry and takeover
+#     route to review-code as for any failed phase. Such an entry is not a
+#     round in the pre-push count. A complete `## Integrated Review` whose
+#     open boxes (the LGTM placeholder aside) are all suggestions
+#     (severity word `suggestion`, and no `must-fix`, `cross-confirmed`
+#     or `should-fix` anywhere in the hint; pr_start.is_blocking_box) is
+#     `checkpoint:merge`; any other open box is `checkpoint:findings`.
 #
 # Exit codes:
 #   next:        0 action decided; 2 usage (including no worktree for
@@ -1172,7 +1185,8 @@ cmd_next() {
 import json, os, sys
 sys.dont_write_bytecode = True  # a read leaves no __pycache__ beside the scripts
 sys.path.insert(0, os.environ["PR_START_DIR"])
-from pr_start import round_start, merge_armed, is_lgtm_placeholder
+from pr_start import round_start, merge_armed, is_lgtm_placeholder, review_disagrees, is_blocking_box, \
+    must_fix_count, open_must_fix_box
 
 MAX_ROUNDS = 3
 PR = os.environ["PR_STATE"]
@@ -1284,16 +1298,43 @@ def round_count():
     # START count: after a restart (the owner restated the goal,
     # /orchestrator recipe (a)) or after a merged pull request of the issue
     # (issue 459), the new work starts at round 1. The same rule as
-    # review_progress.sh round, which the round-3 handoff uses.
+    # review_progress.sh round, which the round-3 handoff uses. A complete
+    # review whose verdict and **Must-fix** count disagree
+    # (pr_start.review_disagrees, issue 777) is not a round either: the
+    # guard below sends it to a second review, which runs as the same round.
     branch = (E.get("correlation") or {}).get("branch")
     n = 0
     for e in entries[START:]:
         if e.get("base_type") == "Local Review (Pre-Push)":
             c = e.get("correlation") or {}
             if c.get("kind") == "branch" and c.get("branch") == branch \
-                    and (e.get("status") or "").strip().lower() == "complete":
+                    and (e.get("status") or "").strip().lower() == "complete" \
+                    and not review_disagrees(e):
                 n += 1
     return n
+
+
+def disagreement_guard():
+    # Issue 777: a review whose verdict and **Must-fix** count disagree
+    # (approved with a must-fix count, approved at a count of 0 with an open
+    # (must-fix) or (cross-confirmed) box, or not approved at a count of 0)
+    # is a malformed
+    # review, not a verdict to route. It goes to a second review through the
+    # phase-failed checkpoint (retry, takeover and stop route below), never
+    # to a fix round, publish, triage or the rounds checkpoint. Called before
+    # every verdict route of both Local Review rows.
+    if review_disagrees(E):
+        count = must_fix_count(fields)
+        verdict = (fields.get("Verdict") or "").strip()
+        # The box is named only where it is the cause: approved at 0.
+        box_cause = (verdict.lower() == "approved" and count == 0
+                     and open_must_fix_box(E))
+        emit("checkpoint:phase-failed",
+             "verdict " + (verdict or "-")
+             + " disagrees with Must-fix " + str(count)
+             + (" and an open must-fix box" if box_cause else "")
+             + " -- run the review again",
+             phase="review-code")
 
 
 # Row 2 — a stop checkpoint is absorbing, regardless of entry type.
@@ -1448,6 +1489,7 @@ if base == "Local Review (Pre-Push)":
     # placeholder box even when approved; rows 13-15 route on **Verdict**
     # alone, never on open findings, so that placeholder never misroutes an
     # approved pre-push review.
+    disagreement_guard()
     verdict = (fields.get("Verdict") or "").strip().lower()
     r = round_count()
     if verdict == "approved":
@@ -1465,6 +1507,7 @@ if base == "Local Review":
     # an approved PR-mode re-review into address-findings. Open findings are
     # the routing key only for Integrated Review (rows 19-21) and Issue
     # Review (rows 5/6).
+    disagreement_guard()
     verdict = (fields.get("Verdict") or "").strip().lower()
     if verdict == "approved":
         emit("triage-reviews", "PR-mode re-review approved -- host waits for reviews first")
@@ -1474,9 +1517,17 @@ if base == "Integrated Review":
     # Rows 19-21 route on open boxes, but not on the "No issues found.
     # LGTM." placeholder a clean triage can leave unchecked (issue 362):
     # pr_start.is_lgtm_placeholder, the predicate review_progress.sh
-    # findings and sources use too.
-    if [f for f in open_findings(E, "Findings") if not is_lgtm_placeholder(E, f)]:
+    # findings and sources use too. Issue 777: when every open box is a
+    # suggestion (severity word `suggestion`, before the first comma, and no
+    # blocking word anywhere in the hint), the
+    # merge question, which only the owner answers, lists them; any other
+    # open box (must-fix, cross-confirmed, should-fix, no label, an unknown
+    # one) raises findings. pr_start.is_blocking_box is the one test.
+    still_open = [f for f in open_findings(E, "Findings") if not is_lgtm_placeholder(E, f)]
+    if [f for f in still_open if is_blocking_box(E, f)]:
         emit("checkpoint:findings", "Integrated Review has open findings")
+    if still_open:
+        emit("checkpoint:merge", "Integrated Review has only suggestions open")
     emit("checkpoint:merge", "Integrated Review has no open findings")
 
 if base in ("Merge (report-only)", "Merge (unreviewed)"):

@@ -444,7 +444,8 @@ never written again):
 **CI**: <all-pass | failures-noted | pending | none>
 
 ### Findings
-- [ ] (cross-confirmed) <finding raised by 2+ sources> — `<file>`
+- [ ] (cross-confirmed) <must-fix raised by 2+ sources> — `<file>`
+- [ ] (suggestion) <suggestion raised by 2+ sources> (also raised by <source>) — `<file>`
 - [ ] (<severity>, <source>) <single-source finding> — `<file>`
 
 ### False positives
@@ -471,7 +472,9 @@ Under `never` neither waits for CI, and the value is still recorded as
 read.
 
 Findings carry their source(s) in the leading `(...)`; cross-source
-confirmations use `(cross-confirmed)` and come first. With no finding to
+confirmations of a must-fix use `(cross-confirmed)` and come first. Two
+sources agreeing on a suggestion do not raise it: it stays `(suggestion)`,
+with `(also raised by <source>)` in its text. With no finding to
 list, `### Findings` holds the plain line `None open.`, never a checkbox:
 every unchecked box is an action item to the loop. (An entry whose only
 open box is exactly `- [ ] No issues found. LGTM.`, review-code's
@@ -481,9 +484,41 @@ plain bullets, not checkboxes: they are dismissals, not action items, and
 the `sources` helper skips that section when it reads the file back next
 round. One `## ` heading per entry; the helper rejects anything else.
 
-**Next step.** Open checkboxes in this entry are the fix plan: print
+**Label vocabulary** (the one place it is written; review-code and
+`docs/design.md` cite it). A box's hint is its whole leading parenthesis;
+its severity word is what the hint starts with, before the first comma, so
+`(suggestion, Local Review)` is one suggestion box. A hint holding
+`must-fix`, `cross-confirmed` or `should-fix` anywhere blocks, whatever its
+first word: `(suggestion, cross-confirmed)` is not a suggestion box. Case
+and surrounding spaces are not read; any other spelling, `(suggestions)` or
+`(suggestion; Codex)`, is an unknown label and blocks.
+
+- `must-fix`, `cross-confirmed`, `should-fix`, no label and an unknown
+  label block at dispatch: with any of them open, `dispatch_phase.sh next`
+  raises `checkpoint:findings`. Write `must-fix`, `cross-confirmed` (a
+  must-fix two or more sources raised, listed first) or `suggestion`;
+  `should-fix` and no label are read only on older entries.
+- `suggestion` does not block: with only suggestions open, `next` raises
+  `checkpoint:merge`, the owner's question, and the merge dialog lists them.
+- The merge gate (`merge_pr.sh`) is a separate, smaller set: it refuses an
+  open box whose hint starts `must-fix` or `cross-confirmed`. `should-fix`,
+  unlabelled boxes and a hint such as `(suggestion, must-fix)` pass it, and
+  reach it only after the owner answers `merge` at `findings`.
+
+**Raising a suggestion.** Judge each suggestion against the code: a concern
+about error handling, a silent failure, stale data or missing validation is
+must-fix unless the failure cannot occur, and a suggestion that is a real
+defect is raised here. Write the reason on the box,
+`- [ ] (must-fix) <text> (raised from suggestion: <reason>)`, and in the
+entry's decision note. Only this skill and the owner (`address` at the
+merge question) raise a suggestion; `address-findings` may defer a box
+with a reason but never relabels one.
+
+**Next step.** Open blocking boxes in this entry are the fix plan: print
 `/address-findings` as the next command for the calling session, which
-works them and then re-reviews with `review-code`. With no open findings,
+works them and then re-reviews with `review-code`. With only suggestions
+open, the next step is the owner's merge question, where he answers
+`merge` (they are deferred) or `address`. With no open findings,
 the PR is ready for the merge decision: `merge_pr.sh`'s review gate will
 look for this entry at the PR head with `**Status**: complete` and no
 open must-fix (a `partial` or `failed` entry is refused), and for a

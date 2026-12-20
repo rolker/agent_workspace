@@ -421,6 +421,26 @@ fi
 sb="$(make_sandbox "$IR_CLEAN" with_summary)"
 out="$(run_merge "$sb" --report-only 2>&1)" || true
 [[ "$out" == *"Review gate: approved review at head"* ]] && pass "(e2) Integrated Review at head with only a suggestion open passes" || fail "(e2) IR clean (out=${out:0:300})"
+# Issue 777: the boxes a suggestion-only review or triage leaves open pass
+# the gate: an approved Local Review's open suggestion (the gate reads its
+# verdict, not its boxes), a sourced suggestion, a suggestion two sources
+# raised, and a should-fix (which dispatch blocks at findings, and which
+# reaches the gate only on the owner's merge answer there).
+gate_passes() {  # <label> <progress body>
+    local sb out
+    sb="$(make_sandbox "$2" with_summary)"
+    out="$(run_merge "$sb" --report-only 2>&1)" || true
+    [[ "$out" == *"Review gate: approved review at head"* && "$out" != *"would have refused"* ]] \
+        && pass "$1" || fail "$1 (out=${out:0:300})"
+}
+gate_passes "(e2a) approved Local Review at head with an open (suggestion) box passes" \
+    "${APPROVED_AT_HEAD/- \[ \] No issues found. LGTM./- [ ] (suggestion) later — \`y.sh\`}"
+gate_passes "(e2b) Integrated Review with an open (suggestion, Local Review) box passes" \
+    "${IR_CLEAN/(suggestion) later/(suggestion, Local Review) later}"
+gate_passes "(e2c) Integrated Review with an open (suggestion) box two sources raised passes" \
+    "${IR_CLEAN/(suggestion) later/(suggestion) later (also raised by Local Review)}"
+gate_passes "(e2d) Integrated Review with an open (should-fix) box passes the gate" \
+    "${IR_CLEAN/(suggestion) later/(should-fix) later}"
 # the decision summary in the PR BODY (where the template puts it) satisfies (b)
 sb="$(make_sandbox "$APPROVED_AT_HEAD" body_summary)"
 out="$(run_merge "$sb" --report-only 2>&1)" || true

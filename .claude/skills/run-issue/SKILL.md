@@ -216,6 +216,11 @@ review-issue → plan-task → review-plan → implement
    → triage-reviews → merge
 ```
 
+A review whose findings are all suggestions writes `approved` (review-code's
+verdict rule), so it goes on to `publish` or triage, never to a fix round;
+a triage with only suggestions open raises `merge`, where the owner sees
+them and answers `merge` or `address` (issue 777).
+
 Nine checkpoint kinds pause the loop along this path:
 `issue-actions`, `plan`, `publish`, `rounds`, `findings`, `merge`,
 `merge-refused`, `phase-failed`, `unexpected`. The owner answers through
@@ -547,6 +552,18 @@ again. A host running `/orchestrator` may answer `retry` or `stop` itself,
 within that skill's limit on repeated host answers; `takeover` is always
 the owner's answer.
 
+A complete review whose `**Verdict**` and `**Must-fix**` count disagree
+(`approved` with a must-fix count, `approved` at a count of 0 with an open
+`(must-fix)` or `(cross-confirmed)` box, or not `approved` at a count of 0)
+is raised by `next` as `checkpoint:phase-failed` with `phase=review-code`;
+the dialog shows the reason `next` printed, which names the verdict, the
+count and, in the second case, the open box. A `retry` re-dispatches
+`review-code` as the same round as the review it re-runs (the disagreeing
+entry is not a round), and the host adds to that dispatch prompt which of
+the three disagreements the last entry had, from that reason, and the
+verdict rule: `approved` at
+`**Must-fix**: 0`, `changes-requested` only with a must-fix.
+
 **The dispatched implement pass.** `action=implement` has no `SKILL.md` of
 its own — no `/implement` slash command exists, so `skill_task_line()`
 prints a literal instruction ("implement the plan at
@@ -734,9 +751,12 @@ the `## Issue Review` resumes at `plan-task`, a plan checkpoint answered
 and nothing else carries his words to either phase or to `review-plan`.
 
 **Deferred suggestion-only boxes.** One case needs a second write alongside
-the `## Checkpoint` entry: an `**After**: findings` checkpoint answered
-`merge` while suggestion-only boxes in the latest `## Integrated Review`'s
-`### Findings` section are still open. This is **not** what unblocks the
+the `## Checkpoint` entry: an `**After**: findings` or `**After**: merge`
+checkpoint answered `merge` while suggestion boxes in the latest
+`## Integrated Review`'s `### Findings` section are still open. A triage
+with only suggestions open raises `merge` (issue 777), and its dialog lists
+each open suggestion with `file:line` and offers `merge`, which defers them
+(closed as deferred, no follow-up issue opened; under the manifest-work rule of `host_standing_rules.md` the host's follow-up issue takes these deferred boxes), and `address`. This is **not** what unblocks the
 merge — row 21 routes `**After**: findings` + `**Decision**: merge` to
 `merge` unconditionally, without looking at open boxes
 (`dispatch_phase.sh`'s `if after in ("findings", "merge")` block;
@@ -748,8 +768,9 @@ doesn't land: a merge attempt whose gate preconditions failed under
 under `--force-unreviewed`) — written whether or not the merge itself then
 succeeds — and while `--pr` is not `merged` that newest entry routes to
 `checkpoint:merge-refused` (row 23); answering that `retriage` writes a
-fresh `## Integrated Review`, and row 19 re-raises `checkpoint:findings` on
-those same still-open boxes. The re-route only happens when a merge entry
+fresh `## Integrated Review`, and those same still-open boxes, suggestions
+only, raise `checkpoint:merge` again and are listed as open at the merge
+question (only a blocking box raises `checkpoint:findings`, issue 777). The re-route only happens when a merge entry
 was actually written, and two paths write none — the same caveat step 11
 records. The gate's **default** refusal on a *workspace* PR (enforce, since
 #300) exits 1 before any record, and a *passing* gate records nothing
@@ -863,7 +884,11 @@ acme-widgets#57 (PR #61): Retry failed uploads — phase 5 of 8 (review-code); r
 `action=checkpoint:publish`, and a `rounds` checkpoint answered
 `publish`, go straight to the checkpoint dialog and its record (step 6)
 and, on `publish`, to the push below: the host runs no full pass first
-(step 4; owner, 2026-12-04, issue 696).
+(step 4; owner, 2026-12-04, issue 696). The `publish` dialog lists the
+review's open suggestions with `file:line`. When only suggestions are open,
+the host answers `publish`, never `address` (owner, 2026-12-19, issue 777:
+"No, publish (Recommended)"); they go on to triage and the merge question.
+`address` at `publish` is for a must-fix and for the owner.
 
 `action=publish` (`--pr none` only, row 16): push the branch, then create
 the PR:
@@ -1220,10 +1245,14 @@ entry on the timeline, checked first.
    `checkpoint:phase-failed`, a loop.)
 
    Its `## Local Review` is routed like any PR-mode review, with no
-   router change: `next` sends an `approved` one to `triage-reviews` (step
-   9 then has nothing outstanding, so no wait) and any other verdict
-   straight to `address-findings`, then the ordinary PR-mode re-review
-   and `triage-reviews`. So a cold read with findings reaches triage only
+   router change: `next` sends an `approved` one, suggestions included,
+   to `triage-reviews` (step 9 then has nothing outstanding, so no wait),
+   one with a must-fix straight to `address-findings`, then the ordinary
+   PR-mode re-review and `triage-reviews`, and one whose verdict and
+   count disagree to `checkpoint:phase-failed` (step 4). `cold-read` says
+   `yes` for that disagreeing entry, so 9a starts no second read by
+   itself; a `retry` there is dispatched with the cold-read task line, and
+   a `takeover` follows the takeover text above. So a cold read with a must-fix reaches triage only
    after the fix and its re-review, with review-code's own lead judgment
    as the filter before the fix (accepted; the issue asked for "through
    triage like any other source"). When the loop comes back to the
@@ -1611,7 +1640,9 @@ moves past it (step 6).
 The host may answer a checkpoint itself, with the tokens `/orchestrator`'s
 table allows, written `Decided-by: host (<reason>)`. `merge` and
 `merge-refused` always wait for the owner, and so do `takeover` at
-`phase-failed` and `merge` at `findings`. A host-answered checkpoint never
+`phase-failed` and `merge` at `findings`. At `publish` the host's `address`
+is for a must-fix only; with only suggestions open it answers `publish`
+(owner, 2026-12-19, issue 777). A host-answered checkpoint never
 lets the host do a phase's work itself. Without `/orchestrator` (or the
 owner's standing rule for this drive), the host pauses at every checkpoint
 for the owner's answer.

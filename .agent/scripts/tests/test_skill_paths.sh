@@ -443,7 +443,12 @@ if [[ -f "$ORCH" ]]; then
     has "$ORCH" "orchestrator points at /run-issue and reads the standing rules" \
         '/run-issue' '$WS_ROOT/.agent/knowledge/host_standing_rules.md'
     has "$ORCH" "orchestrator: takeover at phase-failed and merge at findings are the owner's only" \
-        '| `phase-failed` | `retry` | `takeover` |' '| `findings` | `address` | `merge` (deferring open findings) |' \
+        '| `phase-failed` | `retry` | `takeover` |' '| `findings` | `address`, for a blocking finding only: `next` raises `findings` only with a blocking box open' \
+        'When every open box is a suggestion by its text and only its label blocks (a misspelt one, such as `(suggestions)` or `(suggestion; Codex)`), the host does not answer: the owner does' \
+        '| `merge` (deferring open findings); `address` when every open box is a suggestion by its text |' \
+        '"No, ask me (Recommended)"). When every open box' \
+        '| `publish` | `publish`; `address` only with a must-fix open.' '"No, publish (Recommended)") | `address` on suggestions alone |' \
+        '| `rounds` | `publish`, `address` | — |' \
         '| `merge` | — | every answer |' '| `merge-refused` | — | every answer |' \
         'never lets the host do a phase'"'"'s work itself'
     has "$ORCH" "orchestrator: a repeated host answer is capped at two in a row (retry, revise at plan, address at rounds)" \
@@ -1405,6 +1410,9 @@ has "$TR" "triage-reviews: the CI vocabulary has none, and an empty ci_checks is
     'An empty list is never a pass' \
     'It is never written as `all-pass`' \
     'A review check-run (`copilot-pull-request-reviewer`, there only when someone requested a Copilot review by hand) is a review, not CI'
+has "$TR" "triage-reviews: the label vocabulary names cross-confirmed as a label to write, and a hint holding a blocking word blocks (issue 777)" \
+    'Write `must-fix`, `cross-confirmed` (a must-fix two or more sources raised, listed first) or `suggestion`; `should-fix` and no label are read only on older entries.' \
+    'A hint holding `must-fix`, `cross-confirmed` or `should-fix` anywhere blocks, whatever its first word'
 has "$RI" "run-issue step 9: CI none is checked again before the merge checkpoint, and a fetch warning is pending on every re-fetch" \
     'After one that recorded `**CI**: none`, read `ci_checks` in this re-fetch'"'"'s output' \
     'there that warning is treated as `pending`, never as CI finished.' \
@@ -1416,9 +1424,23 @@ has "$RI" "run-issue step 9: a failed check-run fetch is never said as no CI or 
     'a failed check-run fetch as not known, as that bullet says'
 has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the manifest no-code clause holds every day, in his words (P3)" \
     '"under the manifest work'"'"'s lighter level a pull request that changes no code gets no cross-model read, every day: yes" (owner, 2026-11-30)'
-has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the manifest-work rule's host-written publish has two cases and the merge is his alone (issue 696)" \
-    'The two cases: a pre-push review' \
+has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the manifest-work rule's host-written publish has one case, the fix pass (issue 777), and the merge is his alone (issue 696)" \
+    'The one case: the `## Implementation` of the one fix pass for a must-fix' \
     '- `merge`: his answer alone, every answer. On his'
+has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the manifest-work follow-up issue takes triage's suggestions from every Integrated Review of the pull request, open or deferred, once each, and the checkpoint body feeds the merge question (issue 777)" \
+    "with the suggestions from the \`publish\` checkpoint's body and from triage's suggestion boxes across this pull request's \`## Integrated Review\` entries, each suggestion once where several list it" \
+    "that is open or carries that deferral, never only the open ones and never only the latest entry's." \
+    "the host takes them from this checkpoint's body for the merge question and the follow-up issue."
+has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the review depth row states issue 777's verdict rule, a suggestions-only round goes to publish" \
+    'review-code writes `approved` at zero must-fix, its suggestions left as open boxes, and `changes-requested` with any must-fix, also where `verdict` gives `ship=recommended`' \
+    'So a round whose findings are all suggestions goes to the `publish` checkpoint, never to address-findings and the next round'
+flat777="$(tr '\n' ' ' < "$WS_ROOT/.agent/knowledge/host_standing_rules.md" | tr -s ' ')"
+if grep -qF -- 'review-code writes `changes-requested` whenever any finding survives' <<< "$flat777" \
+        || grep -qF -- "checkpoint's body for the \`findings\` question" <<< "$flat777"; then
+    fail "host standing rules: still says review-code writes changes-requested for any finding, or sends the checkpoint body to the findings question (issue 777)"
+else
+    pass "host standing rules: no text says review-code writes changes-requested for a suggestion, or sends the checkpoint body to the findings question (issue 777)"
+fi
 has "$RI" "run-issue step 10: record-only commits wait for a code push, the push before merge_pr.sh, or a parked drive" \
     '**Record-only commits are not pushed after each phase**' \
     '`git rev-list origin/<branch>..HEAD` prints nothing' \

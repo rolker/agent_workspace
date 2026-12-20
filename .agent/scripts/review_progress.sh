@@ -24,8 +24,13 @@
 #          Addressed-less Implementation that is Branch-correlated, carries
 #          another pull request's number, or has no correlation line and is
 #          not complete), whichever is newer. A partial or failed review
-#          was not a round (issue 321).
-#          P is the must-fix finding count of the most recent counted entry
+#          was not a round (issue 321), and neither is a complete one whose
+#          **Verdict** and **Must-fix** count disagree, or that is
+#          approved at a count of 0 with an open (must-fix) or
+#          (cross-confirmed) box (pr_start.py review_disagrees, issue 777):
+#          the review that re-runs it has the same round number.
+#          P is the count of "(must-fix)" boxes of the most recent
+#          counted entry
 #          ("-" when none). dispatch_phase.sh's `next` counts rounds by the
 #          same rule. Reads the file via progress_read.py; a missing file
 #          is round 1.
@@ -182,16 +187,21 @@ cmd_round() {
     # answer; issue 459); the newest is the last in file order. The whole
     # timeline is read (not --type) because the boundary is drawn from
     # Checkpoint, Plan Authored and Implementation entries. round_count() in
-    # dispatch_phase.sh `next` reads the same round_start.
+    # dispatch_phase.sh `next` reads the same round_start. An entry whose
+    # verdict and **Must-fix** count disagree, or that is approved at 0 with
+    # an open (must-fix) or (cross-confirmed) box (pr_start.review_disagrees,
+    # issue 777), is not a round: its re-run review gets the same round
+    # number, and prev_must_fix comes from the last entry that agrees.
     printf '%s' "$json" | BRANCH="$branch" PR_START_DIR="$SCRIPT_DIR" "$PYTHON" -c '
 import json, os, sys
 sys.dont_write_bytecode = True  # a read leaves no __pycache__ beside the scripts
 sys.path.insert(0, os.environ["PR_START_DIR"])
-from pr_start import round_start
+from pr_start import round_start, review_disagrees
 entries = json.load(sys.stdin)["entries"]
 mine = [e for e in entries[round_start(entries):]
         if e.get("base_type") == "Local Review (Pre-Push)"
         and (e.get("status") or "").strip().lower() == "complete"
+        and not review_disagrees(e)
         and (e.get("correlation") or {}).get("kind") == "branch"
         and (e.get("correlation") or {}).get("branch") == os.environ["BRANCH"]]
 print(f"round={len(mine) + 1}")
