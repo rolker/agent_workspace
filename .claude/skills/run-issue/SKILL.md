@@ -753,7 +753,7 @@ checkpoint answered `merge` while suggestion boxes in the latest
 `## Integrated Review`'s `### Findings` section are still open. A triage
 with only suggestions open raises `merge` (issue 777), and its dialog lists
 each open suggestion with `file:line` and offers `merge`, which defers them
-(closed as deferred, no follow-up issue opened), and `address`. This is **not** what unblocks the
+(closed as deferred, no follow-up issue opened; under the manifest-work rule of `host_standing_rules.md` the host's follow-up issue takes these deferred boxes), and `address`. This is **not** what unblocks the
 merge — row 21 routes `**After**: findings` + `**Decision**: merge` to
 `merge` unconditionally, without looking at open boxes
 (`dispatch_phase.sh`'s `if after in ("findings", "merge")` block;
