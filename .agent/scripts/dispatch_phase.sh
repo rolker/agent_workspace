@@ -1316,17 +1316,23 @@ def round_count():
 
 def disagreement_guard():
     # Issue 777: a review whose verdict and **Must-fix** count disagree
-    # (approved with a must-fix, or not approved with none) is a malformed
+    # (approved with a must-fix count, approved at a count of 0 with an open
+    # (must-fix) or (cross-confirmed) box, or not approved at a count of 0)
+    # is a malformed
     # review, not a verdict to route. It goes to a second review through the
     # phase-failed checkpoint (retry, takeover and stop route below), never
     # to a fix round, publish, triage or the rounds checkpoint. Called before
     # every verdict route of both Local Review rows.
     if review_disagrees(E):
         count = must_fix_count(fields)
+        verdict = (fields.get("Verdict") or "").strip()
+        # The box is named only where it is the cause: approved at 0.
+        box_cause = (verdict.lower() == "approved" and count == 0
+                     and open_must_fix_box(E))
         emit("checkpoint:phase-failed",
-             "verdict " + ((fields.get("Verdict") or "").strip() or "-")
+             "verdict " + (verdict or "-")
              + " disagrees with Must-fix " + str(count)
-             + (" and an open must-fix box" if count == 0 and open_must_fix_box(E) else "")
+             + (" and an open must-fix box" if box_cause else "")
              + " -- run the review again",
              phase="review-code")
 

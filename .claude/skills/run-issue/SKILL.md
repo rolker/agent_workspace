@@ -553,12 +553,15 @@ within that skill's limit on repeated host answers; `takeover` is always
 the owner's answer.
 
 A complete review whose `**Verdict**` and `**Must-fix**` count disagree
-(`approved` with a must-fix, or not `approved` with none) is raised by
-`next` as `checkpoint:phase-failed` with `phase=review-code`; the dialog
-shows the verdict and the count. A `retry` re-dispatches `review-code` as
-the same round as the review it re-runs (the disagreeing entry is not a
-round), and the host adds to that dispatch prompt that the last entry's
-verdict and count disagreed and the verdict rule: `approved` at
+(`approved` with a must-fix count, `approved` at a count of 0 with an open
+`(must-fix)` or `(cross-confirmed)` box, or not `approved` at a count of 0)
+is raised by `next` as `checkpoint:phase-failed` with `phase=review-code`;
+the dialog shows the reason `next` printed, which names the verdict, the
+count and, in the second case, the open box. A `retry` re-dispatches
+`review-code` as the same round as the review it re-runs (the disagreeing
+entry is not a round), and the host adds to that dispatch prompt which of
+the three disagreements the last entry had, from that reason, and the
+verdict rule: `approved` at
 `**Must-fix**: 0`, `changes-requested` only with a must-fix.
 
 **The dispatched implement pass.** `action=implement` has no `SKILL.md` of

@@ -25,9 +25,10 @@
 #          another pull request's number, or has no correlation line and is
 #          not complete), whichever is newer. A partial or failed review
 #          was not a round (issue 321), and neither is a complete one whose
-#          **Verdict** and **Must-fix** count disagree (pr_start.py
-#          review_disagrees, issue 777): the review that re-runs it has the
-#          same round number.
+#          **Verdict** and **Must-fix** count disagree, or that is
+#          approved at a count of 0 with an open (must-fix) or
+#          (cross-confirmed) box (pr_start.py review_disagrees, issue 777):
+#          the review that re-runs it has the same round number.
 #          P is the count of "(must-fix)" boxes of the most recent
 #          counted entry
 #          ("-" when none). dispatch_phase.sh's `next` counts rounds by the
@@ -187,8 +188,9 @@ cmd_round() {
     # timeline is read (not --type) because the boundary is drawn from
     # Checkpoint, Plan Authored and Implementation entries. round_count() in
     # dispatch_phase.sh `next` reads the same round_start. An entry whose
-    # verdict and **Must-fix** count disagree (pr_start.review_disagrees,
-    # issue 777) is not a round: its re-run review gets the same round
+    # verdict and **Must-fix** count disagree, or that is approved at 0 with
+    # an open (must-fix) or (cross-confirmed) box (pr_start.review_disagrees,
+    # issue 777), is not a round: its re-run review gets the same round
     # number, and prev_must_fix comes from the last entry that agrees.
     printf '%s' "$json" | BRANCH="$branch" PR_START_DIR="$SCRIPT_DIR" "$PYTHON" -c '
 import json, os, sys

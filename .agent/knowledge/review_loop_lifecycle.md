@@ -98,7 +98,9 @@ read as exceptions:
   `review-code` writes an unchecked "LGTM" placeholder box even on an
   approved review, and open-findings routing would misfire on it. One
   exception comes first (issue 777): a review whose verdict and
-  `**Must-fix**` count disagree goes to `checkpoint:phase-failed` with
+  `**Must-fix**` count disagree (`approved` with a must-fix count,
+  `approved` at 0 with an open `(must-fix)` or `(cross-confirmed)` box, or
+  not `approved` at 0) goes to `checkpoint:phase-failed` with
   `phase=review-code`, a second review, never a fix round.
 - **`## Issue Review` and `## Integrated Review` route on open
   checkboxes** — an unchecked `### Actions` / `### Findings` box means the
@@ -111,7 +113,7 @@ read as exceptions:
 (3) — counts only `## Local Review (Pre-Push)` entries with
 `**Status**: complete` on the current branch; a partial or failed review
 that got retried does not inflate the count, and neither does one whose
-verdict and `**Must-fix**` count disagree.
+verdict and `**Must-fix**` count disagree in any of those three ways.
 
 ## Exit contract and dispatch
 

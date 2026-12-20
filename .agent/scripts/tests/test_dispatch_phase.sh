@@ -512,6 +512,8 @@ for pr_state in none open; do
         "$(review_mf "$kind" approved '1 (mechanical) | **Suggestions**: 0' '' '- [ ] (must-fix) still open — `x.sh`')" checkpoint:phase-failed "phase=review-code" "verdict approved disagrees with Must-fix 1 --"
     assert_next "guard ($kind): approved at Must-fix 0 with an open (must-fix) box -> checkpoint:phase-failed, the box named in the reason" "$pr_state" \
         "$(review_mf "$kind" approved '0 | **Suggestions**: 0' '' '- [ ] (must-fix) still open — `x.sh`')" checkpoint:phase-failed "phase=review-code" "verdict approved disagrees with Must-fix 0 and an open must-fix box"
+    assert_next "guard ($kind): changes-requested at Must-fix 0 with an open (must-fix) box -> checkpoint:phase-failed, the reason names the count only (the box is not the cause)" "$pr_state" \
+        "$(review_mf "$kind" changes-requested '0 | **Suggestions**: 0' '' '- [ ] (must-fix) still open — `x.sh`')" checkpoint:phase-failed "phase=review-code" "verdict changes-requested disagrees with Must-fix 0 -- run"
     assert_next "guard ($kind): approved at Must-fix 0 with an open (cross-confirmed) box -> checkpoint:phase-failed" "$pr_state" \
         "$(review_mf "$kind" approved '0 | **Suggestions**: 0' '' '- [ ] (cross-confirmed) still open — `x.sh`')" checkpoint:phase-failed "phase=review-code"
     want_ok=checkpoint:publish; [[ "$pr_state" == open ]] && want_ok=triage-reviews
