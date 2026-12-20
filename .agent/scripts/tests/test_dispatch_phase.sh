@@ -525,6 +525,8 @@ for pr_state in none open; do
         "$(review_mf "$kind" changes-requested -)" address-findings
     assert_next "guard ($kind): an unreadable count -> today's route" "$pr_state" \
         "$(review_mf "$kind" changes-requested 'none yet')" address-findings
+    assert_next "guard ($kind): a count of more than six digits is unreadable -> today's route" "$pr_state" \
+        "$(review_mf "$kind" changes-requested "$(printf '0%.0s' {1..5000})")" address-findings
     assert_next "guard ($kind): changes-requested at Must-fix 1 -> address-findings (unchanged)" "$pr_state" \
         "$(review_mf "$kind" changes-requested '1 | **Suggestions**: 0' '' '- [ ] (must-fix) still open — `x.sh`')" address-findings
     # After the guard, in both pull-request states: retry and takeover re-run
@@ -776,6 +778,7 @@ rows = [
     ("approved", None), (None, "0 | **Suggestions**: 0"), ("approved", "none yet"), ("approved", "1x"),
     ("approved", "1 | **Suggestions**: unknown"), ("approved", "1 (mechanical) | **Suggestions**: 0"),
     ("changes-requested", "0 (mechanical) | **Suggestions**: 1"),
+    ("approved", "9" * 5000 + " | **Suggestions**: 0"), ("changes-requested", "0" * 7),
 ]
 print(" ".join("T" if review_disagrees({"fields": {"Verdict": v, "Must-fix": m}}) else "F" for v, m in rows))
 boxes = [[{"checked": False, "source_hint": "must-fix", "section": "Findings"}],
@@ -791,8 +794,8 @@ hints = ["suggestion", "suggestion, Local Review", " Suggestion ", "must-fix", "
          "suggestion, cross-confirmed", "Suggestion, must-fix", "suggestion, should-fix", "suggestion; Codex"]
 print(" ".join("B" if is_blocking_box(ir, {"source_hint": h, "text": "x", "section": "Findings"}) else "-" for h in hints))
 ' 2>&1)
-[[ "$got" == $'F F T T F T T F F F F T T T\nT T F F F F\n- - - B B B B B B B B B B' ]] \
-    && pass "pr_start: review_disagrees (the leading integer of Must-fix, an open must-fix box under ### Findings beside approved at 0, one under another heading not read, the verdict normalised; no verdict, no count or an unreadable one is not a disagreement) and is_blocking_box (only the severity word suggestion passes, and not beside a blocking word; a misspelt label blocks)" \
+[[ "$got" == $'F F T T F T T F F F F T T T F F\nT T F F F F\n- - - B B B B B B B B B B' ]] \
+    && pass "pr_start: review_disagrees (the leading integer of Must-fix, an open must-fix box under ### Findings beside approved at 0, one under another heading not read, the verdict normalised; no verdict, no count or an unreadable one, an over-long number included, is not a disagreement) and is_blocking_box (only the severity word suggestion passes, and not beside a blocking word; a misspelt label blocks)" \
     || fail "pr_start: review_disagrees / is_blocking_box table (got '$got')"
 
 assert_starts() {  # <label> <fixture> <want "round_start pr_start armed">

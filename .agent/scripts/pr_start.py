@@ -242,7 +242,7 @@ def is_lgtm_placeholder(entry, finding):
     )
 
 
-_LEADING_COUNT = re.compile(r"^\s*(\d+)\b")
+_LEADING_COUNT = re.compile(r"^\s*(\d{1,6})\b")
 
 
 def must_fix_count(fields):
@@ -251,7 +251,9 @@ def must_fix_count(fields):
     ``0 | **Suggestions**: 2``, ``1 | **Suggestions**: unknown``,
     ``1 (mechanical) | **Suggestions**: 0`` and a lone ``1`` all read. None
     when the field is absent or does not start with a whole number
-    (``none yet``, ``1x``)."""
+    (``none yet``, ``1x``), or with one of more than six digits: such a
+    count is unreadable, as a missing one is, and ``int()`` is never handed
+    a number past Python's digit limit (it would raise ``ValueError``)."""
     m = _LEADING_COUNT.match(fields.get("Must-fix") or "")
     return int(m.group(1)) if m else None
 
