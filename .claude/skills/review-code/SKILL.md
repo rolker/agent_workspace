@@ -827,8 +827,14 @@ UTC offset (ADR-0013):
 
 **Verdict rule.** `**Verdict**: approved` when `**Must-fix**: 0`, with any
 suggestions kept as unchecked `(suggestion)` boxes; `changes-requested` only
-with a must-fix. It is the rule `review_progress.sh verdict` applies
-(`ship=recommended` at zero must-fix). A suggestion is never a reason for
+with a must-fix. `**Ship**` does not set it: `review_progress.sh verdict`
+gives `ship=recommended` at round 2 or later with up to two mechanical
+must-fix, and that review still writes `changes-requested`. The verdict is
+the bare word: a decorated value such as `approved (0 findings)` is not
+`approved`, so at a count of 0 it disagrees and goes to a second review
+(below), its reason quoting the value as written. An older entry with
+`approved` beside `**Must-fix**: 1` disagrees too: it is not counted as a
+round, and as the newest entry it goes to a second review. A suggestion is never a reason for
 another round: an approved review goes to `publish` or to triage, and its
 open suggestions reach the owner at the merge question. An entry whose
 verdict and count disagree (the count is the leading integer of
