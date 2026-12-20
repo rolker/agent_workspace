@@ -1427,9 +1427,9 @@ has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the
 has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the manifest-work rule's host-written publish has one case, the fix pass (issue 777), and the merge is his alone (issue 696)" \
     'The one case: the `## Implementation` of the one fix pass for a must-fix' \
     '- `merge`: his answer alone, every answer. On his'
-has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the manifest-work follow-up issue takes triage's suggestions open at the merge answer, deferred ones included, once each, and the checkpoint body feeds the merge question (issue 777)" \
-    "with the suggestions from the \`publish\` checkpoint's body and from triage's suggestion boxes that were open at his \`merge\` answer, each suggestion once where both list it" \
-    "that is open or carries that deferral, never only the open ones" \
+has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the manifest-work follow-up issue takes triage's suggestions from every Integrated Review of the pull request, open or deferred, once each, and the checkpoint body feeds the merge question (issue 777)" \
+    "with the suggestions from the \`publish\` checkpoint's body and from triage's suggestion boxes across this pull request's \`## Integrated Review\` entries, each suggestion once where several list it" \
+    "that is open or carries that deferral, never only the open ones and never only the latest entry's." \
     "the host takes them from this checkpoint's body for the merge question and the follow-up issue."
 has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the review depth row states issue 777's verdict rule, a suggestions-only round goes to publish" \
     'review-code writes `approved` at zero must-fix, its suggestions left as open boxes, and `changes-requested` with any must-fix, also where `verdict` gives `ship=recommended`' \
