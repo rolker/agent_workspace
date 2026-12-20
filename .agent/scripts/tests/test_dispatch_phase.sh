@@ -503,6 +503,17 @@ for pr_state in none open; do
         "$(review_mf "$kind" approved '2 | **Suggestions**: 0' '' '- [ ] (must-fix) still open — `x.sh`')" checkpoint:phase-failed "phase=review-code" "verdict approved disagrees with Must-fix 2"
     assert_next "guard ($kind): a lone Must-fix value (no Suggestions part) is read the same -- changes-requested at 0 disagrees" "$pr_state" \
         "$(review_mf "$kind" Changes-Requested '0')" checkpoint:phase-failed "phase=review-code"
+    assert_next "guard ($kind): approved at Must-fix '1 | **Suggestions**: unknown' -> checkpoint:phase-failed, the leading integer read" "$pr_state" \
+        "$(review_mf "$kind" approved '1 | **Suggestions**: unknown' '' '- [ ] (must-fix) still open — `x.sh`')" checkpoint:phase-failed "phase=review-code" "verdict approved disagrees with Must-fix 1 --"
+    assert_next "guard ($kind): approved at Must-fix '1 (mechanical) | **Suggestions**: 0' -> checkpoint:phase-failed, the leading integer read" "$pr_state" \
+        "$(review_mf "$kind" approved '1 (mechanical) | **Suggestions**: 0' '' '- [ ] (must-fix) still open — `x.sh`')" checkpoint:phase-failed "phase=review-code" "verdict approved disagrees with Must-fix 1 --"
+    assert_next "guard ($kind): approved at Must-fix 0 with an open (must-fix) box -> checkpoint:phase-failed, the box named in the reason" "$pr_state" \
+        "$(review_mf "$kind" approved '0 | **Suggestions**: 0' '' '- [ ] (must-fix) still open — `x.sh`')" checkpoint:phase-failed "phase=review-code" "verdict approved disagrees with Must-fix 0 and an open must-fix box"
+    assert_next "guard ($kind): approved at Must-fix 0 with an open (cross-confirmed) box -> checkpoint:phase-failed" "$pr_state" \
+        "$(review_mf "$kind" approved '0 | **Suggestions**: 0' '' '- [ ] (cross-confirmed) still open — `x.sh`')" checkpoint:phase-failed "phase=review-code"
+    want_ok=checkpoint:publish; [[ "$pr_state" == open ]] && want_ok=triage-reviews
+    assert_next "guard ($kind): approved at Must-fix 0 with a checked (must-fix) box -> $want_ok (not a disagreement)" "$pr_state" \
+        "$(review_mf "$kind" approved '0 | **Suggestions**: 0' '' '- [x] (must-fix) fixed — `x.sh`')" "$want_ok"
     assert_next "guard ($kind): no **Must-fix** line -> today's route (not a disagreement)" "$pr_state" \
         "$(review_mf "$kind" changes-requested -)" address-findings
     assert_next "guard ($kind): an unreadable count -> today's route" "$pr_state" \
@@ -756,14 +767,20 @@ rows = [
     ("approved", "2 | **Suggestions**: 0"), ("changes-requested", "0 | **Suggestions**: 1"),
     (" Approved ", "0"), ("Changes-Requested", " 0 "), ("approved", "1"),
     ("approved", None), (None, "0 | **Suggestions**: 0"), ("approved", "none yet"), ("approved", "1x"),
+    ("approved", "1 | **Suggestions**: unknown"), ("approved", "1 (mechanical) | **Suggestions**: 0"),
+    ("changes-requested", "0 (mechanical) | **Suggestions**: 1"),
 ]
 print(" ".join("T" if review_disagrees({"fields": {"Verdict": v, "Must-fix": m}}) else "F" for v, m in rows))
+boxes = [[{"checked": False, "source_hint": "must-fix"}], [{"checked": False, "source_hint": "suggestion, cross-confirmed"}],
+         [{"checked": True, "source_hint": "must-fix"}], [{"checked": False, "source_hint": "suggestion"}]]
+print(" ".join("T" if review_disagrees({"fields": {"Verdict": "approved", "Must-fix": "0 | **Suggestions**: 0"}, "findings": b}) else "F" for b in boxes)
+      + " " + ("T" if review_disagrees({"fields": {"Verdict": "approved", "Must-fix": "none"}, "findings": boxes[0]}) else "F"))
 ir = {"base_type": "Integrated Review", "findings": []}
 hints = ["suggestion", "suggestion, Local Review", " Suggestion ", "must-fix", "cross-confirmed",
          "should-fix", None, "nit", "suggestions"]
 print(" ".join("B" if is_blocking_box(ir, {"source_hint": h, "text": "x", "section": "Findings"}) else "-" for h in hints))
 ' 2>&1)
-[[ "$got" == $'F F T T F T T F F F F\n- - - B B B B B B' ]] \
+[[ "$got" == $'F F T T F T T F F F F T T T\nT T F F F\n- - - B B B B B B' ]] \
     && pass "pr_start: review_disagrees (both count forms, the verdict normalised; no verdict, no count or an unreadable one is not a disagreement) and is_blocking_box (only the severity word suggestion passes)" \
     || fail "pr_start: review_disagrees / is_blocking_box table (got '$got')"
 

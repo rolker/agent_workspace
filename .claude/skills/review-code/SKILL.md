@@ -831,7 +831,9 @@ with a must-fix. It is the rule `review_progress.sh verdict` applies
 (`ship=recommended` at zero must-fix). A suggestion is never a reason for
 another round: an approved review goes to `publish` or to triage, and its
 open suggestions reach the owner at the merge question. An entry whose
-verdict and count disagree is not routed: `dispatch_phase.sh next` sends it
+verdict and count disagree (the count is the leading integer of
+`**Must-fix**`), or that is `approved` with an open `(must-fix)` or
+`(cross-confirmed)` box, is not routed: `dispatch_phase.sh next` sends it
 to a second review (`checkpoint:phase-failed`, phase `review-code`).
 Severity labels are the ones `triage-reviews` defines (its "Label
 vocabulary").

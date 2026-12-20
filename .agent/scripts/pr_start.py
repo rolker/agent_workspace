@@ -242,38 +242,52 @@ def is_lgtm_placeholder(entry, finding):
     )
 
 
-_LONE_COUNT = re.compile(r"^\s*(\d+)\s*$")
+_LEADING_COUNT = re.compile(r"^\s*(\d+)\b")
 
 
 def must_fix_count(fields):
-    """The entry's ``**Must-fix**`` count as an integer, read in the two
-    forms ``_counts_no_findings`` accepts: the summary line
-    ``0 | **Suggestions**: 2`` and a lone ``**Must-fix**`` value. None when
-    the field is absent or neither form reads it."""
-    value = fields.get("Must-fix") or ""
-    m = _COUNTS.match(value) or _LONE_COUNT.match(value)
+    """The entry's ``**Must-fix**`` count as an integer: the leading integer
+    of the field (issue 777, plan steps 1a and 1c), so the summary line
+    ``0 | **Suggestions**: 2``, ``1 | **Suggestions**: unknown``,
+    ``1 (mechanical) | **Suggestions**: 0`` and a lone ``1`` all read. None
+    when the field is absent or does not start with a whole number
+    (``none yet``, ``1x``)."""
+    m = _LEADING_COUNT.match(fields.get("Must-fix") or "")
     return int(m.group(1)) if m else None
 
 
-def review_disagrees(entry):
-    """True when a review entry's ``**Verdict**`` and ``**Must-fix**`` count
-    contradict each other (issue 777): ``approved`` with a must-fix count
-    above 0, or a verdict other than ``approved`` with a count of 0.
+def open_must_fix_box(entry):
+    """True when the entry has an unchecked box whose hint holds the word
+    ``must-fix`` or ``cross-confirmed``, wherever in the hint."""
+    return any(
+        not f.get("checked")
+        and any(w in _norm(f.get("source_hint")) for w in ("must-fix", "cross-confirmed"))
+        for f in entry.get("findings") or []
+    )
 
-    The one rule for three callers: ``dispatch_phase.sh next`` raises
+
+def review_disagrees(entry):
+    """True when a review entry's ``**Verdict**`` contradicts its
+    ``**Must-fix**`` count or its boxes (issue 777): ``approved`` with a
+    must-fix count above 0, ``approved`` with a count of 0 and an open
+    ``(must-fix)`` or ``(cross-confirmed)`` box (``open_must_fix_box``), or a
+    verdict other than ``approved`` with a count of 0.
+
+    The one rule for three callers, each of which reads the entry with its
+    boxes from ``progress_read.py``: ``dispatch_phase.sh next`` raises
     ``checkpoint:phase-failed phase=review-code`` on such an entry instead of
     routing its verdict, and ``round_count()`` there and
     ``review_progress.sh round`` do not count it as a round, so the review
     that re-runs it has the same round number. False when the verdict is
-    absent or the count is missing or unreadable: older entries keep their
-    route and their count."""
+    absent or the count is missing or unreadable (``must_fix_count``):
+    older entries keep their route and their count."""
     fields = entry.get("fields") or {}
     verdict = _norm(fields.get("Verdict"))
     count = must_fix_count(fields)
     if not verdict or count is None:
         return False
     if verdict == "approved":
-        return count > 0
+        return count > 0 or open_must_fix_box(entry)
     return count == 0
 
 

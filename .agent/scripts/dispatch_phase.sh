@@ -165,7 +165,9 @@
 #     Source-PR and base.
 #     Issue 777: a complete `## Local Review (Pre-Push)` or `## Local
 #     Review` whose **Verdict** and **Must-fix** count disagree (approved
-#     with a must-fix, or not approved with none; pr_start.review_disagrees)
+#     with a must-fix, approved with none and an open `(must-fix)` or
+#     `(cross-confirmed)` box, or not approved with none; the count is the
+#     field's leading integer; pr_start.review_disagrees)
 #     is `checkpoint:phase-failed phase=review-code`, before every verdict
 #     route of its row (`checkpoint:rounds` included); retry and takeover
 #     route to review-code as for any failed phase. Such an entry is not a
@@ -1182,7 +1184,8 @@ cmd_next() {
 import json, os, sys
 sys.dont_write_bytecode = True  # a read leaves no __pycache__ beside the scripts
 sys.path.insert(0, os.environ["PR_START_DIR"])
-from pr_start import round_start, merge_armed, is_lgtm_placeholder, review_disagrees, is_blocking_box
+from pr_start import round_start, merge_armed, is_lgtm_placeholder, review_disagrees, is_blocking_box, \
+    must_fix_count, open_must_fix_box
 
 MAX_ROUNDS = 3
 PR = os.environ["PR_STATE"]
@@ -1318,9 +1321,11 @@ def disagreement_guard():
     # to a fix round, publish, triage or the rounds checkpoint. Called before
     # every verdict route of both Local Review rows.
     if review_disagrees(E):
+        count = must_fix_count(fields)
         emit("checkpoint:phase-failed",
              "verdict " + ((fields.get("Verdict") or "").strip() or "-")
-             + " disagrees with Must-fix " + (fields.get("Must-fix") or "").split("|", 1)[0].strip()
+             + " disagrees with Must-fix " + str(count)
+             + (" and an open must-fix box" if count == 0 and open_must_fix_box(E) else "")
              + " -- run the review again",
              phase="review-code")
 

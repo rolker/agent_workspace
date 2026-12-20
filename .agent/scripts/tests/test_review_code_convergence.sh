@@ -161,6 +161,13 @@ out=$("$RP" round --branch feature/issue-7 --progress "$FIX/dis-none.md")
 out=$("$RP" round --branch feature/issue-7 --progress "$FIX/dis3.md")
 [[ "$out" == $'round=3\nprev_must_fix=1' ]] && pass "round: a disagreeing round 3 -> its retry is round 3 itself" || fail "round: disagreeing round 3 (out=$out)"
 
+{ HDR0; review_entry changes-requested '1 | **Suggestions**: 0' 1; printf '\n'; review_entry approved '1 (mechanical) | **Suggestions**: 0' 1; printf '\n'; review_entry approved '1 | **Suggestions**: unknown' 1; } > "$FIX/dis-lead.md"
+out=$("$RP" round --branch feature/issue-7 --progress "$FIX/dis-lead.md")
+[[ "$out" == $'round=2\nprev_must_fix=1' ]] && pass "round: the leading integer of Must-fix is read -- approved at '1 (mechanical) | ...' or '1 | **Suggestions**: unknown' is not a round" || fail "round: leading integer (out=$out)"
+{ HDR0; review_entry changes-requested '1 | **Suggestions**: 0' 1; printf '\n'; review_entry approved '0 | **Suggestions**: 1' 1; } > "$FIX/dis-box.md"
+out=$("$RP" round --branch feature/issue-7 --progress "$FIX/dis-box.md")
+[[ "$out" == $'round=2\nprev_must_fix=1' ]] && pass "round: approved at Must-fix 0 with an open (must-fix) box is not a round" || fail "round: open must-fix box (out=$out)"
+
 # malformed file (unterminated fence) -> non-zero, not a silent round 1
 printf '## Implementation\n```\nopen\n' > "$FIX/bad.md"
 "$RP" round --branch feature/issue-7 --progress "$FIX/bad.md" >/dev/null 2>&1; rc=$?
