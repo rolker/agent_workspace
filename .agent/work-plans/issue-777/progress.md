@@ -530,3 +530,24 @@ Codex was given the pull request's title, URL and diff only (the issue's `plan.m
 
 ### Checks
 - `bash .agent/scripts/tests/run_script_tests.sh -j 4 --no-full --files .agent/scripts/pr_start.py .agent/scripts/tests/test_dispatch_phase.sh .agent/knowledge/host_standing_rules.md .claude/skills/run-issue/SKILL.md .agent/scripts/tests/test_skill_paths.sh` (37 of 83 suites, 20:57): "run_script_tests: all 37 suites passed in 278s (scoped run, 37 of 83)". An earlier run without the test update failed test_skill_paths.sh on the old wording, fixed in 164b594da.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-19 21:07 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #778 at `099a927c7`
+**Depth**: Deep (reason: fix-round re-review, classified on the whole diff: 19 files, +1323 -53, governance and routing files)
+**Must-fix**: 0 | **Suggestions**: 5
+
+Re-review of the fix pass (6fbd2a76e..099a927c7, commits 9b94b6022, da66352eb, 6c7d21fe8, 164b594da) answering the cold read at `37286f8`. The cold read's must-fix (the follow-up issue reads every Integrated Review of the pull request) and both its suggestions (a bounded Must-fix count; the retriage reason in run-issue) are fixed as described. Specialists: static analysis (shellcheck on the two changed test files, flake8 on `pr_start.py`: clean), governance and plan drift (the fix pass stays in the plan's files; nothing missing), Claude adversarial (two suggestions), cross-model Gemini and Codex on the whole pull request (both EXIT=0). Suites run here: `test_skill_paths.sh` 425 passed, `test_dispatch_phase.sh` 369 passed. Not raised again: the decided items of the handoff. Dropped: Gemini's "verify `cmd_sources` for a disagreeing review's boxes" (triage judges those boxes like any other local finding, no wrong route) and Codex's test request for the bookkeeping transition (`test_triage_reviews_integration.sh` case h1 covers bookkeeping coverage; an approved verdict does not change how `sources` reads unchecked boxes).
+
+Two findings Codex and Gemini labelled must-fix are suggestions here, with the reason written down. An approved review with an open must-fix box and a missing count does not reach a merge unseen: `next` sends it to triage, `sources` lists its open box, and `is_blocking_box` raises `findings`. A suggestion box that an earlier Integrated Review left open is closed before any later triage runs: by the deferral step at a `merge` answer (retriage is offered only at `merge-refused`, after that answer) or by the fix pass, which ticks or defers each box under the manifest rule. So the follow-up issue takes no item a later entry dismissed, except a deferred box that a later change fixed by the way, which only adds a finished item to an issue the owner reads.
+
+### Findings
+- [ ] (suggestion) The follow-up rule takes every open or deferred suggestion box of every Integrated Review, so a box a later entry recorded as fixed or a false positive would still go into the follow-up issue (Claude adversarial and Codex both raised it; reached today only by a deferred box a later change fixed, see above). One clause closes it: "except one a newer entry records as fixed or dismissed" — `.agent/knowledge/host_standing_rules.md:59`
+- [ ] (suggestion) `review_disagrees` returns False on a missing or unreadable count before it checks `open_must_fix_box`, so an `approved` review with an open must-fix box and no readable count is routed by its verdict; triage catches the box (above), but checking the box whatever the count would stop it at the review (Gemini, Codex) — `.agent/scripts/pr_start.py:292`
+- [ ] (suggestion) `_LEADING_COUNT` reads `0.5`, `0-1` and `0/2` as 0, because `\b` matches before punctuation (Gemini, Codex), and since the six-digit bound an `approved` review with a count of seven or more digits reads as no count and is routed by its verdict, where before it was a disagreement (Claude adversarial). Nothing writes such counts. A stricter read covers both: allow only the end, a space or `|` after the digits, and read an over-long count as nonzero unless every digit is 0, with rows in the pr_start table — `.agent/scripts/pr_start.py:245`
+- [ ] (suggestion) `is_blocking_box` treats any open box whose text is `No issues found. LGTM.` as non-blocking whatever its label, so `- [ ] (must-fix) No issues found. LGTM.` raises `merge`, not `findings`; nothing writes that box (triage writes the bare marker), but requiring an empty `source_hint` would match the docstring's "bare marker" (Gemini) — `.agent/scripts/pr_start.py:331`
+- [ ] (suggestion) Step 4's text on a `retry` of a disagreeing review does not say that a disagreeing cold read is retried with the cold-read task line; only step 9a says so, and a host reading step 4 alone would dispatch a full PR-mode review. A pointer to step 9a would close it (Gemini) — `.claude/skills/run-issue/SKILL.md:560`
