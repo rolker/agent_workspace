@@ -422,3 +422,23 @@ Specialists: static analysis (shellcheck --severity=warning clean on the changed
 - [x] (suggestion) The verdict rule text says the verdict is the rule `review_progress.sh verdict` applies, but that gives `ship=recommended` at round 2 or later with up to two mechanical must-fix, where the verdict must stay `changes-requested`; earlier timelines hold `approved` with `Must-fix: 1` and `Ship: recommended` (issue-269), which now goes to a retry. Say that `Ship: recommended` with any must-fix still writes `changes-requested`, and that the verdict is the bare word `approved` (a decorated "approved (0 findings)" now disagrees, with a self-contradictory reason line) (Claude adversarial) — `.claude/skills/review-code/SKILL.md:828-830`, `.agent/knowledge/host_standing_rules.md:30`
 - [x] (suggestion) Step 9a still says "a cold read with findings reaches triage only after the fix and its re-review", while the sentence before sends an `approved` cold read with suggestions straight to triage; narrow it to "with a must-fix" (Codex, Gemini) — `.claude/skills/run-issue/SKILL.md:1251-1252`
 - [x] (suggestion) `open_must_fix_box` reads boxes from every `###` sub-section of the entry, where the Integrated Review route reads `### Findings` only; restrict it to `Findings` so a must-fix box quoted under another heading does not make a review disagree (Gemini) — `.agent/scripts/pr_start.py:259-266`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-19 20:36 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-777 at `38f889cb7`
+**Addressed**: Local Review (Pre-Push) at `7ca4567dc` (2026-12-19 20:19 -05:00)
+**Commits**: 88af84866 3fac6b22c 88c41c865 67da6d8b9 b8602cc50 38f889cb7
+
+### Actions
+- [x] (must-fix) The manifest-work `merge` bullet takes triage's suggestion boxes that were open at his `merge` answer: every box of the latest Integrated Review's `### Findings` that is open or carries the `(deferred: …)` that run-issue's "Deferred suggestion-only boxes" step writes when the `merge` checkpoint is written, never only the open ones; run-issue's deferral sentence says the manifest-work follow-up issue takes those deferred boxes. The section's other words kept — `.agent/knowledge/host_standing_rules.md:59`, `.claude/skills/run-issue/SKILL.md:756` (88af84866; pin updated in 38f889cb7)
+- [x] (suggestion) The retry text, the guard's comment, `review_progress.sh`'s header and round comment and `review_loop_lifecycle.md` name all three disagreements; the retry prompt names which one from `next`'s reason. The guard's reason names the open box only for `approved` at 0; row for `changes-requested` at 0 with an open `(must-fix)` box — `.agent/scripts/dispatch_phase.sh:1318`, `.claude/skills/run-issue/SKILL.md:555` (3fac6b22c)
+- [x] (suggestion) The verdict rule says `**Ship**` does not set the verdict (`ship=recommended` at round 2+ with up to two mechanical must-fix still writes `changes-requested`), that the verdict is the bare word, that a decorated `approved (0 findings)` at 0 disagrees with its value quoted in the reason, and that an older `approved` with `Must-fix: 1` is not a round and as the newest entry goes to a second review. No code change for either input; a row pins the decorated case — `.claude/skills/review-code/SKILL.md:828`, `.agent/knowledge/host_standing_rules.md:30` (88c41c865; pin updated in 38f889cb7)
+- [x] (suggestion) Step 9a says a cold read "with a must-fix" reaches triage only after the fix — `.claude/skills/run-issue/SKILL.md:1251` (67da6d8b9)
+- [x] (suggestion) `open_must_fix_box` reads boxes under `### Findings` only; unit row for an open `(must-fix)` box under another heading (not read) — `.agent/scripts/pr_start.py:259` (b8602cc50)
+
+### Checks
+- `bash .agent/scripts/tests/run_script_tests.sh -j 4 --no-full --files <the 9 files changed since 2d73db9a9>` at 2026-12-19 20:26 -05:00: "run_script_tests: 1 of 37 suites failed in 277s: test_skill_paths.sh" (two pins on the old host-standing-rules wording); pins updated in 38f889cb7.
+- The same command at 2026-12-19 20:32 -05:00: "run_script_tests: all 37 suites passed in 278s (scoped run, 37 of 83)". `test_dispatch_phase.sh` 367 passed, `test_skill_paths.sh` 425 passed.
