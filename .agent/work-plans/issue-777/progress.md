@@ -282,3 +282,52 @@ A second answer of his, given just before, goes into the same revision. Asked "B
 **Plan**: `.agent/work-plans/issue-777/plan.md` at `bfcce1ac8`
 
 Third revision. A review whose verdict and `**Must-fix**` count disagree is not a round: one predicate, `review_disagrees` in `pr_start.py`, used by the `cmd_next` guard, `round_count()` and `review_progress.sh round`, so the retry runs as the same round with `prev_must_fix` from the last agreeing entry; test rows and the PR-mode sentence added; the guard's `retry` is pinned with `--pr none` and `--pr open`. The owner's second answer (host answers `publish` on suggestions alone before publishing) is in the `publish` row edits, the routes section with the accepted stale-review limit, and the decisions section, both decisions quoted with the date.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-19 19:17 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #777 — A review round that raises only suggestions goes to the merge question, not to another round
+**Plan**: `.agent/work-plans/issue-777/plan.md` at `bfcce1ac8`
+**Branch**: `feature/issue-777`
+
+Fourth review, of the revision after the third `## Plan Review` (plan `23daffb47`, one must-fix: a disagreeing review counted as a round). The owner's two answers (checkpoints ce002ef46 and cfd42b5ad) are quoted in the plan's decisions section word for word: "No, ask me (Recommended)" after triage, "No, publish (Recommended)" before publishing, with the accepted stale-review limit stated as he was told it.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR, as before; the predicate adds one function and two call sites. |
+| Issue alignment | Good | Serves: README goal "A safeguard has to earn its cost"; `docs/design.md#review-loop-and-timeline`. The third review's must-fix is answered (step 1c: not counted, one predicate, three callers, rows, the PR-mode sentence); its suggestion is taken (`retry` and `takeover` pinned with `--pr none` and `--pr open`). |
+| File targeting | Good | `pr_start.py`, `review_progress.sh`, `dispatch_phase.sh` are in the table. The `round` rows belong in `test_review_code_convergence.sh`, which the table lists for the verdict pin only (finding 3). |
+| Consequences | Good | Two comments that describe the count need the same change (finding 3). |
+| Principle alignment | Good | One predicate shared by guard and both counters is the simplest form that keeps them from drifting. |
+| ADR compliance | Good | ADR-0013, ADR-0017 as before. |
+| ROS conventions | N/A | Workspace plan. |
+
+Claims checked in the code:
+- (1) Inputs. `progress_read.py` gives `fields["Verdict"]` and `fields["Must-fix"] = "0 | **Suggestions**: 2"` for the line review-code writes (SKILL.md 813). `pr_start.py` has `_COUNTS` (`^\s*(\d+)\s*\|\s*\*\*Suggestions\*\*:\s*(\d+)\b`, line 101) and `_norm` beside `_counts_no_findings` (192) and `is_lgtm_placeholder` (202); `dispatch_phase.sh` and `review_progress.sh` import from it, so `review_disagrees` has its inputs and its callers' import path. `cmd_next` reads the verdict as `.strip().lower()` (1451, 1466); the predicate should normalise the same way (`_norm`). One divergence the implementer settles (finding 1): `_COUNTS` needs the `| **Suggestions**:` part, and `_counts_no_findings` falls back to a lone `**Must-fix**` value; step 1a says "leading integer", step 1c says "the `_COUNTS` read".
+- (2) Round numbers. `review_progress.sh round` (cmd_round, 154-206) gives `round=len(mine)+1` over prior complete branch-correlated pre-push entries and `prev_must_fix` = the count of `(must-fix)` boxes (by `source_hint`, not the `**Must-fix**` field) of `mine[-1]`. With the predicate filtering `mine`: retry after a disagreeing round-N entry -> `round=N`, `prev_must_fix` from the last agreeing entry; after an agreeing round-1 retry the next review is `round=2`. This matches the plan's rows, including the author's reading of the third review's example (the third review's "-> `round=2`" meant the review after the retry). `round_count()` (1278-1293) includes the newest entry; with the skip, `checkpoint:rounds` comes after N agreeing rounds, and the guard runs before it anyway when the newest entry disagrees. `cmd_handoff` (650-668) takes the round from `review_progress.sh round` and adds the narrow words only at `round >= 3`, so the retry gets whatever its own round gives (finding 2). review-code uses the round only for `verdict --round --prev-must-fix` (SKILL.md 566-572; `review_progress.sh` 219-239), so the retry's ship advice is computed against the last agreeing round, as intended.
+- (3) Pre-publish rule. `/orchestrator` table row `publish`, `rounds` -> `publish`, `address` (line 77); run-issue 220-226 and 1609-1614 describe the host's answers; `host_standing_rules.md` 55-58 hold the three lighter-level bullets. The plan changes the host's answer only; `cmd_next` 1453-1454 and the `publish`/`address` checkpoint routes are untouched. Holds.
+
+No route found by which a suggestion-only round reaches a fix round with nobody asked, or by which a disagreeing review is counted.
+
+### Findings
+
+1. **[Issue alignment]** (suggestion) Step 1a reads "the leading integer of `**Must-fix**`", step 1c "the `_COUNTS` read"; they differ for an entry whose `**Must-fix**` value has no `| **Suggestions**:` part (`_COUNTS` fails, a leading integer parses). Name one, preferably the same two forms `_counts_no_findings` accepts, and normalise the verdict with `_norm`; add the lone-count row to the predicate table.
+2. **[Issue alignment]** (suggestion) Step 1c says the retry is dispatched "never as a narrow round-3 check, with its cross-model reviewers". That holds below round 3; the retry of a disagreeing round-3 review is round 3 and `cmd_handoff` correctly gives it the narrow words. Reword to "the handoff of round N" and add the round-3 row, so no one suppresses the words for retries.
+3. **[Consequences]** (suggestion) Update the two texts that describe the count: review-code SKILL.md 562-566 ("prev_must_fix = must-fix count of the newest such entry") and the `round_count()` comment (1279-1287). Put the `round` rows in `test_review_code_convergence.sh` (where `round` is tested, lines 44-135) and list it for them in the Files table; their round-1 fixture carries one `(must-fix)` box, since `prev_must_fix` counts boxes.
+4. **[Consequences]** (suggestion) `/orchestrator` line 77 is one row for `publish` and `rounds`; the edit words the must-fix-only `address` for `publish` (or splits the row) so the `rounds` answer stays as it is.
+
+### Summary
+
+The revision answers the third review's must-fix: one predicate, filtered out of both counters and checked first by the guard, gives the retry the same round and the last agreeing `prev_must_fix`, as the code paths confirm. The owner's two decisions are quoted as the timeline records them. Ready for implementation; four suggestions the implementer can settle from the plan's own text.
+
+### Recommended Actions
+
+- [ ] (suggestion) One count read for `review_disagrees` (both forms `_counts_no_findings` accepts), verdict via `_norm`, with a lone-count row.
+- [ ] (suggestion) Retry of a disagreeing round-3 review keeps the narrow round-3 words; reword step 1c and add the row.
+- [ ] (suggestion) Update review-code 562-566 and the `round_count()` comment; `round` rows in `test_review_code_convergence.sh`, with a `(must-fix)` box in the fixture.
+- [ ] (suggestion) Word the `/orchestrator` edit for `publish` only, leaving `rounds` as is.
