@@ -139,8 +139,32 @@ integrated_review() {  # <status> <box: open|clean|lgtm|lgtm-open|lgtm-note|lgtm
         lgtm-note) box="- [ ] No issues found. LGTM. except the race in x" ;;
         lgtm-wrap) box="- [ ] No issues found. LGTM."$'\n'"  except the race in x" ;;
         lgtm-lazy) box="- [ ] No issues found. LGTM."$'\n'"except the race in x" ;;
+        # Issue 777: the severity word routes an open box.
+        suggestion) box="- [ ] (suggestion) tidy the name — \`x.sh\`" ;;
+        suggestion-sourced) box="- [ ] (suggestion, Local Review) tidy the name — \`x.sh\`" ;;
+        suggestion-also) box="- [ ] (suggestion) tidy the name (also raised by Copilot) — \`x.sh\`" ;;
+        suggestion+must) box="- [ ] (suggestion) tidy the name — \`x.sh\`"$'\n'"- [ ] (must-fix) still open — \`x.sh\`" ;;
+        suggestion+must-sourced) box="- [ ] (suggestion, Local Review) tidy the name — \`x.sh\`"$'\n'"- [ ] (must-fix, Local Review) still open — \`x.sh\`" ;;
+        suggestion+lgtm) box="- [ ] No issues found. LGTM."$'\n'"- [ ] (suggestion) tidy the name — \`x.sh\`" ;;
+        should-fix) box="- [ ] (should-fix) handle the empty case — \`x.sh\`" ;;
+        cross-confirmed) box="- [ ] (cross-confirmed) still open — \`x.sh\`" ;;
+        unlabelled) box="- [ ] handle the empty case — \`x.sh\`" ;;
+        unknown) box="- [ ] (nit) handle the empty case — \`x.sh\`" ;;
     esac
     printf '## Integrated Review\n**Status**: %s\n**When**: %s\n**By**: t (m)\n**PR**: #9 at `5555555`\n\n### Findings\n%s\n' "$1" "$NOW" "$box"
+}
+# Issue 777: a review entry with a **Must-fix** line, which the
+# disagreement guard and the round count read. <must-fix> is the field's
+# value as written ("0 | **Suggestions**: 2", a lone "1", or "-" for no
+# line); <box> is the one Findings box.
+review_mf() {  # <prepush|pr> <verdict> <must-fix> [sha] [box] [depth]
+    local corr="**Branch**: feature/issue-9 at \`${4:-3333333}\`" heading="## Local Review (Pre-Push)"
+    local mf="" depth="" box="${5:-- [ ] (suggestion) tidy the name — \`x.sh\`}"
+    [[ "$1" == pr ]] && { heading="## Local Review"; corr="**PR**: #9 at \`${4:-4444444}\`"; }
+    [[ "$3" != "-" ]] && mf="**Must-fix**: $3"$'\n'
+    [[ -n "${6:-}" ]] && depth="**Depth**: $6"$'\n'
+    printf '%s\n**Status**: complete\n**When**: %s\n**By**: t (m)\n**Verdict**: %s\n%s\n%s%s\n### Findings\n%s\n' \
+        "$heading" "$NOW" "$2" "$corr" "$depth" "$mf" "$box"
 }
 integrated_review_n() {  # <number> -- a clean Integrated Review of pull request #<number>
     printf '## Integrated Review\n**Status**: complete\n**When**: %s\n**By**: t (m)\n**PR**: #%s at `5555555`\n\n### Findings\n- [x] (must-fix) fixed\n' "$NOW" "$1"
@@ -467,6 +491,109 @@ $(implementation complete "")
 $(local_review_prepush complete changes-requested feature/issue-9 bbb2222)
 $(implementation failed "")" checkpoint:phase-failed "phase=address-findings"
 
+echo "TEST: next -- a review whose verdict and **Must-fix** count disagree (issue 777)"
+# The guard: such a review is malformed, and goes to a second review through
+# checkpoint:phase-failed phase=review-code, never to a fix round, publish,
+# triage or the rounds checkpoint. Pre-push and post-publish alike.
+for pr_state in none open; do
+    kind="prepush"; [[ "$pr_state" == open ]] && kind="pr"
+    assert_next "guard ($kind): changes-requested at Must-fix 0 -> checkpoint:phase-failed phase=review-code, the verdict and count in the reason" "$pr_state" \
+        "$(review_mf "$kind" changes-requested '0 | **Suggestions**: 2')" checkpoint:phase-failed "phase=review-code" "verdict changes-requested disagrees with Must-fix 0"
+    assert_next "guard ($kind): approved at Must-fix 2 -> checkpoint:phase-failed phase=review-code" "$pr_state" \
+        "$(review_mf "$kind" approved '2 | **Suggestions**: 0' '' '- [ ] (must-fix) still open — `x.sh`')" checkpoint:phase-failed "phase=review-code" "verdict approved disagrees with Must-fix 2"
+    assert_next "guard ($kind): a lone Must-fix value (no Suggestions part) is read the same -- changes-requested at 0 disagrees" "$pr_state" \
+        "$(review_mf "$kind" Changes-Requested '0')" checkpoint:phase-failed "phase=review-code"
+    assert_next "guard ($kind): no **Must-fix** line -> today's route (not a disagreement)" "$pr_state" \
+        "$(review_mf "$kind" changes-requested -)" address-findings
+    assert_next "guard ($kind): an unreadable count -> today's route" "$pr_state" \
+        "$(review_mf "$kind" changes-requested 'none yet')" address-findings
+    assert_next "guard ($kind): changes-requested at Must-fix 1 -> address-findings (unchanged)" "$pr_state" \
+        "$(review_mf "$kind" changes-requested '1 | **Suggestions**: 0' '' '- [ ] (must-fix) still open — `x.sh`')" address-findings
+    # After the guard, in both pull-request states: retry and takeover re-run
+    # the review; stop ends.
+    DIS="$(review_mf "$kind" changes-requested '0 | **Suggestions**: 2')"
+    assert_next "guard ($kind): its checkpoint answered retry -> review-code" "$pr_state" \
+        "$DIS
+$(checkpoint phase-failed retry review-code)" review-code
+    out=$(run_next "$pr_state" "$DIS
+$(checkpoint phase-failed retry review-code)")
+    [[ "$out" != *"mode="* ]] && pass "guard ($kind): the retry is dispatched (no mode= line)" || fail "guard ($kind) retry mode (out=$out)"
+    assert_next "guard ($kind): its checkpoint answered takeover -> review-code mode=inline" "$pr_state" \
+        "$DIS
+$(checkpoint phase-failed takeover review-code)" review-code "mode=inline"
+    assert_next "guard ($kind): its checkpoint answered stop -> done" "$pr_state" \
+        "$DIS
+$(checkpoint phase-failed stop review-code)" "done"
+done
+assert_next "guard (prepush): approved at Must-fix 0 with an open suggestion box -> checkpoint:publish (unchanged)" none \
+    "$(review_mf prepush approved '0 | **Suggestions**: 1')" checkpoint:publish "round=1"
+assert_next "guard (prepush): changes-requested with an open suggestion box and no count -> address-findings (unchanged)" none \
+    "$(review_mf prepush changes-requested -)" address-findings "round=1"
+assert_next "guard (pr): approved at Must-fix 0 with an open suggestion box -> triage-reviews" open \
+    "$(review_mf pr approved '0 | **Suggestions**: 1')" triage-reviews
+COLD_DEPTH='standard (reason: cold read, cross-model only: codex, per handoff)'
+assert_next "guard (cold read): approved at Must-fix 0 with an open suggestion -> triage-reviews, as any PR-mode review" open \
+    "$(review_mf pr approved '0 | **Suggestions**: 1' '' '' "$COLD_DEPTH")" triage-reviews
+assert_next "guard (cold read): changes-requested at Must-fix 0 -> checkpoint:phase-failed phase=review-code (issue 775's cold read)" open \
+    "$(review_mf pr changes-requested '0 | **Suggestions**: 2' '' '' "$COLD_DEPTH")" checkpoint:phase-failed "phase=review-code"
+# At MAX_ROUNDS the guard comes before checkpoint:rounds (which the host may
+# answer address).
+TWO_AGREE="$(review_mf prepush changes-requested '1 | **Suggestions**: 0' aaa1111 '- [ ] (must-fix) one — `x.sh`')
+$(review_mf prepush changes-requested '1 | **Suggestions**: 0' bbb2222 '- [ ] (must-fix) two — `x.sh`')"
+assert_next "guard: a disagreeing third review after two agreeing rounds -> checkpoint:phase-failed, not checkpoint:rounds" none \
+    "$TWO_AGREE
+$(review_mf prepush changes-requested '0 | **Suggestions**: 1' ccc3333)" checkpoint:phase-failed "phase=review-code"
+assert_next "guard: an agreeing third changes-requested review with a must-fix -> checkpoint:rounds round=3 (unchanged)" none \
+    "$TWO_AGREE
+$(review_mf prepush changes-requested '1 | **Suggestions**: 0' ccc3333 '- [ ] (must-fix) three — `x.sh`')" checkpoint:rounds "round=3"
+
+echo "TEST: next -- a disagreeing review is not a round (issue 777)"
+DIS1="$(review_mf prepush changes-requested '0 | **Suggestions**: 2' aaa1111)"
+assert_next "round_count: a disagreeing round-1 review, retried, then its agreeing retry (approved, 0) -> checkpoint:publish round=1" none \
+    "$DIS1
+$(checkpoint phase-failed retry review-code)
+$(review_mf prepush approved '0 | **Suggestions**: 2' bbb2222)" checkpoint:publish "round=1"
+assert_next "round_count: a disagreeing round-1 review, then an agreeing changes-requested retry -> address-findings round=1" none \
+    "$DIS1
+$(checkpoint phase-failed retry review-code)
+$(review_mf prepush changes-requested '1 | **Suggestions**: 0' bbb2222 '- [ ] (must-fix) one — `x.sh`')" address-findings "round=1"
+assert_next "round_count: two agreeing rounds and a disagreeing one, then the retry agrees -> checkpoint:rounds round=3 (the limit after three agreeing rounds, not one earlier)" none \
+    "$TWO_AGREE
+$(review_mf prepush changes-requested '0 | **Suggestions**: 1' ccc3333)
+$(checkpoint phase-failed retry review-code)
+$(review_mf prepush changes-requested '1 | **Suggestions**: 0' ddd4444 '- [ ] (must-fix) three — `x.sh`')" checkpoint:rounds "round=3"
+assert_next "round_count: one agreeing round, a disagreeing one, then the retry needs work -> address-findings round=2 (not round 3)" none \
+    "$(review_mf prepush changes-requested '1 | **Suggestions**: 0' aaa1111 '- [ ] (must-fix) one — `x.sh`')
+$(review_mf prepush approved '1 | **Suggestions**: 0' bbb2222 '- [ ] (must-fix) two — `x.sh`')
+$(checkpoint phase-failed retry review-code)
+$(review_mf prepush changes-requested '1 | **Suggestions**: 0' ccc3333 '- [ ] (must-fix) two — `x.sh`')" address-findings "round=2"
+
+echo "TEST: next -- a triage whose open boxes are all suggestions goes to the merge question (issue 777)"
+assert_next "triage: one open (suggestion) box -> checkpoint:merge, only suggestions open" open \
+    "$(integrated_review complete suggestion)" checkpoint:merge "only suggestions open"
+assert_next "triage: a sourced (suggestion, Local Review) box -> checkpoint:merge (the severity word before the comma)" open \
+    "$(integrated_review complete suggestion-sourced)" checkpoint:merge "only suggestions open"
+assert_next "triage: a (suggestion) box two sources raised (also raised by ...) -> checkpoint:merge" open \
+    "$(integrated_review complete suggestion-also)" checkpoint:merge
+assert_next "triage: a suggestion beside the LGTM marker -> checkpoint:merge" open \
+    "$(integrated_review complete suggestion+lgtm)" checkpoint:merge "only suggestions open"
+assert_next "triage: a suggestion beside a must-fix -> checkpoint:findings" open \
+    "$(integrated_review complete suggestion+must)" checkpoint:findings
+assert_next "triage: a sourced suggestion beside a sourced must-fix -> checkpoint:findings" open \
+    "$(integrated_review complete suggestion+must-sourced)" checkpoint:findings
+for kind in should-fix cross-confirmed unlabelled unknown; do
+    assert_next "triage: an open $kind box alone -> checkpoint:findings (blocking)" open \
+        "$(integrated_review complete "$kind")" checkpoint:findings
+done
+assert_next "triage: no open box -> checkpoint:merge, no open findings (unchanged)" open \
+    "$(integrated_review complete clean)" checkpoint:merge "no open findings"
+assert_next "triage: suggestions only, the merge question answered address -> address-findings (the owner's round)" open \
+    "$(integrated_review complete suggestion)
+$(checkpoint merge address)" address-findings
+assert_next "triage: suggestions only, the merge question answered merge -> merge" open \
+    "$(integrated_review complete suggestion)
+$(checkpoint merge merge)" merge
+
 echo "TEST: pr_start.py -- where the current pull request's work starts (issue 459)"
 # The one boundary rule, read by next and review_progress.sh. Each case is
 # a synthetic timeline (0-based entry indexes) with the start and the armed
@@ -619,6 +746,27 @@ $M
 $(implementation complete "")" "2 no"
 # Two starts: the round start moves at a restart, the pull-request start
 # does not (sources keeps an open pull request's reviews across a restart).
+echo "TEST: pr_start.py -- review_disagrees and is_blocking_box (issue 777)"
+got=$(PR_START_DIR="$(dirname "$PR_START_PY")" python3 -B -c '
+import os, sys
+sys.path.insert(0, os.environ["PR_START_DIR"])
+from pr_start import review_disagrees, is_blocking_box
+rows = [
+    ("approved", "0 | **Suggestions**: 2"), ("changes-requested", "2 | **Suggestions**: 0"),
+    ("approved", "2 | **Suggestions**: 0"), ("changes-requested", "0 | **Suggestions**: 1"),
+    (" Approved ", "0"), ("Changes-Requested", " 0 "), ("approved", "1"),
+    ("approved", None), (None, "0 | **Suggestions**: 0"), ("approved", "none yet"), ("approved", "1x"),
+]
+print(" ".join("T" if review_disagrees({"fields": {"Verdict": v, "Must-fix": m}}) else "F" for v, m in rows))
+ir = {"base_type": "Integrated Review", "findings": []}
+hints = ["suggestion", "suggestion, Local Review", " Suggestion ", "must-fix", "cross-confirmed",
+         "should-fix", None, "nit", "suggestions"]
+print(" ".join("B" if is_blocking_box(ir, {"source_hint": h, "text": "x", "section": "Findings"}) else "-" for h in hints))
+' 2>&1)
+[[ "$got" == $'F F T T F T T F F F F\n- - - B B B B B B' ]] \
+    && pass "pr_start: review_disagrees (both count forms, the verdict normalised; no verdict, no count or an unreadable one is not a disagreement) and is_blocking_box (only the severity word suggestion passes)" \
+    || fail "pr_start: review_disagrees / is_blocking_box table (got '$got')"
+
 assert_starts() {  # <label> <fixture> <want "round_start pr_start armed">
     local label="$1" content="$2" want="$3" f got
     f="$TMPD/starts_$$_$RANDOM.md"
@@ -1373,6 +1521,26 @@ out=$(bash "$DP" next --pr none --progress "$P9" 2>&1)
 out=$(cd "$SB" && bash .agent/scripts/review_progress.sh round --progress "$P9" --branch feature/issue-9 2>&1)
 [[ "$out" == "round=2"* ]] \
     && pass "review_progress round agrees: the next review is round 2 (was round=5)" || fail "round next part on a draft PR (out=$out)"
+# Issue 777: a review whose verdict and **Must-fix** count disagree is not a
+# round, so the review that re-runs it has the same round number and the
+# handoff of that round: below round 3 the full review, at round 3 the
+# narrow check.
+printf '# Issue 9\n\n' > "$P9"
+append "$P9" "$(review_mf prepush changes-requested '0 | **Suggestions**: 2' aaa1111)"
+out=$(run_handoff --issue 9 --skill review-code)
+[[ "$out" == *$'\ntask=/review-code --branch --issue 9\n'* ]] \
+    && pass "handoff: the retry of a disagreeing round-1 review is round 1 -- the bare task line" || fail "handoff disagreeing round 1 (out=$out)"
+printf '# Issue 9\n\n' > "$P9"
+append "$P9" "$(review_mf prepush changes-requested '1 | **Suggestions**: 0' aaa1111 '- [ ] (must-fix) one — `x.sh`')"
+append "$P9" "$(review_mf prepush changes-requested '0 | **Suggestions**: 1' bbb2222)"
+out=$(run_handoff --issue 9 --skill review-code)
+[[ "$out" == *$'\ntask=/review-code --branch --issue 9\n'* && "$out" != *"no cross-model reviewers"* ]] \
+    && pass "handoff: the retry of a disagreeing round-2 review is round 2 -- no round-3 words, its cross-model reviewers kept" || fail "handoff disagreeing round 2 (out=$out)"
+append "$P9" "$(review_mf prepush changes-requested '1 | **Suggestions**: 0' ccc3333 '- [ ] (must-fix) two — `x.sh`')"
+append "$P9" "$(review_mf prepush approved '1 | **Suggestions**: 0' ddd4444 '- [ ] (must-fix) three — `x.sh`')"
+out=$(run_handoff --issue 9 --skill review-code)
+[[ "$out" == *"task=/review-code --branch --issue 9 (round 3: a narrow convergence check on the round 2 review's findings"*"; no cross-model reviewers)"$'\n'* ]] \
+    && pass "handoff: the retry of a disagreeing round-3 review is itself round 3 -- the narrow round-3 words" || fail "handoff disagreeing round 3 (out=$out)"
 git -C "$WT9" checkout -q --detach
 out=$(run_handoff --issue 9 --skill review-code); rc=$?
 git -C "$WT9" checkout -q feature/issue-9

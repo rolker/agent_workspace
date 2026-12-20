@@ -7,6 +7,13 @@ mapping, the post-merge route) and by ``review_progress.sh`` (``round``,
 putting this directory on ``sys.path`` from the environment, so
 ``tests/suites_for_files.sh`` maps a change here to their suites.
 
+It also holds the review-entry predicates both scripts share:
+``is_lgtm_placeholder`` (issue 362), and, from issue 777,
+``review_disagrees`` (a verdict that contradicts its own **Must-fix**
+count: the guard in ``next`` and both round counts) and
+``is_blocking_box`` (which open triage box keeps the work from the merge
+question).
+
 Input is ``progress_read.py``'s ``entries`` list (file order is
 chronological). One pass over it gives two starts and the armed state:
 
@@ -232,4 +239,67 @@ def is_lgtm_placeholder(entry, finding):
         _norm(fields.get("Verdict")) == "approved"
         and _counts_no_findings(fields)
         and bool(_LGTM.match(text))
+    )
+
+
+_LONE_COUNT = re.compile(r"^\s*(\d+)\s*$")
+
+
+def must_fix_count(fields):
+    """The entry's ``**Must-fix**`` count as an integer, read in the two
+    forms ``_counts_no_findings`` accepts: the summary line
+    ``0 | **Suggestions**: 2`` and a lone ``**Must-fix**`` value. None when
+    the field is absent or neither form reads it."""
+    value = fields.get("Must-fix") or ""
+    m = _COUNTS.match(value) or _LONE_COUNT.match(value)
+    return int(m.group(1)) if m else None
+
+
+def review_disagrees(entry):
+    """True when a review entry's ``**Verdict**`` and ``**Must-fix**`` count
+    contradict each other (issue 777): ``approved`` with a must-fix count
+    above 0, or a verdict other than ``approved`` with a count of 0.
+
+    The one rule for three callers: ``dispatch_phase.sh next`` raises
+    ``checkpoint:phase-failed phase=review-code`` on such an entry instead of
+    routing its verdict, and ``round_count()`` there and
+    ``review_progress.sh round`` do not count it as a round, so the review
+    that re-runs it has the same round number. False when the verdict is
+    absent or the count is missing or unreadable: older entries keep their
+    route and their count."""
+    fields = entry.get("fields") or {}
+    verdict = _norm(fields.get("Verdict"))
+    count = must_fix_count(fields)
+    if not verdict or count is None:
+        return False
+    if verdict == "approved":
+        return count > 0
+    return count == 0
+
+
+def is_suggestion_box(finding):
+    """True when a box's severity word is ``suggestion``: the first word of
+    its leading parenthesis (``source_hint``), before the first comma, so
+    ``(suggestion)`` and ``(suggestion, Local Review)`` both are. The one
+    non-blocking label for the ``Integrated Review`` route in
+    ``dispatch_phase.sh next`` (issue 777): every other label, no label and
+    an unknown one block."""
+    hint = finding.get("source_hint") or ""
+    return _norm(hint.split(",", 1)[0]) == "suggestion"
+
+
+def is_blocking_box(entry, finding):
+    """True when an open ``### Findings`` box of an ``## Integrated Review``
+    keeps the work from the merge question (``dispatch_phase.sh next``
+    raises ``checkpoint:findings``; issue 777). Not blocking: the LGTM
+    placeholder (``is_lgtm_placeholder``), a suggestion
+    (``is_suggestion_box``), and the bare marker ``No issues found. LGTM.``
+    beside suggestions only, which ``is_lgtm_placeholder`` keeps listed
+    because another box is open. Blocking: every other box, ``must-fix``,
+    ``cross-confirmed``, ``should-fix``, no label and an unknown one."""
+    if is_lgtm_placeholder(entry, finding) or is_suggestion_box(finding):
+        return False
+    return not (
+        (finding.get("text") or "").strip() == "No issues found. LGTM."
+        and not finding.get("continued")
     )

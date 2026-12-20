@@ -130,6 +130,37 @@ out=$("$RP" round --branch feature/issue-7 --progress "$FIX/merged1.md")
 out=$("$RP" round --branch feature/issue-7 --progress "$FIX/refused.md")
 [[ "$out" == $'round=3\nprev_must_fix=1' ]] && pass "round: a merge answer the merge-refused checkpoint then answered address is no boundary -> the fix keeps counting (round 3)" || fail "round: refused merge (out=$out)"
 
+HDR0() { printf -- '---\nissue: 7\n---\n\n# Issue #7\n\n'; }
+# A review whose verdict and **Must-fix** count disagree is not a round
+# (pr_start.py review_disagrees, issue 777): the review that re-runs it has
+# the same round number, and prev_must_fix comes from the last entry that
+# agrees. prev_must_fix counts "(must-fix)" boxes, so the fixtures carry them.
+review_entry() {  # <verdict> <must-fix field value or -> <must-fix boxes>
+    local n=$3 i mf=""
+    [[ "$2" != "-" ]] && mf="**Must-fix**: $2"$'\n'
+    printf '## Local Review (Pre-Push)\n**Status**: complete\n**When**: 2026-09-17 10:00 -04:00\n**By**: t (m)\n**Verdict**: %s\n\n**Branch**: feature/issue-7 at `abc1234`\n**Base**: main\n%s\n### Findings\n' "$1" "$mf"
+    for ((i = 1; i <= n; i++)); do printf -- '- [ ] (must-fix) thing %s — `f:%s`\n' "$i" "$i"; done
+    printf -- '- [ ] (suggestion) nit — `f:9`\n'
+}
+{ HDR0; review_entry changes-requested '0 | **Suggestions**: 1' 0; } > "$FIX/dis1.md"
+out=$("$RP" round --branch feature/issue-7 --progress "$FIX/dis1.md")
+[[ "$out" == $'round=1\nprev_must_fix=-' ]] && pass "round: a disagreeing round-1 review alone -> its retry is round 1, no prev" || fail "round: disagreeing round 1 (out=$out)"
+{ cat "$FIX/dis1.md"; printf '\n'; review_entry approved '0 | **Suggestions**: 1' 0; } > "$FIX/dis1b.md"
+out=$("$RP" round --branch feature/issue-7 --progress "$FIX/dis1b.md")
+[[ "$out" == $'round=2\nprev_must_fix=0' ]] && pass "round: a disagreeing round 1, then its agreeing retry -> the next review is round 2" || fail "round: disagreeing then agreeing (out=$out)"
+{ HDR0; review_entry changes-requested '1 | **Suggestions**: 1' 1; printf '\n'; review_entry approved '2 | **Suggestions**: 1' 2; } > "$FIX/dis2.md"
+out=$("$RP" round --branch feature/issue-7 --progress "$FIX/dis2.md")
+[[ "$out" == $'round=2\nprev_must_fix=1' ]] && pass "round: a disagreeing round 2 after an agreeing round 1 with one must-fix -> round 2, prev 1 (from round 1)" || fail "round: disagreeing round 2 (out=$out)"
+{ HDR0; review_entry changes-requested '1' 1; printf '\n'; review_entry changes-requested '0' 0; } > "$FIX/dis-lone.md"
+out=$("$RP" round --branch feature/issue-7 --progress "$FIX/dis-lone.md")
+[[ "$out" == $'round=2\nprev_must_fix=1' ]] && pass "round: a lone Must-fix value is read too -- changes-requested at a lone 0 is not a round" || fail "round: lone count (out=$out)"
+{ HDR0; review_entry changes-requested - 1; printf '\n'; review_entry approved 'many' 2; } > "$FIX/dis-none.md"
+out=$("$RP" round --branch feature/issue-7 --progress "$FIX/dis-none.md")
+[[ "$out" == $'round=3\nprev_must_fix=2' ]] && pass "round: no count, or an unreadable one, counts as today" || fail "round: no count (out=$out)"
+{ HDR0; review_entry changes-requested '1 | **Suggestions**: 0' 1; printf '\n'; review_entry changes-requested '1 | **Suggestions**: 0' 1; printf '\n'; review_entry changes-requested '0 | **Suggestions**: 2' 0; } > "$FIX/dis3.md"
+out=$("$RP" round --branch feature/issue-7 --progress "$FIX/dis3.md")
+[[ "$out" == $'round=3\nprev_must_fix=1' ]] && pass "round: a disagreeing round 3 -> its retry is round 3 itself" || fail "round: disagreeing round 3 (out=$out)"
+
 # malformed file (unterminated fence) -> non-zero, not a silent round 1
 printf '## Implementation\n```\nopen\n' > "$FIX/bad.md"
 "$RP" round --branch feature/issue-7 --progress "$FIX/bad.md" >/dev/null 2>&1; rc=$?
@@ -318,6 +349,13 @@ out=$(cr "$FIX/cold-prepush.md")
 { HDR; cold_entry '## Local Review' partial "$COLD"; printf '\n'; cold_entry '## Local Review' failed "$COLD"; } > "$FIX/cold-partial.md"
 out=$(cr "$FIX/cold-partial.md")
 [[ "$out" == "cold_read=no" ]] && pass "cold-read: a partial or failed marked review is not a cold read that ran -> no" || fail "cold-read: partial/failed (out=$out)"
+
+# A cold read whose verdict and count disagree (issue 777) is still the
+# cold read that ran: cold-read reads no verdict or count, so run-issue
+# step 9a starts no second read by itself; the retry is the only one.
+{ HDR; cold_entry '## Local Review' complete "$COLD" | sed 's/^\*\*Verdict\*\*: approved/**Verdict**: changes-requested/'; } > "$FIX/cold-dis.md"
+out=$(cr "$FIX/cold-dis.md")
+[[ "$out" == "cold_read=yes" ]] && pass "cold-read: a cold read with changes-requested at Must-fix 0 -> yes" || fail "cold-read: disagreeing cold read (out=$out)"
 
 { HDR; cold_entry '## Local Review' complete 'standard (reason: 120 lines changed)'; } > "$FIX/cold-plain.md"
 out=$(cr "$FIX/cold-plain.md")

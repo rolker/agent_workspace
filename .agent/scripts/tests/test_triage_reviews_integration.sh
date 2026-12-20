@@ -135,6 +135,34 @@ if [[ "$rc" -eq 0 && ! -s "$TMPD/no_copilot.err" \
 else
     fail "sources: no Copilot review at all (rc=$rc err=$(cat "$TMPD/no_copilot.err") out=$out)"
 fi
+# Issue 777: an approved review keeps its suggestions as open boxes, and
+# sources carries them to triage, which lists them at the merge question.
+cat > "$TMPD/approved_sugg.md" <<'EOF'
+---
+issue: 7
+---
+
+# Issue #7 — Fixture
+
+## Local Review
+**Status**: complete
+**When**: 2026-09-17 11:00 -04:00
+**By**: t (m)
+**Verdict**: approved
+
+**PR**: #70 at `abc1234`
+**Depth**: Standard
+**Must-fix**: 0 | **Suggestions**: 1
+
+### Findings
+- [ ] (suggestion) name the helper after what it checks — `.agent/scripts/x.sh:12`
+EOF
+out=$("$RP" sources --progress "$TMPD/approved_sugg.md" --head "$HEAD" --reviews "$TMPD/no_copilot.json"); rc=$?
+if [[ "$rc" -eq 0 && "$(printf '%s' "$out" | jq '[.local_findings[] | select(.source_hint == "suggestion")] | length')" -eq 1 ]]; then
+    pass "sources: an approved review's open (suggestion) box reaches triage input"
+else
+    fail "sources: approved review's suggestion (rc=$rc out=$out)"
+fi
 # malformed progress.md -> loud failure, not a silent empty timeline
 printf '## Implementation\n```\nopen\n' > "$TMPD/bad.md"
 "$RP" sources --progress "$TMPD/bad.md" --head "$HEAD" --reviews "$REVIEWS" >/dev/null 2>&1; rc=$?
