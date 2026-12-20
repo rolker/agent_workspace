@@ -1422,6 +1422,19 @@ has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the
 has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the manifest-work rule's host-written publish has one case, the fix pass (issue 777), and the merge is his alone (issue 696)" \
     'The one case: the `## Implementation` of the one fix pass for a must-fix' \
     '- `merge`: his answer alone, every answer. On his'
+has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the manifest-work follow-up issue takes triage's open suggestions too, once each, and the checkpoint body feeds the merge question (issue 777)" \
+    "with the suggestions from the \`publish\` checkpoint's body and from triage's open suggestion boxes, each suggestion once where both list it" \
+    "the host takes them from this checkpoint's body for the merge question and the follow-up issue."
+has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the review depth row states issue 777's verdict rule, a suggestions-only round goes to publish" \
+    'review-code writes `approved` at zero must-fix, its suggestions left as open boxes, and `changes-requested` only with a must-fix' \
+    'So a round whose findings are all suggestions goes to the `publish` checkpoint, never to address-findings and the next round'
+flat777="$(tr '\n' ' ' < "$WS_ROOT/.agent/knowledge/host_standing_rules.md" | tr -s ' ')"
+if grep -qF -- 'review-code writes `changes-requested` whenever any finding survives' <<< "$flat777" \
+        || grep -qF -- "checkpoint's body for the \`findings\` question" <<< "$flat777"; then
+    fail "host standing rules: still says review-code writes changes-requested for any finding, or sends the checkpoint body to the findings question (issue 777)"
+else
+    pass "host standing rules: no text says review-code writes changes-requested for a suggestion, or sends the checkpoint body to the findings question (issue 777)"
+fi
 has "$RI" "run-issue step 10: record-only commits wait for a code push, the push before merge_pr.sh, or a parked drive" \
     '**Record-only commits are not pushed after each phase**' \
     '`git rev-list origin/<branch>..HEAD` prints nothing' \
