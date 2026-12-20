@@ -1251,7 +1251,7 @@ entry on the timeline, checked first.
    count disagree to `checkpoint:phase-failed` (step 4). `cold-read` says
    `yes` for that disagreeing entry, so 9a starts no second read by
    itself; a `retry` there is dispatched with the cold-read task line, and
-   a `takeover` follows the takeover text above. So a cold read with findings reaches triage only
+   a `takeover` follows the takeover text above. So a cold read with a must-fix reaches triage only
    after the fix and its re-review, with review-code's own lead judgment
    as the filter before the fix (accepted; the issue asked for "through
    triage like any other source"). When the loop comes back to the
