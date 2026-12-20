@@ -74,8 +74,9 @@ else waits for the owner, written `**Decided-by**: owner`.
 |---|---|---|
 | `issue-actions` | `proceed` | anything that changes scope |
 | `plan` | `proceed`, `revise`; at the plan checkpoint raised after a merge, `proceed` only under run-issue step 13's conditions (the plan unchanged since its last review, and naming a part not yet delivered), otherwise `revise` | — |
-| `publish`, `rounds` | `publish`, `address` | — |
-| `findings` | `address` | `merge` (deferring open findings) |
+| `publish` | `publish`; `address` only with a must-fix open. With only suggestions open the host answers `publish` (owner, 2026-12-19, issue 777, asked "Before publishing, when only suggestions are open, may the host still send them to a fix round on its own?": "No, publish (Recommended)") | `address` on suggestions alone |
+| `rounds` | `publish`, `address` | — |
+| `findings` | `address`: `next` raises `findings` only with a blocking box open, and a triage with only suggestions open raises `merge` (owner, 2026-12-19, issue 777, asked "When only suggestions are open after triage, may the host still send them to a fix round on its own?": "No, ask me (Recommended)") | `merge` (deferring open findings) |
 | `merge` | — | every answer |
 | `merge-refused` | — | every answer |
 | `phase-failed` | `retry` | `takeover` |

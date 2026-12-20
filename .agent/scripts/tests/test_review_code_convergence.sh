@@ -5,7 +5,7 @@
 # PROGRESS_PERSISTENCE_STRICT-switched step-8 persistence path; the
 # cold-read record run-issue step 9a reads (issue 452); and a text pin on
 # review-code's two handoff-word paths (round-3 "no cross-model reviewers",
-# the cold read's "cold read, cross-model only").
+# the cold read's "cold read, cross-model only") and its verdict rule.
 #
 # Every case runs in throwaway git repos under mktemp -d — never this repo.
 # WORKTREE_ISSUE / WORK_PLANS_DIR_OVERRIDE / PROGRESS_PERSISTENCE_STRICT are
@@ -406,6 +406,13 @@ if [[ "$RC_FLAT" == *'no cross-model reviewers'* \
     pass "review-code SKILL.md: keeps the round-3 words and has the cold-read words (skip 5a-5d, 5e with the one named agent)"
 else
     fail "review-code SKILL.md: a handoff-word path is missing ($RC_SKILL)"
+fi
+# The verdict rule (issue 777): approved at zero must-fix, suggestions kept
+# as open boxes; changes-requested only with a must-fix.
+if [[ "$RC_FLAT" == *'`**Verdict**: approved` when `**Must-fix**: 0`, with any suggestions kept as unchecked `(suggestion)` boxes; `changes-requested` only with a must-fix.'* ]]; then
+    pass "review-code SKILL.md: states the verdict rule (approved at Must-fix 0, changes-requested only with a must-fix)"
+else
+    fail "review-code SKILL.md: the verdict rule is missing ($RC_SKILL)"
 fi
 # The cold read's metadata query leaves out comments and reviews.
 if grep -qxF 'gh pr view <N> --json title,body,baseRefName,headRefName,headRefOid,files,additions,deletions,url' "$RC_SKILL"; then

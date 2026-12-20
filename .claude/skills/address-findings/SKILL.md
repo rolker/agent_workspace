@@ -146,7 +146,11 @@ looked at) and `open`: each unchecked finding with its `index`, `text`, and
 > Post-PR `triage-reviews` curates which findings become actions; pre-push
 > `review-code` writes must-fix *and* suggestions as unchecked boxes, so
 > this skill actions the suggestions too. Defer any you disagree with via
-> step 3.2 rather than skipping them.
+> step 3.2 rather than skipping them. This pass runs on a review with a
+> must-fix, or on the owner's `address`: a review whose findings are all
+> suggestions is `approved` and goes to `publish` or triage, not here
+> (issue 777). Never relabel a box; a suggestion is raised to must-fix
+> only by `triage-reviews` or the owner.
 
 ### 3. Address each open finding
 

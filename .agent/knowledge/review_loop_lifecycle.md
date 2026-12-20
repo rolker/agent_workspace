@@ -96,17 +96,22 @@ read as exceptions:
 - **`## Local Review` and `## Local Review (Pre-Push)` route on
   `**Verdict**` alone** (`approved` vs. not), never on open findings —
   `review-code` writes an unchecked "LGTM" placeholder box even on an
-  approved review, and open-findings routing would misfire on it.
+  approved review, and open-findings routing would misfire on it. One
+  exception comes first (issue 777): a review whose verdict and
+  `**Must-fix**` count disagree goes to `checkpoint:phase-failed` with
+  `phase=review-code`, a second review, never a fix round.
 - **`## Issue Review` and `## Integrated Review` route on open
   checkboxes** — an unchecked `### Actions` / `### Findings` box means the
   loop pauses at a checkpoint (`issue-actions` / `findings`) before moving
   on; none open means proceed straight to the next phase or the `merge`
-  checkpoint.
+  checkpoint. An `## Integrated Review` whose open boxes are all
+  suggestions goes to `merge` too (issue 777).
 
 `round` — the pre-push review-loop counter compared against `MAX_ROUNDS`
 (3) — counts only `## Local Review (Pre-Push)` entries with
 `**Status**: complete` on the current branch; a partial or failed review
-that got retried does not inflate the count.
+that got retried does not inflate the count, and neither does one whose
+verdict and `**Must-fix**` count disagree.
 
 ## Exit contract and dispatch
 
@@ -160,8 +165,8 @@ writing a `## Checkpoint` entry and calling `next` again:
 | `plan` | after every `## Plan Review`, regardless of verdict |
 | `publish` | a pre-push review approved — about to push / open a PR |
 | `rounds` | the pre-push loop hit `MAX_ROUNDS` without approval |
-| `findings` | `## Integrated Review` has open findings |
-| `merge` | `## Integrated Review` has no open findings — about to merge |
+| `findings` | `## Integrated Review` has an open blocking finding (any label but `suggestion`; issue 777) |
+| `merge` | `## Integrated Review` has only suggestions open, or none — about to merge |
 | `merge-refused` | a merge attempt did not end merged |
 | `phase-failed` | a dispatched or inline phase's entry is partial or failed |
 | `unexpected` | no row in the decision table matches the current state |

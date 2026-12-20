@@ -208,8 +208,11 @@ first PR-mode review is round 1). The round start is the newer of the
 newest `**Decision**: restart` checkpoint and the pull request's start (the
 boundary after a `merge` answer; `pr_start.py` round_start, run-issue
 step 13), the same start the pre-push count uses: an earlier merged pull
-request's reviews of the same issue never count. When they are there and the round they name is 3 or
-later, review only the prior round's findings and the fix diff since that
+request's reviews of the same issue never count. An entry whose
+`**Verdict**` and `**Must-fix**` count disagree is not counted, as the
+pre-push count does not count it, so its retry has the same round number
+as the review it re-runs. When they are there and the round they name is 3
+or later, review only the prior round's findings and the fix diff since that
 review, and skip 5e (cross-model); the other specialists of the
 whole-diff tier still run. Record `**Depth**: <tier> (reason: round <R>
 convergence check per handoff)` and the cross-model outcome as "skipped
@@ -234,8 +237,9 @@ Classify the depth as usual for the header, then record `**Depth**: <tier>
 (reason: cold read, cross-model only: <agent>, per handoff)`: run-issue
 reads those exact words on the `**Depth**` line (`review_progress.sh
 cold-read`) to know the cold read has run for this pull request, so keep
-them verbatim. Step 6's silence filter and step 8's entry apply as for any
-PR-mode review; the findings are the named agent's, judged by you as lead.
+them verbatim. Step 6's silence filter and step 8's entry, its verdict
+rule included, apply as for any PR-mode review; the findings are the named
+agent's, judged by you as lead.
 If the named agent fails, write the entry with `**Status**: failed` and
 say why: a failed cold read is not recorded as one that ran. The round-3
 words and these never come together; if both are there, the cold read
@@ -544,7 +548,9 @@ Collect all findings from all dispatched specialists and filter:
 3. **Merge related findings** — group findings about the same logical issue
 4. **Classify severity**:
    - **Must-fix** — bugs, security issues, principle violations, missing
-     consequences
+     consequences. A concern about error handling, a silent failure, stale
+     data or missing validation is must-fix unless the failure cannot
+     occur, and the box then says why it cannot.
    - **Suggestion** — improvements worth the author's time
    - Drop anything below suggestion threshold
 5. **Silence check** — if no findings survive the filter, report "No issues
@@ -562,8 +568,9 @@ WS_ROOT="$(cat ~/.claude/agent-workspace-root 2>/dev/null || echo .)"
 # Round = prior complete `## Local Review (Pre-Push)` entries for THIS branch,
 # from the round start (the newer of the newest
 # `**Decision**: restart` checkpoint and the pull-request boundary after a
-# `merge` answer, pr_start.py round_start), + 1;
-# prev_must_fix = must-fix count of the newest such entry ("-" if none).
+# `merge` answer, pr_start.py round_start), + 1; an entry whose verdict and
+# **Must-fix** count disagree is not counted (pr_start.py review_disagrees);
+# prev_must_fix = the `(must-fix)` boxes of the newest counted entry ("-" if none).
 $WS_ROOT/.agent/scripts/review_progress.sh round --issue <N> --branch "$BRANCH"
 
 # Ship verdict from the counts. Pass --mechanical only when EVERY must-fix
@@ -818,6 +825,17 @@ UTC offset (ADR-0013):
 - [ ] (suggestion) <one-line summary> — `file:line`
 ```
 
+**Verdict rule.** `**Verdict**: approved` when `**Must-fix**: 0`, with any
+suggestions kept as unchecked `(suggestion)` boxes; `changes-requested` only
+with a must-fix. It is the rule `review_progress.sh verdict` applies
+(`ship=recommended` at zero must-fix). A suggestion is never a reason for
+another round: an approved review goes to `publish` or to triage, and its
+open suggestions reach the owner at the merge question. An entry whose
+verdict and count disagree is not routed: `dispatch_phase.sh next` sends it
+to a second review (`checkpoint:phase-failed`, phase `review-code`).
+Severity labels are the ones `triage-reviews` defines (its "Label
+vocabulary").
+
 If no findings survived the silence filter, set `**Verdict**: approved`,
 `**Must-fix**: 0 | **Suggestions**: 0`, and write a single checkbox item
 under `### Findings` so the section stays parseable per ADR-0013:
@@ -832,8 +850,9 @@ Key points:
   paths so the switch is one place, not two.
 
 **Next step.** Verdict `approved` → push (branch mode) or hand to
-`triage-reviews` (PR mode). Verdict `changes-requested` → the open boxes
-in this entry are the fix plan; print `/address-findings` as the next
+`triage-reviews` (PR mode), suggestions and all. Verdict
+`changes-requested` → the open boxes in this entry are the fix plan; print
+`/address-findings` as the next
 command, then this skill runs again to re-review. Never chain it yourself.
 
 **Before the merge.** `merge_pr.sh`'s review gate checks two things on the
