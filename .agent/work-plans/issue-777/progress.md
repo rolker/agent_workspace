@@ -551,3 +551,25 @@ Two findings Codex and Gemini labelled must-fix are suggestions here, with the r
 - [ ] (suggestion) `_LEADING_COUNT` reads `0.5`, `0-1` and `0/2` as 0, because `\b` matches before punctuation (Gemini, Codex), and since the six-digit bound an `approved` review with a count of seven or more digits reads as no count and is routed by its verdict, where before it was a disagreement (Claude adversarial). Nothing writes such counts. A stricter read covers both: allow only the end, a space or `|` after the digits, and read an over-long count as nonzero unless every digit is 0, with rows in the pr_start table — `.agent/scripts/pr_start.py:245`
 - [ ] (suggestion) `is_blocking_box` treats any open box whose text is `No issues found. LGTM.` as non-blocking whatever its label, so `- [ ] (must-fix) No issues found. LGTM.` raises `merge`, not `findings`; nothing writes that box (triage writes the bare marker), but requiring an empty `source_hint` would match the docstring's "bare marker" (Gemini) — `.agent/scripts/pr_start.py:331`
 - [ ] (suggestion) Step 4's text on a `retry` of a disagreeing review does not say that a disagreeing cold read is retried with the cold-read task line; only step 9a says so, and a host reading step 4 alone would dispatch a full PR-mode review. A pointer to step 9a would close it (Gemini) — `.claude/skills/run-issue/SKILL.md:560`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-19 21:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #778 at `099a927`
+**Sources**: 2 (Local Review @ `099a927` (exact, the re-review after the cold read's fix pass), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No pull-request reviews or conversation comments at this head, and no check ran (this root's `ci_wait` is `never`; its validation workflow does not run on pull requests). The five suggestions below are the local review's, each checked against the code at this head; four hold and are carried as `(suggestion)` for the owner's merge question, one is a false positive. None would produce a wrong or unsafe result if left, so none is raised to must-fix.
+
+### Findings
+- [ ] (suggestion) The follow-up rule takes every open or deferred suggestion box of every Integrated Review, so a box a later entry recorded as fixed or a false positive would still go into the follow-up issue (Claude adversarial and Codex both raised it; reached today only by a deferred box a later change fixed). One clause closes it: "except one a newer entry records as fixed or dismissed". Confirmed: the bullet says "every suggestion box of each such entry's `### Findings` that is open or carries that deferral" with no exclusion; the cost is a follow-up issue listing an item already done, not a wrong merge — `.agent/knowledge/host_standing_rules.md:59`
+- [ ] (suggestion) `review_disagrees` returns False on a missing or unreadable count before it checks `open_must_fix_box`, so an `approved` review with an open must-fix box and no readable count is routed by its verdict; triage catches the box, but checking the box whatever the count would stop it at the review (Gemini, Codex). Confirmed by a call at this head: an `approved` entry with no `**Must-fix**` field and an open `(must-fix)` box gives False; triage's `is_blocking_box` still blocks that box, so it cannot reach merge unseen — `.agent/scripts/pr_start.py:292`
+- [ ] (suggestion) `_LEADING_COUNT` reads `0.5`, `0-1` and `0/2` as 0, because `\b` matches before punctuation (Gemini, Codex), and since the six-digit bound an `approved` review with a count of seven or more digits reads as no count and is routed by its verdict, where before it was a disagreement (Claude adversarial). Nothing writes such counts. A stricter read covers both: allow only the end, a space or `|` after the digits, and read an over-long count as nonzero unless every digit is 0, with rows in the pr_start table. Confirmed by a call at this head: `must_fix_count` gives 0 for `0.5` and None for `1234567` — `.agent/scripts/pr_start.py:245`
+- [ ] (suggestion) Step 4's text on a `retry` of a disagreeing review does not say that a disagreeing cold read is retried with the cold-read task line; only step 9a says so, and a host reading step 4 alone would dispatch a full PR-mode review. A pointer to step 9a would close it (Gemini). Confirmed: the step 4 paragraph says a `retry` "re-dispatches `review-code`" with no mention of the cold read; step 9a (around line 1254) carries the rule — `.claude/skills/run-issue/SKILL.md:560`
+
+### False positives
+- (Local Review @ `099a927`, Gemini) `is_blocking_box` treats `- [ ] (must-fix) No issues found. LGTM.` as non-blocking — the box's `text` from `progress_read.py` (line 253) keeps its leading parenthesis, so that box's text is `(must-fix) No issues found. LGTM.`, which is not equal to the bare marker, and `is_blocking_box` returns True for it (checked by a call at this head); only a box with no label at all matches the marker clause, which is the docstring's "bare marker".
