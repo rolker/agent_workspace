@@ -442,3 +442,29 @@ Specialists: static analysis (shellcheck --severity=warning clean on the changed
 ### Checks
 - `bash .agent/scripts/tests/run_script_tests.sh -j 4 --no-full --files <the 9 files changed since 2d73db9a9>` at 2026-12-19 20:26 -05:00: "run_script_tests: 1 of 37 suites failed in 277s: test_skill_paths.sh" (two pins on the old host-standing-rules wording); pins updated in 38f889cb7.
 - The same command at 2026-12-19 20:32 -05:00: "run_script_tests: all 37 suites passed in 278s (scoped run, 37 of 83)". `test_dispatch_phase.sh` 367 passed, `test_skill_paths.sh` 425 passed.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-19 20:39 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-777 at `9399afcbd`
+**Base**: main
+**Depth**: Standard (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+**Round**: 3 | **Ship**: recommended — no must-fix findings
+
+Scope: round 2's five findings (Local Review at `7ca4567dc`) and the fix diff 2d73db9a9..9399afcbd without `.agent/work-plans` (9 files, +61 -31). Cross-model: skipped (round-3 convergence check, per handoff).
+
+Each round 2 finding is fixed as its box says:
+- must-fix (follow-up issue misses deferred boxes): `host_standing_rules.md` now takes every box of the latest Integrated Review's `### Findings` that is open or carries `(deferred: …)`, the marker `review_progress.sh check --deferred` writes (checked at `review_progress.sh:698`); run-issue's deferral step points to it.
+- the three disagreement cases are named in run-issue's retry text, the guard comment, `review_progress.sh`'s header and round comment and `review_loop_lifecycle.md`; the guard names the box only for `approved` at 0, using the same strip-and-lowercase as `_norm` in `review_disagrees`; rows pin `changes-requested` at 0 with an open box and the decorated verdict.
+- the verdict rule says `**Ship**` does not set the verdict and the verdict is the bare word.
+- step 9a says "with a must-fix".
+- `open_must_fix_box` reads `section == "Findings"` only; `progress_read.py:257` sets that field; a row pins a box under `### Checks` as not read.
+
+Checks: `test_dispatch_phase.sh` 367 passed, 0 failed; `test_review_code_convergence.sh` 64 passed, 0 failed; shellcheck --severity=warning clean on the changed .sh files; flake8 not run (not installed here; the pr_start.py change is one condition). Governance: no new principle, ADR or consequence item raised by the fix diff. Plan drift: none.
+
+### Findings
+- [ ] No issues found. LGTM.
