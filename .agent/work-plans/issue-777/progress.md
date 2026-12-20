@@ -573,3 +573,15 @@ No pull-request reviews or conversation comments at this head, and no check ran 
 
 ### False positives
 - (Local Review @ `099a927`, Gemini) `is_blocking_box` treats `- [ ] (must-fix) No issues found. LGTM.` as non-blocking — the box's `text` from `progress_read.py` (line 253) keeps its leading parenthesis, so that box's text is `(must-fix) No issues found. LGTM.`, which is not equal to the bare marker, and `is_blocking_box` returns True for it (checked by a call at this head); only a box with no label at all matches the marker clause, which is the docstring's "bare marker".
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-19 22:59 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+Asked "Merge pull request 778 into main now with F1 to F4 deferred, or fix them first?", with the four open suggestions of the Integrated Review at a92e2d53a quoted (F1 `host_standing_rules.md:59`, F2 `pr_start.py:292`, F3 `pr_start.py:245`, F4 `run-issue/SKILL.md:560`), the owner answered: "Merge (Recommended)". That option's text: "Merges pull request 778 into main and closes issue 777. F1 to F4 are recorded as deferred on the timeline and parked as one inbox line; nothing else tracks them. Undone by a revert pull request."
+
+On this branch's own routing the question is the merge checkpoint; `next` on main still raises `findings` for suggestion boxes, so the answer is recorded under that name. The host did not answer `address` here (owner, 2026-12-19: "No, ask me (Recommended)"). The cold read for this pull request ran (6fbd2a76e). The re-fetch on the answer found no review, no comment and no check on head 099a927c7.
