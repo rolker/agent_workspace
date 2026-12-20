@@ -257,10 +257,13 @@ def must_fix_count(fields):
 
 
 def open_must_fix_box(entry):
-    """True when the entry has an unchecked box whose hint holds the word
-    ``must-fix`` or ``cross-confirmed``, wherever in the hint."""
+    """True when the entry has an unchecked box under ``### Findings`` whose
+    hint holds the word ``must-fix`` or ``cross-confirmed``, wherever in the
+    hint. A box under another heading is not read, as on the Integrated
+    Review route."""
     return any(
         not f.get("checked")
+        and f.get("section") == "Findings"
         and any(w in _norm(f.get("source_hint")) for w in ("must-fix", "cross-confirmed"))
         for f in entry.get("findings") or []
     )

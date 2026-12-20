@@ -778,8 +778,11 @@ rows = [
     ("changes-requested", "0 (mechanical) | **Suggestions**: 1"),
 ]
 print(" ".join("T" if review_disagrees({"fields": {"Verdict": v, "Must-fix": m}}) else "F" for v, m in rows))
-boxes = [[{"checked": False, "source_hint": "must-fix"}], [{"checked": False, "source_hint": "suggestion, cross-confirmed"}],
-         [{"checked": True, "source_hint": "must-fix"}], [{"checked": False, "source_hint": "suggestion"}]]
+boxes = [[{"checked": False, "source_hint": "must-fix", "section": "Findings"}],
+         [{"checked": False, "source_hint": "suggestion, cross-confirmed", "section": "Findings"}],
+         [{"checked": True, "source_hint": "must-fix", "section": "Findings"}],
+         [{"checked": False, "source_hint": "suggestion", "section": "Findings"}],
+         [{"checked": False, "source_hint": "must-fix", "section": "Checks"}]]
 print(" ".join("T" if review_disagrees({"fields": {"Verdict": "approved", "Must-fix": "0 | **Suggestions**: 0"}, "findings": b}) else "F" for b in boxes)
       + " " + ("T" if review_disagrees({"fields": {"Verdict": "approved", "Must-fix": "none"}, "findings": boxes[0]}) else "F"))
 ir = {"base_type": "Integrated Review", "findings": []}
@@ -788,8 +791,8 @@ hints = ["suggestion", "suggestion, Local Review", " Suggestion ", "must-fix", "
          "suggestion, cross-confirmed", "Suggestion, must-fix", "suggestion, should-fix", "suggestion; Codex"]
 print(" ".join("B" if is_blocking_box(ir, {"source_hint": h, "text": "x", "section": "Findings"}) else "-" for h in hints))
 ' 2>&1)
-[[ "$got" == $'F F T T F T T F F F F T T T\nT T F F F\n- - - B B B B B B B B B B' ]] \
-    && pass "pr_start: review_disagrees (the leading integer of Must-fix, an open must-fix box beside approved at 0, the verdict normalised; no verdict, no count or an unreadable one is not a disagreement) and is_blocking_box (only the severity word suggestion passes, and not beside a blocking word; a misspelt label blocks)" \
+[[ "$got" == $'F F T T F T T F F F F T T T\nT T F F F F\n- - - B B B B B B B B B B' ]] \
+    && pass "pr_start: review_disagrees (the leading integer of Must-fix, an open must-fix box under ### Findings beside approved at 0, one under another heading not read, the verdict normalised; no verdict, no count or an unreadable one is not a disagreement) and is_blocking_box (only the severity word suggestion passes, and not beside a blocking word; a misspelt label blocks)" \
     || fail "pr_start: review_disagrees / is_blocking_box table (got '$got')"
 
 assert_starts() {  # <label> <fixture> <want "round_start pr_start armed">
