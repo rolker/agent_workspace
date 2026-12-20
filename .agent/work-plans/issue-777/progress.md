@@ -377,3 +377,25 @@ Specialists: static analysis (shellcheck clean on the changed .sh files; flake8 
 - [x] (suggestion) Slightly off suggestion labels, `(suggestion; Codex)`, `(suggestions)`, `(Suggestion — Codex)`, raise `checkpoint:findings`, where the host may answer `address`, so a suggestion can still reach a fix round with nobody asked; fails safe for a must-fix. Normalise the severity word (split on `,;—-` and whitespace, accept `suggestions`) or have triage's write be checked (Claude adversarial) — `.agent/scripts/pr_start.py:280`
 - [x] (suggestion) The guard reads only the count field: `approved` with `**Must-fix**: 0` and an open `(must-fix)` box goes to `checkpoint:publish`; only triage stops it later. Count an approved entry with an open `(must-fix)`/`(cross-confirmed)` box as disagreeing (Claude adversarial) — `.agent/scripts/pr_start.py:258`
 - [x] (suggestion) The label vocabulary says "Write `must-fix` or `suggestion`; the others are read only on older entries", while lines 447 and 475 tell triage to write `(cross-confirmed)` for a must-fix two sources raised; name `cross-confirmed` as a label to write (Codex, Gemini) — `.claude/skills/triage-reviews/SKILL.md:494`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-19 20:11 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-777 at `bdacab50c`
+**Addressed**: Local Review (Pre-Push) at `ede999a54` (2026-12-19 19:57 -05:00)
+**Commits**: 30501a327, 52c5710a2, c1961dae8, 16ad62c35, bdacab50c
+
+### Actions
+- [x] (must-fix) The Review depth row now states the verdict rule: approved at zero must-fix, a suggestions-only round goes to publish, a disagreeing review goes to a second review and is not a round — `.agent/knowledge/host_standing_rules.md:30` (30501a327)
+- [x] (must-fix) Manifest-work rule: the follow-up issue takes the `publish` checkpoint's suggestions and triage's open suggestion boxes, each once; "for the `findings` question" is now the merge question. Nothing else in the section changed — `.agent/knowledge/host_standing_rules.md:56,59` (30501a327)
+- [x] (must-fix) `must_fix_count` reads the leading integer of `**Must-fix**`; rows for `1 | **Suggestions**: unknown` and `1 (mechanical) | **Suggestions**: 0` in the guard (both pull-request states), the unit table and `review_progress.sh round`; the guard's reason prints `must_fix_count` — `.agent/scripts/pr_start.py:248`, `.agent/scripts/dispatch_phase.sh` (52c5710a2)
+- [x] (suggestion) A hint holding `must-fix`, `cross-confirmed` or `should-fix` anywhere blocks at dispatch, whatever its first word; rows for `(suggestion, cross-confirmed)`, `(suggestion, must-fix)`, `(suggestion, should-fix)`. The merge gate is left alone: refusing such a hint would change `merge_pr.sh`'s result for a label it accepts today; the box raises `findings` first, so it reaches the gate only after the owner's `merge` there — `.agent/scripts/pr_start.py:280` (c1961dae8)
+- [x] (suggestion) The label match is not loosened; a misspelt label keeps blocking (rows for `(suggestion; Codex)`, `(suggestions)`). The `/orchestrator` `findings` row now says the host's `address` is for a blocking finding only, and that when every open box is a suggestion by its text the owner answers; the owner's 2026-12-19 quote kept as it is — `.claude/skills/orchestrator/SKILL.md:79` (16ad62c35)
+- [x] (suggestion) `review_disagrees` also counts `approved` at a count of 0 with an open `(must-fix)` or `(cross-confirmed)` box. All three callers read entries with their boxes from `progress_read.py`, so none is left out; rows in the guard (both states, a checked box as the control), the unit table and `review_progress.sh round` — `.agent/scripts/pr_start.py:258` (52c5710a2)
+- [x] (suggestion) The label vocabulary names `cross-confirmed` as a label triage writes, beside `must-fix` and `suggestion` — `.claude/skills/triage-reviews/SKILL.md:494` (bdacab50c)
+
+### Checks
+- `bash .agent/scripts/tests/run_script_tests.sh -j 4 --no-full --files <the 10 files changed since 45f0edb1e>` at 2026-12-19 20:06 -05:00: "run_script_tests: all 37 suites passed in 278s (scoped run, 37 of 83)".
+- The two invariants, checked against the rows of `test_dispatch_phase.sh` (363 passed) and the `/orchestrator` table. A round whose findings are all suggestions reaches no fix round with nobody asked: pre-push or PR-mode `approved` at zero goes to `checkpoint:publish` or `triage-reviews`, where the host answers `publish`; a triage with only suggestions open raises `checkpoint:merge` (owner only); a misspelt suggestion label raises `findings`, where the row now leaves the answer to the owner; `checkpoint:rounds` needs an agreeing `changes-requested`, which needs a must-fix. A must-fix never reaches the merge question as a suggestion: a triage box holding any blocking word raises `findings`; an `approved` review with a must-fix count, or with an open `(must-fix)` or `(cross-confirmed)` box, goes to `checkpoint:phase-failed` for a second review.
