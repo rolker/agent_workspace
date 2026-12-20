@@ -768,8 +768,9 @@ doesn't land: a merge attempt whose gate preconditions failed under
 under `--force-unreviewed`) — written whether or not the merge itself then
 succeeds — and while `--pr` is not `merged` that newest entry routes to
 `checkpoint:merge-refused` (row 23); answering that `retriage` writes a
-fresh `## Integrated Review`, and row 19 re-raises `checkpoint:findings` on
-those same still-open boxes. The re-route only happens when a merge entry
+fresh `## Integrated Review`, and those same still-open boxes, suggestions
+only, raise `checkpoint:merge` again and are listed as open at the merge
+question (only a blocking box raises `checkpoint:findings`, issue 777). The re-route only happens when a merge entry
 was actually written, and two paths write none — the same caveat step 11
 records. The gate's **default** refusal on a *workspace* PR (enforce, since
 #300) exits 1 before any record, and a *passing* gate records nothing
