@@ -214,3 +214,51 @@ The must-fix: a review whose verdict and Must-fix count disagree was sent to che
 **Plan**: `.agent/work-plans/issue-777/plan.md` at `23daffb47`
 
 Second revision. The disagreement guard now raises `checkpoint:phase-failed phase=review-code` (retry, takeover and stop already route; a second review, never a fix round). The owner's "No, ask me" is recorded as a decision with its date and quoted question. The severity word is named once, with a sourced-suggestion row; the guard precedes `checkpoint:rounds`; the routes section lists each route and where it ends. `review_progress.sh cold-read` answers `yes` for a disagreeing cold read, so 9a starts no second read by itself and the retry is the only one.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-19 19:00 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #777 — A review round that raises only suggestions goes to the merge question, not to another round
+**Plan**: `.agent/work-plans/issue-777/plan.md` at `23daffb47`
+**Branch**: `feature/issue-777`
+
+Third review, of the revision after the second `## Plan Review` (plan `0f5576efc`, one must-fix: the guard's `checkpoint:unexpected` had no route). The guard now raises `checkpoint:phase-failed phase=review-code`, as the host directed. The owner's "No, ask me" answer is settled and the plan is written on it.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One PR, as before. |
+| Issue alignment | Good | Serves: README goal "A safeguard has to earn its cost"; `docs/design.md#review-loop-and-timeline`. The second review's must-fix is answered (routes below); its two suggestions are taken (severity word read before the first comma, with a sourced row; guard before `checkpoint:rounds`, with the `MAX_ROUNDS` row). |
+| File targeting | Needs work | The round counters (`dispatch_phase.sh` `round_count()`, `review_progress.sh round`, their shared `pr_start.py`) read the disagreeing entry and are not in the table (finding 1). |
+| Consequences | Needs work | Finding 1. |
+| Principle alignment | Good | The guard is the simplest check that fails when the verdict rule is broken, and it routes through an existing checkpoint. |
+| ADR compliance | Good | ADR-0013, ADR-0017 as before. |
+| ROS conventions | N/A | Workspace plan. |
+
+Claims checked in the code:
+- (1) The route out of the guard holds in both PR states. `cmd_next`'s `Checkpoint` block (`dispatch_phase.sh` 1361) has `after == "phase-failed" and phase` at 1409: `retry` -> `emit(phase)` (`review-code`), `takeover` -> the same with `mode=inline`; neither branch reads `PR_STATE`, and row 3a (the only earlier row that reads `PR` for a Checkpoint) needs `**Decision**: merge`. `stop` is row 2 (1299-1309), pinned today with `phase=review-code` (`test_dispatch_phase.sh` 341-342). `**Phase**` is copied from `next`'s `phase=` line (run-issue 696, 707).
+- (2) `--check-exit` reads only the entry count, `**Status**` and the correlation, so the complete disagreeing entry is `status=OK` and the next `next` call raises the guard. Correct.
+- (3) `review_progress.sh findings` reads the single latest review; after a retry that is the retry's entry, and no route takes the disagreeing entry to `address-findings`. `sources` keeps the disagreeing entry's open boxes until a covering complete triage (a newer Local Review supersedes nothing, by design), so an `approved` entry with `**Must-fix**: 2` still carries its must-fix boxes to triage, where they block. Correct, not a misread. `cold-read` answers `yes` for it, as step 1b says.
+- (4) `merge_pr.sh` gate: it reads the newest Local Review or Integrated Review (1595-1601). Every route out of the guard writes a newer review (retry, takeover) or ends the drive (stop), and a post-publish Local Review reaches merge only through triage, so the disagreeing entry is never the newest review at a merge. Note: the second review's line "the gate counts open must-fix boxes on a Local Review too (1653)" is not so; the open-box test runs only for a type other than `Local Review` (the `elif [[ "$_gate_r_type" != "Local Review" ...` chain, 1645-1654). The plan's own text (Context, third bullet) states the gate correctly; nothing in the plan depends on the wrong line.
+- (5) Loop: `/orchestrator` (lines 81, 86-90) lets the host answer `retry` at `phase-failed` and gives the owner the next answer after two host `retry` answers in a row for the same phase, counted on the timeline. A review that disagrees again raises the guard again, so a disagreeing reviewer reaches the owner after at most two host retries. No loop without him.
+- (6) The pre-push round count does misread the entry (finding 1).
+
+Suggestions left open at `publish` (for the host to put to the owner; not a finding of this plan): a pre-push review `approved` at `**Must-fix**: 0` raises `checkpoint:publish`, which `/orchestrator` (line 77) lets the host answer `publish` or `address`. On `address`, `address-findings` actions every unchecked pre-push box, suggestions included, so the host can start a fix round on suggestions alone with nobody asked; the owner's answer covered the stage after triage only. On `publish`, the suggestion boxes stay unchecked on the pre-push entry, `sources` carries them to triage while that entry still covers the head (same SHA, or only records and roadmap changed since), triage writes them as `(suggestion)` boxes, and step 4 raises `checkpoint:merge`, the owner's. If code changes after the pre-push review (a fix round after a must-fix in a later review), `sources` lists the pre-push entry as stale and its suggestions reach triage only if a later review raises them again. The `publish` dialog that lists them (step 5) reaches no one when the host answers it.
+
+### Findings
+
+1. **[Consequences]** The disagreeing pre-push entry is `**Status**: complete` and branch-correlated, so `round_count()` (`dispatch_phase.sh` 1278-1293) and `review_progress.sh round` (155-206) both count it as a round, and the guard's `retry` review is numbered one round higher. That breaks the rule `round_count()` states for retried reviews ("a partial/failed review that was retried ... must not inflate the round count toward MAX_ROUNDS"). Two wrong results follow as the plan is written: a retry after a disagreeing round-2 review is dispatched by `cmd_handoff` (650-668) as "round 3: a narrow convergence check on the round 2 review's findings and the fix diff since it; no cross-model reviewers", so the second review the guard asks for loses its cross-model read and its scope is a fix diff that does not exist; and every disagreement brings `checkpoint:rounds`, which the host may answer `address`, one full round early. `prev_must_fix` is read from the disagreeing entry too. Resolve it in the plan: either a disagreeing entry does not count as a round (one predicate, for instance in `pr_start.py` beside `round_start`, used by the guard, `round_count()` and `review_progress.sh round`, with rows: a disagreeing round-1 entry then its retry -> `round=2`, and the retry after a disagreeing round-2 entry carries no round-3 words), or the plan states the early round as accepted, as run-issue 9a does for the cold read, which is then a question for the owner. The PR-mode count review-code describes (complete `## Local Review` entries, counted by the host) needs the same sentence.
+2. **[File targeting]** (suggestion) The plan's "After the guard" rows name no PR state; the route holds in both (claim 1), so pin it in both: the `retry` row with `--pr none` and with `--pr open`.
+
+### Summary
+
+The `phase-failed` route answers the second review's must-fix: `retry`, `takeover` and `stop` route in both PR states, nothing else misroutes the disagreeing entry, and a retry cannot loop past two host answers. One must-fix remains: the disagreeing entry counts as a pre-push round, so the guard's retry can arrive as a narrow round-3 check with no cross-model read, and the rounds limit comes one round early.
+
+### Recommended Actions
+
+- [ ] (must-fix) Decide whether a review whose verdict and `**Must-fix**` count disagree counts as a round; if not, one shared predicate used by the guard, `round_count()` and `review_progress.sh round`, with rows; if so, state the early round as accepted and put it to the owner. Add the PR-mode sentence.
+- [ ] (suggestion) Pin the guard's `retry` route with `--pr none` and `--pr open`.
