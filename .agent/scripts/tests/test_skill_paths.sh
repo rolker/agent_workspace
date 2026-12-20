@@ -1410,6 +1410,9 @@ has "$TR" "triage-reviews: the CI vocabulary has none, and an empty ci_checks is
     'An empty list is never a pass' \
     'It is never written as `all-pass`' \
     'A review check-run (`copilot-pull-request-reviewer`, there only when someone requested a Copilot review by hand) is a review, not CI'
+has "$TR" "triage-reviews: the label vocabulary names cross-confirmed as a label to write, and a hint holding a blocking word blocks (issue 777)" \
+    'Write `must-fix`, `cross-confirmed` (a must-fix two or more sources raised, listed first) or `suggestion`; `should-fix` and no label are read only on older entries.' \
+    'A hint holding `must-fix`, `cross-confirmed` or `should-fix` anywhere blocks, whatever its first word'
 has "$RI" "run-issue step 9: CI none is checked again before the merge checkpoint, and a fetch warning is pending on every re-fetch" \
     'After one that recorded `**CI**: none`, read `ci_checks` in this re-fetch'"'"'s output' \
     'there that warning is treated as `pending`, never as CI finished.' \

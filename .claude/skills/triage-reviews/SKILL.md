@@ -495,8 +495,9 @@ and surrounding spaces are not read; any other spelling, `(suggestions)` or
 
 - `must-fix`, `cross-confirmed`, `should-fix`, no label and an unknown
   label block at dispatch: with any of them open, `dispatch_phase.sh next`
-  raises `checkpoint:findings`. Write `must-fix` or `suggestion`; the others
-  are read only on older entries.
+  raises `checkpoint:findings`. Write `must-fix`, `cross-confirmed` (a
+  must-fix two or more sources raised, listed first) or `suggestion`;
+  `should-fix` and no label are read only on older entries.
 - `suggestion` does not block: with only suggestions open, `next` raises
   `checkpoint:merge`, the owner's question, and the merge dialog lists them.
 - The merge gate (`merge_pr.sh`) is a separate, smaller set: it refuses an
