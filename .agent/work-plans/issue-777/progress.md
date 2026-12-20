@@ -331,3 +331,13 @@ The revision answers the third review's must-fix: one predicate, filtered out of
 - [ ] (suggestion) Retry of a disagreeing round-3 review keeps the narrow round-3 words; reword step 1c and add the row.
 - [ ] (suggestion) Update review-code 562-566 and the `round_count()` comment; `round` rows in `test_review_code_convergence.sh`, with a `(must-fix)` box in the fixture.
 - [ ] (suggestion) Word the `/orchestrator` edit for `publish` only, leaving `rounds` as is.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-19 19:18 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the fourth plan review, f9f036486, says ready with no must-fix; the owner's revise answer came with the option text "If that review says ready the host starts the implementation without asking again")
+**After**: plan
+**Decision**: proceed
+
+The plan at bfcce1ac8 is implemented as written. The review's four suggestions go into the implement handoff as directions: one way to read the Must-fix count (the forms pr_start.py already accepts) and the verdict normalised as cmd_next does; the retry of a disagreeing round-3 review is itself round 3; the two comments that still describe the old count, with the round rows in test_review_code_convergence.sh; and the orchestrator table's shared publish and rounds row worded so that only publish changes.
