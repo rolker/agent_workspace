@@ -496,3 +496,20 @@ The pull request has no review, no conversation comment and no check-run at the 
 None open.
 
 ### False positives
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-19 20:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #778 at `37286f8`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 1 | **Suggestions**: 2
+
+Codex was given the pull request's title, URL and diff only (the issue's `plan.md` and `progress.md` left out of the diff); it completed (EXIT=0). Findings judged by the lead against the code at `37286f8`.
+
+### Findings
+- [ ] (must-fix) The follow-up issue can lose suggestions the owner deferred: on a `findings` checkpoint answered `merge`, the deferral step closes the suggestion boxes of the latest `## Integrated Review`; step 9a's cold read then runs and its triage writes a newer `## Integrated Review` that supersedes the earlier one and does not re-list its boxes (triage-reviews, "superseded"), and the follow-up rule reads only the latest Integrated Review. Collect the open or deferred suggestion boxes across this pull request's Integrated Reviews, each once — `.agent/knowledge/host_standing_rules.md:59`
+- [ ] (suggestion) `must_fix_count` calls `int()` on an unbounded `\d+`, which raises `ValueError` past Python's 4300-digit limit and stops `next` and `round` with a traceback; nothing writes such a count (review-code writes the count of its boxes) and the failure is loud, not a wrong route, so it is a suggestion: bound the match (e.g. `\d{1,6}`) or treat the conversion error as unreadable, with a test — `.agent/scripts/pr_start.py:256`
+- [ ] (suggestion) The "Deferred suggestion-only boxes" text still says a retriage on the same still-open boxes makes row 19 re-raise `checkpoint:findings`; since this change, suggestion-only boxes raise `checkpoint:merge` and only a blocking box raises `findings`. Update the reason given there — `.claude/skills/run-issue/SKILL.md:771`
