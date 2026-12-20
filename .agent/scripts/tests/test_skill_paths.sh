@@ -443,8 +443,10 @@ if [[ -f "$ORCH" ]]; then
     has "$ORCH" "orchestrator points at /run-issue and reads the standing rules" \
         '/run-issue' '$WS_ROOT/.agent/knowledge/host_standing_rules.md'
     has "$ORCH" "orchestrator: takeover at phase-failed and merge at findings are the owner's only" \
-        '| `phase-failed` | `retry` | `takeover` |' '| `findings` | `address`: `next` raises `findings` only with a blocking box open' \
-        '"No, ask me (Recommended)") | `merge` (deferring open findings) |' \
+        '| `phase-failed` | `retry` | `takeover` |' '| `findings` | `address`, for a blocking finding only: `next` raises `findings` only with a blocking box open' \
+        'When every open box is a suggestion by its text and only its label blocks (a misspelt one, such as `(suggestions)` or `(suggestion; Codex)`), the host does not answer: the owner does' \
+        '| `merge` (deferring open findings); `address` when every open box is a suggestion by its text |' \
+        '"No, ask me (Recommended)"). When every open box' \
         '| `publish` | `publish`; `address` only with a must-fix open.' '"No, publish (Recommended)") | `address` on suggestions alone |' \
         '| `rounds` | `publish`, `address` | — |' \
         '| `merge` | — | every answer |' '| `merge-refused` | — | every answer |' \
