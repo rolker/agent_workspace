@@ -487,7 +487,11 @@ round. One `## ` heading per entry; the helper rejects anything else.
 **Label vocabulary** (the one place it is written; review-code and
 `docs/design.md` cite it). A box's hint is its whole leading parenthesis;
 its severity word is what the hint starts with, before the first comma, so
-`(suggestion, Local Review)` is one suggestion box.
+`(suggestion, Local Review)` is one suggestion box. A hint holding
+`must-fix`, `cross-confirmed` or `should-fix` anywhere blocks, whatever its
+first word: `(suggestion, cross-confirmed)` is not a suggestion box. Case
+and surrounding spaces are not read; any other spelling, `(suggestions)` or
+`(suggestion; Codex)`, is an unknown label and blocks.
 
 - `must-fix`, `cross-confirmed`, `should-fix`, no label and an unknown
   label block at dispatch: with any of them open, `dispatch_phase.sh next`
@@ -496,9 +500,9 @@ its severity word is what the hint starts with, before the first comma, so
 - `suggestion` does not block: with only suggestions open, `next` raises
   `checkpoint:merge`, the owner's question, and the merge dialog lists them.
 - The merge gate (`merge_pr.sh`) is a separate, smaller set: it refuses an
-  open box whose hint starts `must-fix` or `cross-confirmed`. `should-fix`
-  and unlabelled boxes pass it, and reach it only after the owner answers
-  `merge` at `findings`.
+  open box whose hint starts `must-fix` or `cross-confirmed`. `should-fix`,
+  unlabelled boxes and a hint such as `(suggestion, must-fix)` pass it, and
+  reach it only after the owner answers `merge` at `findings`.
 
 **Raising a suggestion.** Judge each suggestion against the code: a concern
 about error handling, a silent failure, stale data or missing validation is

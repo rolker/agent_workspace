@@ -150,6 +150,9 @@ integrated_review() {  # <status> <box: open|clean|lgtm|lgtm-open|lgtm-note|lgtm
         cross-confirmed) box="- [ ] (cross-confirmed) still open — \`x.sh\`" ;;
         unlabelled) box="- [ ] handle the empty case — \`x.sh\`" ;;
         unknown) box="- [ ] (nit) handle the empty case — \`x.sh\`" ;;
+        suggestion-cross) box="- [ ] (suggestion, cross-confirmed) handle the empty case — \`x.sh\`" ;;
+        suggestion-must) box="- [ ] (suggestion, must-fix) handle the empty case — \`x.sh\`" ;;
+        misspelt) box="- [ ] (suggestion; Codex) tidy the name — \`x.sh\`" ;;
     esac
     printf '## Integrated Review\n**Status**: %s\n**When**: %s\n**By**: t (m)\n**PR**: #9 at `5555555`\n\n### Findings\n%s\n' "$1" "$NOW" "$box"
 }
@@ -592,7 +595,7 @@ assert_next "triage: a suggestion beside a must-fix -> checkpoint:findings" open
     "$(integrated_review complete suggestion+must)" checkpoint:findings
 assert_next "triage: a sourced suggestion beside a sourced must-fix -> checkpoint:findings" open \
     "$(integrated_review complete suggestion+must-sourced)" checkpoint:findings
-for kind in should-fix cross-confirmed unlabelled unknown; do
+for kind in should-fix cross-confirmed unlabelled unknown suggestion-cross suggestion-must misspelt; do
     assert_next "triage: an open $kind box alone -> checkpoint:findings (blocking)" open \
         "$(integrated_review complete "$kind")" checkpoint:findings
 done
@@ -777,11 +780,12 @@ print(" ".join("T" if review_disagrees({"fields": {"Verdict": "approved", "Must-
       + " " + ("T" if review_disagrees({"fields": {"Verdict": "approved", "Must-fix": "none"}, "findings": boxes[0]}) else "F"))
 ir = {"base_type": "Integrated Review", "findings": []}
 hints = ["suggestion", "suggestion, Local Review", " Suggestion ", "must-fix", "cross-confirmed",
-         "should-fix", None, "nit", "suggestions"]
+         "should-fix", None, "nit", "suggestions",
+         "suggestion, cross-confirmed", "Suggestion, must-fix", "suggestion, should-fix", "suggestion; Codex"]
 print(" ".join("B" if is_blocking_box(ir, {"source_hint": h, "text": "x", "section": "Findings"}) else "-" for h in hints))
 ' 2>&1)
-[[ "$got" == $'F F T T F T T F F F F T T T\nT T F F F\n- - - B B B B B B' ]] \
-    && pass "pr_start: review_disagrees (both count forms, the verdict normalised; no verdict, no count or an unreadable one is not a disagreement) and is_blocking_box (only the severity word suggestion passes)" \
+[[ "$got" == $'F F T T F T T F F F F T T T\nT T F F F\n- - - B B B B B B B B B B' ]] \
+    && pass "pr_start: review_disagrees (the leading integer of Must-fix, an open must-fix box beside approved at 0, the verdict normalised; no verdict, no count or an unreadable one is not a disagreement) and is_blocking_box (only the severity word suggestion passes, and not beside a blocking word; a misspelt label blocks)" \
     || fail "pr_start: review_disagrees / is_blocking_box table (got '$got')"
 
 assert_starts() {  # <label> <fixture> <want "round_start pr_start armed">

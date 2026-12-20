@@ -291,14 +291,23 @@ def review_disagrees(entry):
     return count == 0
 
 
+_BLOCKING_WORDS = ("must-fix", "cross-confirmed", "should-fix")
+
+
 def is_suggestion_box(finding):
-    """True when a box's severity word is ``suggestion``: the first word of
-    its leading parenthesis (``source_hint``), before the first comma, so
-    ``(suggestion)`` and ``(suggestion, Local Review)`` both are. The one
+    """True when a box's severity word is ``suggestion`` and its hint holds
+    no blocking word. The severity word is the first word of its leading
+    parenthesis (``source_hint``), before the first comma, read without case
+    or surrounding spaces, so ``(suggestion)`` and ``(suggestion, Local
+    Review)`` both are; ``(suggestion, cross-confirmed)`` and ``(suggestion,
+    must-fix)`` are not, since a hint holding ``must-fix``,
+    ``cross-confirmed`` or ``should-fix`` anywhere blocks. The one
     non-blocking label for the ``Integrated Review`` route in
     ``dispatch_phase.sh next`` (issue 777): every other label, no label and
-    an unknown one block."""
-    hint = finding.get("source_hint") or ""
+    an unknown or misspelt one block, which fails safe."""
+    hint = _norm(finding.get("source_hint"))
+    if any(w in hint for w in _BLOCKING_WORDS):
+        return False
     return _norm(hint.split(",", 1)[0]) == "suggestion"
 
 

@@ -173,7 +173,8 @@
 #     route to review-code as for any failed phase. Such an entry is not a
 #     round in the pre-push count. A complete `## Integrated Review` whose
 #     open boxes (the LGTM placeholder aside) are all suggestions
-#     (severity word `suggestion`; pr_start.is_blocking_box) is
+#     (severity word `suggestion`, and no `must-fix`, `cross-confirmed`
+#     or `should-fix` anywhere in the hint; pr_start.is_blocking_box) is
 #     `checkpoint:merge`; any other open box is `checkpoint:findings`.
 #
 # Exit codes:
@@ -1511,7 +1512,8 @@ if base == "Integrated Review":
     # LGTM." placeholder a clean triage can leave unchecked (issue 362):
     # pr_start.is_lgtm_placeholder, the predicate review_progress.sh
     # findings and sources use too. Issue 777: when every open box is a
-    # suggestion (severity word `suggestion`, before the first comma), the
+    # suggestion (severity word `suggestion`, before the first comma, and no
+    # blocking word anywhere in the hint), the
     # merge question, which only the owner answers, lists them; any other
     # open box (must-fix, cross-confirmed, should-fix, no label, an unknown
     # one) raises findings. pr_start.is_blocking_box is the one test.
