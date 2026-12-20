@@ -274,3 +274,11 @@ The `phase-failed` route answers the second review's must-fix: `retry`, `takeove
 Asked "Send the plan back once more for F1, F3 and your pre-publish answer, or implement now with them carried as directions?" with the options "Revise once more (Recommended)", "Implement now" and "Stop", the owner answered: "Revise once more (Recommended)". F1 was the third plan review's must-fix (df5ce3bd8): whether a review whose verdict and Must-fix count disagree counts as a round. F3 was its suggestion to pin the guard's retry route in tests for both pull request states.
 
 A second answer of his, given just before, goes into the same revision. Asked "Before publishing, when only suggestions are open, may the host still send them to a fix round on its own?" with the options "No, publish (Recommended)" and "Yes, before publishing", he answered: "No, publish (Recommended)". The dialog told him that the suggestions then go on to triage and his merge question, and that the suggestions of a review made stale by later code changes are dropped unless a later review raises them again.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-19 19:16 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-777/plan.md` at `bfcce1ac8`
+
+Third revision. A review whose verdict and `**Must-fix**` count disagree is not a round: one predicate, `review_disagrees` in `pr_start.py`, used by the `cmd_next` guard, `round_count()` and `review_progress.sh round`, so the retry runs as the same round with `prev_must_fix` from the last agreeing entry; test rows and the PR-mode sentence added; the guard's `retry` is pinned with `--pr none` and `--pr open`. The owner's second answer (host answers `publish` on suggestions alone before publishing) is in the `publish` row edits, the routes section with the accepted stale-review limit, and the decisions section, both decisions quoted with the date.
