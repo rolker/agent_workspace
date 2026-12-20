@@ -443,7 +443,10 @@ if [[ -f "$ORCH" ]]; then
     has "$ORCH" "orchestrator points at /run-issue and reads the standing rules" \
         '/run-issue' '$WS_ROOT/.agent/knowledge/host_standing_rules.md'
     has "$ORCH" "orchestrator: takeover at phase-failed and merge at findings are the owner's only" \
-        '| `phase-failed` | `retry` | `takeover` |' '| `findings` | `address` | `merge` (deferring open findings) |' \
+        '| `phase-failed` | `retry` | `takeover` |' '| `findings` | `address`: `next` raises `findings` only with a blocking box open' \
+        '"No, ask me (Recommended)") | `merge` (deferring open findings) |' \
+        '| `publish` | `publish`; `address` only with a must-fix open.' '"No, publish (Recommended)") | `address` on suggestions alone |' \
+        '| `rounds` | `publish`, `address` | — |' \
         '| `merge` | — | every answer |' '| `merge-refused` | — | every answer |' \
         'never lets the host do a phase'"'"'s work itself'
     has "$ORCH" "orchestrator: a repeated host answer is capped at two in a row (retry, revise at plan, address at rounds)" \
@@ -1416,8 +1419,8 @@ has "$RI" "run-issue step 9: a failed check-run fetch is never said as no CI or 
     'a failed check-run fetch as not known, as that bullet says'
 has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the manifest no-code clause holds every day, in his words (P3)" \
     '"under the manifest work'"'"'s lighter level a pull request that changes no code gets no cross-model read, every day: yes" (owner, 2026-11-30)'
-has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the manifest-work rule's host-written publish has two cases and the merge is his alone (issue 696)" \
-    'The two cases: a pre-push review' \
+has "$WS_ROOT/.agent/knowledge/host_standing_rules.md" "host standing rules: the manifest-work rule's host-written publish has one case, the fix pass (issue 777), and the merge is his alone (issue 696)" \
+    'The one case: the `## Implementation` of the one fix pass for a must-fix' \
     '- `merge`: his answer alone, every answer. On his'
 has "$RI" "run-issue step 10: record-only commits wait for a code push, the push before merge_pr.sh, or a parked drive" \
     '**Record-only commits are not pushed after each phase**' \
